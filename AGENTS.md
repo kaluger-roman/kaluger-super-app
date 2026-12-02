@@ -1,109 +1,79 @@
 # Working on Kaluger Super App
 
-Tutor management app for the Russian market: React SPA (`frontend/`), Express API
-(`backend/`), and Next.js static landing (`landing/`). Each has its own npm lockfile;
-the root package provides development tooling, not npm workspaces.
+A Russian tutor management app with a React SPA (`frontend/`), Express API
+(`backend/`) and static Next.js site (`landing/`). Each package has its own lockfile.
+The root package provides development tooling. Respond in Russian. Use English for
+code comments, Russian for UI and error messages, and the existing language for specs.
 
 ## Start here
 
-- Respond in Russian. Code comments and engineering conventions are English; UI
-  and error messages are Russian. Match the language of existing specs.
-- Inspect `git status`, the current checkout and relevant code before editing.
-  Preserve unrelated changes. Development runs locally on this Mac. Never use
-  SSH/sshfs to `home` for coding, builds of dev branches or tests; it is production.
-- Read the applicable nested `AGENTS.md` and convention files before code changes:
-  frontend → `docs/conventions/frontend.md`, backend → `docs/conventions/backend.md`,
-  tests → the corresponding `*-testing.md`, E2E → `docs/conventions/e2e-testing.md`.
-- Read only relevant specs and docs. `docs/README.md` is the map;
-  `docs/codex-workflow.md` describes feature, fix, review and QA workflows.
-- Reusable procedures live in `.agents/skills/<name>/SKILL.md`; see `docs/skills.md`
-  for the catalog. Load only the skill relevant to the request. Use `create-issue`
-  for filing, `score-issues` for priority, `changelog` and `news` for release artifacts;
-  `auto-feature`, `auto-bug-fix`, review/QA and `speckit-*` cover longer workflows.
-- Legacy textual `/name`, `/project:name` and `/speckit.name` invocations map to
-  the corresponding `$name` / `$speckit-name`; preserve their documented arguments.
-- Existing `specs/` and dated reports are historical requirements/evidence, not
-  current infrastructure instructions. Actual code/config and current user intent
-  take precedence over stale examples in them.
+1. **Identify the expected result.** An audit, local draft or report stays local.
+   Implementation normally starts with a draft PR. Follow any delivery limits in the request.
+2. **Check the checkout and base.** Inspect `git status --short --branch` and preserve
+   unrelated changes. Reuse an assigned worktree or task branch. For new implementation
+   from `main`, create a `codex/<short-task>` worktree under `.worktrees/` from fresh
+   `origin/main`. Never nest worktrees. Name a detached branch before publishing.
+   For PR delivery use `node scripts/start-task-pr.mjs --title ...` at task start.
+   Use `--closes N` only for an issue the task resolves in full.
+3. **Read the rules for the affected area.** Follow the package instructions for
+   [frontend](frontend/AGENTS.md), [backend](backend/AGENTS.md) or [landing](landing/AGENTS.md)
+   and the conventions they identify. Use the [documentation map](docs/README.md)
+   and [skill catalog](docs/skills.md) to find the required procedure. Verify infrastructure
+   examples from dated specs and reports against current configuration and user intent.
+4. **Verify and deliver.** Run affected checks, review the final diff and report observed
+   results and gaps. For PR delivery, update the changelog, commit and push the verified
+   task branch, then follow CI for that revision. See the [Git workflow](docs/codex-workflow.md#задача-и-git).
 
-## Environment and commands
+## Development and checks
 
-- Setup: `bash scripts/setup-local.sh` (Node from `.nvmrc`, npm, local dependencies).
-- Start Docker Desktop, then `bash scripts/dev-stack.sh up`.
-- Separate terminals: `bash scripts/dev-stack.sh run-backend` and
-  `bash scripts/dev-stack.sh run-frontend`. Get URLs with `... ports`.
-- Every checkout, including main and detached Codex worktrees, has isolated Docker
-  databases and ports. Keep dependencies/Prisma clients local to each worktree;
-  do not symlink `node_modules`. See `docs/dev-stack.md`.
-- Backend tests: `bash scripts/dev-stack.sh test-backend [jest args]`.
-  Frontend tests: `npm --prefix frontend test -- [path]`.
-- `npm run check` runs changed frontend/backend checks concurrently;
-  `npm run check -- --full` runs their full suites. It does **not** check scripts,
-  landing, or execute Playwright; run their checks separately when affected.
-- Scripts/tooling: `npm run test:scripts`. Landing: lint, test and build in `landing/`.
-- E2E: start `run-backend-e2e` instead of the dev backend, then
-  `bash scripts/dev-stack.sh e2e --grep-invert '@draft|@visual'`.
-- Manual production-build QA: `bash scripts/qa-stack.sh up`; use its returned URL
-  and disposable credentials. See `docs/qa-docker.md`.
+- Develop, build and test on this Mac with the checkout's own dependencies, Prisma
+  client, Docker databases and ports. Never symlink `node_modules`. Production operations,
+  including SSH, restores and deployments, require an explicit request. Keep production
+  data out of tests and preserve recovery copies during development cleanup.
+  [Production runbook](docs/ops/home-production.md)
+- Prepare a checkout with `bash scripts/setup-local.sh`. With Docker Desktop running,
+  use `bash scripts/dev-stack.sh up`, then `run-backend` and `run-frontend` in separate
+  terminals. The `ports` command prints the checkout URLs. [Dev stack](docs/dev-stack.md)
+- Add regression tests for fixes and behavior tests for new logic. For frontend/backend
+  code, use `npm run check` while iterating and `npm run check -- --full` before the
+  final commit. This runs the full suites of the affected packages. For focused tests
+  use `npm --prefix frontend test -- <path>` or `bash scripts/dev-stack.sh test-backend`.
+- Check changed tooling with `npm run test:scripts` and landing changes with that
+  package's lint, tests and build. Run affected [Playwright scenarios](frontend/e2e/README.md)
+  via `scripts/dev-stack.sh e2e` with `run-backend-e2e`. For [manual QA](docs/qa-docker.md)
+  use `bash scripts/qa-stack.sh up` and its disposable credentials. Documentation-only
+  changes need checks relevant to the instructions being edited.
 
-## Implementation and verification
+## Implementation and review
 
-- Follow the existing architecture; avoid new dependencies/abstractions unless needed.
-- App code: named exports, arrow functions, `type`/`import type`, no `any`, public
-  barrel imports. Next.js route/config conventions have their required exceptions.
-- Add regression tests for bug fixes and behavior tests for new logic. Documentation
-  edits do not need artificial tests. Verify the smallest meaningful scope while
-  iterating, then all affected checks before delivery. For changed frontend/backend
-  app code run `npm run check -- --full` before committing; report anything not run.
-- Never claim a test, browser flow or deployment passed without observing it.
-- Do not bypass hooks or weaken tests to make a check green. Root `npm ci` installs
-  the worktree-aware pre-commit hook; do not edit global Git configuration.
-- Keep plans proportional: small fixes need no spec pipeline. For substantial work,
-  maintain `specs/<id>-<name>/{spec,plan,tasks}.md`. The auto-* skills also maintain
-  their full JSON state in ignored `.codex/workflow/`; preserve the original resume,
-  checkpoint and round-context contracts. Read linked skill procedures in full.
-  Generated technology context belongs only in the generator's managed block here.
-- Review the final diff for correctness, authorization boundaries, regressions,
-  migration compatibility, tests and consistency with the conventions.
-- Preserve subagent workflows; read `docs/subagents.md` for dispatch and role maps.
-  `code-review-local` uses nine independent reviewer roles plus independent scoring;
-  hunts, bulk issue scoring, auto-feature/auto-bug-fix and planning research delegate
-  their defined stages. Run independent tasks concurrently up to the runtime limit,
-  queue the remainder, and report unavailable coverage. Use maximum supported
-  reasoning effort for analysis/coding/review; inherit the configured Codex model.
+- Follow existing architecture and use named exports, arrow functions, `type` /
+  `import type` and public barrel imports in app code. Do not use `any`. Add dependencies
+  or abstractions only when needed. Next.js routes and configuration follow their own conventions.
+- Small fixes can proceed directly. For substantial work maintain
+  `specs/<id>-<name>/{spec,plan,tasks}.md`. Follow the selected skill's complete
+  procedure, state and resume rules. Keep generated technology context in its managed block.
+- `auto-feature` pauses for approval after the spec and applicable mockups.
+  `auto-bug-fix` pauses after diagnosis. An approval applies while its artifact is current.
+  Use the [role map](docs/subagents.md) for delegated stages, nine-role review and
+  independent scoring. Review the final diff for correctness, access control,
+  regressions, migration compatibility, tests and conventions.
 
 ## Git and external actions
 
-- Use `codex/<short-task>` branches. Reuse an assigned Codex worktree/task branch;
-  branch detached HEAD before publishing. A new task starting on main gets an
-  isolated local worktree under ignored `.worktrees/`; never nest another worktree.
-- Preserve the user's restored task workflow: open a draft PR at branch/task start
-  with `node scripts/start-task-pr.mjs --title ...` (and `--closes N` for a fully
-  resolved issue). It may create the original empty start commit when necessary.
-  Read-only/draft/report tasks do not publish. Explicit delivery restrictions win.
-- Once task-branch work is verified, update changelog, commit, push, wait for CI and
-  fix failures without another permission question. No commits between review/QA
-  rounds. Use the guarded PR command from `docs/codex-workflow.md` for create/ready;
-  never bypass the changelog gate or hook trust. Do not push to main, force-push,
-  mark ready, merge, publish news or deploy without an explicit user instruction.
-- Preserve the finding workflow: confirmed unrelated problems get deduplicated,
-  Russian GitHub issues through `create-issue`, scored by `score-issues`; do not
-  widen the current fix. Existing issues are reused. Draft/report/read-only modes
-  stay local. Sending messages or comments requires explicit authorization; do not
-  infer it from a historical report. Report issue links and scores in the final reply.
-- For a requested PR, use a concrete description of the final behavior, checks and
-  limitations; `Closes #N` only when fully resolved. Keep secrets and local paths out.
-- Update `CHANGELOG.md` for meaningful completed changes. User-facing news JSON is
-  for product changes only; local tooling/docs changes need no news or DB writes.
-- Auto-feature stops for approval after spec and mockups; auto-bug-fix stops after
-  diagnosis. These are the user's workflow checkpoints, not optional defaults.
-  Already recorded approvals remain valid unless the reviewed artifact changes.
-
-## Infrastructure boundary (2026-11-24)
-
-Development runs on this Mac: checkout, worktrees, Docker, servers and browsers.
-The former VPS is unavailable. `home` hosts public production and also has
-private LAN/Tailscale access. `docs/ops/home-production.md` is the active runbook.
-Production operations (SSH, restore, deployment) require an explicit operational
-request. Routine development does not connect to or change production.
-Never use real production data for tests or delete recovery copies in dev cleanup.
+- Every PR with a nonempty diff against its base requires a substantive committed entry
+  in `CHANGELOG.md`, including documentation-only PRs. Only an empty draft is exempt.
+  Keep review/QA fixes in the worktree until the final commit. Use the
+  [guarded PR commands](docs/codex-workflow.md#автоматическая-проверка-changelog)
+  for create/ready. Root `npm ci` installs the pre-commit hook. Do not bypass hooks,
+  weaken tests to pass checks or change global Git configuration.
+- Fix CI failures caused by the task. If the same failure is confirmed on the PR base,
+  record the evidence and follow the [CI workflow](docs/codex-workflow.md#сбои-ci).
+  The PR description covers behavior, checks and limitations. Verify every `Closes #N`
+  at delivery and keep secrets and local paths out of the PR.
+- For confirmed unrelated findings, use [the issue workflow](docs/codex-workflow.md#поиск-проблем-и-issues)
+  and report the links and scores. In issue mode, `bug-hunt` and `improve-hunt` add new
+  evidence to matching open issues automatically. Other comments and messages require
+  explicit authorization. Local-only modes keep findings local.
+- Generating or publishing product news, marking a PR ready, merging, pushing to
+  `main`, force-pushing and deploying require explicit instructions. Tooling and
+  documentation changes need no product news or database writes.

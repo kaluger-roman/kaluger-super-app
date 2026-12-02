@@ -476,7 +476,9 @@ On failure: { "error": "...", "step_failed": "implement|wiring|tests|lint|tsc|ch
 
 ### Фаза 5. Code-review loop
 
-**Цель:** прогнать `$code-review-local --threshold 50` в цикле, фиксить findings в основном потоке, до пустого результата или convergence detector. Cap = 5 итераций.
+Перед циклом определите [базу ревью](../../../../docs/codex-workflow.md#база-ревью).
+Передавайте `<base-ref>` в каждый раунд. Main исправляет подтверждённые находки до
+пустого результата или сходимости. Лимит — пять итераций.
 
 > **БЕЗ КОММИТОВ между итерациями.** `$code-review-local` рассматривает объединение
 > committed diff, tracked working-tree изменений и релевантных новых файлов; индекс
@@ -489,7 +491,7 @@ On failure: { "error": "...", "step_failed": "implement|wiring|tests|lint|tsc|ch
 iter = 1
 prev_signatures = []
 while iter <= 5:
-  1. Main dispatch → $code-review-local --silent --threshold 50 --iter <iter>
+  1. Main dispatch → $code-review-local --base-ref <base-ref> --silent --threshold 50 --iter <iter>
      → возвращает путь к JSON
   2. Main: Read JSON
   3. Если findings.length === 0 и review coverage complete → BREAK (success); иначе записать incomplete coverage warning, не считать clean
@@ -505,7 +507,7 @@ while iter <= 5:
 **Диспетчеризация review без лишнего waiting-worker:**
 
 Main читает `.agents/skills/code-review-local/SKILL.md` и выполняет её orchestration
-с аргументами `--silent --threshold 50 --iter <N> --feature <slug> --worktree <path>`:
+с аргументами `--base-ref <base-ref> --silent --threshold 50 --iter <N> --feature <slug> --worktree <path>`:
 отдельные девять reviewer jobs, затем независимый scorer для каждого кандидата.
 Очередь ограничена реальными слотами Codex; все используют настроенную модель и max
 reasoning effort. Это сохраняет независимость девяти углов, не занимая слот wrapper,
@@ -647,12 +649,14 @@ Main делает:
 1. Прочитать актуальный state.json.
 2. **Commit + push** (внутри worktree): `git add` код фичи, тесты, миграции, `specs/<slug>/`, CHANGELOG.md, `docs/code-reviews/<slug>/` и md-отчёты manual-qa; НЕ добавлять `.codex/workflow/auto-feature/`, скриншоты (`docs/**/screenshots/`) и `.playwright-mcp/`. Коммит в стиле `feat(<область>): <суть>` (тело — что сделано). Pre-commit хук упал — исправить причину и закоммитить снова, `--no-verify` не использовать. Затем `git push origin <branch>`.
 Перед финальным commit выполнить все затронутые checks: для frontend/backend кода `npm run check -- --full`; для scripts/tooling — `npm run test:scripts`, для landing — lint/test/build в landing, для изменённых E2E — соответствующий Playwright scope. Не называть их пройденными без результата. Обновить changelog по конечному diff (включая review/QA fixes).
-3. **CI:** дождаться завершения чеков PR (`gh pr checks <pr>` ограниченными ожиданиями до исчезновения `pending`; сопоставить checks с текущим pushed HEAD, не принять результат старого commit). Упало — `gh run view <run-id> --log-failed`, починить, новый коммит + push, ждать снова (до 3 циклов исправления CI после исходного запуска; дальше — blocked с хвостом лога).
+3. [Дождаться CI и разобрать падения](../../../../docs/codex-workflow.md#сбои-ci).
+   Для сбоев из-за изменений ветки допускается до трёх циклов исправления после
+   первого запуска. При исчерпании лимита сохранить `blocked` и фрагмент лога.
 4. Записать в state.json `commit` (hash) и `ci` (итог чеков).
 5. Сформировать **компактный отчёт** в чат:
 
 ```markdown
-# 🏁 Auto-feature complete — <slug>
+# Auto-feature — <slug>
 
 **Worktree:** <path>
 **Branch:** <branch>
@@ -668,7 +672,7 @@ Main делает:
 | 4 | Implement | ✅ | X файлов, Y миграций, Z тестов; lint+tsc clean |
 | 5 | Code-review loop | ✅ / ⚠️ convergence | N итераций, M findings зафикшено |
 | 6 | Manual QA loop | ✅ clean / ✅ exhausted / ⚠️ cap | N кругов, K сценариев, J находок исправлено, R осталось |
-| 7 | Commit + CI | ✅ | <hash>, чеки PR зелёные |
+| 7 | Commit + CI | <фактический статус> | <SHA, результат проверок и ссылка на сбой при наличии> |
 
 ## Что осталось решить руками
 
@@ -686,7 +690,7 @@ Main делает:
 
 ## Дальше — твои решения
 
-- Просмотр диффа: `git -C <worktree_path> diff main`
+- Изменения ветки относительно базы PR: `git -C <worktree_path> diff <base-ref>...HEAD`
 - Фикс остатков: дать мне инструкцию какие пункты выше править
 - PR (<pr_url>, draft): `$news` или ready только по следующей явной команде; при обновлении PR сохранить секцию «Сессии Codex» и обоснованные `Closes #N`
 - Очистка mockup-кода: если фаза 2 запускалась, убедись что нет оставшихся `TODO(auto-feature)` (проверь rg — у меня в state.implement.todo_markers_remaining = X)
@@ -695,7 +699,7 @@ Main делает:
 ✋ Жду твоего следующего хода.
 ```
 
-6. Отметить все 7 задач карты прогресса как `completed` (если ещё не отмечены).
+6. Обновить статусы этапов в карте прогресса. Если обязательная проверка блокирует поставку, отметить этап CI как `blocked` и записать причину.
 7. **НЕ удалять** state.json — он остаётся для возможного resume / истории.
 
 ---

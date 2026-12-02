@@ -94,7 +94,7 @@ $speckit-plan 039-call-fullscreen
   собственные зависимости и БД. `repo-git.sh` сохранён как локальный CLI adapter.
 - Task-start draft PR, финальные commit/push/CI, changelog gate, генератор контекста
   и панель агентов восстановлены; установка hook trust/панели описана отдельно.
-- News остаётся JSON-артефактом продукта, без запуска sync на недоступном production.
+- Навык news создаёт локальный JSON для будущего релиза. Публикация требует отдельной команды.
 
 [Матрица совместимости](workflow-compatibility.md) перечисляет замены и проверенные
 границы. [Политика задачи](codex-workflow.md) задаёт Git, approvals и окружение.
