@@ -71,9 +71,8 @@ export const unsubscribePushFx = createEffect((registration: ServiceWorkerRegist
   removeDevice(registration, notificationsApi.unsubscribe)
 );
 
-export const syncSubscriptionFx = createEffect(
-  (registration: ServiceWorkerRegistration): Promise<boolean> =>
-    syncDevice(registration, notificationsApi.subscribe)
+export const syncSubscriptionFx = createEffect((params: SubscribePushParams): Promise<boolean> =>
+  syncDevice(params, notificationsApi.subscribe)
 );
 
 export const loadSettingsFx = createEffect(async () => {

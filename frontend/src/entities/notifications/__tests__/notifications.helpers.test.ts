@@ -14,9 +14,14 @@ import type { AutoSubscribeState } from "../notifications.types";
 const ENDPOINT = "https://push.example.com/1";
 const VAPID_KEY = "BOk";
 
-const fakeSubscription = (endpoint = ENDPOINT, unsubscribe = vi.fn().mockResolvedValue(true)) =>
+const fakeSubscription = (
+  endpoint = ENDPOINT,
+  unsubscribe = vi.fn().mockResolvedValue(true),
+  applicationServerKey = Uint8Array.of(4, 233).buffer
+) =>
   ({
     endpoint,
+    options: { applicationServerKey },
     toJSON: () => ({ endpoint, keys: { p256dh: "p", auth: "a" } }),
     unsubscribe,
   }) as unknown as PushSubscription;
@@ -76,6 +81,30 @@ describe("subscribeDevice", () => {
     });
   });
 
+  it("should replace a browser subscription created with the previous server key", async () => {
+    stubPermission("granted");
+    const unsubscribe = vi.fn().mockResolvedValue(true);
+    const { registration, pushManager } = fakeRegistration(
+      fakeSubscription(ENDPOINT, unsubscribe, Uint8Array.of(4, 42).buffer)
+    );
+    const send = vi.fn().mockResolvedValue(undefined);
+
+    await subscribeDevice({ registration, vapidKey: VAPID_KEY }, send);
+
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(pushManager.subscribe).toHaveBeenCalledWith({
+      userVisibleOnly: true,
+      applicationServerKey: Uint8Array.of(4, 233),
+    });
+    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith({
+      subscription: {
+        endpoint: "https://push.example.com/created",
+        keys: { p256dh: "p", auth: "a" },
+      },
+    });
+  });
+
   it("should create a subscription with the server key when the browser has none", async () => {
     stubPermission("granted");
     const { registration, pushManager } = fakeRegistration(null);
@@ -124,7 +153,7 @@ describe("syncDevice", () => {
     const { registration } = fakeRegistration(fakeSubscription());
     const send = vi.fn().mockResolvedValue(undefined);
 
-    await expect(syncDevice(registration, send)).resolves.toBe(true);
+    await expect(syncDevice({ registration, vapidKey: VAPID_KEY }, send)).resolves.toBe(true);
 
     expect(send).toHaveBeenCalledWith({
       subscription: { endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } },
@@ -135,7 +164,7 @@ describe("syncDevice", () => {
     const { registration, pushManager } = fakeRegistration(null);
     const send = vi.fn();
 
-    await expect(syncDevice(registration, send)).resolves.toBe(false);
+    await expect(syncDevice({ registration, vapidKey: VAPID_KEY }, send)).resolves.toBe(false);
 
     expect(send).not.toHaveBeenCalled();
     expect(pushManager.subscribe).not.toHaveBeenCalled();
@@ -145,7 +174,7 @@ describe("syncDevice", () => {
     const { registration } = fakeRegistration(fakeSubscription());
 
     await expect(
-      syncDevice(registration, vi.fn().mockRejectedValue(new Error("403")))
+      syncDevice({ registration, vapidKey: VAPID_KEY }, vi.fn().mockRejectedValue(new Error("403")))
     ).rejects.toThrow("403");
   });
 });

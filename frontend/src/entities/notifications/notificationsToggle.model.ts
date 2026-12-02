@@ -57,6 +57,7 @@ sample({
 sample({
   clock: [
     notificationsModel.loadSettingsFx.doneData,
+    notificationsModel.loadVapidKeyFx.doneData,
     notificationsModel.checkPushSubscriptionFx.doneData,
   ],
   source: {
@@ -66,10 +67,11 @@ sample({
     settings: notificationsModel.$reminderSettings,
     subscribed: notificationsModel.$isPushSubscribed,
     permission: notificationsModel.$pushPermission,
+    vapidKey: notificationsModel.$vapidKey,
     reg: notificationsModel.$serviceWorkerRegistration,
   },
   filter: shouldSyncSubscription,
-  fn: ({ reg }) => reg,
+  fn: ({ vapidKey, reg }): SubscribePushParams => ({ vapidKey, registration: reg }),
   target: notificationsModel.syncSubscriptionFx,
 });
 

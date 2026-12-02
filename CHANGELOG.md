@@ -1,5 +1,49 @@
 # Changelog
 
+## 2026-12-02
+
+### Fixed
+- Renew device push subscriptions after a VAPID key change so lesson reminders and incoming-call notifications can reach the device again.
+
+## 2026-11-26
+
+### Infrastructure
+- Preserve source permissions in home release archives so the non-root backend can run Prisma migrations.
+- Verify offsite backup artifacts after download from GitHub and restore the confirmed dump on home in an isolated PostgreSQL container for the existing backup alerts.
+- Run TURN with an independent TLS certificate and verify the app and landing revisions independently during deployment.
+
+## 2026-11-24
+
+### Infrastructure
+- Serve the production app and tutor landing over HTTPS on home and provide a dedicated TURN relay configuration.
+- Replace the VPS deploy workflow with main-branch releases pulled by home, with pre-deploy backups and GitHub verification of the live revision.
+- Store encrypted PostgreSQL dumps and production environment files in a separate private backup repository.
+
+## 2026-11-04
+
+### Fixed
+- Version Codex panel resources by release and show the loaded UI version, preventing updates from reusing older panel HTML.
+- Show separate plain-task, auto-bug-fix and auto-feature actions on each issue in the Codex panel.
+- Connect the agents panel to the shared Codex daemon using WebSocket over its Unix socket, preserving stdio history fallback when live monitoring is unavailable.
+- Block local stack allocation while a legacy port registry remains populated or invalid, preventing migrations and tests from reusing an older stack's database port.
+
+### Infrastructure
+- Add an isolated PostgreSQL 16 production recovery stack for home, private LAN/Tailscale access, compatible backup tools and a recovery runbook while keeping development on macOS.
+- Add a local Codex plugin with an interactive issues and sessions panel, alongside the VS Code extension.
+- Restore parallel subagent stages, nine independent review perspectives and separate scoring in the migrated workflows.
+- Restore detailed command procedures, mandatory checkpoints, resumable JSON state, QA/review contracts, hunt limits and Spec Kit validation without simplifying the original workflow.
+- Restore local task-start PR automation, executable changelog guards, Codex quota-based QA budgets and managed agent-context generation.
+- Restore the VS Code agents and priority-issues panel with a Codex app-server adapter, safe local commands and explicit live-status availability.
+
+## 2026-11-03
+
+### Infrastructure
+- Replace Claude-specific orchestration with focused Codex instructions and local macOS development workflows.
+- Preserve all 25 former commands as project Codex skills and add a dedicated issue-creation workflow with deduplication and priority scoring.
+- Isolate dev/QA Docker stacks by checkout, including detached worktrees; preserve dev data on shutdown and serialize port allocation.
+- Add reproducible local setup, independent dependencies, local env generation and macOS script CI.
+- Record the former VPS outage and keep production recovery separate from local development.
+
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
