@@ -1,3 +1,4 @@
+// @vitest-isolate: the WebRTC callbacks drive the global call model.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { callModel } from "../index";
@@ -65,13 +66,20 @@ describe("features/videoCall perfect negotiation (glare)", () => {
     pc.setLocalDescription.mockClear();
     sent.length = 0;
 
-    receive({ type: "webrtc_offer", callId: "c-polite", sdp: { type: "offer", sdp: "glare" } });
+    receive({
+      type: "webrtc_offer",
+      callId: "c-polite",
+      sdp: { type: "offer", sdp: "glare" },
+      offerId: "glare-offer",
+    });
     await settleMicrotasks();
 
     expect(pc.setLocalDescription).not.toHaveBeenCalledWith({ type: "rollback" });
     expect(pc.setRemoteDescription).toHaveBeenCalledWith({ type: "offer", sdp: "glare" });
     const types = sent.map((m) => m.type);
-    expect(types).toContain("webrtc_answer");
+    expect(sent.find(({ type }) => type === "webrtc_answer")).toMatchObject({
+      offerId: "glare-offer",
+    });
     expect(types.indexOf("webrtc_offer")).toBeGreaterThan(types.indexOf("webrtc_answer"));
   });
 });

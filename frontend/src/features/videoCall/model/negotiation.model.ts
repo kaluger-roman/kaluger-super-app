@@ -13,9 +13,19 @@ import { toMediaStateMessage } from "./transport.helpers";
 import { getSession } from "./webrtc.helpers";
 
 const offerReceivedFx = createEffect<OfferParams, void>(
-  async ({ callId, role, sdp, iceServers }) => {
-    await peerConnectionModel.addLocalMediaFx({ callId, role, iceServers, polite: true });
-    await peerConnectionModel.sendAnswerFx({ callId, sdp });
+  async ({ callId, role, sdp, iceServers, offerId }) => {
+    const media = peerConnectionModel.addLocalMediaFx({ callId, role, iceServers, polite: true });
+    const session = getSession(callId);
+    const offer = Symbol();
+    if (session) session.answeringOffer = offer;
+    try {
+      await media;
+      if (session?.answeringOffer === offer) {
+        await peerConnectionModel.sendAnswerFx({ callId, sdp, offerId });
+      }
+    } finally {
+      if (session?.answeringOffer === offer) session.answeringOffer = null;
+    }
   }
 );
 
@@ -23,8 +33,16 @@ const offerReceivedFx = createEffect<OfferParams, void>(
 // rolling back keeps the call going and lets the next toggle renegotiate cleanly.
 const recoverNegotiationFx = createEffect(async (callId: string): Promise<void> => {
   const session = getSession(callId);
-  if (!session || session.pc.signalingState === "stable") return;
-  await session.pc.setLocalDescription({ type: "rollback" });
+  if (!session) return;
+  const { pc } = session;
+  if (pc.signalingState !== "stable") {
+    session.lastOffer = null;
+    await pc.setLocalDescription({ type: "rollback" });
+  }
+  if (session.pc === pc && session.iceRestartRequested && session.offerPending) {
+    session.offerPending = false;
+    await peerConnectionModel.sendOfferFx(callId);
+  }
 });
 
 const acceptedCall = sample({

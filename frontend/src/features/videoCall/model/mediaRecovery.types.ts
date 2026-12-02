@@ -23,6 +23,7 @@ export type IceRestartParams = {
   callId: string;
   // Restart even when the connection looks connected (it failed, or the peer came back).
   force: boolean;
+  preserveSentOffer?: boolean;
 };
 
 export type IceConfigUpdate = {

@@ -61,6 +61,7 @@ export type LocalMediaReady = LocalStreams & {
 export type SdpPayload = {
   callId: string;
   sdp: RTCSessionDescriptionInit;
+  offerId?: string;
 };
 
 export type IcePayload = {

@@ -9,6 +9,7 @@ import type {
   PeerStateChange,
   RebuildDone,
 } from "./mediaRecovery.types";
+import { getCallTransport } from "./transport.helpers";
 import { getSession } from "./webrtc.helpers";
 
 const toMediaHealth = (state: string): MediaHealth => {
@@ -32,21 +33,48 @@ export const toIceHealth = ({ callId, state }: PeerStateChange): HealthChange =>
 
 // Only the caller (the impolite side) restarts ICE, so two restart offers never collide.
 // Resolves with true when a restart offer is due.
-export const restartIce = async ({ callId, force }: IceRestartParams): Promise<boolean> => {
+export const restartIce = async ({
+  callId,
+  force,
+  preserveSentOffer,
+}: IceRestartParams): Promise<boolean> => {
   const session = getSession(callId);
   // Before the own media is in, the first offer is still to come: there is nothing to restart.
-  if (!session?.localStream || session.polite) return false;
+  if (!session?.localStream || session.polite || session.rollingBackOffer) return false;
   const { pc } = session;
   if (!force && pc.connectionState === "connected") return false;
-  // An offer that the peer never answered (it was away) would block the new one.
-  if (pc.signalingState === "have-local-offer") {
-    await pc.setLocalDescription({ type: "rollback" }).catch((error: unknown) => {
+  const { lastOffer, makingOffer, applyingAnswer, remoteDescriptionSet, iceRestartRequested } =
+    session;
+  const hasLocalOffer = pc.signalingState === "have-local-offer";
+  const sentOnCurrentSocket =
+    hasLocalOffer && lastOffer?.transport && lastOffer.transport === getCallTransport(session.role);
+  const keepOffer =
+    preserveSentOffer && (makingOffer || (sentOnCurrentSocket && pc.connectionState !== "failed"));
+  if (applyingAnswer || keepOffer) {
+    // The first offer and an ICE restart can restore media themselves. After an ordinary
+    // offer, send the requested ICE restart once its answer makes signaling stable again.
+    if (
+      iceRestartRequested ||
+      !remoteDescriptionSet ||
+      (!makingOffer && lastOffer?.restoresMedia)
+    ) {
+      return false;
+    }
+  } else if (hasLocalOffer) {
+    session.lastOffer = null;
+    session.rollingBackOffer = true;
+    try {
+      await pc.setLocalDescription({ type: "rollback" });
+    } catch (error) {
       if (session.pc === pc) throw error;
-    });
-    // The peer restarted its session meanwhile: the rebuilt connection makes its own offer.
+    } finally {
+      if (session.pc === pc) session.rollingBackOffer = false;
+    }
+    // A rebuilt connection makes its own offer.
     if (session.pc !== pc) return false;
   }
   pc.restartIce();
+  session.iceRestartRequested = true;
   return true;
 };
 

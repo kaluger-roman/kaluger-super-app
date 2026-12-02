@@ -299,6 +299,7 @@ describe("features/videoCall/model media robustness", () => {
     expect(sent).toContainEqual({
       type: "webrtc_offer",
       callId: "offer-1",
+      offerId: expect.any(String),
       sdp: { type: "offer", sdp: "fake-offer" },
     });
   });

@@ -1,7 +1,7 @@
 import { isRecord } from "@shared";
 
 import * as callModel from "./call.model";
-import { CALL_CANCEL_REASONS, CALL_END_REASONS } from "./signaling.constants";
+import { CALL_CANCEL_REASONS, CALL_END_REASONS, OFFER_ID_MAX_LENGTH } from "./signaling.constants";
 import type {
   CallCancelReason,
   CallEndReason,
@@ -144,7 +144,15 @@ export const parseCallSignal = (data: unknown): CallSignalingOutbound | null => 
     case "webrtc_offer":
     case "webrtc_answer": {
       const sdp = toSdp(data.sdp);
-      return sdp ? { type: data.type, callId, sdp } : null;
+      const { offerId } = data;
+      if (
+        !sdp ||
+        (offerId !== undefined &&
+          (!isString(offerId) || !offerId || offerId.length > OFFER_ID_MAX_LENGTH))
+      ) {
+        return null;
+      }
+      return { type: data.type, callId, sdp, ...(offerId === undefined ? {} : { offerId }) };
     }
     case "webrtc_ice": {
       const candidate = toCandidate(data.candidate);

@@ -1,3 +1,4 @@
+// @vitest-isolate: the WebRTC callbacks drive the global call model.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notificationsModel } from "@shared";
@@ -43,7 +44,10 @@ import { collectEvents, readStore } from "./storeProbe";
 const useRecoveryTimers = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
 const offersOf = (sent: CallSignalingInbound[]) =>
-  sent.filter((message) => message.type === "webrtc_offer");
+  sent.filter(
+    (message): message is Extract<CallSignalingInbound, { type: "webrtc_offer" }> =>
+      message.type === "webrtc_offer"
+  );
 
 describe("features/videoCall/model media recovery", () => {
   let sent: CallSignalingInbound[];
@@ -64,7 +68,29 @@ describe("features/videoCall/model media recovery", () => {
   };
 
   const returnToServer = (callId: string) => {
-    void resumeSendModel.sendResumeFx({ callId, role: "tutor", sessionRestart: false });
+    void resumeSendModel.sendResumeFx({
+      callId,
+      role: "tutor",
+      sessionRestart: false,
+      awaitAcknowledgement: true,
+    });
+  };
+
+  const receiveActiveSnapshot = (callId: string, acknowledgesResume = true) => {
+    receive({
+      type: "call_state",
+      call: {
+        callId,
+        status: "connected",
+        direction: "outgoing",
+        peerName: "Иван",
+        lesson: null,
+        iceServers: [],
+        peerPresence: { presence: "on_screen", audioSuspended: false, videoSuspended: false },
+        connectedAt: null,
+        ...(acknowledgesResume ? { acknowledgesResume: true } : {}),
+      },
+    });
   };
 
   beforeEach(() => {
@@ -141,7 +167,12 @@ describe("features/videoCall/model media recovery", () => {
     await settleMicrotasks();
 
     expect(offersOf(sent)).toEqual([
-      { type: "webrtc_offer", callId: "making-two", sdp: { type: "offer", sdp: "first" } },
+      {
+        type: "webrtc_offer",
+        callId: "making-two",
+        offerId: expect.any(String),
+        sdp: { type: "offer", sdp: "first" },
+      },
     ]);
 
     receive({
@@ -342,8 +373,13 @@ describe("features/videoCall/model media recovery", () => {
 
   describe("the return of the own page to the server", () => {
     const answerEveryOffer = (callId: string) => {
-      offersOf(sent).forEach((_, index) =>
-        receive({ type: "webrtc_answer", callId, sdp: { type: "answer", sdp: `answer-${index}` } })
+      offersOf(sent).forEach(({ offerId }, index) =>
+        receive({
+          type: "webrtc_answer",
+          callId,
+          offerId,
+          sdp: { type: "answer", sdp: `answer-${index}` },
+        })
       );
     };
 
@@ -369,6 +405,103 @@ describe("features/videoCall/model media recovery", () => {
       expect(offersOf(sent)).toHaveLength(1);
     });
 
+    it("should recover immediately if the server does not acknowledge a return", async () => {
+      const pc = await activeCaller("legacy");
+      pc.connectionState = "disconnected";
+
+      receiveActiveSnapshot("legacy", false);
+      await settleMicrotasks();
+
+      expect(pc.restartIce).toHaveBeenCalledTimes(1);
+      expect(offersOf(sent)).toHaveLength(1);
+    });
+
+    it("should finish the pending media negotiation before restarting ICE after repeated snapshots", async () => {
+      const pc = await activeCaller("repeat-sync");
+      receiveActiveSnapshot("repeat-sync");
+      await settleMicrotasks();
+      await peerConnectionModel.sendOfferFx("repeat-sync");
+      receiveActiveSnapshot("repeat-sync");
+      await settleMicrotasks();
+      receive({ type: "call_peer_resumed", callId: "repeat-sync", sessionRestart: false });
+      await settleMicrotasks();
+      pc.connectionState = "disconnected";
+
+      receive({ type: "call_resumed", callId: "repeat-sync" });
+      receive({ type: "call_resumed", callId: "repeat-sync" });
+      await settleMicrotasks();
+
+      expect(sent.filter(({ type }) => type === "call_resume")).toHaveLength(2);
+      expect(pc.setLocalDescription).not.toHaveBeenCalledWith({ type: "rollback" });
+      expect(offersOf(sent)).toHaveLength(1);
+
+      receive({
+        type: "webrtc_answer",
+        callId: "repeat-sync",
+        sdp: { type: "answer", sdp: "answer" },
+      });
+      await settleMicrotasks();
+
+      expect(pc.restartIce).toHaveBeenCalledTimes(1);
+      expect(offersOf(sent)).toHaveLength(2);
+    });
+
+    it.each(["succeeds", "fails"])(
+      "should finish the pending answer before restarting ICE when applying it %s",
+      async (result) => {
+        const callId = "applying-answer";
+        const pc = await activeCaller(callId);
+        await peerConnectionModel.sendOfferFx(callId);
+        returnToServer(callId);
+        pc.connectionState = "failed";
+        let release: (error?: Error) => void = () => undefined;
+        pc.setRemoteDescription.mockImplementationOnce(async () => {
+          await new Promise<void>((resolve, reject) => {
+            release = (error) => (error ? reject(error) : resolve());
+          });
+          pc.signalingState = "stable";
+        });
+        receive({
+          type: "webrtc_answer",
+          callId,
+          offerId: offersOf(sent)[0].offerId,
+          sdp: { type: "answer", sdp: "ordinary" },
+        });
+        await settleMicrotasks();
+
+        receive({ type: "call_resumed", callId });
+        await settleMicrotasks();
+        expect(pc.setLocalDescription).not.toHaveBeenCalledWith({ type: "rollback" });
+        expect(offersOf(sent)).toHaveLength(1);
+
+        release(result === "fails" ? new Error("Invalid SDP answer") : undefined);
+        await settleMicrotasks();
+        const rollbacks = pc.setLocalDescription.mock.calls.filter(
+          ([description]) => description?.type === "rollback"
+        );
+        expect(rollbacks).toHaveLength(result === "fails" ? 1 : 0);
+        expect(pc.restartIce).toHaveBeenCalledTimes(1);
+        expect(offersOf(sent)).toHaveLength(2);
+      }
+    );
+
+    it("should replace an unanswered media offer when ICE stays failed after the return", async () => {
+      const callId = "lost-media-offer";
+      const pc = await activeCaller(callId);
+      await peerConnectionModel.sendOfferFx(callId);
+      returnToServer(callId);
+      triggerConnectionState(pc, "failed");
+      await settleMicrotasks();
+      expect(offersOf(sent)).toHaveLength(1);
+
+      receive({ type: "call_resumed", callId });
+      await settleMicrotasks();
+
+      expect(pc.setLocalDescription).toHaveBeenCalledWith({ type: "rollback" });
+      expect(pc.restartIce).toHaveBeenCalledTimes(1);
+      expect(offersOf(sent)).toHaveLength(2);
+    });
+
     it("should make one offer, from the rebuilt connection, when the server first asks to rebuild for the peer's restart missed while away (regression #138)", async () => {
       const pc = await activeCaller("missed");
       pc.connectionState = "disconnected";
@@ -377,7 +510,6 @@ describe("features/videoCall/model media recovery", () => {
       returnToServer("missed");
       await settleMicrotasks();
       receive({ type: "call_peer_resumed", callId: "missed", sessionRestart: true });
-      await settleMicrotasks();
       receive({ type: "call_resumed", callId: "missed" });
       await settleMicrotasks();
       answerEveryOffer("missed");
@@ -402,6 +534,74 @@ describe("features/videoCall/model media recovery", () => {
 
       expect(pc.restartIce).not.toHaveBeenCalled();
       expect(offersOf(sent)).toEqual([]);
+    });
+
+    it("should only apply the answer matching the offer of the rebuilt connection", async () => {
+      await activeCaller("late-answer");
+      await peerConnectionModel.sendOfferFx("late-answer");
+      const previousOffer = offersOf(sent)[0];
+
+      receive({ type: "call_peer_resumed", callId: "late-answer", sessionRestart: true });
+      await settleMicrotasks();
+      const rebuilt = adapter.peerConnections[1];
+      const currentOffer = offersOf(sent)[1];
+      expect(previousOffer.offerId).toBeTruthy();
+      expect(currentOffer.offerId).toBeTruthy();
+      expect(currentOffer.offerId).not.toBe(previousOffer.offerId);
+
+      receive({
+        type: "webrtc_answer",
+        callId: "late-answer",
+        offerId: previousOffer.offerId,
+        sdp: { type: "answer", sdp: "old" },
+      });
+      await settleMicrotasks();
+      expect(rebuilt.setRemoteDescription).not.toHaveBeenCalled();
+
+      const answer = { type: "answer" as const, sdp: "current" };
+      const message = {
+        type: "webrtc_answer" as const,
+        callId: "late-answer",
+        offerId: currentOffer.offerId,
+        sdp: answer,
+      };
+      receive(message);
+      receive(message);
+      await settleMicrotasks();
+      receive(message);
+      await settleMicrotasks();
+
+      expect(rebuilt.setRemoteDescription).toHaveBeenCalledOnce();
+      expect(rebuilt.setRemoteDescription).toHaveBeenCalledWith(answer);
+    });
+
+    it("should answer only the latest offer when media for an old offer arrives late", async () => {
+      const callId = "late-local-media";
+      const release: (() => void)[] = [];
+      useAdapter({
+        getUserMedia: () =>
+          new Promise<FakeStream>((resolve) => release.push(() => resolve(createFakeStream()))),
+      });
+      receive({ type: "call_incoming", callId, callerName: "Анна", lesson: null, iceServers: [] });
+      callModel.acceptCall();
+      const previousOffer = { type: "offer" as const, sdp: "old" };
+      const currentOffer = { type: "offer" as const, sdp: "current" };
+      receive({ type: "webrtc_offer", callId, offerId: "previous", sdp: previousOffer });
+      receive({ type: "webrtc_offer", callId, offerId: "current", sdp: currentOffer });
+      await settleMicrotasks();
+      expect(release).toHaveLength(2);
+
+      release[1]();
+      await settleMicrotasks();
+      release[0]();
+      await settleMicrotasks();
+
+      const pc = adapter.peerConnections[0];
+      expect(pc.setRemoteDescription).toHaveBeenCalledOnce();
+      expect(pc.setRemoteDescription).toHaveBeenCalledWith(currentOffer);
+      expect(sent.filter(({ type }) => type === "webrtc_answer")).toEqual([
+        expect.objectContaining({ offerId: "current" }),
+      ]);
     });
 
     it("should take no confirmation for the return of another call", async () => {
@@ -430,6 +630,7 @@ describe("features/videoCall/model media recovery", () => {
         callId: "own-restart",
         role: "tutor",
         sessionRestart: true,
+        awaitAcknowledgement: true,
       });
       await settleMicrotasks();
       receive({ type: "call_resumed", callId: "own-restart" });
@@ -442,7 +643,7 @@ describe("features/videoCall/model media recovery", () => {
     it("should make the first offer again when it went out before the return", async () => {
       await startCallerSession("lost-first");
       const pc = adapter.peerConnections[0];
-      sent.length = 0;
+      sent = installTransport();
 
       returnToServer("lost-first");
       await settleMicrotasks();
@@ -497,7 +698,7 @@ describe("features/videoCall/model media recovery", () => {
       expect(offersOf(sent)).toHaveLength(1);
     });
 
-    it("should keep a restart offer made while the return waited for the server", async () => {
+    it("should defer a restart requested by an ICE failure until the server confirms the return", async () => {
       const pc = await activeCaller("window");
       pc.connectionState = "disconnected";
       const errors = collectEvents(notificationsModel.showErrorEvent);
@@ -506,6 +707,9 @@ describe("features/videoCall/model media recovery", () => {
       await settleMicrotasks();
       triggerConnectionState(pc, "failed");
       await settleMicrotasks();
+
+      expect(offersOf(sent)).toEqual([]);
+
       receive({ type: "call_resumed", callId: "window" });
       await settleMicrotasks();
       answerEveryOffer("window");
@@ -518,6 +722,65 @@ describe("features/videoCall/model media recovery", () => {
       expect(errors.calls).not.toContain(RENEGOTIATION_FAILED_TEXT);
     });
 
+    it("should drop an ICE failure during the return when the server orders a rebuild", async () => {
+      const old = await activeCaller("failed-return");
+      returnToServer("failed-return");
+      await settleMicrotasks();
+      triggerConnectionState(old, "failed");
+      await settleMicrotasks();
+
+      expect(offersOf(sent)).toEqual([]);
+
+      receive({ type: "call_peer_resumed", callId: "failed-return", sessionRestart: true });
+      receive({ type: "call_resumed", callId: "failed-return" });
+      await settleMicrotasks();
+
+      expect(old.restartIce).not.toHaveBeenCalled();
+      expect(adapter.peerConnections).toHaveLength(2);
+      expect(offersOf(sent)).toHaveLength(1);
+    });
+
+    it("should wait to restart ICE on a replacement socket that has not sent the snapshot yet", async () => {
+      useRecoveryTimers();
+      const old = await activeCaller("no-snapshot-yet");
+      callModel.transportDisconnected("tutor");
+      sent = installTransport();
+      callPresenceModel.transportReady("tutor");
+      triggerConnectionState(old, "failed");
+      await settleMicrotasks();
+
+      expect(offersOf(sent)).toEqual([]);
+
+      receiveActiveSnapshot("no-snapshot-yet");
+      await settleMicrotasks();
+      receive({ type: "call_peer_resumed", callId: "no-snapshot-yet", sessionRestart: true });
+      receive({ type: "call_resumed", callId: "no-snapshot-yet" });
+      await settleMicrotasks();
+
+      expect(old.restartIce).not.toHaveBeenCalled();
+      expect(adapter.peerConnections).toHaveLength(2);
+      expect(offersOf(sent)).toHaveLength(1);
+    });
+
+    it("should retry an offer lost while the peer was away even if the caller kept its socket", async () => {
+      const pc = await activeCaller("both-return");
+      triggerConnectionState(pc, "failed");
+      await settleMicrotasks();
+      expect(offersOf(sent)).toHaveLength(1);
+
+      receiveActiveSnapshot("both-return");
+      await settleMicrotasks();
+      receive({ type: "call_peer_resumed", callId: "both-return", sessionRestart: false });
+      await settleMicrotasks();
+      expect(offersOf(sent)).toHaveLength(1);
+
+      receive({ type: "call_resumed", callId: "both-return" });
+      await settleMicrotasks();
+
+      expect(pc.setLocalDescription).toHaveBeenCalledWith({ type: "rollback" });
+      expect(offersOf(sent)).toHaveLength(2);
+    });
+
     it("should restart ICE once for one return confirmed twice", async () => {
       const pc = await activeCaller("twice");
       pc.connectionState = "disconnected";
@@ -525,6 +788,8 @@ describe("features/videoCall/model media recovery", () => {
       returnToServer("twice");
       await settleMicrotasks();
       receive({ type: "call_resumed", callId: "twice" });
+      await settleMicrotasks();
+      receive({ type: "webrtc_answer", callId: "twice", sdp: { type: "answer", sdp: "first" } });
       await settleMicrotasks();
       receive({ type: "call_resumed", callId: "twice" });
       await settleMicrotasks();
@@ -573,6 +838,7 @@ describe("features/videoCall/model media recovery", () => {
       const pc = await activeCaller("roll");
       pc.connectionState = "disconnected";
       pc.signalingState = "have-local-offer";
+      sent = installTransport();
       const rollback = hold();
       pc.setLocalDescription.mockImplementationOnce(() => rollback.held);
 
@@ -613,7 +879,12 @@ describe("features/videoCall/model media recovery", () => {
       await settleMicrotasks();
 
       expect(offersOf(sent)).toEqual([
-        { type: "webrtc_offer", callId: "making", sdp: { type: "offer", sdp: "fake-offer" } },
+        {
+          type: "webrtc_offer",
+          callId: "making",
+          offerId: expect.any(String),
+          sdp: { type: "offer", sdp: "fake-offer" },
+        },
       ]);
       expect(getSession("making")?.pc).toBe(adapter.peerConnections[1]);
       expect(getSession("making")?.makingOffer).toBe(false);

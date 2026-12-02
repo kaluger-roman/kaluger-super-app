@@ -11,6 +11,7 @@ import {
 } from "./peerConnection.helpers";
 import { attachPeerConnection, wirePeerConnection } from "./peerSession.helpers";
 import * as peerSessionModel from "./peerSession.model";
+import { getCallTransport } from "./transport.helpers";
 import { getSession } from "./webrtc.helpers";
 
 export const addLocalMediaFx = createEffect(
@@ -49,11 +50,17 @@ export const sendOfferFx = createEffect(async (callId: string): Promise<void> =>
   // An implicit setLocalDescription during an answer would apply our own answer
   // and swallow the peer's offer; renegotiate once the answer has gone out. An offer still being
   // made has not left "stable" yet: a second one now would reach the peer as two offers.
-  if (session.answeringOffer || session.makingOffer || pc.signalingState !== "stable") {
+  if (
+    session.answeringOffer ||
+    session.applyingAnswer ||
+    session.makingOffer ||
+    pc.signalingState !== "stable"
+  ) {
     session.offerPending = true;
     return;
   }
   session.makingOffer = true;
+  const { iceRestartRequested, remoteDescriptionSet } = session;
   try {
     // Implicit setLocalDescription builds the offer in the current signaling state,
     // so a glaring remote offer can't slip in between createOffer and applying it.
@@ -61,9 +68,16 @@ export const sendOfferFx = createEffect(async (callId: string): Promise<void> =>
     const offer = pc.localDescription;
     // A rebuild closed this connection meanwhile; the new one makes its own offer.
     if (session.pc !== pc || offer?.type !== "offer") return;
+    if (iceRestartRequested) session.iceRestartRequested = false;
+    const offerId = crypto.randomUUID();
+    session.lastOffer = {
+      id: offerId,
+      transport: getCallTransport(session.role),
+      restoresMedia: iceRestartRequested || !remoteDescriptionSet,
+    };
     callTransportModel.signalQueued({
       role: session.role,
-      message: { type: "webrtc_offer", callId, sdp: { type: offer.type, sdp: offer.sdp } },
+      message: { type: "webrtc_offer", callId, offerId, sdp: { type: offer.type, sdp: offer.sdp } },
     });
   } catch (error) {
     if (session.pc === pc) throw error;
@@ -73,46 +87,83 @@ export const sendOfferFx = createEffect(async (callId: string): Promise<void> =>
   }
 });
 
-export const sendAnswerFx = createEffect(async ({ callId, sdp }: SdpPayload): Promise<void> => {
-  const session = getSession(callId);
-  if (!session) return;
+export const sendAnswerFx = createEffect(
+  async ({ callId, sdp, offerId }: SdpPayload): Promise<void> => {
+    const session = getSession(callId);
+    if (!session) return;
 
-  const offerCollides = session.makingOffer || session.pc.signalingState !== "stable";
-  // Perfect negotiation: the impolite side ignores a colliding offer and its candidates.
-  session.ignoreOffer = offerCollides && !session.polite;
-  if (session.ignoreOffer) return;
+    const { pc } = session;
+    const offerCollides = session.makingOffer || pc.signalingState !== "stable";
+    // Perfect negotiation: the impolite side ignores a colliding offer and its candidates.
+    session.ignoreOffer = offerCollides && !session.polite;
+    if (session.ignoreOffer) return;
 
-  session.answeringOffer = true;
-  try {
-    // setRemoteDescription rolls back our pending offer implicitly; an explicit rollback
-    // throws while createOffer is still running and signalingState is "stable".
-    await session.pc.setRemoteDescription(sdp);
-    await markRemoteDescriptionSet(session);
-    const answer = await session.pc.createAnswer();
-    await session.pc.setLocalDescription(answer);
-    callTransportModel.signalQueued({
-      role: session.role,
-      message: { type: "webrtc_answer", callId, sdp: answer },
-    });
-  } finally {
-    session.answeringOffer = false;
+    const answeringOffer = Symbol();
+    session.answeringOffer = answeringOffer;
+    session.lastOffer = null;
+    try {
+      // setRemoteDescription rolls back our pending offer implicitly; an explicit rollback
+      // throws while createOffer is still running and signalingState is "stable".
+      await pc.setRemoteDescription(sdp);
+      if (session.answeringOffer !== answeringOffer) return;
+      await markRemoteDescriptionSet(session);
+      if (session.answeringOffer !== answeringOffer) return;
+      const answer = await pc.createAnswer();
+      if (session.answeringOffer !== answeringOffer) return;
+      await pc.setLocalDescription(answer);
+      if (session.answeringOffer !== answeringOffer) return;
+      callTransportModel.signalQueued({
+        role: session.role,
+        message: {
+          type: "webrtc_answer",
+          callId,
+          sdp: answer,
+          ...(offerId === undefined ? {} : { offerId }),
+        },
+      });
+    } catch (error) {
+      if (session.answeringOffer === answeringOffer) throw error;
+      return;
+    } finally {
+      if (session.answeringOffer === answeringOffer) session.answeringOffer = null;
+    }
+    if (offerCollides || session.offerPending) {
+      session.offerPending = false;
+      await sendOfferFx(callId);
+    }
   }
-  if (offerCollides || session.offerPending) {
-    session.offerPending = false;
-    await sendOfferFx(callId);
-  }
-});
+);
 
-export const applyAnswerFx = createEffect(async ({ callId, sdp }: SdpPayload): Promise<void> => {
-  const session = getSession(callId);
-  if (!session) return;
-  await session.pc.setRemoteDescription(sdp);
-  await markRemoteDescriptionSet(session);
-  if (session.offerPending) {
-    session.offerPending = false;
-    await sendOfferFx(callId);
+export const applyAnswerFx = createEffect(
+  async ({ callId, sdp, offerId }: SdpPayload): Promise<void> => {
+    const session = getSession(callId);
+    if (
+      !session ||
+      session.applyingAnswer ||
+      (offerId !== undefined && session.lastOffer?.id !== offerId)
+    ) {
+      return;
+    }
+    const { pc } = session;
+    session.applyingAnswer = true;
+    try {
+      await pc.setRemoteDescription(sdp);
+      if (session.pc !== pc) return;
+      await markRemoteDescriptionSet(session);
+      if (session.pc !== pc) return;
+      session.lastOffer = null;
+    } catch (error) {
+      if (session.pc === pc) throw error;
+      return;
+    } finally {
+      if (session.pc === pc) session.applyingAnswer = false;
+    }
+    if (session.offerPending) {
+      session.offerPending = false;
+      await sendOfferFx(callId);
+    }
   }
-});
+);
 
 export const applyIceFx = createEffect(async ({ callId, candidate }: IcePayload): Promise<void> => {
   const session = getSession(callId);

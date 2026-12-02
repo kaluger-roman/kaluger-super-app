@@ -137,9 +137,18 @@ describe("features/videoCall/model parseCallSignal — 039 messages", () => {
   });
 
   it("should keep a well-formed call snapshot", () => {
-    expect(parseCallSignal({ type: "call_state", call: { ...SNAPSHOT, extra: 1 } })).toEqual({
+    expect(
+      parseCallSignal({
+        type: "call_state",
+        call: { ...SNAPSHOT, extra: 1, acknowledgesResume: true },
+      })
+    ).toEqual({
       type: "call_state",
-      call: { ...SNAPSHOT, iceServers: [{ urls: "stun:stun.example.org" }] },
+      call: {
+        ...SNAPSHOT,
+        acknowledgesResume: true,
+        iceServers: [{ urls: "stun:stun.example.org" }],
+      },
     });
     expect(
       parseCallSignal({
@@ -242,6 +251,14 @@ describe("features/videoCall/model parseCallSignal — 039 messages", () => {
     });
     expect(parseCallSignal({ type: "call_resumed" })).toBeNull();
     expect(parseCallSignal({ type: "call_resumed", callId: 1 })).toBeNull();
+  });
+
+  it("should keep the offer id in an answer and accept answers from older clients", () => {
+    const message = { type: "webrtc_answer", callId: "c-1", sdp: { type: "answer", sdp: "v=0" } };
+    expect(parseCallSignal(message)).toEqual(message);
+    const tagged = { ...message, offerId: "offer-1" };
+    expect(parseCallSignal(tagged)).toEqual(tagged);
+    expect(parseCallSignal({ ...message, offerId: 1 })).toBeNull();
   });
 
   it("should accept call_ended with the peer_not_returned reason", () => {

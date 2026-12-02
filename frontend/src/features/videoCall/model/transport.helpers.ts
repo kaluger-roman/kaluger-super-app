@@ -27,8 +27,11 @@ export const resetCallTransportsForTests = (): void => {
 
 export const hasCallTransport = (role: CallRole): boolean => transports.has(role);
 
+export const getCallTransport = (role: CallRole): InstalledTransport | undefined =>
+  transports.get(role);
+
 export const sendOverTransport = (role: CallRole, message: CallSignalingInbound): void => {
-  const installed = transports.get(role);
+  const installed = getCallTransport(role);
   if (!installed) throw new Error(NO_TRANSPORT_TEXT);
   installed.send(message);
 };

@@ -12,6 +12,7 @@ import type {
   GraceSource,
   GraceStart,
   LocalCall,
+  ResumeAddress,
   RestartAnnouncement,
   ResumeParams,
   SnapshotContext,
@@ -66,9 +67,17 @@ export const toRestoreRequest = ({ decision, received }: DecidedSnapshot): Resum
 export const toReplacement = ({ decision, received }: DecidedSnapshot): ResumeRequest | null =>
   decision === "replace" && received.call ? { role: received.role, snapshot: received.call } : null;
 
-export const toResumeAddress = ({ decision, local }: DecidedSnapshot): CallAddress | null =>
+export const toResumeAddress = ({
+  decision,
+  local,
+  received,
+}: DecidedSnapshot): ResumeAddress | null =>
   decision === "resume" && local.callId && local.role
-    ? { callId: local.callId, role: local.role }
+    ? {
+        callId: local.callId,
+        role: local.role,
+        ...(received.call?.acknowledgesResume ? { awaitAcknowledgement: true } : {}),
+      }
     : null;
 
 export const toMatchedSnapshot = ({ decision, received }: DecidedSnapshot): CallSnapshot | null =>
@@ -120,11 +129,10 @@ export const isSnapshotOfCanceledInvite = ({ local, received }: DecidedSnapshot)
 // call_resume the server may still be handling.
 export const toResumeParams = (
   { unannouncedRestart, restartInFlight }: RestartAnnouncement,
-  { callId, role }: CallAddress
+  address: ResumeAddress
 ): ResumeParams => ({
-  callId,
-  role,
-  sessionRestart: unannouncedRestart === callId && restartInFlight === null,
+  ...address,
+  sessionRestart: unannouncedRestart === address.callId && restartInFlight === null,
 });
 
 export const isOwnCall = ({ phase, role }: LocalCall, lost: CallRole): boolean =>

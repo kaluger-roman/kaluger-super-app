@@ -68,5 +68,6 @@ export const toCallSnapshot = (value: unknown): CallSnapshot | null => {
     iceServers,
     peerPresence,
     connectedAt,
+    ...(value.acknowledgesResume === true ? { acknowledgesResume: true } : {}),
   };
 };

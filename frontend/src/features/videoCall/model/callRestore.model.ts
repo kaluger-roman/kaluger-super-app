@@ -1,13 +1,16 @@
-import { attach, createEffect, sample } from "effector";
+import { attach, createEffect, createStore, sample } from "effector";
 
 import * as callModel from "./call.model";
-import type { CallAddress, ResumeRequest, RestoredCall } from "./call.types";
+import type { ResumeRequest, RestoredCall } from "./call.types";
 import * as callEntryModel from "./callEntry.model";
 import * as callPresenceModel from "./callPresence.model";
 import { secondsSince, toRestoredMedia } from "./callRestore.helpers";
 import * as callResumeModel from "./callResume.model";
+import type { ResumeAddress } from "./callResume.types";
 import * as currentCallModel from "./currentCall.model";
 import * as peerConnectionModel from "./peerConnection.model";
+
+const $restoredServerAcknowledgesResume = createStore(false);
 
 const toRestoredCallFx = createEffect((request: ResumeRequest): RestoredCall => ({
   ...request,
@@ -20,6 +23,11 @@ const restoreMediaFx = attach({ effect: peerConnectionModel.addLocalMediaFx });
 
 sample({ clock: callEntryModel.resumeRequested, target: toRestoredCallFx });
 sample({ clock: toRestoredCallFx.doneData, target: callModel.callRestored });
+sample({
+  clock: callModel.callRestored,
+  fn: ({ snapshot }) => snapshot.acknowledgesResume === true,
+  target: $restoredServerAcknowledgesResume,
+});
 
 sample({
   clock: callModel.callRestored,
@@ -44,7 +52,11 @@ sample({
 sample({
   clock: callModel.callRestored,
   filter: ({ snapshot }) => snapshot.status === "ringing",
-  fn: ({ role, snapshot }): CallAddress => ({ callId: snapshot.callId, role }),
+  fn: ({ role, snapshot }): ResumeAddress => ({
+    callId: snapshot.callId,
+    role,
+    ...(snapshot.acknowledgesResume ? { awaitAcknowledgement: true } : {}),
+  }),
   target: callResumeModel.resumeDue,
 });
 sample({
@@ -55,6 +67,11 @@ sample({
 });
 sample({
   clock: currentCallModel.forCurrentCall(restoreMediaFx.done, ({ params }) => params.callId),
-  fn: ({ params: { callId, role } }): CallAddress => ({ callId, role }),
+  source: $restoredServerAcknowledgesResume,
+  fn: (acknowledgesResume, { params: { callId, role } }): ResumeAddress => ({
+    callId,
+    role,
+    ...(acknowledgesResume ? { awaitAcknowledgement: true } : {}),
+  }),
   target: callResumeModel.resumeDue,
 });

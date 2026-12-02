@@ -35,6 +35,7 @@ export const toCallSnapshot = (call: LiveCall, recipient: CallParticipant): Call
     iceServers: buildIceServers(recipient),
     peerPresence: toPeerPresence(call, peer.kind),
     connectedAt: call.connectedAt?.toISOString() ?? null,
+    acknowledgesResume: true,
   };
 };
 

@@ -281,16 +281,17 @@ describe("processCallSignal", () => {
   it("should relay offer, answer and ice to the peer after the callee accepts", async () => {
     const callId = await inviteAndAccept();
 
-    await signal("tutor", tutorId, { type: "webrtc_offer", callId, sdp: OFFER });
-    await signal("student", studentUserId, { type: "webrtc_answer", callId, sdp: ANSWER });
+    const offerId = "offer-1";
+    await signal("tutor", tutorId, { type: "webrtc_offer", callId, sdp: OFFER, offerId });
+    await signal("student", studentUserId, { type: "webrtc_answer", callId, sdp: ANSWER, offerId });
     await signal("tutor", tutorId, { type: "webrtc_ice", callId, candidate: CANDIDATE });
 
     const offer = messagesOfType("webrtc_offer")[0];
     expect(offer.id).toBe(studentUserId);
-    expect(offer.message).toMatchObject({ sdp: OFFER });
+    expect(offer.message).toMatchObject({ sdp: OFFER, offerId });
     const answer = messagesOfType("webrtc_answer")[0];
     expect(answer.id).toBe(tutorId);
-    expect(answer.message).toMatchObject({ sdp: ANSWER });
+    expect(answer.message).toMatchObject({ sdp: ANSWER, offerId });
     const ice = messagesOfType("webrtc_ice")[0];
     expect(ice.id).toBe(studentUserId);
     expect(ice.message).toEqual({ type: "webrtc_ice", callId, candidate: CANDIDATE });

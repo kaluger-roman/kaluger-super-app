@@ -165,14 +165,14 @@ sample({
   clock: signals.offer,
   source: callContext,
   filter: (context, { message }) => context.phase !== "incoming" && isCurrentCall(context, message),
-  fn: (_, { message }) => ({ callId: message.callId, sdp: message.sdp }),
+  fn: (_, { message: { callId, sdp, offerId } }) => ({ callId, sdp, offerId }),
   target: callModel.offerReceived,
 });
 sample({
   clock: signals.answer,
   source: callContext,
   filter: (context, { message }) => isCurrentCall(context, message),
-  fn: (_, { message }) => ({ callId: message.callId, sdp: message.sdp }),
+  fn: (_, { message: { callId, sdp, offerId } }) => ({ callId, sdp, offerId }),
   target: callModel.answerReceived,
 });
 sample({

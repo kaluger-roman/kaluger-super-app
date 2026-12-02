@@ -92,8 +92,12 @@ export const restartSessionPeer = (
     remoteDescriptionSet: false,
     pendingIce: [],
     makingOffer: false,
-    answeringOffer: false,
+    answeringOffer: null,
+    applyingAnswer: false,
     offerPending: false,
+    iceRestartRequested: false,
+    rollingBackOffer: false,
+    lastOffer: null,
     ignoreOffer: false,
   } satisfies Partial<CallSession>);
   return remoteStream;

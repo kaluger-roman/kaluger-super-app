@@ -38,17 +38,15 @@ export const $isVapidKeyLoaded = createStore(false);
 // Hidden until the device's choice is read, so a dismissed invite never flashes.
 export const $isInviteDismissed = createStore(true);
 
-const $cabinetRegistration = combine(
-  CabinetGate.status,
-  notificationsModel.$serviceWorkerRegistration,
-  (isOpen, registration) => (isOpen ? registration : null)
-);
-
 const $enableParams = combine(
   notificationsModel.$serviceWorkerRegistration,
   notificationsModel.$vapidKey,
   (registration, vapidKey): SubscribePushParams | null =>
     registration !== null && vapidKey !== null ? { registration, vapidKey } : null
+);
+
+const $cabinetSubscriptionParams = combine(CabinetGate.status, $enableParams, (isOpen, params) =>
+  isOpen ? params : null
 );
 
 const $vapidConfigured = combine(
@@ -88,8 +86,8 @@ const readInviteDismissedFx = createEffect(readInviteDismissed);
 const writeInviteDismissedFx = createEffect(writeInviteDismissed);
 
 export const syncSubscriptionFx = createEffect(
-  async (registration: ServiceWorkerRegistration): Promise<boolean> =>
-    Notification.permission === "granted" && syncDevice(registration, studentPushApi.subscribe)
+  async (params: SubscribePushParams): Promise<boolean> =>
+    Notification.permission === "granted" && syncDevice(params, studentPushApi.subscribe)
 );
 
 export const enableFx = createEffect(async (params: SubscribePushParams): Promise<EnableResult> => {
@@ -118,9 +116,9 @@ sample({
 });
 
 sample({
-  clock: [CabinetGate.open, notificationsModel.$serviceWorkerRegistration.updates],
-  source: $cabinetRegistration,
-  filter: isRegistration,
+  clock: [CabinetGate.open, $enableParams.updates],
+  source: $cabinetSubscriptionParams,
+  filter: (params): params is SubscribePushParams => params !== null,
   target: syncSubscriptionFx,
 });
 sample({ clock: syncSubscriptionFx.doneData, target: $isSubscribed });

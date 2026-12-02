@@ -1,4 +1,4 @@
-import { createEffect, createStore, sample } from "effector";
+import { createEffect, createEvent, createStore, sample } from "effector";
 import { delay } from "patronum";
 
 import { CONNECTION_FAILED_TEXT } from "./call.constants";
@@ -21,15 +21,22 @@ import * as peerConnectionModel from "./peerConnection.model";
 import * as peerSessionModel from "./peerSession.model";
 import * as peerStateModel from "./peerState.model";
 import * as resumeSendModel from "./resumeSend.model";
+import { getSession } from "./webrtc.helpers";
 
 // patronum `delay` cannot be cancelled: delayed checks count only for the current generation.
 const $iceCheckGeneration = createStore(0);
 const $lossGeneration = createStore(0);
-// The own return (call_resume without a session restart) whose ICE restart waits for call_resumed.
-const $returnIceRestartDue = createStore<string | null>(null);
-
+const restartRequested = createEvent<IceRestartParams>();
 const restartIceFx = createEffect(restartIce);
 const updateIceConfigFx = createEffect(updateIceConfig);
+const peerReturnedFx = createEffect((callId: string): IceRestartParams => {
+  const session = getSession(callId);
+  // The server may have received this offer while the peer had no socket to receive it.
+  if (session?.lastOffer && session.pc.connectionState !== "connected") {
+    session.lastOffer.transport = undefined;
+  }
+  return { callId, force: false };
+});
 
 const connected = sample({
   clock: peerStateModel.connectionStateChanged,
@@ -79,7 +86,7 @@ sample({ clock: mediaDown, fn: () => true, target: callPresenceModel.mediaConnec
 sample({
   clock: mediaDown,
   fn: ({ callId }): IceRestartParams => ({ callId, force: true }),
-  target: restartIceFx,
+  target: restartRequested,
 });
 
 const iceCheckStarted = sample({
@@ -89,7 +96,7 @@ const iceCheckStarted = sample({
 });
 sample({ clock: iceCheckStarted, fn: ({ generation }) => generation, target: $iceCheckGeneration });
 sample({
-  clock: [mediaUp, mediaDown, callModel.callTerminated],
+  clock: [mediaUp, mediaDown, peerSessionModel.rebuildSessionFx, callModel.callTerminated],
   source: $iceCheckGeneration,
   fn: (generation) => generation + 1,
   target: $iceCheckGeneration,
@@ -104,7 +111,7 @@ sample({ clock: stillUnstable, fn: () => true, target: callPresenceModel.mediaCo
 sample({
   clock: stillUnstable,
   fn: (callId): IceRestartParams => ({ callId, force: false }),
-  target: restartIceFx,
+  target: restartRequested,
 });
 
 // The peer is back on the server: the caller restarts ICE if the media did not survive the break.
@@ -112,38 +119,29 @@ sample({
   clock: callResumeModel.peerResumed,
   source: callModel.$callId,
   filter: (callId, resumed) => callId === resumed.callId && !resumed.sessionRestart,
-  fn: (_, { callId }): IceRestartParams => ({ callId, force: false }),
+  fn: (_, { callId }) => callId,
+  target: peerReturnedFx,
+});
+sample({ clock: peerReturnedFx.doneData, target: restartRequested });
+// A restart offer while the server is handling a return can reach a peer that already reloaded.
+// Check the connection on acknowledgement, once any missed request to rebuild has arrived.
+sample({
+  clock: restartRequested,
+  source: resumeSendModel.$returnPending,
+  filter: (due, { callId }) => due?.callId !== callId,
+  fn: (_, params) => params,
   target: restartIceFx,
 });
-// The own return restarts ICE only once the server took it back: before that the server asks for
-// the rebuild for the peer's restart missed while away, and a restart offer of the replaced
-// connection would reach the peer and get answered on the rebuilt one.
 sample({
-  clock: resumeSendModel.resumeSent,
-  filter: ({ sessionRestart }) => !sessionRestart,
-  fn: ({ callId }) => callId,
-  target: $returnIceRestartDue,
+  clock: [resumeSendModel.returned, resumeSendModel.returnedWithoutAcknowledgement],
+  fn: (callId): IceRestartParams => ({ callId, force: false, preserveSentOffer: true }),
+  target: restartIceFx,
 });
-// An offer made after call_resume went over the new socket: rolling it back for the restart would
-// get both offers answered.
-sample({
-  clock: callTransportModel.signalQueued,
-  source: $returnIceRestartDue,
-  filter: (due, { message }) => message.type === "webrtc_offer" && message.callId === due,
-  fn: () => null,
-  target: $returnIceRestartDue,
-});
-const returnConfirmed = sample({
-  clock: callResumeModel.resumed,
-  source: $returnIceRestartDue,
-  filter: (due, callId) => due === callId,
-  fn: (_, callId): IceRestartParams => ({ callId, force: false }),
-});
-sample({ clock: returnConfirmed, target: restartIceFx });
 sample({
   clock: restartIceFx.done,
-  filter: ({ result }) => result,
-  fn: ({ params }) => params.callId,
+  source: resumeSendModel.$returnPending,
+  filter: (pending, { params, result }) => result && pending?.callId !== params.callId,
+  fn: (_, { params }) => params.callId,
   target: peerConnectionModel.sendOfferFx,
 });
 
@@ -159,12 +157,6 @@ sample({
   clock: peerRestarted,
   fn: ({ callId }) => callId,
   target: peerSessionModel.rebuildSessionFx,
-});
-// The rebuilt connection makes its own offer: the restart was due for the one it replaced.
-sample({
-  clock: [returnConfirmed, peerRestarted, callModel.callTerminated],
-  fn: () => null,
-  target: $returnIceRestartDue,
 });
 sample({
   clock: peerRestarted,

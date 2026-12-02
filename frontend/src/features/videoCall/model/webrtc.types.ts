@@ -1,4 +1,4 @@
-import type { CallRole } from "./signaling.types";
+import type { CallRole, InstalledTransport } from "./signaling.types";
 
 export type WebRtcAdapter = {
   createPeerConnection: (config: RTCConfiguration) => RTCPeerConnection;
@@ -22,8 +22,16 @@ export type CallSession = {
   pendingIce: RTCIceCandidateInit[];
   polite: boolean;
   makingOffer: boolean;
-  answeringOffer: boolean;
+  answeringOffer: symbol | null;
+  applyingAnswer: boolean;
   offerPending: boolean;
+  iceRestartRequested: boolean;
+  rollingBackOffer: boolean;
+  lastOffer: {
+    id: string;
+    transport: InstalledTransport | undefined;
+    restoresMedia: boolean;
+  } | null;
   ignoreOffer: boolean;
 };
 

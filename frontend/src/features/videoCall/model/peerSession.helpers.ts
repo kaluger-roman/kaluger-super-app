@@ -64,8 +64,12 @@ export const attachPeerConnection = (
     pendingIce: [],
     polite,
     makingOffer: false,
-    answeringOffer: false,
+    answeringOffer: null,
+    applyingAnswer: false,
     offerPending: false,
+    iceRestartRequested: false,
+    rollingBackOffer: false,
+    lastOffer: null,
     ignoreOffer: false,
   });
 };

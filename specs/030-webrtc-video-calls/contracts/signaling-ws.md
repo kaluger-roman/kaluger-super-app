@@ -17,13 +17,15 @@ Existing `lesson_*` message types are unaffected; call signaling adds a disjoint
 | `call_reject` | `{ callId }` | Callee declines | Forward `call_rejected` to caller; finalize `call_records` as `REJECTED`; drop `LiveCall`. |
 | `call_cancel` | `{ callId }` | Caller cancels before answer | Forward `call_canceled` to callee (dismiss incoming UI); finalize `CANCELED`; drop `LiveCall`. |
 | `call_hangup` | `{ callId, reason? }` | Either party ends an active call; `reason: "media_unavailable"` when it could not get camera/mic | Forward `call_ended { reason: "hangup" \| "media_unavailable" }` to the other party; finalize `COMPLETED` (if connected) or `FAILED`; drop `LiveCall`. |
-| `webrtc_offer` | `{ callId, sdp }` | SDP offer | Relay verbatim to the peer (`webrtc_offer`). |
-| `webrtc_answer` | `{ callId, sdp }` | SDP answer | Relay verbatim to the peer (`webrtc_answer`). |
+| `webrtc_offer` | `{ callId, sdp, offerId? }` | SDP offer | Relay to the peer with the optional offer ID. |
+| `webrtc_answer` | `{ callId, sdp, offerId? }` | SDP answer | Relay to the peer with the ID copied from the corresponding offer. |
 | `webrtc_ice` | `{ callId, candidate }` | ICE candidate (trickle) | Relay verbatim to the peer (`webrtc_ice`). |
 | `call_media_state` | `{ callId, micOn, cameraOn, screenSharing, cameraAvailable }` | Local media-state change | Relay to peer so it updates indicators (FR-010/011/012, SC-005). |
 | `call_connected` | `{ callId }` | Media established locally | Mark `LiveCall.connectedAt` (first receipt) → enables duration calc. |
 
 Replies are matched to the request by `callId`, or, before the call exists, by `inviteId`: a client ignores a reply for an invite it no longer waits for and cancels a late `call_ringing` of such an invite. `call_media_state.cameraAvailable` and the `reason` of `call_canceled` / `call_ended` are always present.
+
+Clients generate a new `offerId` for each WebRTC offer. An answer with an ID applies only to the matching pending offer on the current peer connection. This also lets a client ignore duplicate answers. A description without an ID uses the legacy WebRTC exchange. An ID is a nonempty string of up to 64 characters.
 
 Validation: an inbound message referencing an existing `callId` the sender is not a participant of, or a target outside the sender's authorized pair, is dropped and answered with `call_error` (Russian message). A message for an unknown `callId` is stale (both parties are told before a call is removed) and is dropped silently. Malformed JSON is ignored (matches existing manager behavior).
 
@@ -68,8 +70,18 @@ Computed **server-side per call** so TURN secrets never reach the SPA:
   "iceServers": [
     { "urls": "stun:stun.l.google.com:19302" },
     {
-      "urls": "turn:turn.tutor.kaluger.ru:3478",
-      "username": "1717999999",
+      "urls": "turn:tutor.kaluger.ru:3478?transport=udp",
+      "username": "1717999999:student-su-1",
+      "credential": "base64-hmac-sha1(secret, username)"
+    },
+    {
+      "urls": "turn:tutor.kaluger.ru:3478?transport=tcp",
+      "username": "1717999999:student-su-1",
+      "credential": "base64-hmac-sha1(secret, username)"
+    },
+    {
+      "urls": "turns:tutor.kaluger.ru:5349?transport=tcp",
+      "username": "1717999999:student-su-1",
       "credential": "base64-hmac-sha1(secret, username)"
     }
   ]
@@ -77,7 +89,7 @@ Computed **server-side per call** so TURN secrets never reach the SPA:
 ```
 
 - STUN entry always present (default overridable via `STUN_URL`).
-- TURN entry present only when `TURN_URL` + `TURN_SECRET` are configured; `username` is a Unix expiry timestamp (`now + TURN_CREDENTIAL_TTL`), `credential` is the time-limited HMAC (coturn REST-auth scheme).
+- TURN entries present only when `TURN_URL` + `TURN_SECRET` are configured: one entry per URL of the comma-separated `TURN_URL`, each with a single string `urls` and the same credentials. `username` is `<expiry>:<kind>-<id>` (Unix expiry `now + TURN_CREDENTIAL_TTL`, then the participant), `credential` is the time-limited HMAC (coturn REST-auth scheme).
 - Frontend feeds this straight into `new RTCPeerConnection({ iceServers })`. `iceTransportPolicy` stays `"all"` → direct candidates tried first, `relay` only as fallback (FR-014, never forces relay → preserves SC-002).
 
 ---

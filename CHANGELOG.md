@@ -1,5 +1,50 @@
 # Changelog
 
+## 2026-12-02
+
+### Fixed
+- Renew device push subscriptions after a VAPID key change so lesson reminders and incoming-call notifications can reach the device again.
+- Restore video calls when the caller reconnects after the other participant reloads. Wait for the server before restarting ICE and match WebRTC answers to their offers (#138, d082a6d).
+
+## 2026-11-26
+
+### Infrastructure
+- Preserve source permissions in home release archives so the non-root backend can run Prisma migrations.
+- Verify offsite backup artifacts after download from GitHub and restore the confirmed dump on home in an isolated PostgreSQL container for the existing backup alerts.
+- Run TURN with an independent TLS certificate and verify the app and landing revisions independently during deployment.
+
+## 2026-11-24
+
+### Infrastructure
+- Serve the production app and tutor landing over HTTPS on home and provide a dedicated TURN relay configuration.
+- Replace the VPS deploy workflow with main-branch releases pulled by home, with pre-deploy backups and GitHub verification of the live revision.
+- Store encrypted PostgreSQL dumps and production environment files in a separate private backup repository.
+
+## 2026-11-04
+
+### Fixed
+- Version Codex panel resources by release and show the loaded UI version, preventing updates from reusing older panel HTML.
+- Show separate plain-task, auto-bug-fix and auto-feature actions on each issue in the Codex panel.
+- Connect the agents panel to the shared Codex daemon using WebSocket over its Unix socket, preserving stdio history fallback when live monitoring is unavailable.
+- Block local stack allocation while a legacy port registry remains populated or invalid, preventing migrations and tests from reusing an older stack's database port.
+
+### Infrastructure
+- Add an isolated PostgreSQL 16 production recovery stack for home, private LAN/Tailscale access, compatible backup tools and a recovery runbook while keeping development on macOS.
+- Add a local Codex plugin with an interactive issues and sessions panel, alongside the VS Code extension.
+- Restore parallel subagent stages, nine independent review perspectives and separate scoring in the migrated workflows.
+- Restore detailed command procedures, mandatory checkpoints, resumable JSON state, QA/review contracts, hunt limits and Spec Kit validation without simplifying the original workflow.
+- Restore local task-start PR automation, executable changelog guards, Codex quota-based QA budgets and managed agent-context generation.
+- Restore the VS Code agents and priority-issues panel with a Codex app-server adapter, safe local commands and explicit live-status availability.
+
+## 2026-11-03
+
+### Infrastructure
+- Replace Claude-specific orchestration with focused Codex instructions and local macOS development workflows.
+- Preserve all 25 former commands as project Codex skills and add a dedicated issue-creation workflow with deduplication and priority scoring.
+- Isolate dev/QA Docker stacks by checkout, including detached worktrees; preserve dev data on shutdown and serialize port allocation.
+- Add reproducible local setup, independent dependencies, local env generation and macOS script CI.
+- Record the former VPS outage and keep production recovery separate from local development.
+
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
@@ -14,13 +59,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Общий механизм под будущие алерты: новый тип — описание (`AdminAlertDefinition`) и строка в `services/alertRegistry`, без изменений схемы, API и фронта (`docs/conventions/backend.md`, «Admin alerts»). E2E-сценарий `admin/admin-alerts.spec.ts` (19ff849)
 
 ### Fixed
+- Видеозвонки на проде шли без TURN-релея: coturn не был установлен, `TURN_URL`/`TURN_SECRET` не заданы, и бэкенд молча работал в режиме STUN-only, поэтому собеседники за строгим NAT или корпоративным файрволом не могли соединиться. Теперь `TURN_URL` — список через запятую, и каждый URL уходит в браузер отдельным ICE-сервером с общими временными кредами (UDP, TCP и TLS `turns:` на 5349; голый `turn:host:3478` — только UDP); пустые элементы и пустой секрет считаются «TURN не настроен». Без TURN на проде (`NODE_ENV=production` и публичный https `FRONTEND_URL`) бэкенд пишет предупреждение при старте и открывает алерт `turn_not_configured` (предупреждение, `services/callAlerts`); локальный QA-стенд на localhost молчит. Формат сигналинга не менялся (#165)
+- Бэкенд по умолчанию слушает только `127.0.0.1` (раньше `*:3001`): клиент, ходивший на порт напрямую в обход nginx, при `trust proxy 1` сам задавал `X-Forwarded-For`, то есть свой `req.ip`, и обходил rate-limit логина и восстановления пароля. Интерфейс задаёт переменная `HOST`; QA-стек, где nginx в другом контейнере, ставит `HOST=0.0.0.0` (fcf48cf, #190)
 - `.specify/scripts/bash/create-new-feature.sh` без `--number` снова сам выбирает номер фичи. Раньше вывод `git fetch --all` («Fetching origin») попадал в номер ветки, и скрипт падал с `10#Fetching: value too great for base`, поэтому `/speckit.specify` и `/auto-feature` приходилось запускать с номером, подобранным руками. Тест на скрипт в `scripts/__tests__/create-new-feature.test.mjs` (#101, a05552b)
 - `scripts/dev-stack.sh test-backend` гоняет jest на тестовой базе ветки (`tutor_app_test` в Docker-Postgres слота), даже если в worktree есть `backend/.env.test`. Раньше `loadTestEnv.ts` загружал `.env.test` с `override` и подменял `DATABASE_URL` ветки на общую `tutor_test`, и ветки со сменой схемы падали на отсутствующих таблицах. Теперь `test-backend` передаёт базу ветки ещё и в `TEST_DATABASE_URL`, который `loadTestEnv.ts` ставит поверх `.env.test`; обычный `npm test` и CI не изменились (#114, #169)
 - `npm run db:seed` работает: раньше скрипт ссылался на несуществующий `backend/prisma/seed.ts` и падал с `MODULE_NOT_FOUND`. Сид теперь в `backend/src/scripts/seed.ts` (`services/devSeed`): преподаватель `teacher@seed.local` / `SeedTeacher!2026` с подтверждённой почтой, три ученика (один в архиве), кабинет ученика `student@seed.local` / `SeedStudent!2026` и пять уроков вокруг текущего момента (прошедшие оплаченный и неоплаченный, ближайший через 15 минут, пробный без ученика). Повторный запуск пересоздаёт только этот набор; описан в `/manual-qa`, `docs/qa-docker.md` и CLAUDE.md (#140, 9953f2d)
 - Playwright MCP больше не снимает реальную веб-камеру и микрофон машины, на которой запущен: Chromium стартует с фейковыми устройствами (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`) из `scripts/playwright-mcp.config.json`, сервер MCP подключается с `--config` на него (подсказка в `/qa-roam` обновлена). e2e получают те же флаги для всех проектов в `frontend/playwright.config.ts` (`FAKE_MEDIA_ARGS` из `e2e/helpers/media.ts`) вместо копий в спеках звонков (#107, 1d08172)
 - Ошибки Resend при отправке писем подтверждения email, смены email, подтверждения в кабинете ученика и сброса пароля больше не теряются: SDK возвращает ошибку API (неверный ключ, неподтверждённый домен, лимит) в поле `error`, а не исключением, и такие письма считались отправленными. Теперь все письма идут через общий `sendViaResend`, который бросает `EmailSendError` (бывший `AdminEmailSendError`); ошибка попадает в лог, повторная отправка кода и смена email отвечают ошибкой, регистрация и сброс пароля по-прежнему отвечают нейтрально (#151, 8eb0d37)
 - Хук `check-changelog-before-pr` больше не отказывает ложно: ветка PR берётся из последнего `cd` перед вызовом `gh` в любом месте цепочки, поэтому `ssh home 'export PATH=…; source ~/.nvm/nvm.sh; cd <worktree> && gh pr ready N'` проверяет ветку worktree, а не `main`. Команда разбирается с учётом кавычек (awk, линейно и на длинных телах PR), и хук срабатывает только на настоящий вызов `gh pr create|ready` (или `ssh`, чья удалённая команда его содержит), а не на упоминание в `git commit -m`, `--summary`, `--body`. `-H` читается как `--head`, в тексте отказа указан проверенный checkout и подсказка про `cd <worktree>` / `--head`, если ветка в команде не названа (#100) (1b56bcc)
-- Видеозвонок: после возврата в звонок, пока собеседник перезагружал страницу, видео больше не пропадает на десятки секунд и не появляется ошибка «Не удалось обновить видео собеседника». Раньше вернувшийся звонящий сразу перезапускал ICE на старом соединении, и ответ собеседника на этот offer попадал на соединение, пересобранное под его перезагрузку. Теперь сервер отвечает на `call_resume` без пересборки новым сообщением `call_resumed` (после пропущенной просьбы о пересборке, если она была), и ICE restart возврата начинается только по нему; пересборка или другой offer, ушедший после возврата, его отменяют. Старый клиент `call_resumed` отбрасывает (#138)
+- `scripts/start-task-pr.mjs`, запущенный не на машине сессии Claude (например, `ssh home` из сессии на сервере), снова записывает сессию в PR: флаги `--session-id`, `--resume-cwd` и `--web-session-id` передают id, папку запуска для `claude --resume` и web-сессию (важнее переменных окружения). Без id сессии скрипт предупреждает в stderr, что раздела «Сессии Claude Code» не будет, а при подставленной вместо папки запуска текущей папке просит `--resume-cwd`; флаг без значения больше не съедает следующий флаг. Когда `gh` нет ни в PATH, ни в `~/.local/bin`, скрипт до push пишет, что GitHub CLI не найден и как добавить его в PATH, вместо `spawnSync gh ENOENT`. Вызов через ssh описан в `CLAUDE.md` (#99, 5c013d7)
 
 ### Changed
 - Пороги предупреждений вкладки «Бэкапы» о резервном хранилище (24 ч) и проверке восстановления (48 ч) приходят с бэкенда (`offsite.syncStaleHours`, `offsite.restoreCheckStaleHours`) и совпадают с порогами алертов (19ff849)
@@ -28,11 +75,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `/bug-hunt --fix` и `/improve-hunt --fix`: круги manual QA по той же схеме (прогон на `sonnet`, разбор и фиксы в основном потоке, первый круг проверяет каждое видимое пользователю исправление); лимит прежний, до 5 кругов (#162)
 
 ### Infrastructure
+- Инструкция `docs/ops/turn-relay.md` по TURN-релею на проде: установка coturn без старта со стоковым конфигом, `/etc/turnserver.conf` (только публичный интерфейс, REST-креды `use-auth-secret`, TLS из отдельного сертификата Let's Encrypt через deploy-хук certbot, запрет релея в приватные сети и tailnet, iptables-правило против релея на UDP-сервисы самого хоста, квоты аллокаций и лимит полосы на сессию, секрет не попадает в командную строку), секрет в `backend/.env`, порядок «сначала деплой бэкенда, потом список URL в `.env`», проверки (`turnutils_uclient`, отказы 403/401, браузер с `iceTransportPolicy: "relay"`), ротация секрета, откат. `backend/.env.example` и `specs/030-webrtc-video-calls/quickstart.md` переведены на `tutor.kaluger.ru` и список URL, TTL кредов по умолчанию в спеке исправлен на 14400 (#165)
+- `npm run check` в ветке больше не роняет бэкенд-тесты ошибкой `Can't reach database server`, если dev-stack ветки не поднят: `scripts/dev-stack.sh test-backend` проверяет Postgres ветки и при необходимости поднимает его как `up` (контейнер + миграции в обе БД), а на работающем стеке докатывает новые миграции ветки в `tutor_app_test`; если Docker не стартовал, команда останавливается до jest с подсказкой (`bash scripts/dev-stack.sh up` или `npm run check -- --backend-tests npm`). С `--backend-tests npm` (и на `main`) check сверяет общую тестовую БД из `backend/.env.test` с `prisma/migrations` и в конце печатает предупреждение со списком недостающих миграций и командой `(cd backend && npm run db:migrate:test)` (#196, e1cbeba)
+- Деплой бэкенда перед `npm ci` выполняет `chmod 600 .env*` в `backend/` на проде: `.env` и его ручные копии `.env.bak-*` / `.env.backup-*` с секретами (JWT, админ, Resend, VAPID, `DATABASE_URL`) больше не читаются другими пользователями сервера. На проде права уже исправлены вручную, мусорный `backend/nohup.out` (20 МБ логов февраля, до pm2) удалён. В `CLAUDE.md` раздел «Prod Secrets»: бэкап `.env` только через `cp -p` (#191, dd8c7ad)
+- `scripts/start-task-pr.mjs` больше не открывает стартовый draft PR от устаревшего локального `main`: ветка без своих коммитов и без изменений в отслеживаемых файлах, отстающая от `origin/main`, перед пустым коммитом перематывается на него (`git merge --ff-only`); иначе отставание выводится предупреждением в stderr с подсказкой (`git merge --ff-only` или `git rebase origin/main`) и полем `behindBase` в JSON (там же `fastForwarded`). В `CLAUDE.md`: worktree вручную заводится от свежего origin: `git fetch origin main && git worktree add .claude/worktrees/<name> -b <branch> --no-track origin/main` (#174, e8a1836)
 - `scripts/start-task-pr.mjs --closes <N>[,<N>...]`: стартовый draft PR получает строку `Closes #N` на каждую issue, и GitHub закрывает её при мерже; номер, `#N` или ссылка на issue; повторный запуск на открытом PR дописывает недостающие строки в его тело (уже связанные через `Closes`/`Fixes`/`Resolves` не дублируются). Правило в `CLAUDE.md`, `/auto-bug-fix`, `/auto-feature`, `/speckit.specify`: задача из issue → `--closes`, строки `Closes #N` сохранять при переписывании описания (1103a16)
 - VS Code-расширение «Агенты Super App» (`scripts/vscode-agents/`): живые и недавние сессии Claude Code по проекту (`claude agents --json` + транскрипты), что каждая делает сейчас, кто ждёт ответа (разрешение, вопрос), лента действий, переход в терминал сессии в один клик, уведомления «закончил ход» / «нужен ты»; раздел «Приоритетные issue» — топ-8 открытых issues по критичности, обновляется раз в 10 минут через `gh` по ssh без токенов модели, ▶ запускает сессию по issue. Логика в `lib.js` с тестами, сборка и установка — `scripts/vscode-agents/README.md` (3f29800, 49aaa32)
 - Критичность issues 0–100 (`docs/issue-priority.md`): ущерб 0–40, охват 0–25, срочность 0–20, обход 0–15, метки `P0-critical` … `P4-trivial`. `scripts/issue-priority.mjs` пишет блок «Критичность: NN/100» в начало описания и метку, `/score-issues` оценивает issues Haiku-субагентами; `CLAUDE.md`, `/bug-hunt` и `/improve-hunt` оценивают каждый новый issue. Все 56 открытых issues оценены (49aaa32, c0527ad)
 - `/changelog`, `/code-review-local` и git в `!`-строках остальных команд работают из сессии на сервере, где репозиторий и worktree с dev-машины видны через sshfs: новый `scripts/repo-git.sh [-C <dir>] <git args>` для каталога на sshfs-монтировании запускает git на машине с репозиторием по ssh (ключ берёт из записи монтирования в fstab), иначе это `git -C <dir>`. `/changelog` и `/code-review-local` принимают `--worktree <path>`, `/auto-bug-fix`, `/auto-feature`, `/bug-hunt` и `/improve-hunt` передают им путь worktree. `scripts/issue-priority.mjs` и `scripts/start-task-pr.mjs` находят `gh` в `~/.local/bin`, которого нет в PATH неинтерактивного ssh (#108)
 - `npm run check` и обёртки `dev-stack.sh` `run-backend`, `run-backend-e2e`, `test-backend` перед бэкендом сверяют общий Prisma-клиент (`backend/node_modules/.prisma/client`, worktree делят его через симлинк `node_modules`) со своей `schema.prisma` (новый `scripts/prisma-client.mjs`, разница в выравнивании не в счёт): клиент, сгенерированный другой веткой, перегенерируется сам, а ветка со своей схемой останавливается с подсказкой поставить свой `npm ci` в `backend/` вместо симлинка. Раньше такой клиент давал сотни упавших тестов и ошибки tsc в чистой ветке (#170) (2be0acd)
+- Healthcheck Postgres в `docker-compose.dev.yml` и `docker-compose.qa.yml` проверяет готовность по TCP (`pg_isready -h 127.0.0.1`): на первом старте со свежим томом временный initdb-сервер слушал только unix-сокет, healthcheck зеленел раньше TCP, и `prisma migrate deploy` после `dev-stack.sh up` падал с `P1001` (#168) (2023d21)
 
 ## 2026-10-29
 

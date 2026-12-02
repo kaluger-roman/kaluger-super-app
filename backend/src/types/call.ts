@@ -53,6 +53,7 @@ export type CallSnapshot = {
   iceServers: IceServer[];
   peerPresence: PeerPresencePayload;
   connectedAt: string | null;
+  acknowledgesResume: true;
 };
 
 export type SessionDescriptionPayload = {
@@ -73,8 +74,8 @@ export type CallSignalingInbound =
   | { type: "call_reject"; callId: string; pushEndpoint?: string }
   | { type: "call_cancel"; callId: string }
   | { type: "call_hangup"; callId: string; reason?: "media_unavailable" }
-  | { type: "webrtc_offer"; callId: string; sdp: SessionDescriptionPayload }
-  | { type: "webrtc_answer"; callId: string; sdp: SessionDescriptionPayload }
+  | { type: "webrtc_offer"; callId: string; sdp: SessionDescriptionPayload; offerId?: string }
+  | { type: "webrtc_answer"; callId: string; sdp: SessionDescriptionPayload; offerId?: string }
   | { type: "webrtc_ice"; callId: string; candidate: IceCandidatePayload }
   | {
       type: "call_media_state";
@@ -113,8 +114,8 @@ export type CallSignalingOutbound =
   | { type: "call_history_updated" }
   | { type: "call_no_answer"; callId: string }
   | ({ type: "call_error"; message: string } & CallReplyTarget)
-  | { type: "webrtc_offer"; callId: string; sdp: SessionDescriptionPayload }
-  | { type: "webrtc_answer"; callId: string; sdp: SessionDescriptionPayload }
+  | { type: "webrtc_offer"; callId: string; sdp: SessionDescriptionPayload; offerId?: string }
+  | { type: "webrtc_answer"; callId: string; sdp: SessionDescriptionPayload; offerId?: string }
   | { type: "webrtc_ice"; callId: string; candidate: IceCandidatePayload }
   | {
       type: "call_media_state";
