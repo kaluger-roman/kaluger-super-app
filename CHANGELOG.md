@@ -5,6 +5,9 @@
 ### Fixed
 - Renew device push subscriptions after a VAPID key change so lesson reminders and incoming-call notifications can reach the device again.
 
+### Infrastructure
+- Record the former VPS TURN bandwidth limit and document relay capacity planning and allocation quota diagnostics for coturn.
+
 ## 2026-11-26
 
 ### Infrastructure

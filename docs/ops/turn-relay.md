@@ -1,10 +1,8 @@
 # TURN relay for video calls (coturn on prod)
 
-> Infrastructure status, 2026-11-04: the former VPS is lost. This runbook describes
-> its former TURN deployment. Production recovery now uses a separate private
-> Docker stack on home: [current runbook](home-production.md). Public TURN is not
-> restored by that stack. Development runs locally on macOS; do not execute these
-> old remote procedures as part of local setup.
+> Archived runbook for the former VPS. For the Docker stack on home, see
+> [its TURN configuration](home-production.md#turn). For local development, follow
+> the [macOS setup guide](../local-development.md).
 
 Video calls (`specs/030-webrtc-video-calls/`) connect peer to peer. When both
 sides sit behind strict NAT, a corporate firewall or a mobile carrier that
@@ -229,18 +227,18 @@ no-rfc5780
 no-stun-backward-compatibility
 response-origin-only-with-rfc5780
 
-# Abuse limits. Every participant of every call allocates on each TURN URL while
-# gathering candidates (iceTransportPolicy "all"), relayed or not, and again on ICE
-# restarts. With use-auth-secret coturn drops the "<expiry>:" prefix, so user-quota
+# For sizing, count an allocation per TURN URL and interface during ICE gathering
+# (iceTransportPolicy "all"), including calls that go direct. Allow headroom for
+# ICE restarts. With use-auth-secret coturn drops the "<expiry>:" prefix, so user-quota
 # counts one participant (<kind>-<id>) across all its calls and devices:
 # 3 URLs x 2 interfaces x 4 for restarts and a second device.
 # total-quota: 3 URLs x 2 participants x 2 interfaces x ~20 concurrent calls.
-# max-bps: bytes/s per session (~3 Mbit/s video). No bps-capacity: coturn reserves
-# max-bps of it for every allocation up front, so it would refuse allocations after
-# bps-capacity / max-bps of them instead of limiting traffic.
+# max-bps: 750000 bytes/s (6 Mbit/s) per session and direction. Setting
+# bps-capacity would reserve bandwidth at allocation time and reject new
+# allocations when the reserve runs out.
 user-quota=24
 total-quota=240
-max-bps=400000
+max-bps=750000
 
 # Never relay into private, loopback, tailnet (this host is a Tailscale exit node)
 # or provider-internal networks.
@@ -271,14 +269,14 @@ syslog
 simple-log
 ```
 
-`max-bps` is in bytes per second (400000 B/s ≈ 3.2 Mbit/s), counted per
-session and per direction. Allocations are made by every participant of every
-call, one per TURN URL and network interface, not only by calls that end up
-relayed. When a quota is hit, coturn logs `error 486: Allocation Quota Reached`
-(`journalctl -u coturn | grep 'error 486'`) and that browser gets no relay
-candidate; raise `user-quota` / `total-quota` then. `no-rfc5780`, `no-stun-backward-compatibility` and
-`response-origin-only-with-rfc5780` exist since coturn 4.6; an older
-`turnserver` refuses to start on them.
+The VPS limit was raised from 400000 B/s (3.2 Mbit/s) to 750000 B/s (6 Mbit/s)
+per session and direction to give relayed calls more headroom for screen sharing.
+Browsers can allocate a relay candidate for each TURN URL and network interface
+during ICE gathering, including for calls that ultimately use a direct path.
+See [Allocation quotas](#allocation-quotas) for quota failures.
+
+`no-rfc5780`, `no-stun-backward-compatibility` and
+`response-origin-only-with-rfc5780` require coturn 4.6 or later.
 
 ## Verification
 
@@ -408,6 +406,21 @@ without values; `.env` does not override them).
 - The startup warning or the alert stays after the change: `TURN_URL` is empty
   or only commas, or `TURN_SECRET` is blank; the backend check above prints
   `false`.
+
+### Allocation quotas
+
+An `ALLOCATE` response with error `486` indicates a quota rejection. Check the
+output of the authenticated [`turnutils_uclient` probe](#verification). Coturn
+4.6.1 logs the `ALLOCATE` result when verbose logging is enabled. If it was
+enabled during the failure, check the journal around the failed request.
+[Coturn 4.6.1 source](https://github.com/coturn/coturn/blob/4.6.1/src/server/ns_turn_server.c#L3532-L3540)
+
+```bash
+journalctl -u coturn --since '10 minutes ago' --no-pager | grep 'ALLOCATE processed, error 486'
+```
+
+For `Allocation Quota Reached`, compare the number of active allocations for
+the participant and for the relay with `user-quota` and `total-quota`.
 
 ## Rollback
 
