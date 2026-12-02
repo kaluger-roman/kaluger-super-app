@@ -49,20 +49,36 @@ export const toSubscribeRequest = (subscription: PushSubscription): SubscribeReq
   };
 };
 
-// Must start inside the click that asked for it, or the browser does not show its permission
-// dialog. The browser's own subscription is reused: only its binding on the server is renewed.
-export const subscribeDevice = async (
+const subscriptionForKey = async (
   { registration, vapidKey }: SubscribePushParams,
+  subscription: PushSubscription | null
+): Promise<PushSubscription> => {
+  const savedKey = subscription?.options?.applicationServerKey;
+  if (subscription && !savedKey) return subscription;
+  const applicationServerKey = urlBase64ToUint8Array(vapidKey);
+  if (subscription && savedKey) {
+    const savedBytes = new Uint8Array(savedKey);
+    if (
+      savedBytes.length === applicationServerKey.length &&
+      savedBytes.every((byte, index) => byte === applicationServerKey[index])
+    ) {
+      return subscription;
+    }
+    // Push services bind the subscription to the public key used to create it.
+    await subscription.unsubscribe();
+  }
+  return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+};
+
+// Must start inside the click that asked for it, or the browser does not show its permission dialog.
+export const subscribeDevice = async (
+  params: SubscribePushParams,
   sendSubscription: (request: SubscribeRequest) => Promise<unknown>
 ): Promise<PushPermissionState> => {
   const permission = (await Notification.requestPermission()) as PushPermissionState;
   if (permission !== "granted") return permission;
-  const subscription =
-    (await registration.pushManager.getSubscription()) ??
-    (await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidKey),
-    }));
+  const existing = await params.registration.pushManager.getSubscription();
+  const subscription = await subscriptionForKey(params, existing);
   await sendSubscription(toSubscribeRequest(subscription));
   return permission;
 };
@@ -70,11 +86,12 @@ export const subscribeDevice = async (
 // The browser keeps its subscription across logins: sending it again binds the device to the
 // account signed in now (the server re-binds the endpoint to whoever proves to hold it).
 export const syncDevice = async (
-  registration: ServiceWorkerRegistration,
+  params: SubscribePushParams,
   sendSubscription: (request: SubscribeRequest) => Promise<unknown>
 ): Promise<boolean> => {
-  const subscription = await registration.pushManager.getSubscription();
-  if (!subscription) return false;
+  const existing = await params.registration.pushManager.getSubscription();
+  if (!existing) return false;
+  const subscription = await subscriptionForKey(params, existing);
   await sendSubscription(toSubscribeRequest(subscription));
   return true;
 };
@@ -112,7 +129,7 @@ export const shouldSyncSubscription = (
 ): state is SubscriptionSyncReady => {
   const { synced, isTutorSession, settingsLoaded, settings, subscribed, permission } = state;
   if (synced || !isTutorSession || !settingsLoaded || !subscribed) return false;
-  if (permission !== "granted" || state.reg === null) return false;
+  if (permission !== "granted" || state.reg === null || state.vapidKey === null) return false;
   return settings.enabled || settings.callNotificationsEnabled;
 };
 
