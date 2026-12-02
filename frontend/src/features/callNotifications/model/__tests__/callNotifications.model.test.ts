@@ -17,12 +17,14 @@ const VAPID_KEY = "BOk";
 
 type FakeSubscription = {
   endpoint: string;
+  options: { applicationServerKey: ArrayBuffer };
   toJSON: () => PushSubscriptionJSON;
   unsubscribe: ReturnType<typeof vi.fn>;
 };
 
 const fakeSubscription = (endpoint = ENDPOINT): FakeSubscription => ({
   endpoint,
+  options: { applicationServerKey: Uint8Array.of(4, 233).buffer },
   toJSON: () => ({ endpoint, keys: { p256dh: "p", auth: "a" } }),
   unsubscribe: vi.fn().mockResolvedValue(true),
 });
@@ -145,6 +147,33 @@ describe("features/callNotifications/model/callNotifications.model", () => {
       expect(requests.subscribed).toEqual([
         { subscription: { endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } } },
       ]);
+      expect(scope.getState(callNotificationsModel.$status)).toBe("on");
+    });
+
+    it("should wait for the current key and replace a stale subscription without prompting", async () => {
+      const requestPermission = stubPushBrowser("granted");
+      const requests = recordStudentPush();
+      const oldSubscription = {
+        ...fakeSubscription(),
+        options: { applicationServerKey: Uint8Array.of(4, 42).buffer },
+      };
+      const { registration, created } = fakeRegistration(oldSubscription);
+      server.use(
+        http.get("*/api/push/vapid-key", () =>
+          HttpResponse.json({ vapidPublicKey: VAPID_KEY, configured: true })
+        )
+      );
+      const scope = fork({
+        values: [[notificationsModel.$serviceWorkerRegistration, registration]],
+      });
+
+      await openCabinet(scope);
+      expect(requests.subscribed).toEqual([]);
+      await allSettled(notificationsModel.loadVapidKeyFx, { scope });
+
+      expect(requestPermission).not.toHaveBeenCalled();
+      expect(oldSubscription.unsubscribe).toHaveBeenCalledOnce();
+      expect(requests.subscribed).toEqual([{ subscription: created.toJSON() }]);
       expect(scope.getState(callNotificationsModel.$status)).toBe("on");
     });
 

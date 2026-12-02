@@ -35,9 +35,11 @@ export type SubscriptionSyncState = {
   settings: ReminderSettings;
   subscribed: boolean;
   permission: PushPermissionState;
+  vapidKey: string | null;
   reg: ServiceWorkerRegistration | null;
 };
 
 export type SubscriptionSyncReady = SubscriptionSyncState & {
+  vapidKey: string;
   reg: ServiceWorkerRegistration;
 };

@@ -93,7 +93,7 @@ describe("entities/notifications/notificationsToggle.model", () => {
       await allSettled(notificationsModel.loadSettings, { scope });
 
       expect(sync).toHaveBeenCalledTimes(1);
-      expect(sync).toHaveBeenCalledWith(REGISTRATION);
+      expect(sync).toHaveBeenCalledWith({ registration: REGISTRATION, vapidKey: "vapid-key" });
       expect(subscribe).not.toHaveBeenCalled();
       expect(scope.getState(notificationsModel.$isPushSubscribed)).toBe(true);
     });

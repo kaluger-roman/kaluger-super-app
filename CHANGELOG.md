@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02
+
+### Fixed
+- Renew device push subscriptions after a VAPID key change so lesson reminders and incoming-call notifications can reach the device again.
+
 ## 2026-11-26
 
 ### Infrastructure

@@ -128,6 +128,58 @@ describe("notifications.model", () => {
   });
 
   describe("push subscription state", () => {
+    it("should replace a tutor's stale subscription when the current key arrives", async () => {
+      const requestPermission = vi.fn();
+      vi.stubGlobal("Notification", { permission: "granted", requestPermission });
+      const oldEndpoint = "https://push.example.com/old";
+      const newEndpoint = "https://push.example.com/new";
+      const unsubscribe = vi.fn().mockResolvedValue(true);
+      const getSubscription = vi.fn().mockResolvedValue({
+        endpoint: oldEndpoint,
+        options: { applicationServerKey: Uint8Array.of(4, 42).buffer },
+        toJSON: () => ({ endpoint: oldEndpoint, keys: { p256dh: "old-p", auth: "old-a" } }),
+        unsubscribe,
+      });
+      const subscribe = vi.fn().mockResolvedValue({
+        endpoint: newEndpoint,
+        toJSON: () => ({ endpoint: newEndpoint, keys: { p256dh: "p", auth: "a" } }),
+      });
+      const registration = {
+        pushManager: { getSubscription, subscribe },
+      } as unknown as ServiceWorkerRegistration;
+      const scope = fork({
+        values: [
+          [userModel.$user, TUTOR],
+          [notificationsModel.$pushPermission, "granted"],
+        ],
+      });
+      mockedGetSettings.mockResolvedValue({
+        enabled: true,
+        intervals: [30],
+        muteWhenInLesson: false,
+        callNotificationsEnabled: false,
+      });
+      mockedGetVapidKey.mockResolvedValue({ vapidPublicKey: "BOk", configured: true });
+
+      await allSettled(notificationsModel.serviceWorkerRegistered, { scope, params: registration });
+      await allSettled(notificationsModel.loadSettings, { scope });
+      expect(notificationsApi.subscribe).not.toHaveBeenCalled();
+
+      await allSettled(notificationsModel.loadVapidKeyFx, { scope });
+
+      expect(requestPermission).not.toHaveBeenCalled();
+      expect(unsubscribe).toHaveBeenCalledOnce();
+      expect(subscribe).toHaveBeenCalledWith({
+        userVisibleOnly: true,
+        applicationServerKey: Uint8Array.of(4, 233),
+      });
+      expect(notificationsApi.subscribe).toHaveBeenCalledOnce();
+      expect(notificationsApi.subscribe).toHaveBeenCalledWith({
+        subscription: { endpoint: newEndpoint, keys: { p256dh: "p", auth: "a" } },
+      });
+      expect(scope.getState(notificationsModel.$reminderSettings).enabled).toBe(true);
+    });
+
     it("should set $isPushSubscribed to true after successful subscribe", async () => {
       const scope = fork({
         values: [[notificationsModel.$isPushSubscribed, false]],
@@ -197,7 +249,7 @@ describe("notifications.model", () => {
 
       const result = await allSettled(notificationsModel.syncSubscriptionFx, {
         scope,
-        params: registrationWith(subscription),
+        params: { registration: registrationWith(subscription), vapidKey: "BOk" },
       });
 
       expect(result).toEqual({ status: "done", value: true });
@@ -211,7 +263,7 @@ describe("notifications.model", () => {
 
       const result = await allSettled(notificationsModel.syncSubscriptionFx, {
         scope,
-        params: registrationWith(null),
+        params: { registration: registrationWith(null), vapidKey: "BOk" },
       });
 
       expect(result).toEqual({ status: "done", value: false });
