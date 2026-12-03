@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-ios-time-picker-zoom",
+  "base_ref": "origin/main",
+  "base_sha": "dca1c25f5f541aa7192d733043a5038328fab8e6",
+  "merge_base": "97f5a43af804d7e2ca19488440dafa27a1146742",
+  "source": "working-tree",
+  "patch_sha256": "c8c6823a7875765e45db372426cc647bf991693e5de21e6df1530bc07be4ca41",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-03T08:07:21.131252+00:00",
+  "diff_stats": {
+    "files_changed": 7,
+    "insertions": 101,
+    "deletions": 41
+  },
+  "summary": {
+    "raw_findings": 5,
+    "after_dedup": 3,
+    "after_score_filter": 3,
+    "by_severity": {
+      "critical": 0,
+      "high": 1,
+      "medium": 2,
+      "low": 0
+    },
+    "by_category": {
+      "convention": 2,
+      "bug": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/shared/ui/themeConfig/__tests__/theme.test.ts",
+      "line_start": 60,
+      "line_end": 64,
+      "title": "Тест проверяет конфигурацию темы без проверки редактируемого поля",
+      "snippet": "    const sectionsOverride: unknown =\n      theme.components?.MuiPickersInputBase?.styleOverrides?.sectionsContainer;\n    const coarsePointerRule = isRecord(sectionsOverride)\n      ? sectionsOverride[\"@media (pointer: coarse)\"]\n      : undefined;",
+      "rationale": "Проверка пройдёт, даже если итоговый шрифт поля меньше 16 px. Те же последствия отметил reviewer hacks.",
+      "fix_hint": "Проверить фактическую редактируемую секцию времени при сенсорном вводе.",
+      "score": 75,
+      "severity": "high",
+      "verification_note": "Проверка объекта темы пропускает итоговый недостаточный размер шрифта в интерфейсе.",
+      "sources": ["claude-md", "hacks"],
+      "candidate_ids": ["f1", "f3"]
+    },
+    {
+      "id": "f4",
+      "agent": "hacks",
+      "category": "convention",
+      "file": "frontend/src/pages/lessons/components/LessonsFilters/LessonsFilters.styled.ts",
+      "line_start": 23,
+      "line_end": 27,
+      "title": "Тесты не обнаруживают возврат фиксированной ширины полей оплаты",
+      "snippet": "  [`@media ${COARSE_POINTER_QUERY}`]: {\n    display: \"grid\",\n    flex: \"0 0 100%\",\n    gridTemplateColumns: \"repeat(auto-fit, minmax(min(100%, 11rem), 1fr))\",\n    gap: theme.spacing(1.5),",
+      "rationale": "Модельные тесты и проверка темы пройдут после удаления адаптивной сетки.",
+      "fix_hint": "Проверить расположение и доступность полей оплаты на двух сенсорных ширинах.",
+      "score": 50,
+      "severity": "medium",
+      "verification_note": "Запрошенная адаптивная раскладка не покрыта имеющимися регрессиями.",
+      "sources": ["hacks"],
+      "candidate_ids": ["f4"]
+    },
+    {
+      "id": "f2",
+      "agent": "deep-logic",
+      "category": "bug",
+      "file": "frontend/src/pages/lessons/components/LessonsFilters/LessonsFilters.tsx",
+      "line_start": 98,
+      "line_end": 100,
+      "title": "На узком экране кнопка сброса сдвигает поля даты",
+      "snippet": "        {hasCoarsePointer && resetButton}\n\n        <Styled.DatePickers>",
+      "rationale": "На 360 CSS px кнопка сброса попадает одна на вторую строку. При выборе периода меняется высота области перед полями. Тот же корень отметил reviewer cross-file.",
+      "fix_hint": "Зарезервировать место кнопки рядом с переносимыми пресетами.",
+      "score": 50,
+      "severity": "medium",
+      "verification_note": "В WebKit пресеты заканчивались на y=311, кнопка занимала y=323–353.",
+      "sources": ["deep-logic", "cross-file"],
+      "candidate_ids": ["f2", "f5"]
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Проверены AGENTS.md и соглашения для фронтенда и тестов."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "Проверен только diff."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Проверены слоты MUI X, адаптивное расположение и сброс периода."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Проверены передача данных, права и новые границы доверия."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Проверены типы темы, пикеров и обработчиков."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Проверено сохранение обработчиков, условий и прежнего расположения на десктопе."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Проверены связи фильтров со страницей, моделью и пикерами."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Проверены передача свойств и ref кнопки сброса и разметка группы."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": "Проверены CSS, обходные решения и покрытие наблюдаемого поведения."
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Тест проверяет объект темы и пройдёт, даже если итоговый размер шрифта в редактируемых секциях останется меньше 16 px."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При ширине 360 CSS-пикселей кнопка сброса занимает отдельную строку между пресетами и полями дат, увеличивая высоту фильтра."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Тест проверяет правило базовой темы. MUI применяет к редактируемому контейнеру также стили MuiPickersOutlinedInput."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Тесты проверяют правило размера шрифта. Раскладка в одну и две колонки остаётся вне регрессий."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При ширине 360 px появившаяся кнопка сброса занимает отдельную строку перед полями и сдвигает их вниз."
+      }
+    ]
+  }
+}
