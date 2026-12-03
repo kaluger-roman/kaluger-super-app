@@ -150,6 +150,7 @@ describe("notifications.model", () => {
       const scope = fork({
         values: [
           [userModel.$user, TUTOR],
+          [notificationsModel.$isPushSupported, true],
           [notificationsModel.$pushPermission, "granted"],
         ],
       });
@@ -412,6 +413,7 @@ describe("notifications.model", () => {
             notificationsModel.$reminderSettings,
             { enabled: true, intervals: [], muteWhenInLesson: false },
           ],
+          [notificationsModel.$isPushSupported, true],
           [notificationsModel.$isPushSubscribed, false],
           [notificationsModel.$vapidKey, "vapid-key"],
           [notificationsModel.$serviceWorkerRegistration, {} as ServiceWorkerRegistration],
@@ -456,6 +458,7 @@ describe("notifications.model", () => {
             notificationsModel.$reminderSettings,
             { enabled: true, intervals: [], muteWhenInLesson: false },
           ],
+          [notificationsModel.$isPushSupported, true],
           [notificationsModel.$isPushSubscribed, false],
           [notificationsModel.$vapidKey, "vapid-key"],
           [notificationsModel.$serviceWorkerRegistration, {} as ServiceWorkerRegistration],

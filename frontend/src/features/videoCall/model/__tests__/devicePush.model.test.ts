@@ -157,7 +157,7 @@ describe("features/videoCall/model/devicePush.model", () => {
 
   it("should not read the push subscription while no call rings", async () => {
     const registration = subscribedRegistration();
-    const scope = fork();
+    const scope = fork({ values: [[notificationsModel.$isPushSupported, true]] });
 
     await allSettled(notificationsModel.serviceWorkerRegistered, {
       scope,

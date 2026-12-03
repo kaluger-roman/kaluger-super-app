@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-ios-tab-push",
+  "base_ref": "origin/main",
+  "threshold": 50,
+  "iteration": 3,
+  "timestamp": "2026-12-03T08:08:44.069Z",
+  "diff_stats": {
+    "files_changed": 12,
+    "insertions": 243,
+    "deletions": 48
+  },
+  "summary": {
+    "raw_findings": 4,
+    "after_dedup": 3,
+    "after_score_filter": 2,
+    "by_severity": {
+      "medium": 2
+    },
+    "by_category": {
+      "logic": 1,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f3",
+      "agent": "removed-behavior",
+      "title": "При сбое регистрации service worker пропадает управление уведомлениями о звонках на других устройствах",
+      "category": "logic",
+      "file": "frontend/src/entities/notifications/notifications.model.ts",
+      "line_start": 26,
+      "line_end": 26,
+      "snippet": "export const $isPushSupported = createStore(isWebPushSupported());",
+      "rationale": "В обычной вкладке iOS с PushManager и navigator.serviceWorker регистрация service worker может завершиться ошибкой. Ключ VAPID и настройки всё равно загружаются. До правки при разрешении, отличном от denied, карточка CallNotificationSettings показывала серверное значение callNotificationsEnabled и позволяла отключить доставку на другие устройства. При регистрации null переключатель менял только настройку аккаунта. Теперь карточка скрывается, и этот способ отключить доставку исчезает. (also flagged by: security)",
+      "fix_hint": "Сохранить переключатель настройки аккаунта в ранее доступном сценарии с API, ключом VAPID и отсутствующей регистрацией service worker. Оставить проверку полной поддержки Web Push для операций с подпиской.",
+      "score": 50,
+      "verification_note": "По коду в обычной вкладке iOS с доступными PushManager и Service Worker при сбое регистрации раньше можно было менять настройку звонков для аккаунта, а теперь карточка скрыта.",
+      "related_finding_ids": [
+        "f2"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f4",
+      "agent": "hacks",
+      "title": "Проверка отписки не охватывает отключение последних напоминаний",
+      "category": "hack",
+      "file": "frontend/src/features/notificationSettings/ui/ReminderSettings/__tests__/ReminderSettings.test.tsx",
+      "line_start": 114,
+      "line_end": 114,
+      "snippet": "    expect(unsubscribe).not.toHaveBeenCalled();",
+      "rationale": "В тесте включены уведомления о звонках и отсутствует регистрация service worker. Каждое из этих условий само по себе исключает отписку, поэтому проверка пропустит её ошибочный запуск при выключении последнего вида уведомлений в обычной вкладке iOS.",
+      "fix_hint": "Отключить уведомления о звонках в настройках сценария и передать регистрацию service worker, которая сохраняется в обычной вкладке iOS. Проверить, что выключение последних напоминаний сохраняет настройку без вызова отписки.",
+      "score": 50,
+      "verification_note": "Утверждение об отписке проходит при любом режиме браузера: в тесте включены уведомления о звонках, отсутствует регистрация service worker и не задана активная подписка.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Условие доступности управления напоминаниями находится в компоненте",
+      "category": "convention",
+      "file": "frontend/src/features/notificationSettings/ui/ReminderSettings/ReminderSettings.tsx",
+      "line_start": 21,
+      "line_end": 21,
+      "snippet": "  const canManageReminders = isPushSupported || (hasPushSubscriptionApis && settings.enabled);",
+      "rationale": "Компонент определяет, при каких возможностях браузера и состоянии аккаунта репетитор может менять настройки напоминаний. docs/conventions/frontend.md:104 относит такие правила к модели Effector.",
+      "fix_hint": "Вычислять $canManageReminders в notifications.model.ts с помощью combine и читать готовый признак через useUnit.",
+      "score": 0,
+      "verification_note": "Условие определяет только видимость элементов формы, как аналогичные проверки в других компонентах, а изменение настроек по-прежнему выполняет модель Effector.",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Условие определяет только видимость элементов формы, как аналогичные проверки в других компонентах, а изменение настроек по-прежнему выполняет модель Effector."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 25,
+        "verification_note": "При заданных условиях переключатель настроек звонков скрывается, однако для обычной вкладки iOS сочетание этих условий не подтверждено, а WebKit указывает, что Safari в этом режиме не предоставляет PushManager. [WebKit #264074](https://bugs.webkit.org/show_bug.cgi?id=264074)"
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "По коду в обычной вкладке iOS с доступными PushManager и Service Worker при сбое регистрации раньше можно было менять настройку звонков для аккаунта, а теперь карточка скрыта."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Утверждение об отписке проходит при любом режиме браузера: в тесте включены уведомления о звонках, отсутствует регистрация service worker и не задана активная подписка."
+      }
+    ]
+  },
+  "deduplicated": [
+    {
+      "id": "f2",
+      "agent": "security",
+      "title": "В обычной вкладке iOS пропадает отключение звонков для аккаунта",
+      "category": "logic",
+      "file": "frontend/src/entities/notifications/notifications.model.ts",
+      "line_start": 26,
+      "line_end": 26,
+      "snippet": "export const $isPushSupported = createStore(isWebPushSupported());",
+      "rationale": "В обычной вкладке iOS с PushManager и API service worker при ошибке регистрации service worker ключ VAPID всё равно загружается. Раньше в этом случае переключатель звонков показывал состояние аккаунта и позволял отключить доставку на другие устройства. Теперь CallNotificationSettings скрывает переключатель, а сервер продолжает отправлять уведомления с именем звонящего на подписанные устройства.",
+      "fix_hint": "Сохраните возможность выключить доставку для аккаунта в браузерах, где переключатель уже был доступен. Используйте отдельную проверку поддержки Web Push для создания и синхронизации подписки текущего устройства.",
+      "score": 25,
+      "verification_note": "При заданных условиях переключатель настроек звонков скрывается, однако для обычной вкладки iOS сочетание этих условий не подтверждено, а WebKit указывает, что Safari в этом режиме не предоставляет PushManager. [WebKit #264074](https://bugs.webkit.org/show_bug.cgi?id=264074)"
+    }
+  ]
+}
