@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-ios-tab-push",
+  "base_ref": "origin/main",
+  "threshold": 50,
+  "iteration": 2,
+  "timestamp": "2026-12-03T07:53:28.909Z",
+  "diff_stats": {
+    "files_changed": 12,
+    "insertions": 203,
+    "deletions": 35
+  },
+  "summary": {
+    "raw_findings": 6,
+    "after_dedup": 5,
+    "after_score_filter": 3,
+    "by_severity": {
+      "high": 2,
+      "medium": 1
+    },
+    "by_category": {
+      "convention": 1,
+      "security": 1,
+      "type": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f4",
+      "agent": "type-safety",
+      "title": "DOM-заглушка в тесте iOS вызывает ошибку TS2352",
+      "category": "type",
+      "file": "frontend/src/entities/notifications/__tests__/notifications.iosTab.test.ts",
+      "line_start": 27,
+      "line_end": 28,
+      "snippet": "  const getSubscription = vi.fn().mockResolvedValue(null);\n  const registration = { pushManager: { getSubscription } } as ServiceWorkerRegistration;",
+      "rationale": "TypeScript 4.9 выдаёт TS2352 при приведении частичной регистрации к ServiceWorkerRegistration. У объекта отсутствуют обязательные DOM-свойства, а обратную совместимость нарушают дополнительные свойства мока Vitest.",
+      "fix_hint": "Типизировать мок как vi.fn<PushManager[\"getSubscription\"]>() и перед приведением регистрации присвоить pushManager тип Pick<PushManager, \"getSubscription\">. Проверка типов для этого варианта проходит.",
+      "score": 75,
+      "verification_note": "Полная проверка типов фронтенда завершается ошибкой TS2352 на строке 28 нового теста при приведении неполного мока к ServiceWorkerRegistration.",
+      "severity": "high"
+    },
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "У переключателей напоминаний в обычной вкладке iOS нет доступных имён",
+      "category": "convention",
+      "file": "frontend/src/features/notificationSettings/ui/ReminderSettings/ReminderSettings.tsx",
+      "line_start": 40,
+      "line_end": 40,
+      "snippet": "          <Switch checked={settings.enabled} onChange={() => actions.remindersToggled()} />",
+      "rationale": "В обычной вкладке iOS с активными напоминаниями теперь отображаются два переключателя, чьи видимые подписи не связаны с их полями. VoiceOver не сможет объявить назначение переключателей, а правило docs/conventions/frontend.md:132 требует доступного имени для каждого поля.",
+      "fix_hint": "Связать оба поля с их видимыми подписями через aria-labelledby или задать имя через slotProps.input по примеру CallNotificationSettings. В тесте найти переключатель по роли и доступному имени «Включить напоминания».",
+      "score": 75,
+      "verification_note": "У обоих переключателей уже отсутствовали доступные имена, а патч впервые показывает их в обычной вкладке iOS без поддержки push при включённых напоминаниях, нарушая явное требование frontend.md:132.",
+      "severity": "high"
+    },
+    {
+      "id": "f3",
+      "agent": "security",
+      "title": "Вкладка без Web Push может показать настройки предыдущего аккаунта",
+      "category": "security",
+      "file": "frontend/src/features/notificationSettings/ui/ReminderSettings/ReminderSettings.tsx",
+      "line_start": 32,
+      "line_end": 32,
+      "snippet": "      {(isPushSupported || settings.enabled) && (",
+      "rationale": "В браузере без PushManager прежний ранний возврат скрывал форму. Теперь её может открыть запоздалый ответ GET или PUT предыдущего репетитора. Оба эффекта записывают результат в $reminderSettings без проверки сессии, в том числе после сброса при выходе. После входа другого репетитора форма может показать чужие интервалы и режим «Не беспокоить» и отправить изменение в текущий аккаунт на основе этих значений.",
+      "fix_hint": "Связать загрузку и сохранение настроек с сессией репетитора и применять результаты только пока эта сессия активна. Показывать форму после загрузки настроек текущей сессии.",
+      "score": 50,
+      "verification_note": "Успешный GET или PUT предыдущей сессии может перезаписать сброс при выходе, и при включённых напоминаниях новая ветка покажет следующему репетитору чужие интервалы и настройку звука даже в браузере без PushManager.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f2",
+      "agent": "deep-logic",
+      "title": "При открытии кабинета ученика сохраняется автоматическая синхронизация push в обычной вкладке iOS",
+      "category": "logic",
+      "file": "frontend/src/entities/notifications/notifications.model.ts",
+      "line_start": 106,
+      "line_end": 106,
+      "snippet": "  filter: $isPushSupported,",
+      "rationale": "При открытии расписания или настроек ученика отдельный `syncSubscriptionFx` запускается после получения регистрации SW и ключа VAPID (`frontend/src/features/callNotifications/model/callNotifications.model.ts`, строки 118–123). Обычная вкладка iOS уже показывает подсказку установки, но эффект всё равно обращается к `Notification.permission`. При отсутствии API эффект завершается ошибкой без тоста. При `granted` он читает браузерную подписку и, если она существует, отправляет её в API ученика.",
+      "fix_hint": "Применить тот же признак поддержки к автоматической синхронизации подписки ученика. Сохранить регистрацию SW, загрузку VAPID и подсказку установки.",
+      "score": 0,
+      "verification_note": "Синхронизация при открытии кабинета ученика существовала до правки, а её ошибка обрабатывается без уведомления, поэтому замечание не относится к исправляемому уведомлению преподавателя.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "f5",
+      "agent": "cross-file",
+      "title": "Входящий звонок обходит проверку поддержки push во вкладке iOS",
+      "category": "logic",
+      "file": "frontend/src/entities/notifications/notifications.model.ts",
+      "line_start": 106,
+      "line_end": 106,
+      "snippet": "  filter: $isPushSupported,",
+      "rationale": "Фильтр защищает проверку подписки при регистрации service worker. Сохранённую регистрацию также использует devicePush.model.ts:29–44. При входящем или восстановленном звонке эта модель автоматически вызывает registration.pushManager.getSubscription() даже при $isPushSupported=false. Это возможно уже при открытии вкладки с ожидающим звонком. (also flagged by: hacks)",
+      "fix_hint": "Проверять $isPushSupported перед обоими запусками readPushEndpointFx в devicePush.model.ts. Сохранить общую регистрацию service worker для обработки его сообщений.",
+      "score": 0,
+      "verification_note": "При входящем или восстановленном звонке чтение подписки и до патча могло завершиться возвратом null без уведомления, поэтому этот сценарий не затрагивает исправленное сообщение при запуске.",
+      "related_finding_ids": [
+        "f6"
+      ],
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "У обоих переключателей уже отсутствовали доступные имена, а патч впервые показывает их в обычной вкладке iOS без поддержки push при включённых напоминаниях, нарушая явное требование frontend.md:132."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Синхронизация при открытии кабинета ученика существовала до правки, а её ошибка обрабатывается без уведомления, поэтому замечание не относится к исправляемому уведомлению преподавателя."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Успешный GET или PUT предыдущей сессии может перезаписать сброс при выходе, и при включённых напоминаниях новая ветка покажет следующему репетитору чужие интервалы и настройку звука даже в браузере без PushManager."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Полная проверка типов фронтенда завершается ошибкой TS2352 на строке 28 нового теста при приведении неполного мока к ServiceWorkerRegistration."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "При входящем или восстановленном звонке чтение подписки и до патча могло завершиться возвратом null без уведомления, поэтому этот сценарий не затрагивает исправленное сообщение при запуске."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Чтение PushManager при звонке существовало до правки и при ошибке возвращает null без уведомления, поэтому оно не воспроизводит исходный дефект."
+      }
+    ]
+  },
+  "deduplicated": [
+    {
+      "id": "f6",
+      "agent": "hacks",
+      "title": "Входящий звонок обходит проверку доступности Web Push",
+      "category": "hack",
+      "file": "frontend/src/entities/notifications/notifications.model.ts",
+      "line_start": 106,
+      "line_end": 106,
+      "snippet": "  filter: $isPushSupported,",
+      "rationale": "Фильтр отключает чтение подписки в модели уведомлений. При входящем звонке или восстановлении звонка после перезагрузки devicePush.model.ts всё равно берёт сохранённую регистрацию и вызывает pushManager.getSubscription() в обычной вкладке iOS. Ошибка этого вызова подавляется в readPushEndpoint. Регрессионный тест проверяет запуск без звонка и пропускает этот путь.",
+      "fix_hint": "Использовать существующий $isPushSupported в обеих ветках чтения push-адреса в модели звонка. Добавить проверку, что в обычной вкладке входящий звонок можно принять без обращения к pushManager.",
+      "score": 0,
+      "verification_note": "Чтение PushManager при звонке существовало до правки и при ошибке возвращает null без уведомления, поэтому оно не воспроизводит исходный дефект."
+    }
+  ]
+}

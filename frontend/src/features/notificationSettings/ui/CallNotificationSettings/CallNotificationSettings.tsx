@@ -13,17 +13,19 @@ import {
 } from "./CallNotificationSettings.constants";
 import * as Styled from "./CallNotificationSettings.styled";
 
-// FR-021: on by default and independent of the lesson reminders above it; hidden without push
-// support or server keys (FR-025). Locked while the browser denies notifications: the help below
-// says how to allow them.
+// FR-021: without a registration the switch can still control delivery to the account's other
+// devices. FR-025: hide the control without server keys.
 export const CallNotificationSettings: FC = () => {
   const isPushSupported = useUnit(notificationsModel.$isPushSupported);
+  const hasPushSubscriptionApis = useUnit(notificationsModel.$hasPushSubscriptionApis);
+  const registration = useUnit(notificationsModel.$serviceWorkerRegistration);
   const vapidKey = useUnit(notificationsModel.$vapidKey);
   const enabled = useUnit(notificationsModel.$isCallNotificationsOn);
   const isPermissionDenied = useUnit(notificationsModel.$isPushPermissionDenied);
   const toggle = useUnit(notificationsModel.callNotificationsToggled);
 
-  if (!isPushSupported || vapidKey === null) return null;
+  const canChangeAccountSetting = hasPushSubscriptionApis && registration === null;
+  if ((!isPushSupported && !canChangeAccountSetting) || vapidKey === null) return null;
 
   return (
     <Styled.SettingsPaper elevation={0}>

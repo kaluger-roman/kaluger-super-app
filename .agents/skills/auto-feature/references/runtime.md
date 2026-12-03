@@ -25,8 +25,8 @@
    Git worktree inventory/ветку/артефакты и согласовать нужный экземпляр.
 5. Зависимости и Prisma client **локальные для каждого worktree**. Запускать
    `bash scripts/setup-local.sh`; не делать симлинки `node_modules`. Серверы и БД —
-   `scripts/dev-stack.sh`, production-build QA — `scripts/qa-stack.sh`. Не SSH/sshfs,
-   не `home`, не прежний VPS, не реальные production-данные.
+   `scripts/dev-stack.sh`, production-build QA — `scripts/qa-stack.sh`.
+   Для тестов используйте изолированные локальные БД с тестовыми данными.
 
 ## State, журнал и импорт legacy
 

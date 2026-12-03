@@ -1,4 +1,4 @@
-name: Deploy
+name: Deploy on Asus
 
 on:
   push:
@@ -19,6 +19,7 @@ jobs:
       contents: read
 
   deploy:
+    # The installed production poller matches this job name in the GitHub API.
     name: Deploy on home
     needs: build
     if: github.repository == 'kaluger-roman/kaluger-super-app' && github.ref == 'refs/heads/main'
@@ -40,10 +41,10 @@ jobs:
                landing=$(curl -fsS --max-time 8 https://teacher.kaluger.ru/.well-known/kaluger-production-revision 2>/dev/null) &&
                [[ "$landing" == "$GITHUB_SHA" ]] &&
                curl -fsS --max-time 8 https://teacher.kaluger.ru/ >/dev/null; then
-              printf 'Revision %s is live on home\n' "$active"
+              printf 'Revision %s is live on Asus\n' "$active"
               exit 0
             fi
             sleep 10
           done
-          echo 'Home did not confirm the requested deployment' >&2
+          echo 'Asus did not confirm the requested deployment' >&2
           exit 1

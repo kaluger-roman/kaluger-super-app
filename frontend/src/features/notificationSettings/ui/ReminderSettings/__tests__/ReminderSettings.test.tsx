@@ -58,24 +58,62 @@ describe("ReminderSettings", () => {
     expect(screen.getByText("Напоминания об уроках")).toBeInTheDocument();
   });
 
-  it("should show unsupported message when push is not supported", () => {
+  it.each([false, true])(
+    "should hide reminder settings without the push subscription APIs (reminders enabled: %s)",
+    (enabled) => {
+      const scope = fork({
+        values: [
+          [notificationsModel.$hasPushSubscriptionApis, false],
+          [notificationsModel.$isPushSupported, false],
+          [
+            notificationsModel.$reminderSettings,
+            { enabled, intervals: [30], muteWhenInLesson: false, callNotificationsEnabled: true },
+          ],
+        ],
+      });
+
+      renderWithProviders(<ReminderSettings />, scope);
+
+      expect(screen.getByText("Ваш браузер не поддерживает push-уведомления")).toBeInTheDocument();
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+      expect(screen.queryByText("Напомнить за")).not.toBeInTheDocument();
+    }
+  );
+
+  it("should let tutors manage active reminders in a tab that exposes the APIs but cannot subscribe", async () => {
+    const user = userEvent.setup();
+    const settings = {
+      enabled: true,
+      intervals: [30],
+      muteWhenInLesson: false,
+      callNotificationsEnabled: false,
+    };
+    const updateSettings = vi.fn().mockResolvedValue({ ...settings, enabled: false });
+    const unsubscribe = vi.fn();
     const scope = fork({
       values: [
+        [notificationsModel.$hasPushSubscriptionApis, true],
         [notificationsModel.$isPushSupported, false],
-        [
-          notificationsModel.$reminderSettings,
-          { enabled: false, intervals: [], muteWhenInLesson: false },
-        ],
-        [notificationsModel.$pushPermission, "default"],
-        [notificationsModel.$isPushSubscribed, false],
-        [notificationsModel.$vapidKey, null],
-        [notificationsModel.$serviceWorkerRegistration, null],
+        [notificationsModel.$serviceWorkerRegistration, {} as ServiceWorkerRegistration],
+        [notificationsModel.$reminderSettings, settings],
+      ],
+      handlers: [
+        [notificationsModel.updateSettingsFx, updateSettings],
+        [notificationsModel.unsubscribePushFx, unsubscribe],
       ],
     });
 
     renderWithProviders(<ReminderSettings />, scope);
 
-    expect(screen.getByText("Ваш браузер не поддерживает push-уведомления")).toBeInTheDocument();
+    expect(screen.getByText("Напомнить за")).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Не беспокоить во время урока" })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Включить напоминания", checked: true }));
+
+    expect(updateSettings).toHaveBeenCalledWith({ enabled: false });
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("should render toggle switch", () => {

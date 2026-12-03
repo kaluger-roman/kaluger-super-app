@@ -30,7 +30,7 @@ code comments, Russian for UI and error messages, and the existing language for 
   client, Docker databases and ports. Never symlink `node_modules`. Production operations,
   including SSH, restores and deployments, require an explicit request. Keep production
   data out of tests and preserve recovery copies during development cleanup.
-  [Production runbook](docs/ops/home-production.md)
+  [Asus production runbook](docs/ops/asus-production.md)
 - Prepare a checkout with `bash scripts/setup-local.sh`. With Docker Desktop running,
   use `bash scripts/dev-stack.sh up`, then `run-backend` and `run-frontend` in separate
   terminals. The `ports` command prints the checkout URLs. [Dev stack](docs/dev-stack.md)

@@ -4,6 +4,8 @@ import { notificationsApi, showNotification } from "@shared";
 
 import { DEFAULT_REMINDER_SETTINGS, PERMISSION_NOT_GRANTED_ERROR } from "./notifications.constants";
 import {
+  hasPushSubscriptionApis,
+  isWebPushSupported,
   readPushPermission,
   removeDevice,
   subscribeDevice,
@@ -20,9 +22,8 @@ import type {
 export const $vapidKey = createStore<string | null>(null);
 export const $pushPermission = createStore<PushPermissionState>(readPushPermission());
 export const $isPushPermissionDenied = $pushPermission.map((permission) => permission === "denied");
-export const $isPushSupported = createStore(
-  typeof window !== "undefined" && "PushManager" in window && "serviceWorker" in navigator
-);
+export const $hasPushSubscriptionApis = createStore(hasPushSubscriptionApis());
+export const $isPushSupported = createStore(isWebPushSupported());
 export const $isPushSubscribed = createStore(false);
 export const $reminderSettings = createStore<ReminderSettings>(DEFAULT_REMINDER_SETTINGS);
 export const $callNotificationsEnabled = $reminderSettings.map(
@@ -100,8 +101,11 @@ sample({
 
 // Check real push subscription state when SW is registered
 sample({
-  clock: serviceWorkerRegistered,
-  filter: (reg): reg is ServiceWorkerRegistration => reg !== null,
+  clock: sample({
+    clock: serviceWorkerRegistered,
+    filter: (reg): reg is ServiceWorkerRegistration => reg !== null,
+  }),
+  filter: $isPushSupported,
   target: checkPushSubscriptionFx,
 });
 
