@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-student-menu-call-banner",
+  "base_ref": "origin/main",
+  "threshold": 50,
+  "iteration": 3,
+  "timestamp": "2026-12-03T12:59:05.658Z",
+  "snapshot": {
+    "mode": "working-tree",
+    "head": "8c4903c0a4b3e1796f807ec6efad311d67ad81dd",
+    "merge_base": "cb6baefc7736a1219f096c8fef81b92ec465c5e3",
+    "sha256": "62a94bf80ab7dc2e682ddeda4e68e73732a2bb5eca5119ff5f26d51e7f12d3a3"
+  },
+  "diff_stats": {
+    "files_changed": 14,
+    "insertions": 318,
+    "deletions": 126
+  },
+  "summary": {
+    "raw_findings": 1,
+    "after_dedup": 1,
+    "after_score_filter": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {},
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [],
+  "filtered_out": [
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "category": "convention",
+      "title": "Сценарии закрытия установочной плашки не проверяют, что она исчезла",
+      "file": "frontend/src/app/components/InstallPrompt/__tests__/InstallPrompt.test.tsx",
+      "line_start": 128,
+      "line_end": 131,
+      "snippet": "await user.click(screen.getByRole(\"button\", { name: \"Закрыть плашку установки\" }));\nexpect(mockPrompt.prompt).not.toHaveBeenCalled();\nexpect(scope.getState(appInitModel.$showInstallBanner)).toBe(false);",
+      "rationale": "Сценарий проверяет эффект закрытия через Effector. Строка 7 docs/conventions/frontend-testing.md ориентирует компонентные тесты на поведение, наблюдаемое пользователем. Такой же тест есть для iOS.",
+      "fix_hint": "Наблюдать исчезновение элемента с ролью status после клика.",
+      "score": 25,
+      "verification_note": "Оба теста закрытия проверяли состояние Effector уже в базовой версии. Diff уточняет селектор кнопки и проверяет, что закрытие в Chrome не запускает установку. Отсутствие DOM-проверки закрытия сохранилось из базы.",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Прочитал все 14 файлов финального diff и сверил AGENTS.md и соглашения. Кандидат по тестам проверен независимым scorer."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "Проверен итоговый diff. Подтверждённых регрессий в изменённых строках нет."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Сохранены перехват сессии, системный запрос установки и прохождение нажатий через предупреждение в полноэкранном звонке."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Заданный в коде текст выводится как обычный текст. Действие во время звонка недоступно. Обработчики переподключения и серверные проверки WebSocket соответствуют базе."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Согласованы props трёх потребителей, роли, обработчики, тип ElsewhereReason, передача ref, style и className в MUI 7.2.0."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Проверены переключение сессии, положение офлайн-плашки, запуск и закрытие установки и текстовая инструкция на iPhone."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Проверены условия показа App и общие слои. Браузерное сравнение подтвердило одинаковую доступность кнопок установки на 390 и 600 px."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Проверены DOM-контракт MUI Alert, переход Snackbar, нативные кнопки, роль, декоративная иконка и доступное имя кнопки закрытия."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": "Подтверждённых обходных решений и ослабления проверок нет. Тесты состояния используют реальные компоненты, проверяется вызов браузерного обработчика."
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 25,
+        "verification_note": "Оба теста закрытия проверяли состояние Effector уже в базовой версии. Diff уточняет селектор кнопки и проверяет, что закрытие в Chrome не запускает установку. Отсутствие DOM-проверки закрытия сохранилось из базы."
+      }
+    ]
+  }
+}

@@ -38,7 +38,7 @@ const setupBanner = (
 describe("SessionElsewhereBanner", () => {
   it("should stay hidden while this tab holds the connection", () => {
     setupBanner(null);
-    expect(screen.queryByText(/открыто в другой вкладке/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("should take the tutor connection back to this tab", async () => {
@@ -46,7 +46,8 @@ describe("SessionElsewhereBanner", () => {
     const connects: unknown[] = [];
     createWatch({ unit: webSocketModel.connectWebSocket, fn: () => connects.push(1), scope });
 
-    expect(screen.getByText(/открыто в другой вкладке/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/открыто в другой вкладке/);
+    expect(screen.getByText("Звонки и обновления приходят туда.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Использовать здесь" }));
 
     expect(connects).toHaveLength(1);
@@ -66,9 +67,10 @@ describe("SessionElsewhereBanner", () => {
   it("should not offer a take-over while a call goes on in the other tab", () => {
     setupBanner("call");
 
-    expect(
-      screen.getByText(/В другой вкладке или на другом устройстве идёт звонок/)
-    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "В другой вкладке или на другом устройстве идёт звонок"
+    );
+    expect(screen.getByText("Здесь можно продолжить после его завершения.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Использовать здесь" })).toBeDisabled();
   });
 });
