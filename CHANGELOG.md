@@ -4,6 +4,7 @@
 
 ### Fixed
 - Renew device push subscriptions after a VAPID key change so lesson reminders and incoming-call notifications can reach the device again.
+- Restore video calls when the caller reconnects after the other participant reloads. Wait for the server before restarting ICE and match WebRTC answers to their offers (#138, d082a6d).
 
 ### Infrastructure
 - Record the former VPS TURN bandwidth limit and document relay capacity planning and allocation quota diagnostics for coturn.

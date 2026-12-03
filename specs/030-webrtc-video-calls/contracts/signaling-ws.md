@@ -4,7 +4,7 @@ Signaling rides the existing `WebSocketManager` on both pools: tutor `/ws` (keye
 
 Existing `lesson_*` message types are unaffected; call signaling adds a disjoint set of `type`s.
 
-> **Extended by 039** ([`specs/039-video-call-background/contracts/signaling-ws.md`](../../039-video-call-background/contracts/signaling-ws.md)): `presence_update`, `call_resume`, `call_state`, `call_peer_presence`, `call_peer_resumed`, `call_restart_announced` and the `peer_not_returned` end reason. A lost connection no longer ends the call: the server holds it for a 3-minute grace period, and a callee without an open app is reached by push (`services/callNotification`). Where this document says a closed socket ends the call, the 039 contract wins.
+> **Extended by 039** ([`specs/039-video-call-background/contracts/signaling-ws.md`](../../039-video-call-background/contracts/signaling-ws.md)): `presence_update`, `call_resume`, `call_state`, `call_peer_presence`, `call_peer_resumed`, `call_restart_announced`, `call_resumed` and the `peer_not_returned` end reason. A lost connection no longer ends the call: the server holds it for a 3-minute grace period, and a callee without an open app is reached by push (`services/callNotification`). Where this document says a closed socket ends the call, the 039 contract wins.
 
 ---
 
@@ -17,13 +17,15 @@ Existing `lesson_*` message types are unaffected; call signaling adds a disjoint
 | `call_reject` | `{ callId }` | Callee declines | Forward `call_rejected` to caller; finalize `call_records` as `REJECTED`; drop `LiveCall`. |
 | `call_cancel` | `{ callId }` | Caller cancels before answer | Forward `call_canceled` to callee (dismiss incoming UI); finalize `CANCELED`; drop `LiveCall`. |
 | `call_hangup` | `{ callId, reason? }` | Either party ends an active call; `reason: "media_unavailable"` when it could not get camera/mic | Forward `call_ended { reason: "hangup" \| "media_unavailable" }` to the other party; finalize `COMPLETED` (if connected) or `FAILED`; drop `LiveCall`. |
-| `webrtc_offer` | `{ callId, sdp }` | SDP offer | Relay verbatim to the peer (`webrtc_offer`). |
-| `webrtc_answer` | `{ callId, sdp }` | SDP answer | Relay verbatim to the peer (`webrtc_answer`). |
+| `webrtc_offer` | `{ callId, sdp, offerId? }` | SDP offer | Relay to the peer with the optional offer ID. |
+| `webrtc_answer` | `{ callId, sdp, offerId? }` | SDP answer | Relay to the peer with the ID copied from the corresponding offer. |
 | `webrtc_ice` | `{ callId, candidate }` | ICE candidate (trickle) | Relay verbatim to the peer (`webrtc_ice`). |
 | `call_media_state` | `{ callId, micOn, cameraOn, screenSharing, cameraAvailable }` | Local media-state change | Relay to peer so it updates indicators (FR-010/011/012, SC-005). |
 | `call_connected` | `{ callId }` | Media established locally | Mark `LiveCall.connectedAt` (first receipt) → enables duration calc. |
 
 Replies are matched to the request by `callId`, or, before the call exists, by `inviteId`: a client ignores a reply for an invite it no longer waits for and cancels a late `call_ringing` of such an invite. `call_media_state.cameraAvailable` and the `reason` of `call_canceled` / `call_ended` are always present.
+
+Clients generate a new `offerId` for each WebRTC offer. An answer with an ID applies only to the matching pending offer on the current peer connection. This also lets a client ignore duplicate answers. A description without an ID uses the legacy WebRTC exchange. An ID is a nonempty string of up to 64 characters.
 
 Validation: an inbound message referencing an existing `callId` the sender is not a participant of, or a target outside the sender's authorized pair, is dropped and answered with `call_error` (Russian message). A message for an unknown `callId` is stale (both parties are told before a call is removed) and is dropped silently. Malformed JSON is ignored (matches existing manager behavior).
 

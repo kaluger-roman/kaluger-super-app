@@ -2,7 +2,7 @@ import { combine, createEffect, createEvent, createStore, sample } from "effecto
 
 import { isAddressedSignal, isCallAddress, toAcceptSignal, toTerminalSignal } from "./call.helpers";
 import * as callModel from "./call.model";
-import type { AddressedSignal, CallAddress, CallSignalTarget, ResumeRequest } from "./call.types";
+import type { AddressedSignal, CallSignalTarget, ResumeRequest } from "./call.types";
 import * as callEntryModel from "./callEntry.model";
 import * as callPresenceModel from "./callPresence.model";
 import {
@@ -26,6 +26,7 @@ import type {
   CallStateReceived,
   DecidedSnapshot,
   PeerResumed,
+  ResumeAddress,
   SnapshotContext,
   TakenElsewhere,
 } from "./callResume.types";
@@ -56,8 +57,10 @@ export const callStateReceived = createEvent<CallStateReceived>();
 export const peerResumed = createEvent<PeerResumed>();
 // The server asked the peer to rebuild for the restored connection of this call (callId).
 export const restartAnnounced = createEvent<string>();
+// The server took the page back into the call (callId): call_resume without a session restart.
+export const resumed = createEvent<string>();
 // The server has to hear that this page holds the call (call_resume).
-export const resumeDue = createEvent<CallAddress>();
+export const resumeDue = createEvent<ResumeAddress>();
 // The socket of the role looks open but did not answer: it has to be opened again.
 export const transportStale = createEvent<CallRole>();
 // The socket of the role waits for a call held by another window of the same user.
@@ -107,7 +110,7 @@ sample({ clock: replacementDue, target: callEntryModel.resumeRequested });
 sample({ clock: replacementDue, fn: () => null, target: $replacement });
 sample({
   clock: decided.map(toResumeAddress),
-  filter: (address): address is CallAddress => address !== null,
+  filter: (address): address is ResumeAddress => address !== null,
   target: resumeDue,
 });
 sample({

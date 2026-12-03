@@ -169,6 +169,7 @@ describe("call presence", () => {
           lesson: null,
           peerPresence: { presence: "background", audioSuspended: false, videoSuspended: true },
           connectedAt,
+          acknowledgesResume: true,
         },
       },
     });

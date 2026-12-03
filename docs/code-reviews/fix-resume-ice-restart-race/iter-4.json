@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "branch": "codex/pr-186",
+  "base_ref": "origin/main",
+  "iteration": 4,
+  "threshold": 50,
+  "timestamp": "2026-12-02T15:52:29Z",
+  "diff_mode": "mixed",
+  "snapshot": {
+    "head": "d082a6db4e7149bda05132a8a697aa2922525bb8",
+    "integration_base": "beb9cd04c538667a1aaf4b07e5373fe4c811f09a",
+    "stage": "После разрешения конфликта до исправлений ревью"
+  },
+  "diff_stats": {
+    "files_changed": 19,
+    "insertions": 810,
+    "deletions": 21
+  },
+  "summary": {
+    "raw_findings": 11,
+    "after_dedup": 7,
+    "after_score_filter": 7,
+    "by_severity": {
+      "high": 3,
+      "medium": 4
+    },
+    "by_category": {
+      "convention": 2,
+      "bug": 2,
+      "hack": 1,
+      "logic": 2
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f6",
+      "agent": "claude-md",
+      "title": "Запись в текущем разделе changelog должна быть на английском",
+      "category": "convention",
+      "file": "CHANGELOG.md",
+      "line_start": 7,
+      "line_end": 7,
+      "snippet": "- Исправлено восстановление видеозвонка, когда звонящий возвращается в сеть после перезагрузки страницы собеседником. Клиент ждёт подтверждения сервера перед перезапуском ICE и отменяет его, если соединение уже пересобрано или отправлено новое предложение WebRTC (#138).",
+      "rationale": "Навык changelog в references/workflow.md:104 требует описания на английском.",
+      "fix_hint": "Перевести запись и сохранить ссылку на задачу.",
+      "score": 75,
+      "verification_note": "Запись от 2 декабря была добавлена на русском вопреки явному правилу.",
+      "resolution": "Запись обновлена на английском в текущем разделе Fixed.",
+      "severity": "high"
+    },
+    {
+      "id": "f5",
+      "agent": "claude-md",
+      "title": "Новые глобальные тесты Effector попадают в общий проект Vitest",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/model/__tests__/mediaRecovery.model.test.ts",
+      "line_start": 66,
+      "line_end": 68,
+      "snippet": "  const returnToServer = (callId: string) => {\n    void resumeSendModel.sendResumeFx({ callId, role: \"tutor\", sessionRestart: false });\n  };",
+      "rationale": "docs/conventions/frontend-testing.md:37 требует scope в общем проекте. Существующий WebRTC-адаптер вызывает глобальный граф из обратных вызовов.",
+      "fix_hint": "Изолировать файл тестов с помощью @vitest-isolate.",
+      "score": 75,
+      "verification_note": "Добавленные тесты напрямую вызывают глобальный эффект в shared без fork, что нарушает явное правило, хотя утечка состояния не подтверждена.",
+      "resolution": "Файл помечен @vitest-isolate с указанием причины.",
+      "severity": "high"
+    },
+    {
+      "id": "f2",
+      "agent": "shallow-bug",
+      "also_flagged_by": [
+        "type-safety"
+      ],
+      "title": "ICE restart может отправить offer старого соединения во время возврата",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/mediaRecovery.model.ts",
+      "line_start": 129,
+      "line_end": 133,
+      "snippet": "sample({\n  clock: callTransportModel.signalQueued,\n  source: $returnIceRestartDue,\n  filter: (due, { message }) => message.type === \"webrtc_offer\" && message.callId === due,\n  fn: () => null,",
+      "rationale": "Пока сервер авторизует call_resume, failed или таймер могут отправить offer старого соединения до пропущенной команды пересборки.",
+      "fix_hint": "Откладывать restart до подтверждения возврата и отменять ожидание при пересборке.",
+      "score": 75,
+      "verification_note": "Исходный PR сохраняет гонку #138 между проверкой call_resume и командой пересборки, если в этом окне срабатывает failed или таймер ICE.",
+      "resolution": "Запросы ICE restart в окне возврата ждут ACK. Добавлены проверки failed с пересборкой и без неё.",
+      "severity": "high"
+    },
+    {
+      "id": "f7",
+      "agent": "hacks",
+      "title": "Тест пересборки пропускает ACK во время создания offer",
+      "category": "hack",
+      "file": "frontend/src/features/videoCall/model/__tests__/mediaRecovery.model.test.ts",
+      "line_start": 379,
+      "line_end": 382,
+      "snippet": "      receive({ type: \"call_peer_resumed\", callId: \"missed\", sessionRestart: true });\n      await settleMicrotasks();\n      receive({ type: \"call_resumed\", callId: \"missed\" });\n      await settleMicrotasks();",
+      "rationale": "Ожидание даёт fake отправить offer пересборки и очистить ожидание по signalQueued до проверки ACK.",
+      "fix_hint": "Подать оба входных сигнала подряд до завершения setLocalDescription.",
+      "score": 50,
+      "verification_note": "Без сброса по peerRestarted исходный тест проходит, поскольку signalQueued успевает сбросить ожидание.",
+      "resolution": "В тесте сообщения передаются подряд, дополнительная проверка покрывает failed до пары сигналов.",
+      "severity": "medium"
+    },
+    {
+      "id": "f1",
+      "agent": "deep-logic",
+      "also_flagged_by": [
+        "type-safety",
+        "hacks"
+      ],
+      "title": "Повторный call_resume может откатить отправленный offer",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/mediaRecovery.model.ts",
+      "line_start": 121,
+      "line_end": 125,
+      "snippet": "sample({\n  clock: resumeSendModel.resumeSent,\n  filter: ({ sessionRestart }) => !sessionRestart,\n  fn: ({ callId }) => callId,\n  target: $returnIceRestartDue,",
+      "rationale": "Смена видимости и готовность сокета могут дать два снимка звонка. Если между двумя call_resume отправлен offer, второй запрос восстанавливает ожидание ACK, а задержанное подтверждение может откатить этот offer после перехода в disconnected.",
+      "fix_hint": "Учитывать сокет, по которому ушёл ожидающий ответа offer.",
+      "score": 50,
+      "verification_note": "Повторный call_state возобновляет ожидание после offer, поэтому задержанный call_resumed может откатить его, если соединение перешло из connected в disconnected между запросом и подтверждением.",
+      "resolution": "Offer хранит транспорт отправки. Тест с двумя снимками и ответом на единственный offer воспроизводит исходный откат.",
+      "severity": "medium"
+    },
+    {
+      "id": "f3",
+      "agent": "type-safety",
+      "title": "После отката backend новый клиент ждёт неизвестное подтверждение",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/mediaRecovery.model.ts",
+      "line_start": 137,
+      "line_end": 141,
+      "snippet": "  clock: callResumeModel.resumed,\n  source: $returnIceRestartDue,\n  filter: (due, callId) => due === callId,\n  fn: (_, callId): IceRestartParams => ({ callId, force: false }),\n});",
+      "rationale": "Открытая вкладка нового фронтенда может начать звонок после автоматического отката на backend, который не отправляет call_resumed.",
+      "fix_hint": "Объявлять поддержку подтверждения в снимке и использовать прежний путь для снимков без признака.",
+      "score": 50,
+      "verification_note": "После отката backend новый фронтенд может начать звонок на старом сервере, который не вышлет ожидаемый ACK.",
+      "resolution": "Добавлен acknowledgesResume в снимок и тест восстановления без этого поля.",
+      "severity": "medium"
+    },
+    {
+      "id": "f4",
+      "agent": "cross-file",
+      "also_flagged_by": [
+        "hacks"
+      ],
+      "title": "Обычное медиасогласование отменяет нужное восстановление ICE",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/mediaRecovery.model.ts",
+      "line_start": 130,
+      "line_end": 134,
+      "snippet": "  clock: callTransportModel.signalQueued,\n  source: $returnIceRestartDue,\n  filter: (due, { message }) => message.type === \"webrtc_offer\" && message.callId === due,\n  fn: () => null,\n  target: $returnIceRestartDue,",
+      "rationale": "Предложение при смене медиа может сбросить ожидание ACK, хотя само предложение не перезапускает ICE.",
+      "fix_hint": "Сохранять обычный offer и согласовать ICE restart после его answer.",
+      "score": 50,
+      "verification_note": "Обычный offer камеры или демонстрации экрана может сбросить восстановление ICE, хотя новых событий состояния после возврата может не быть.",
+      "resolution": "Модель сохраняет обычное предложение по текущему сокету и использует offerPending для последующего ICE restart.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed"
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed"
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed"
+      },
+      {
+        "role": "security",
+        "status": "completed"
+      },
+      {
+        "role": "type-safety",
+        "status": "completed"
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed"
+      },
+      {
+        "role": "cross-file",
+        "status": "completed"
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Адаптер передаёт подтверждение и проверяет состояние собственного соединения."
+      },
+      {
+        "role": "hacks",
+        "status": "completed"
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Повторный call_state возобновляет ожидание после offer, поэтому задержанный call_resumed может откатить его, если соединение перешло из connected в disconnected между запросом и подтверждением."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Исходный PR сохраняет гонку #138 между проверкой call_resume и командой пересборки, если в этом окне срабатывает failed или таймер ICE."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "После отката backend новый фронтенд может начать звонок на старом сервере, который не вышлет ожидаемый ACK."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Обычный offer камеры или демонстрации экрана может сбросить восстановление ICE, хотя новых событий состояния после возврата может не быть."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Добавленные тесты напрямую вызывают глобальный эффект в shared без fork, что нарушает явное правило, хотя утечка состояния не подтверждена."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Запись от 2 декабря была добавлена на русском вопреки явному правилу."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Без сброса по peerRestarted исходный тест проходит, поскольку signalQueued успевает сбросить ожидание."
+      }
+    ]
+  }
+}

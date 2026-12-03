@@ -10,6 +10,7 @@ import {
   ICE_FIELD_MAX_LENGTH,
   INVITE_ID_MAX_LENGTH,
   LESSON_ID_MAX_LENGTH,
+  OFFER_ID_MAX_LENGTH,
   PRESENCE_STATES,
   PUSH_ENDPOINT_MAX_LENGTH,
   SDP_MAX_LENGTH,
@@ -115,7 +116,15 @@ export const parseCallSignal = (data: unknown): CallSignalingInbound | null => {
     case "webrtc_offer":
     case "webrtc_answer": {
       const sdp = toSessionDescription(data.sdp);
-      return sdp ? { type: data.type, callId, sdp } : null;
+      const { offerId } = data;
+      if (
+        !sdp ||
+        (offerId !== undefined &&
+          (!isNonEmptyString(offerId) || offerId.length > OFFER_ID_MAX_LENGTH))
+      ) {
+        return null;
+      }
+      return { type: data.type, callId, sdp, ...(offerId === undefined ? {} : { offerId }) };
     }
     case "webrtc_ice": {
       const candidate = toIceCandidate(data.candidate);

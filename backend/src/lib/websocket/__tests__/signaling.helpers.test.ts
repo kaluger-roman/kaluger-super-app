@@ -3,6 +3,7 @@ import {
   ICE_FIELD_MAX_LENGTH,
   INVITE_ID_MAX_LENGTH,
   LESSON_ID_MAX_LENGTH,
+  OFFER_ID_MAX_LENGTH,
   PUSH_ENDPOINT_MAX_LENGTH,
 } from "../signaling.constants";
 import { parseCallSignal, toIceCandidate, toSessionDescription } from "../signaling.helpers";
@@ -57,6 +58,17 @@ describe("toSessionDescription", () => {
 });
 
 describe("parseCallSignal", () => {
+  it("should preserve a valid offer id and accept legacy descriptions", () => {
+    const message = { type: "webrtc_answer", callId: "c-1", sdp: { type: "answer", sdp: "v=0" } };
+    expect(parseCallSignal(message)).toEqual(message);
+    const tagged = { ...message, offerId: "offer-1" };
+    expect(parseCallSignal(tagged)).toEqual(tagged);
+    expect(parseCallSignal({ ...message, offerId: "" })).toBeNull();
+    expect(
+      parseCallSignal({ ...message, offerId: "x".repeat(OFFER_ID_MAX_LENGTH + 1) })
+    ).toBeNull();
+  });
+
   it("should reject call_media_state with non-boolean flags", () => {
     expect(
       parseCallSignal({

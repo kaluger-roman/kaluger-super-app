@@ -1,4 +1,4 @@
-import type { AddressedSignal, CallPhase } from "./call.types";
+import type { AddressedSignal, CallAddress, CallPhase } from "./call.types";
 import type { CallRole, CallSnapshot } from "./signaling.types";
 
 export type CallStateReceived = {
@@ -43,14 +43,9 @@ export type RestartAnnouncement = {
   restartInFlight: CallRole | null;
 };
 
-export type ResumeParams = {
-  callId: string;
-  role: CallRole;
-  sessionRestart: boolean;
-};
+export type ResumeAddress = CallAddress & { awaitAcknowledgement?: true };
 
-export type ResumeSent = {
-  callId: string;
+export type ResumeParams = ResumeAddress & {
   sessionRestart: boolean;
 };
 

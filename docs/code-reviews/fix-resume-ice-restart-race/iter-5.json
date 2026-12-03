@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "branch": "codex/pr-186",
+  "base_ref": "origin/main",
+  "iteration": 5,
+  "threshold": 50,
+  "timestamp": "2026-12-02T16:26:46Z",
+  "diff_mode": "mixed",
+  "snapshot": {
+    "head": "d082a6db4e7149bda05132a8a697aa2922525bb8",
+    "integration_base": "beb9cd04c538667a1aaf4b07e5373fe4c811f09a",
+    "stage": "После внедрения offerId до уточнений по обработке ошибок и завершению тестов"
+  },
+  "diff_stats": {
+    "files_changed": 43,
+    "insertions": 1388,
+    "deletions": 136
+  },
+  "summary": {
+    "raw_findings": 4,
+    "after_dedup": 4,
+    "after_score_filter": 4,
+    "by_severity": {
+      "medium": 4
+    },
+    "by_category": {
+      "claude-md": 1,
+      "convention": 1,
+      "logic": 2
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Тест проверяет только дубликат во время применения answer",
+      "category": "claude-md",
+      "file": "frontend/src/features/videoCall/model/__tests__/mediaRecovery.model.test.ts",
+      "line_start": 561,
+      "line_end": 565,
+      "snippet": "      receive(message);\n      receive(message);\n      await settleMicrotasks();\n\n      expect(rebuilt.setRemoteDescription).toHaveBeenCalledOnce();",
+      "rationale": "Сценарий одновременно проверял только блокировку applyingAnswer. Дубликат после завершения зависит от очистки lastOffer.",
+      "fix_hint": "Доставить повторный answer после завершения первой операции.",
+      "verification_note": "Тест отправлял повтор до завершения applyAnswerFx и проходил бы без очистки lastOffer.",
+      "resolution": "Тест проверяет дубликат во время и после применения, а также ответ от закрытого соединения.",
+      "score": 50,
+      "severity": "medium"
+    },
+    {
+      "id": "f2",
+      "agent": "type-safety",
+      "title": "R6 пропускает повтор offer в состоянии failed",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/model/mediaRecovery.helpers.ts",
+      "line_start": 51,
+      "line_end": 52,
+      "snippet": "  const keepOffer =\n    preserveSentOffer && (makingOffer || (sentOnCurrentSocket && pc.connectionState !== \"failed\"));",
+      "rationale": "Контракт 039 и тесты описывают повтор offer в failed. Research R6 описывал только сохранение активного offer и повтор после потери сокета.",
+      "fix_hint": "Синхронизировать описание R6 с контрактом и тестами.",
+      "verification_note": "В снимке R6 упускал повтор offer без ответа при failed и ожидание применения answer.",
+      "resolution": "R6 описывает обе ветки восстановления.",
+      "score": 50,
+      "severity": "medium"
+    },
+    {
+      "id": "f4",
+      "agent": "wrapper-proxy",
+      "title": "Старый offer вытесняет новый после задержки получения медиа",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/negotiation.model.ts",
+      "line_start": 15,
+      "line_end": 19,
+      "snippet": "const offerReceivedFx = createEffect<OfferParams, void>(\n  async ({ callId, role, sdp, iceServers, offerId }) => {\n    await peerConnectionModel.addLocalMediaFx({ callId, role, iceServers, polite: true });\n    await peerConnectionModel.sendAnswerFx({ callId, sdp, offerId });\n  }",
+      "rationale": "Порядок завершения getUserMedia может отличаться от порядка получения offer. Поздний результат старого offer не должен перехватывать текущие переговоры.",
+      "fix_hint": "Фиксировать актуальный offer перед ожиданием медиа и проверять отметку перед ответом.",
+      "verification_note": "Позднее получение медиа для старого offer могло заменить токен ответа на актуальный offer.",
+      "resolution": "Отметка ставится при получении предложения. Тест меняет порядок завершения media и ожидает ответ на последнее предложение.",
+      "score": 50,
+      "severity": "medium"
+    },
+    {
+      "id": "f3",
+      "agent": "removed-behavior",
+      "title": "Отклонение answer оставляет отложенный ICE restart в очереди",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/peerConnection.model.ts",
+      "line_start": 155,
+      "line_end": 163,
+      "snippet": "    } catch (error) {\n      if (session.pc === pc) throw error;\n      return;\n    } finally {\n      if (session.pc === pc) session.applyingAnswer = false;",
+      "rationale": "При ACK во время обработки answer новое предложение откладывается. Если обработка отклоняется, старый путь отката не отправляет ожидающий ICE restart.",
+      "fix_hint": "После успешного восстановления стабильного описания отправить ожидающий ICE offer для того же соединения.",
+      "verification_note": "В базе перезапуск после resumeSent отправлял новый offer. При ACK, отложенном до обработки answer, его отклонение оставляло перезапуск ждать следующего события.",
+      "resolution": "Обработчик восстановления отправляет ожидающий ICE restart после отката. Регрессия покрывает принятие и отклонение ответа.",
+      "score": 50,
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed"
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed"
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed"
+      },
+      {
+        "role": "security",
+        "status": "completed"
+      },
+      {
+        "role": "type-safety",
+        "status": "completed"
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed"
+      },
+      {
+        "role": "cross-file",
+        "status": "completed"
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed"
+      },
+      {
+        "role": "hacks",
+        "status": "completed"
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Тест отправлял повтор до завершения applyAnswerFx и проходил бы без очистки lastOffer."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В снимке R6 упускал повтор offer без ответа при failed и ожидание применения answer."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Позднее получение медиа для старого offer могло заменить токен ответа на актуальный offer."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В базе перезапуск после resumeSent отправлял новый offer. При ACK, отложенном до обработки answer, его отклонение оставляло перезапуск ждать следующего события."
+      }
+    ]
+  }
+}
