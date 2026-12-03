@@ -12,6 +12,10 @@ export type SubscribePushParams = {
   registration: ServiceWorkerRegistration;
 };
 
+export type AutoSubscribePushParams = SubscribePushParams & {
+  controller: AbortController;
+};
+
 export type AutoSubscribeState = {
   attempted: boolean;
   pushSupported: boolean;

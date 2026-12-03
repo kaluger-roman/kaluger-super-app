@@ -3,6 +3,7 @@
 ## 2026-12-03
 
 ### Fixed
+- Keep the dashboard usable while automatic push subscription waits for the browser.
 - Prevent iOS Safari from zooming in when editing date and time fields, and let lesson payment date filters use the available width on touch screens (#103).
 - Prevent automatic push subscription attempts and the resulting error message in regular iOS browser tabs. Preserve controls for active lesson reminders where the browser exposes the subscription APIs and for account call notifications if the worker fails to register.
 - Give notices for calls in another tab, offline status, and app installation a shared design with clearer contrast and an action below the message on small screens (#145).

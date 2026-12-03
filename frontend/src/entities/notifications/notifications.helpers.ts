@@ -1,6 +1,7 @@
-import { isInStandaloneMode, isIos } from "@shared";
+import { isInStandaloneMode, isIos, isRecord, notificationsApi } from "@shared";
 import type { SubscribeRequest, VapidKeyResponse } from "@shared";
 
+import { PERMISSION_NOT_GRANTED_ERROR } from "./notifications.constants";
 import type {
   AutoSubscribeReady,
   AutoSubscribeState,
@@ -48,6 +49,18 @@ const urlBase64ToUint8Array = (base64String: string): Uint8Array => {
   return outputArray;
 };
 
+export const readTutorTokenOwner = (token: string | null): string | null => {
+  const encoded = token?.split(".")[1];
+  if (!encoded) return null;
+
+  try {
+    const payload: unknown = JSON.parse(new TextDecoder().decode(urlBase64ToUint8Array(encoded)));
+    return isRecord(payload) && typeof payload.userId === "string" ? payload.userId : null;
+  } catch {
+    return null;
+  }
+};
+
 export const toSubscribeRequest = (subscription: PushSubscription): SubscribeRequest => {
   const { keys } = subscription.toJSON();
   return {
@@ -60,8 +73,10 @@ export const toSubscribeRequest = (subscription: PushSubscription): SubscribeReq
 
 const subscriptionForKey = async (
   { registration, vapidKey }: SubscribePushParams,
-  subscription: PushSubscription | null
+  subscription: PushSubscription | null,
+  ensureActive?: () => void
 ): Promise<PushSubscription> => {
+  ensureActive?.();
   const savedKey = subscription?.options?.applicationServerKey;
   if (subscription && !savedKey) return subscription;
   const applicationServerKey = urlBase64ToUint8Array(vapidKey);
@@ -75,6 +90,7 @@ const subscriptionForKey = async (
     }
     // Push services bind the subscription to the public key used to create it.
     await subscription.unsubscribe();
+    ensureActive?.();
   }
   return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
 };
@@ -82,14 +98,28 @@ const subscriptionForKey = async (
 // Must start inside the click that asked for it, or the browser does not show its permission dialog.
 export const subscribeDevice = async (
   params: SubscribePushParams,
-  sendSubscription: (request: SubscribeRequest) => Promise<unknown>
+  sendSubscription: (request: SubscribeRequest) => Promise<unknown>,
+  ensureActive?: () => void
 ): Promise<PushPermissionState> => {
+  ensureActive?.();
   const permission = (await Notification.requestPermission()) as PushPermissionState;
   if (permission !== "granted") return permission;
+  // The browser's promises cannot be cancelled. Check again before the next operation.
+  ensureActive?.();
   const existing = await params.registration.pushManager.getSubscription();
-  const subscription = await subscriptionForKey(params, existing);
+  const subscription = await subscriptionForKey(params, existing, ensureActive);
+  ensureActive?.();
   await sendSubscription(toSubscribeRequest(subscription));
   return permission;
+};
+
+export const subscribeTutorDevice = async (
+  params: SubscribePushParams,
+  sendSubscription = notificationsApi.subscribe,
+  ensureActive?: () => void
+): Promise<void> => {
+  const permission = await subscribeDevice(params, sendSubscription, ensureActive);
+  if (permission !== "granted") throw new Error(PERMISSION_NOT_GRANTED_ERROR);
 };
 
 // The browser keeps its subscription across logins: sending it again binds the device to the

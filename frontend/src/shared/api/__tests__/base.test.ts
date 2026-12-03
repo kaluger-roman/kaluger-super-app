@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { server } from "../../../__tests__/mocks/server";
 import { api } from "../base";
+import { notificationsApi } from "../notifications";
 
 const TOKEN_KEY = "authToken";
 const TEST_URL = "*/api/test";
@@ -78,6 +79,63 @@ describe("api axios instance", () => {
 
       expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
     });
+
+    it("keeps the current token when an older request returns 401", async () => {
+      const page = openPage("/students");
+      localStorage.setItem(TOKEN_KEY, "old-token");
+      let finishResponse: () => void = () => undefined;
+      const pendingResponse = new Promise<void>((resolve) => {
+        finishResponse = resolve;
+      });
+      const observed = vi.fn();
+      server.use(
+        http.get(TEST_URL, async ({ request }) => {
+          observed(request.headers.get("Authorization"));
+          await pendingResponse;
+          return HttpResponse.json({ message: "Unauthorized" }, { status: 401 });
+        })
+      );
+      const pending = requestTest();
+      await vi.waitFor(() => expect(observed).toHaveBeenCalledWith("Bearer old-token"));
+
+      localStorage.setItem(TOKEN_KEY, "new-token");
+      finishResponse();
+
+      expect(await pending).toMatchObject({ response: { status: 401 } });
+      expect(localStorage.getItem(TOKEN_KEY)).toBe("new-token");
+      expect(page.href).toBe("http://localhost:3000/students");
+    });
+
+    it.each(["current-token", "background-token"])(
+      "rejects a background push 401 for %s without clearing the current session",
+      async (token) => {
+        const page = openPage("/students");
+        localStorage.setItem(TOKEN_KEY, "current-token");
+        const authorization = vi.fn();
+        server.use(
+          http.post("*/api/push/subscribe", ({ request }) => {
+            authorization(request.headers.get("Authorization"));
+            return HttpResponse.json({ message: "Unauthorized" }, { status: 401 });
+          })
+        );
+
+        await expect(
+          notificationsApi.subscribe(
+            {
+              subscription: {
+                endpoint: "https://push.example.com/device",
+                keys: { p256dh: "p", auth: "a" },
+              },
+            },
+            { signal: new AbortController().signal, token }
+          )
+        ).rejects.toMatchObject({ response: { status: 401 } });
+
+        expect(authorization).toHaveBeenCalledExactlyOnceWith(`Bearer ${token}`);
+        expect(localStorage.getItem(TOKEN_KEY)).toBe("current-token");
+        expect(page.href).toBe("http://localhost:3000/students");
+      }
+    );
 
     it("should redirect to /login on 401 error when not on login page", async () => {
       const page = openPage("/students");

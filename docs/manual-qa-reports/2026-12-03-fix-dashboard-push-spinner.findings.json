@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-dashboard-push-spinner",
+  "feature_id": "codex/fix-dashboard-push-spinner",
+  "spec_path": null,
+  "base_url": "http://localhost:61541",
+  "run_at": "2026-12-03T12:33:36Z",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-03-fix-dashboard-push-spinner.md",
+  "revision": {
+    "head": "ec70d1eccd6acf88e0373894959b943143782e5f",
+    "dirty": true,
+    "web_bundle": "main.d189e3f0.js",
+    "scope": "Production-сборка из рабочих изменений до правок по итогам ревью"
+  },
+  "environment": {
+    "iteration": 1,
+    "playwright": "1.57.0",
+    "chromium": "143.0.7499.4",
+    "qa_stack": "Изолированный Docker-стек с nginx, Express и PostgreSQL",
+    "test_account": "teacher@seed.local",
+    "limitations": [
+      "Браузерное разрешение и результат PushManager заданы для сценариев ожидания, успеха и ошибки",
+      "Доставка системных push, нативное окно разрешения и физические устройства вне области прогона"
+    ]
+  },
+  "readiness": "green",
+  "coverage": {
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "R1",
+        "title": "Повтор бага: главная при зависшей автоподписке",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Главная показала ближайшие уроки без полноэкранного индикатора. Клик по карточке «Ученики» открыл список, пока единственная автоматическая подписка ожидала завершения. Повторено при 375×812 с ожиданием более секунды.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-dashboard-push-spinner/screenshots/01-dashboard-while-push-pending.png",
+          "docs/manual-qa-reports/2026-12-03-fix-dashboard-push-spinner/screenshots/02-students-while-push-pending.png",
+          "docs/manual-qa-reports/2026-12-03-fix-dashboard-push-spinner/screenshots/06-dashboard-mobile-while-push-pending.png",
+          "docs/manual-qa-reports/2026-12-03-fix-dashboard-push-spinner/screenshots/07-students-mobile-while-push-pending.png"
+        ]
+      },
+      {
+        "id": "R2",
+        "title": "Автоматическая подписка успешно завершается",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Один POST /api/push/subscribe с ответом 201. Ноль PUT настроек, серверные настройки одинаковы до и после, данные на главной видимы и переход к ученикам работает.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-dashboard-push-spinner/screenshots/05-dashboard-after-push.png"
+        ]
+      },
+      {
+        "id": "R3",
+        "title": "Ручное включение напоминаний",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "При ожидающей подписке в течение 889 мс виден полноэкранный индикатор. POST /api/push/subscribe вернул 201, единственный PUT /api/reminder-settings вернул 200. Переключатель включился, индикатор исчез, тост «Настройки обновлены» отобразился. Серверная запись подтвердилась повторным чтением.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-dashboard-push-spinner/screenshots/03-manual-subscribe-indicator.png",
+          "docs/manual-qa-reports/2026-12-03-fix-dashboard-push-spinner/screenshots/04-reminders-enabled.png"
+        ]
+      },
+      {
+        "id": "N1",
+        "title": "Ошибка браузера при автоматической подписке",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "Тост «Не удалось подписаться на уведомления» отображается после ошибки браузера. Переход к ученикам работает. Ноль запросов записи подписки или настроек.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-dashboard-push-spinner/screenshots/08-dashboard-after-rejected-push.png"
+        ]
+      },
+      {
+        "id": "N2",
+        "title": "Вход требуется для доступа к главной",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "В контексте без сессии браузер перенаправлен на /login. Форма входа видна, попытки подписки не было.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-dashboard-push-spinner/screenshots/09-protected-dashboard-redirect.png"
+        ]
+      }
+    ],
+    "untested": []
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}

@@ -1,7 +1,9 @@
 import { fork, allSettled } from "effector";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
+import { notificationsModel } from "@entities/notifications";
 import { studentUserModel } from "@entities/studentUser";
+import { userModel } from "@entities/user";
 import { incomeHistoryModel, incomeHistoryReloadModel } from "@pages/ReportsPage";
 
 import { BLOCKING_OVERLAY_DELAY_MS } from "../blocking.constants";
@@ -123,6 +125,55 @@ describe("app/model/blocking.model — $isBlockingVisible (300ms delayed overlay
     await vi.advanceTimersByTimeAsync(100);
 
     expect(scope.getState($isBlockingVisible)).toBe(true);
+  });
+
+  it.each([
+    ["keeps the main screen usable when automatic push subscription stalls", false],
+    ["shows the overlay while the user is enabling reminders manually", true],
+  ])("%s", async (_title, blocks) => {
+    vi.stubGlobal("Notification", {
+      permission: "granted",
+      requestPermission: () => Promise.resolve("granted"),
+    });
+    const subscribe = vi.fn(() => new Promise<PushSubscription>(() => undefined));
+    const registration = {
+      pushManager: { getSubscription: () => Promise.resolve(null), subscribe },
+    } as unknown as ServiceWorkerRegistration;
+    const settings = {
+      enabled: !blocks,
+      intervals: [5],
+      muteWhenInLesson: false,
+      callNotificationsEnabled: false,
+    };
+    const scope = fork({
+      values: [
+        [
+          userModel.$user,
+          {
+            id: "tutor-1",
+            name: "Анна",
+            email: "anna@example.com",
+            createdAt: "2026-01-01T00:00:00Z",
+            isEmailVerified: true,
+            taxEnabled: false,
+          },
+        ],
+        [notificationsModel.$isPushSupported, true],
+        [notificationsModel.$pushPermission, "granted"],
+        [notificationsModel.$vapidKey, "BA"],
+        [notificationsModel.$reminderSettings, settings],
+      ],
+      handlers: [[notificationsModel.loadSettingsFx, () => settings]],
+    });
+    await allSettled(notificationsModel.serviceWorkerRegistered, { scope, params: registration });
+
+    const trigger = blocks ? notificationsModel.remindersToggled : notificationsModel.loadSettings;
+    void allSettled(trigger, { scope });
+    await vi.advanceTimersByTimeAsync(BLOCKING_OVERLAY_DELAY_MS + 50);
+
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(scope.getState($isBlockingVisible)).toBe(blocks);
+    expect(scope.getState($isBlocking)).toBe(blocks);
   });
 
   it("does not reveal the overlay from a timer scheduled by a previous fast request (regression: back-to-back requests flashed the overlay early)", async () => {
