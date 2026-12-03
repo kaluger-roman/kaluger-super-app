@@ -308,7 +308,9 @@ On failure: { "error": "...", "step_failed": "test-red|fix|test-green|lint|tsc|c
 
 ### Фаза 3. Code-review loop
 
-**Цель:** прогнать `$code-review-local --threshold 50` в цикле, фиксить findings в основном потоке. Cap = 3 итерации (дифф багфикса маленький).
+Перед циклом определите [базу ревью](../../../../docs/codex-workflow.md#база-ревью).
+Передавайте `<base-ref>` в каждый раунд. Main исправляет подтверждённые находки.
+Лимит — три итерации.
 
 > **БЕЗ КОММИТОВ между итерациями.** Review всегда включает committed diff и текущее
 > working tree, включая релевантные untracked файлы. Индекс не менять, hooks не обходить;
@@ -320,7 +322,7 @@ On failure: { "error": "...", "step_failed": "test-red|fix|test-green|lint|tsc|c
 iter = 1
 prev_signatures = []
 while iter <= 3:
-  1. Main dispatch → $code-review-local --silent --threshold 50 --iter <iter> --feature <slug>
+  1. Main dispatch → $code-review-local --base-ref <base-ref> --silent --threshold 50 --iter <iter> --feature <slug>
      → возвращает путь к JSON
   2. Main: Read JSON
   3. Если findings.length === 0 и review coverage complete → BREAK (success); иначе записать incomplete coverage warning, не считать clean
@@ -333,7 +335,7 @@ while iter <= 3:
 ```
 
 **Диспетчеризация review:** Main напрямую выполняет orchestration
-`.agents/skills/code-review-local/SKILL.md` с `--silent --threshold 50 --iter <N>
+`.agents/skills/code-review-local/SKILL.md` с `--base-ref <base-ref> --silent --threshold 50 --iter <N>
 --feature <slug> --worktree <path>`: девять независимых reviewers и отдельные scorers,
 волнами до лимита слотов, настроенная модель/max effort. Wrapper, который только ждёт,
 не создавать. Получить `{ "json_path": "<path>/docs/code-reviews/<slug>/iter-<N>.json" }`
@@ -387,12 +389,14 @@ overlap = intersection / current.length для непустых наборов.
 1. Прочитать актуальный state.json.
 2. **Commit + push** (внутри worktree): `git add` только файлы фикса, тесты, CHANGELOG.md, `docs/code-reviews/<slug>/` и md-отчёты manual-qa (с `.findings.json`); НЕ добавлять `.codex/workflow/auto-bug-fix/` и скриншоты. Один коммит в стиле `fix(<область>): <суть>` (тело — причина и что изменено). Pre-commit хук упал — исправить причину и закоммитить снова, `--no-verify` не использовать. Затем `git push origin <branch>`.
 Перед финальным commit выполнить все затронутые checks: для frontend/backend кода `npm run check -- --full`; для scripts/tooling — `npm run test:scripts`, для landing — lint/test/build в landing, для изменённых E2E — соответствующий Playwright scope. Не называть их пройденными без результата. Обновить changelog по конечному diff (включая review/QA fixes).
-3. **CI:** дождаться завершения чеков PR (`gh pr checks <pr>` ограниченными ожиданиями до исчезновения `pending`; сопоставить checks с текущим pushed HEAD, не принять результат старого commit). Упало — `gh run view <run-id> --log-failed`, починить, новый коммит + push, ждать снова (до 3 циклов исправления CI после исходного запуска; дальше — blocked с хвостом лога).
+3. [Дождаться CI и разобрать падения](../../../../docs/codex-workflow.md#сбои-ci).
+   Для сбоев из-за изменений ветки допускается до трёх циклов исправления после
+   первого запуска. При исчерпании лимита сохранить `blocked` и фрагмент лога.
 4. Записать в state.json `commit` (hash) и `ci` (итог чеков).
 5. Сформировать компактный отчёт:
 
 ```markdown
-# 🏁 Auto-bug-fix complete — <slug>
+# Auto-bug-fix — <slug>
 
 **Worktree:** <path>
 **Branch:** <branch>
@@ -406,7 +410,7 @@ overlap = intersection / current.length для непустых наборов.
 | 2 | Fix + тест | ✅ | N файлов, регрессионный тест red→green |
 | 3 | Code-review loop | ✅ / ⚠️ convergence | N итераций, M findings зафикшено |
 | 4 | Верификация + QA loop | ✅ clean / ✅ exhausted / ⚠️ cap / ➖ skipped | repro не воспроизводится; N кругов, K сценариев, J находок исправлено, R осталось |
-| 5 | Commit + CI | ✅ | <hash>, чеки PR зелёные |
+| 5 | Commit + CI | <фактический статус> | <SHA, результат проверок и ссылка на сбой при наличии> |
 
 <warnings, если есть: тест не был red, convergence, cap, visual-only без теста и т.п.>
 
@@ -414,7 +418,7 @@ overlap = intersection / current.length для непустых наборов.
 
 ## Дальше — твои решения
 
-- Просмотр диффа: `git -C <worktree_path> diff main`
+- Изменения ветки относительно базы PR: `git -C <worktree_path> diff <base-ref>...HEAD`
 - Скриншоты: before — docs/bug-fixes/<slug>/screenshots/, after — docs/manual-qa-reports/<date>-<report-slug>[-N]/screenshots/
 - PR (<pr_url>, draft): `$news` (по твоему решению), `gh pr edit` (заголовок и описание, секцию «Сессии Codex» и строки `Closes #N` сохранить), `gh pr ready`
 - State: .codex/workflow/auto-bug-fix/<slug>/state.json
@@ -422,7 +426,7 @@ overlap = intersection / current.length для непустых наборов.
 ✋ Жду твоего следующего хода.
 ```
 
-6. Отметить все 5 задач карты прогресса `completed`.
+6. Обновить статусы этапов в карте прогресса. Если обязательная проверка блокирует поставку, отметить этап CI как `blocked` и записать причину.
 7. **НЕ удалять** state.json.
 
 ---

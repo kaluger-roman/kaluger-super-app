@@ -30,4 +30,5 @@ State `.codex/workflow/auto-bug-fix/<slug>/state.json` — [контракт v1]
 
 Явный вызов включает task worktree/branch, стартовый draft PR и финальные commit/push.
 Назначенный Codex worktree не вкладывать в новый. Local-only и scope пользователя
-приоритетнее. News, ready, merge, deploy и посторонние issues — отдельные разрешения.
+приоритетнее. News, ready, merge и deploy требуют отдельной команды. Для посторонних
+находок действуют [правила публикации issues](../../../docs/codex-workflow.md#поиск-проблем-и-issues).

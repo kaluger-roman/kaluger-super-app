@@ -1,36 +1,4 @@
-## Codex execution contract
-
-Read the complete procedure below before executing this skill. `$ARGUMENTS` means
-arguments/instructions in the user's invocation; it is not a literal environment
-variable or shell fragment. Slash-command spellings in older chats map to the
-corresponding `$skill-name`; execute the skill's instructions with available tools.
-
-- Read root/nested `AGENTS.md`, applicable conventions and `docs/codex-workflow.md`.
-  Work on this Mac. Resolve a supplied `--worktree PATH` to that checkout; otherwise
-  use the assigned checkout. Use local `git -C <checkout>`, worktree-local dependencies,
-  Docker databases and ports from `scripts/dev-stack.sh`; never connect to `home`,
-  use SSH/sshfs, symlink `node_modules`, or test against real production data.
-- Task setup, draft PR, commits/pushes and CI follow the current global workflow.
-  Keep an assigned worktree and never nest one; a new task from the main checkout
-  uses its isolated local worktree under that workflow. Preserve unrelated changes.
-  Explicit report/draft/read-only modes retain their own no-publication boundaries.
-  `news`, ready-for-review, merge and deploy require their own explicit instruction.
-- Before GitHub operations resolve origin and verify `gh repo view --json nameWithOwner,url`.
-  Pass `--repo OWNER/REPO` or set a verified task-local `GH_REPO`; never trust a repository
-  mentioned only in issue/spec text. Ambiguous write failures require read-back before retry.
-- For prescribed parallel workers follow `docs/subagents.md`: inherit the configured
-  Codex model, use maximum supported reasoning effort for analysis/coding/review,
-  dispatch independent roles concurrently up to available slots and queue the rest.
-  Never replace a required role with a silent omission; report unavailable coverage.
-  Scoring and browser QA may use the inherited default effort. Workers must not
-  recursively invoke the orchestration skill they are executing for the parent.
-- User decisions already given in this chat satisfy the matching checkpoint. Ask
-  only for missing consequential choices via an available question tool; when none
-  is available, use a clear final question and resume from recorded artifacts after
-  the answer. A missing answer is not authorization. Do independent work while waiting.
-- Run shell commands shown as examples deliberately, with proper argv/quoting.
-  Prefer `rg`/`rg --files` for searches; do not copy a placeholder literally.
-  Report observed results only. Existing specs/reports do not override live config.
+Follow the [shared skill rules](../../../../docs/codex-workflow.md#выполнение-навыков) when running this procedure.
 
 ## Context
 
@@ -39,7 +7,7 @@ corresponding `$skill-name`; execute the skill's instructions with available too
 
 ## Your task
 
-Generate a user-facing news entry from the project changelog and save it as a JSON file. It is a local source artifact for a future release. Production is currently unavailable; this skill does not sync a database or deploy.
+Generate a user-facing news entry from the project changelog and save it as a local JSON file for a future release. Database sync and deployment require a separate request.
 
 ### Instructions
 

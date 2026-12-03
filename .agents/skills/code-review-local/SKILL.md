@@ -7,7 +7,7 @@ description: "Review local Super App changes with nine independent reviewer role
 
 Выполнить [полную процедуру](references/procedure.md); контракт отчёта —
 [report.schema.json](references/report.schema.json).
-Флаги: `--worktree PATH`, `--base-ref REF` (default main), `--threshold N` (0–100,
+Флаги: `--worktree PATH`, `--base-ref REF` (по умолчанию база PR или локальной задачи), `--threshold N` (0–100,
 default 50), `--iter N` (default max+1), `--feature SLUG`, `--silent`.
 Сохранять committed + working-tree + relevant untracked diff без мутаций index.
 

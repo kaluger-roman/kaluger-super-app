@@ -8,6 +8,9 @@
 
 ### Infrastructure
 - Record the former VPS TURN bandwidth limit and document relay capacity planning and allocation quota diagnostics for coturn.
+- Consolidate shared Codex skill instructions and clarify the PR review base, CI failure handling, issue creation and production runbook.
+- Include a changelog entry with the first published hunt report so the draft PR passes the changelog check before fixes are selected.
+- Update the Playwright examples to select the current worktree's UI and API through the dev stack.
 
 ## 2026-11-26
 
