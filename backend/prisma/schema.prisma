@@ -161,6 +161,8 @@ enum StudentInvitationStatus {
   REVOKED
 }
 
+// PaymentAllocation preserves lesson details after deletion. When adding a lesson field needed
+// in payment history, update PaymentAllocation and lessonPaymentSnapshot.
 model Lesson {
   id                      String       @id @default(cuid())
   subject                 Subject      @default(MATHEMATICS) // Предмет (Математика, Физика)

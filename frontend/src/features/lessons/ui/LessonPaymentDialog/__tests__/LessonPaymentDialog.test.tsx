@@ -266,6 +266,7 @@ describe("LessonPaymentDialog", () => {
     await allSettled(paymentReceiptsModel.recordDialogOpened, { scope });
     renderWizard(scope);
 
+    expect(screen.getByRole("dialog", { name: /^Записать поступление$/ })).toBeVisible();
     await user.click(screen.getByRole("combobox", { name: "Ученик" }));
     await user.click(screen.getByRole("option", { name: "Михаил Петров" }));
     await user.click(screen.getByRole("button", { name: "Продолжить" }));

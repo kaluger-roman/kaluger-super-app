@@ -73,7 +73,7 @@ export const LessonPaymentDialog: FC = () => {
         }
       }}
     >
-      <DialogTitle component="div">
+      <DialogTitle component="div" id={`${titleId}-header`}>
         <Stack direction="row" alignItems="center" justifyContent="space-between">
           <span id={titleId} role="heading" aria-level={2}>
             {titles[step]}

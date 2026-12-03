@@ -63,8 +63,8 @@
 
 - [X] T030 Добавить основные end-to-end маршруты создания из отчётов и урока, сверки, объединения и исправления в `frontend/e2e/reports/group-lesson-payments.spec.ts`.
 - [X] T031 Убрать синтетический маршрут и черновики `frontend/src/app/components/GroupLessonPaymentsPreview/`, `frontend/src/index.tsx`; сохранить рабочие компоненты, ссылки на утверждённые снимки и обычную навигацию.
-- [ ] T032 Пройти целевые проверки, полные проверки пакетов, линт, циклы импортов, Playwright и browser QA на изолированной production-сборке по `specs/042-group-lesson-payments/quickstart.md`.
-- [ ] T033 После review/QA обновить `CHANGELOG.md`, зафиксировать проверенный diff в draft PR и CI по `docs/codex-workflow.md`.
+- [X] T032 Пройти целевые проверки, полные проверки пакетов, линт, циклы импортов, Playwright и browser QA на изолированной production-сборке по `specs/042-group-lesson-payments/quickstart.md`. [Отчёт production QA](../../docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-3.md).
+- [X] T033 После review/QA обновить `CHANGELOG.md`, зафиксировать проверенный diff в draft PR и CI по `docs/codex-workflow.md`. [PR #211](https://github.com/kaluger-roman/kaluger-super-app/pull/211).
 
 ## Dependencies & Execution Order
 
