@@ -1,14 +1,17 @@
 import type { FC } from "react";
 
-import { useUnit } from "effector-react";
+import { useGate, useUnit } from "effector-react";
 
 import { ConfirmDialog, LessonDeleteDialog, RescheduleDialog } from "@shared";
 
-import { lessonsModel } from "../../models";
+import { lessonsModel, PaymentDialogsGate } from "../../models";
 import { LessonForm } from "../LessonForm";
+import { LessonPaymentDialog } from "../LessonPaymentDialog";
 import { LessonViewDialog } from "../LessonViewDialog";
+import { PaymentReceiptDialog } from "../PaymentReceiptDialog";
 
 export const LessonDialogs: FC = () => {
+  useGate(PaymentDialogsGate);
   const confirmDialog = useUnit(lessonsModel.$confirmDialog);
   const isRescheduling = useUnit(lessonsModel.$isRescheduling);
   const actions = useUnit({
@@ -22,6 +25,10 @@ export const LessonDialogs: FC = () => {
       <LessonForm />
 
       <LessonViewDialog />
+
+      <LessonPaymentDialog />
+
+      <PaymentReceiptDialog />
 
       <ConfirmDialog
         open={confirmDialog.open}

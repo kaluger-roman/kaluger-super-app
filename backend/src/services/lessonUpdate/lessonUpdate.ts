@@ -1,19 +1,36 @@
-import type { Lesson } from "@prisma/client";
-import { prisma } from "../../lib/prisma";
+import type { Lesson, Prisma } from "@prisma/client";
+import { lockLessons, withLessonWriteTransaction } from "../../lib/lessonWriteTransaction";
 import { getWebSocketManager } from "../../lib/wsManager";
 import type { ShiftResult, UpdateLessonDto } from "../../types";
-import { RecurringShiftConflictError, SchedulingConflictError } from "../../utils";
-import { truncateToMinute } from "../../utils/time";
+import {
+  LessonUpdateError,
+  PaymentReceiptError,
+  RecurringShiftConflictError,
+  SchedulingConflictError,
+} from "../../utils";
 import {
   applyShiftFutureRecurringLessons,
   previewShiftFutureRecurringLessons,
   updatePriceForFutureRecurringLessons,
 } from "../recurringHelpers";
 import type { ShiftPreview } from "../recurringHelpers";
+import {
+  LINKED_PAYMENT_CONFLICT,
+  findRecordedPaymentOperation,
+  insertNewReceipt,
+  loadNewAllocations,
+  makePaymentOperationIdentity,
+  movePaymentAllocation,
+  rememberPaymentOperation,
+  singlePaymentResult,
+  stageReceiptCreation,
+} from "../paymentReceipts";
 import { cancelRemindersForLesson, scheduleRemindersForLesson } from "../reminderScheduler";
 import { broadcastStudentLessonUpdated } from "../studentLessonBroadcast";
-import { LESSON_UPDATE_LOCK_NAMESPACE, MAX_TX_RETRIES } from "./lessonUpdate.constants";
+import { findNextUnpaidLesson } from "./lessonCancellation";
+import { UPDATED_LESSON_INCLUDE } from "./lessonUpdate.constants";
 import {
+  buildLessonUpdateData,
   isTimeChanging,
   shouldPropagateRecurringPrice,
   shouldShiftRecurringSeries,
@@ -23,100 +40,210 @@ import type {
   LessonUpdateResult,
   UpdatedLesson,
 } from "./lessonUpdate.types";
+import { validateUpdateData } from "./lessonUpdate.validators";
 
-// A per-tutor advisory lock serializes concurrent updates of one tutor, so two
-// overlapping requests cannot both pass the conflict-check `findFirst` and both
-// commit overlapping lessons. Serializable isolation gave the same guarantee
-// but aborted unrelated tutors too: its predicate locks on btree indexes are
-// page-sized, and recent lessons (time-ordered cuids) share index pages.
-const runLessonUpdateTransaction = ({
-  id,
-  userId,
-  existingLesson,
-  updateData,
-  dataToUpdate,
-  start,
-  end,
-  nextLessonForTransfer,
-}: ApplyLessonUpdateParams): Promise<LessonUpdateResult> =>
-  prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LESSON_UPDATE_LOCK_NAMESPACE}::int4, hashtext(${userId}))`;
+const linkedPaymentWouldChange = (lesson: UpdatedLesson, update: UpdateLessonDto) =>
+  (update.isPaid !== undefined && update.isPaid !== lesson.isPaid) ||
+  (update.paymentDate !== undefined &&
+    (update.paymentDate === null ? null : new Date(update.paymentDate).getTime()) !==
+      (lesson.paymentDate?.getTime() ?? null)) ||
+  (update.receivedAmount !== undefined && !lesson.receivedAmount?.equals(update.receivedAmount)) ||
+  (update.studentId !== undefined && update.studentId !== lesson.studentId);
 
-    if (isTimeChanging(updateData)) {
-      const conflictingLesson = await tx.lesson.findFirst({
+const withoutPaymentFields = ({
+  isPaid: _isPaid,
+  paymentDate: _paymentDate,
+  receivedAmount: _receivedAmount,
+  ...data
+}: UpdateLessonDto) => data;
+
+const assertCanUpdateLesson = async (
+  tx: Prisma.TransactionClient,
+  userId: string,
+  lesson: UpdatedLesson,
+  data: UpdateLessonDto
+) => {
+  const validation = validateUpdateData(data, lesson);
+  if (!validation.isValid) {
+    throw new LessonUpdateError(400, validation.error || "Некорректные данные урока");
+  }
+  if (lesson.paymentAllocation && linkedPaymentWouldChange(lesson, data)) {
+    throw new PaymentReceiptError(409, LINKED_PAYMENT_CONFLICT);
+  }
+
+  if (data.studentId && data.studentId !== lesson.studentId) {
+    const student = await tx.student.findFirst({
+      where: { id: data.studentId, tutorId: userId },
+      select: { id: true },
+    });
+    if (!student) throw new LessonUpdateError(404, "Ученик не найден");
+  }
+};
+
+const confirmNoSchedulingConflict = async (
+  tx: Prisma.TransactionClient,
+  tutorId: string,
+  lessonId: string,
+  start: Date,
+  end: Date
+) => {
+  const conflictingLesson = await tx.lesson.findFirst({
+    where: {
+      id: { not: lessonId },
+      tutorId,
+      status: { not: "CANCELLED" },
+      startTime: { lt: end },
+      endTime: { gt: start },
+    },
+  });
+  if (conflictingLesson) {
+    throw new SchedulingConflictError("Временной слот конфликтует с существующим уроком");
+  }
+};
+
+const changeLesson = async (
+  tx: Prisma.TransactionClient,
+  userId: string,
+  existingLesson: UpdatedLesson,
+  updateData: UpdateLessonDto
+) => {
+  const { id } = existingLesson;
+  const isLinkingStudent = !!updateData.studentId && !existingLesson.studentId;
+  const { dataToUpdate, start, end } = buildLessonUpdateData(
+    updateData,
+    existingLesson,
+    isLinkingStudent
+  );
+
+  if (isTimeChanging(updateData)) await confirmNoSchedulingConflict(tx, userId, id, start, end);
+
+  let plannedShift: ShiftPreview | undefined;
+  if (shouldShiftRecurringSeries(updateData, existingLesson)) {
+    plannedShift = await previewShiftFutureRecurringLessons(existingLesson, start, end, tx);
+    if (plannedShift.conflicts.length > 0) {
+      throw new RecurringShiftConflictError("Перенесенная серия конфликтует с другими уроками");
+    }
+  }
+
+  if (
+    updateData.status === "CANCELLED" &&
+    existingLesson.isPaid &&
+    existingLesson.paymentDate &&
+    existingLesson.studentId
+  ) {
+    const next = await findNextUnpaidLesson(userId, existingLesson, tx);
+    if (next) {
+      const transfer = await tx.lesson.updateMany({
         where: {
-          id: { not: id },
+          id: next.id,
           tutorId: userId,
-          status: { not: "CANCELLED" },
-          OR: [{ startTime: { lt: end }, endTime: { gt: start } }],
+          isPaid: false,
+          status: { in: ["SCHEDULED", "RESCHEDULED"] },
         },
-      });
-      if (conflictingLesson) {
-        throw new SchedulingConflictError("Временной слот конфликтует с существующим уроком");
-      }
-    }
-
-    let plannedShift: ShiftPreview | undefined;
-    if (shouldShiftRecurringSeries(updateData, existingLesson)) {
-      plannedShift = await previewShiftFutureRecurringLessons(
-        existingLesson,
-        truncateToMinute(new Date(start)),
-        truncateToMinute(new Date(end)),
-        tx
-      );
-      if (plannedShift.conflicts.length > 0) {
-        throw new RecurringShiftConflictError("Перенесенная серия конфликтует с другими уроками");
-      }
-    }
-
-    if (nextLessonForTransfer && existingLesson.paymentDate) {
-      await tx.lesson.update({
-        where: { id: nextLessonForTransfer.id },
         data: {
           isPaid: true,
           paymentDate: existingLesson.paymentDate,
           receivedAmount: existingLesson.receivedAmount ?? existingLesson.price ?? 0,
         },
       });
-    }
-
-    const lesson = await tx.lesson.update({
-      where: { id },
-      data: dataToUpdate,
-      include: {
-        student: { select: { id: true, name: true, studentUser: { select: { id: true } } } },
-      },
-    });
-
-    // Calls of another student stay in that student's history, but no longer belong to the lesson.
-    await tx.callRecord.updateMany({
-      where: { lessonId: id, ...(lesson.studentId && { studentId: { not: lesson.studentId } }) },
-      data: { lessonId: null },
-    });
-
-    const result: ShiftResult | undefined = plannedShift
-      ? await applyShiftFutureRecurringLessons(tx, plannedShift.planned)
-      : undefined;
-
-    return { lesson, result, plannedShift };
-  });
-
-export const applyLessonUpdate = async (
-  params: ApplyLessonUpdateParams
-): Promise<LessonUpdateResult> => {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await runLessonUpdateTransaction(params);
-    } catch (err) {
-      const prismaCode = (err as { code?: string }).code;
-      if (prismaCode !== "P2034" || attempt >= MAX_TX_RETRIES) {
-        throw err;
+      if (transfer.count > 0) {
+        if (existingLesson.paymentAllocation) await movePaymentAllocation(tx, id, next);
+        dataToUpdate.isPaid = false;
+        dataToUpdate.paymentDate = null;
+        dataToUpdate.receivedAmount = null;
       }
-      // Jittered exponential-ish backoff before retrying the transaction.
-      await new Promise((r) => setTimeout(r, 10 * attempt + Math.floor(Math.random() * 20)));
     }
   }
+
+  const lesson = await tx.lesson.update({
+    where: { id, tutorId: userId },
+    data: dataToUpdate,
+    include: UPDATED_LESSON_INCLUDE,
+  });
+
+  // Calls of another student stay in that student's history, but no longer belong to the lesson.
+  await tx.callRecord.updateMany({
+    where: { lessonId: id, ...(lesson.studentId && { studentId: { not: lesson.studentId } }) },
+    data: { lessonId: null },
+  });
+
+  if (shouldPropagateRecurringPrice(updateData, existingLesson)) {
+    await updatePriceForFutureRecurringLessons(existingLesson, updateData.price ?? null, tx);
+  }
+  const result: ShiftResult | undefined = plannedShift
+    ? await applyShiftFutureRecurringLessons(tx, plannedShift.planned)
+    : undefined;
+
+  return { lesson, result, plannedShift };
 };
+
+export const applyLessonUpdate = ({
+  id,
+  userId,
+  updateData,
+  paymentReceipt,
+  timezone = "UTC",
+}: ApplyLessonUpdateParams): Promise<LessonUpdateResult> =>
+  withLessonWriteTransaction(userId, async (tx) => {
+    await lockLessons(tx, userId, [id]);
+    const existingLesson = await tx.lesson.findFirst({
+      where: { id, tutorId: userId },
+      include: UPDATED_LESSON_INCLUDE,
+    });
+    if (!existingLesson) throw new LessonUpdateError(404, "Урок не найден");
+
+    const edit = paymentReceipt ? withoutPaymentFields(updateData) : updateData;
+    const identity = paymentReceipt
+      ? makePaymentOperationIdentity(
+          userId,
+          paymentReceipt.requestId,
+          "lesson-edit",
+          id,
+          edit,
+          paymentReceipt,
+          timezone
+        )
+      : null;
+    if (identity) {
+      const replay = await findRecordedPaymentOperation(tx, identity);
+      if (replay) {
+        return {
+          existingLesson,
+          lesson: existingLesson,
+          paymentReceipt: singlePaymentResult(replay),
+          replayed: true,
+        };
+      }
+    }
+
+    await assertCanUpdateLesson(tx, userId, existingLesson, edit);
+    if (paymentReceipt) await stageReceiptCreation(tx, userId, paymentReceipt, id);
+
+    const change = await changeLesson(
+      tx,
+      userId,
+      existingLesson,
+      existingLesson.paymentAllocation ? withoutPaymentFields(edit) : edit
+    );
+    if (!paymentReceipt || !identity) return { existingLesson, ...change };
+
+    // The form can change the price or move other selected lessons in the series.
+    // Versions were checked before the form's own writes in this transaction.
+    const snapshot = await loadNewAllocations(
+      tx,
+      userId,
+      paymentReceipt.studentId,
+      paymentReceipt.allocations,
+      { skipVersionCheck: true }
+    );
+    const recorded = await insertNewReceipt(tx, userId, timezone, paymentReceipt, snapshot);
+    await rememberPaymentOperation(tx, identity, recorded);
+    const lesson = await tx.lesson.findUniqueOrThrow({
+      where: { id, tutorId: userId },
+      include: UPDATED_LESSON_INCLUDE,
+    });
+    return { existingLesson, ...change, lesson, paymentReceipt: singlePaymentResult(recorded) };
+  });
 
 export const syncAfterLessonUpdate = async (
   id: string,
@@ -130,10 +257,6 @@ export const syncAfterLessonUpdate = async (
       await cancelRemindersForLesson(shiftedId);
       await scheduleRemindersForLesson(shiftedId);
     }
-  }
-
-  if (shouldPropagateRecurringPrice(updateData, existingLesson)) {
-    await updatePriceForFutureRecurringLessons(existingLesson, updateData.price ?? null);
   }
 
   const statusChanged = !!updateData.status && updateData.status !== existingLesson.status;

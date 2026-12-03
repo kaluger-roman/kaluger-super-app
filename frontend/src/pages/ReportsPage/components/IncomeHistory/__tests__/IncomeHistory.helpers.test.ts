@@ -2,20 +2,21 @@ import { describe, it, expect } from "vitest";
 
 import { formatWeekRange } from "@shared";
 
-import { formatAppliedPeriod, formatPaymentsCount } from "../IncomeHistory.helpers";
+import { formatPaymentsCount } from "../../../model";
+import { formatAppliedPeriod } from "../IncomeHistory.helpers";
 
 describe("formatPaymentsCount", () => {
   it.each([
-    [1, "1\u00a0оплата"],
-    [2, "2\u00a0оплаты"],
-    [4, "4\u00a0оплаты"],
-    [5, "5\u00a0оплат"],
-    [11, "11\u00a0оплат"],
-    [12, "12\u00a0оплат"],
-    [14, "14\u00a0оплат"],
-    [21, "21\u00a0оплата"],
-    [22, "22\u00a0оплаты"],
-    [0, "0\u00a0оплат"],
+    [1, "1\u00a0поступление"],
+    [2, "2\u00a0поступления"],
+    [4, "4\u00a0поступления"],
+    [5, "5\u00a0поступлений"],
+    [11, "11\u00a0поступлений"],
+    [12, "12\u00a0поступлений"],
+    [14, "14\u00a0поступлений"],
+    [21, "21\u00a0поступление"],
+    [22, "22\u00a0поступления"],
+    [0, "0\u00a0поступлений"],
   ])("should format %i as «%s»", (count, expected) => {
     expect(formatPaymentsCount(count)).toBe(expected);
   });

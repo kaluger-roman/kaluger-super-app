@@ -18,7 +18,13 @@ import { callNotificationsModel } from "@features/callNotifications";
 import { changeEmailModel } from "@features/changeEmail";
 import { changePasswordModel } from "@features/changePassword";
 import { forgotPasswordModel } from "@features/forgotPassword";
-import { lessonCancellationModel } from "@features/lessons";
+import {
+  lessonCancellationModel,
+  lessonFormReceiptModel,
+  paymentCandidatesModel,
+  paymentReceiptsModel,
+  receiptLessonNavigationModel,
+} from "@features/lessons";
 import { sessionCleanupModel } from "@features/logoutConfirmation";
 import { resetPasswordModel } from "@features/resetPassword";
 import {
@@ -60,6 +66,15 @@ export const $isBlocking = combine(
     // The «Показать ещё» page (loadNextPageFx) shows progress on its button only (FR-013c).
     loadIncomeHistory: incomeHistoryModel.loadIncomeHistoryFx.pending,
     openIncomeHistoryLesson: incomeHistoryReloadModel.openLessonFx.pending,
+    loadPaymentCandidates: paymentCandidatesModel.loadCandidatesFx.pending,
+    loadReceipt: paymentReceiptsModel.loadReceiptFx.pending,
+    openReceiptLesson: receiptLessonNavigationModel.loadReceiptLessonFx.pending,
+    createReceipt: paymentReceiptsModel.createReceiptFx.pending,
+    saveLessonWithReceipt: lessonFormReceiptModel.saveLessonWithReceiptFx.pending,
+    mergeReceipts: paymentReceiptsModel.mergeReceiptsFx.pending,
+    updateReceipt: paymentReceiptsModel.updateReceiptFx.pending,
+    splitReceipt: paymentReceiptsModel.splitReceiptFx.pending,
+    voidReceipt: paymentReceiptsModel.voidReceiptFx.pending,
     updateProfile: profileModel.updateProfileFx.pending,
     subscribePush: notificationsModel.subscribePushFx.pending,
     unsubscribePush: notificationsModel.unsubscribePushFx.pending,

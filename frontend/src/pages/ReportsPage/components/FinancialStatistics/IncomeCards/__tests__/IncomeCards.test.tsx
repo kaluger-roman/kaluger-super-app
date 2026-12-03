@@ -52,7 +52,7 @@ describe("IncomeCards", () => {
 
     expect(screen.getByText("Заработок")).toBeInTheDocument();
     expect(screen.getByText("Поступления за период")).toBeInTheDocument();
-    expect(screen.getByText(/4 оплаты по дате платежа/)).toBeInTheDocument();
+    expect(screen.getByText(/4 поступления по дате получения денег/)).toBeInTheDocument();
   });
 
   it("should mark the earnings amount with the test id used by e2e", () => {
@@ -74,7 +74,7 @@ describe("IncomeCards", () => {
       paymentsInRangeCount: undefined,
     });
 
-    expect(screen.getByText(/0 оплат по дате платежа/)).toBeInTheDocument();
+    expect(screen.getByText(/0 поступлений по дате получения денег/)).toBeInTheDocument();
   });
 
   it("should open the history tab and scroll to the tabs from the history link", async () => {

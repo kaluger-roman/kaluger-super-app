@@ -1,12 +1,12 @@
-import { allSettled, createWatch, fork } from "effector";
+import { allSettled, createWatch, fork, scopeBind } from "effector";
 import { describe, it, expect, vi } from "vitest";
 
-import { lessonModel, studentModel } from "@entities";
-import { lessonsModel } from "@features";
+import { lessonModel, studentModel, userModel } from "@entities";
+import { lessonsModel, paymentReceiptsModel } from "@features";
 import { notificationsModel } from "@shared";
-import type { IncomeHistory, Lesson } from "@shared";
+import type { IncomeHistory, Lesson, Statistics } from "@shared";
 
-import { PERIOD, makeHistory } from "./incomeHistory.fixtures";
+import { createDeferred, makeHistory, PERIOD } from "./incomeHistory.fixtures";
 import * as incomeHistoryModel from "../incomeHistory.model";
 import * as incomeHistoryReloadModel from "../incomeHistoryReload.model";
 import * as statisticsModel from "../statistics.model";
@@ -99,9 +99,28 @@ describe("incomeHistoryReload.model opening a lesson", () => {
       params: LESSON.id,
     });
 
-    expect(openLesson).toHaveBeenCalledWith(LESSON.id);
+    expect(openLesson).toHaveBeenCalledWith({ id: LESSON.id, version: 1 });
     expect(scope.getState(lessonsModel.$viewingLesson)).toEqual(LESSON);
     expect(scope.getState(lessonsModel.$isViewDialogOpen)).toBe(true);
+  });
+
+  it("should ignore a lesson loaded after the tutor session was cleared", async () => {
+    let finish: (lesson: Lesson) => void = () => undefined;
+    const pending = new Promise<Lesson>((resolve) => {
+      finish = resolve;
+    });
+    const { scope } = await createScope({ openLesson: vi.fn(() => pending) });
+
+    const navigation = allSettled(incomeHistoryReloadModel.incomeHistoryLessonOpened, {
+      scope,
+      params: LESSON.id,
+    });
+    scopeBind(userModel.tutorSessionCleared, { scope })();
+    finish(LESSON);
+    await navigation;
+
+    expect(scope.getState(lessonsModel.$isViewDialogOpen)).toBe(false);
+    expect(scope.getState(lessonsModel.$viewingLesson)).toBeUndefined();
   });
 
   it("should report a deleted lesson and reload the cards and the history", async () => {
@@ -117,7 +136,7 @@ describe("incomeHistoryReload.model opening a lesson", () => {
     expect(showError).toHaveBeenCalledWith(
       "Урок не найден: возможно, он удалён. История поступлений обновлена"
     );
-    expect(loadStatistics).toHaveBeenCalledWith(PERIOD);
+    expect(loadStatistics).toHaveBeenCalledWith(expect.objectContaining({ range: PERIOD }));
     expect(loadHistory).toHaveBeenCalledWith(
       expect.objectContaining({ ...PERIOD, through: "2026-09-20" })
     );
@@ -144,6 +163,20 @@ describe("incomeHistoryReload.model opening a lesson", () => {
 });
 
 describe("incomeHistoryReload.model after a lesson change", () => {
+  it("should reload both tabs through the last loaded day after a receipt change", async () => {
+    const { scope, loadStatistics, loadHistory } = await createScope();
+
+    await allSettled(paymentReceiptsModel.receiptMutationSucceeded, {
+      scope,
+      params: { affectedLessonIds: [LESSON.id, "lesson-2"] },
+    });
+
+    expect(loadStatistics).toHaveBeenCalledTimes(1);
+    expect(loadStatistics).toHaveBeenCalledWith(expect.objectContaining({ range: PERIOD }));
+    expect(loadHistory).toHaveBeenCalledTimes(1);
+    expect(loadHistory).toHaveBeenCalledWith({ ...PERIOD, through: "2026-09-20", version: 2 });
+  });
+
   it("should reload the cards and the history down to the last loaded day after an update", async () => {
     const { scope, loadStatistics, loadHistory } = await createScope();
 
@@ -152,7 +185,7 @@ describe("incomeHistoryReload.model after a lesson change", () => {
       params: { id: LESSON.id, data: { isPaid: false } },
     });
 
-    expect(loadStatistics).toHaveBeenCalledWith(PERIOD);
+    expect(loadStatistics).toHaveBeenCalledWith(expect.objectContaining({ range: PERIOD }));
     expect(loadHistory).toHaveBeenCalledTimes(1);
     expect(loadHistory).toHaveBeenCalledWith({ ...PERIOD, through: "2026-09-20", version: 2 });
   });
@@ -162,7 +195,7 @@ describe("incomeHistoryReload.model after a lesson change", () => {
 
     await allSettled(lessonModel.removeLessonFx, { scope, params: { id: LESSON.id } });
 
-    expect(loadStatistics).toHaveBeenCalledWith(PERIOD);
+    expect(loadStatistics).toHaveBeenCalledWith(expect.objectContaining({ range: PERIOD }));
     expect(loadHistory).toHaveBeenCalledWith(
       expect.objectContaining({ ...PERIOD, through: "2026-09-20" })
     );
@@ -234,4 +267,32 @@ describe("incomeHistoryReload.model after a lesson change", () => {
     expect(loadStatistics).not.toHaveBeenCalled();
     expect(loadHistory).not.toHaveBeenCalled();
   });
+});
+
+it("discards a stale summary after confirming a receipt in the same report period", async () => {
+  const initial = createDeferred<Statistics>();
+  const refreshed = { paymentsInRangeSum: 3000, paymentsInRangeCount: 1 } as Statistics;
+  const loadStatistics = vi
+    .fn()
+    .mockReturnValueOnce(initial.promise)
+    .mockResolvedValueOnce(refreshed);
+  const scope = fork({
+    handlers: [
+      [statisticsModel.loadStatisticsFx, loadStatistics],
+      [incomeHistoryModel.loadIncomeHistoryFx, vi.fn().mockResolvedValue(HISTORY)],
+      [lessonModel.loadUpcomingLessonsFx, vi.fn().mockResolvedValue(EMPTY_LIST)],
+    ],
+  });
+
+  const opened = allSettled(statisticsModel.ReportsPageGate.open, { scope, params: {} });
+  await vi.waitFor(() => expect(loadStatistics).toHaveBeenCalledOnce());
+  const completed = allSettled(paymentReceiptsModel.receiptMutationSucceeded, {
+    scope,
+    params: { affectedLessonIds: [] },
+  });
+  await vi.waitFor(() => expect(scope.getState(statisticsModel.$statistics)).toEqual(refreshed));
+  initial.resolve({ paymentsInRangeSum: 3000, paymentsInRangeCount: 2 } as Statistics);
+  await Promise.all([opened, completed]);
+
+  expect(scope.getState(statisticsModel.$statistics)).toEqual(refreshed);
 });

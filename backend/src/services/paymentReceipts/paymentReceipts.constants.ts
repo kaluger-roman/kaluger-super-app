@@ -1,0 +1,15 @@
+import type { Prisma } from "@prisma/client";
+
+export const PAYMENT_CANDIDATE_PAGE_SIZE = 10;
+export const MAX_ALLOCATION_KOPECKS = 9_999_999_999;
+export const MAX_RECEIPT_KOPECKS = 999_999_999_999;
+
+export const RECEIPT_INCLUDE = {
+  allocations: { include: { lesson: true }, orderBy: { id: "asc" } },
+} as const satisfies Prisma.PaymentReceiptInclude;
+
+export const RECEIPT_NOT_FOUND = "Поступление не найдено";
+export const LESSON_NOT_FOUND = "Урок не найден";
+export const STUDENT_NOT_FOUND = "Ученик не найден";
+export const PAYMENT_CONFLICT = "Данные об оплате изменились. Обновите данные и повторите действие";
+export const LINKED_PAYMENT_CONFLICT = "Оплата связана с поступлением. Измените её в поступлении";

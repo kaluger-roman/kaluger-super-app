@@ -17,7 +17,11 @@ import type { IncomeHistoryContext, IncomeHistoryLessonRow } from "../incomeHist
 
 const HOUR_MS = 60 * 60 * 1000;
 
-const PLAIN: IncomeHistoryContext = { taxPeriods: null, commissionCredits: null };
+const PLAIN: IncomeHistoryContext = {
+  taxPeriods: null,
+  commissionCredits: null,
+  deletedCommissionCredits: new Map(),
+};
 
 type RowInput = {
   id?: string;
@@ -38,6 +42,11 @@ const makeRow = (input: RowInput = {}): IncomeHistoryLessonRow => {
   const startTime = new Date(input.startTime ?? "2026-10-03T10:00:00Z");
   const price = input.price === undefined ? 1500 : input.price;
 
+  const student =
+    input.student === undefined
+      ? { id: "student-anna", name: "Анна", archived: false }
+      : input.student && { archived: false, ...input.student };
+
   return {
     id: input.id ?? `lesson-${String(sequence).padStart(5, "0")}`,
     subject: "MATHEMATICS",
@@ -51,10 +60,9 @@ const makeRow = (input: RowInput = {}): IncomeHistoryLessonRow => {
       input.paymentDate === null ? null : new Date(input.paymentDate ?? "2026-10-03T00:00:00Z"),
     isTaxExempt: input.isTaxExempt ?? false,
     prospectName: input.prospectName ?? null,
-    student:
-      input.student === undefined
-        ? { id: "student-anna", name: "Анна", archived: false }
-        : input.student && { archived: false, ...input.student },
+    updatedAt: startTime,
+    studentId: student?.id ?? null,
+    student: student && { name: student.name, archived: student.archived },
   };
 };
 
@@ -88,7 +96,12 @@ describe("toEntry", () => {
     });
 
     expect(toEntry(row, PLAIN)).toEqual({
+      kind: "single",
+      id: "lesson-x",
+      revision: "2026-10-13T16:00:00.000Z",
       lessonId: "lesson-x",
+      studentId: "s1",
+      paymentDate: "2026-10-11T00:00:00.000Z",
       student: { name: "Анна", archived: true },
       prospectName: null,
       subject: "MATHEMATICS",
@@ -121,15 +134,15 @@ describe("compareEntriesWithinDay", () => {
   it("should order by group name ignoring case", () => {
     const boris = makeRow({ student: { id: "s-b", name: "Борис" } });
     const anna = makeRow({ student: { id: "s-a", name: "анна" } });
-    expect(compareEntriesWithinDay(anna, boris)).toBeLessThan(0);
-    expect(compareEntriesWithinDay(boris, anna)).toBeGreaterThan(0);
+    expect(compareEntriesWithinDay(toEntry(anna, PLAIN), toEntry(boris, PLAIN))).toBeLessThan(0);
+    expect(compareEntriesWithinDay(toEntry(boris, PLAIN), toEntry(anna, PLAIN))).toBeGreaterThan(0);
   });
 
   it("should break ties by lesson id", () => {
     const first = makeRow({ id: "a" });
     const second = makeRow({ id: "b" });
-    expect(compareEntriesWithinDay(first, second)).toBeLessThan(0);
-    expect(compareEntriesWithinDay(first, first)).toBe(0);
+    expect(compareEntriesWithinDay(toEntry(first, PLAIN), toEntry(second, PLAIN))).toBeLessThan(0);
+    expect(compareEntriesWithinDay(toEntry(first, PLAIN), toEntry(first, PLAIN))).toBe(0);
   });
 });
 
@@ -145,7 +158,7 @@ describe("groupIntoDays", () => {
     );
 
     expect(datesOf(days)).toEqual(["2026-10-05", "2026-10-03"]);
-    expect(days[0].entries[0].hasPaymentDate).toBe(false);
+    expect(days[0].entries[0]).toMatchObject({ kind: "single", hasPaymentDate: false });
   });
 
   it("should use the timezone for the day boundary", () => {
@@ -186,7 +199,7 @@ describe("groupIntoDays", () => {
 
     const [day] = groupIntoDays([vera, annaLate, boris, annaEarly, annaSameTime], "UTC", PLAIN);
 
-    expect(day.entries.map((entry) => entry.lessonId)).toEqual(["a1", "a0", "a2", "b1", "v1"]);
+    expect(day.entries.map((entry) => entry.id)).toEqual(["a1", "a0", "a2", "b1", "v1"]);
   });
 
   it("should keep namesakes and trial lessons in separate groups", () => {
@@ -214,7 +227,7 @@ describe("groupIntoDays", () => {
 
     const [day] = groupIntoDays([annaB1, annaA, annaB2, trialAnna], "UTC", PLAIN);
 
-    expect(day.entries.map((entry) => entry.lessonId)).toEqual(["x4", "x2", "x1", "x3"]);
+    expect(day.entries.map((entry) => entry.id)).toEqual(["x4", "x2", "x1", "x3"]);
   });
 
   it("should sum each day in kopecks", () => {
@@ -347,8 +360,8 @@ describe("slicePage", () => {
 
 describe("tax and commission of history rows", () => {
   const taxContext = (startDate = "2026-01-01T00:00:00.000Z", rate = 6): IncomeHistoryContext => ({
+    ...PLAIN,
     taxPeriods: [{ id: "p1", startDate, rate }],
-    commissionCredits: null,
   });
 
   it("should tax a payment by its received amount at the rate on the payment date", () => {
@@ -365,7 +378,7 @@ describe("tax and commission of history rows", () => {
   });
 
   it("should mark every payment as outside periods when no period is configured", () => {
-    const entry = toEntry(makeRow(), { taxPeriods: [], commissionCredits: null });
+    const entry = toEntry(makeRow(), { ...PLAIN, taxPeriods: [] });
 
     expect(entry.tax).toEqual({ kind: "OUTSIDE_PERIODS" });
   });
@@ -394,7 +407,7 @@ describe("tax and commission of history rows", () => {
   it("should leave tax out entirely when tax accounting is off", () => {
     const [day] = groupIntoDays([makeRow({ isTaxExempt: true })], "UTC", PLAIN);
 
-    expect(day.entries[0].tax).toBeNull();
+    expect(day.entries[0]).toMatchObject({ kind: "single", tax: null });
     expect(day.taxTotal).toBeNull();
     expect(buildSummary([day], PLAIN).taxExemptTotal).toBeNull();
   });
@@ -447,7 +460,7 @@ describe("tax and commission of history rows", () => {
 
   it("should show the commission credit of a lesson and total the credits", () => {
     const context: IncomeHistoryContext = {
-      taxPeriods: null,
+      ...PLAIN,
       commissionCredits: new Map([
         ["credited-1", 1500],
         ["credited-2", 250.5],
@@ -464,17 +477,19 @@ describe("tax and commission of history rows", () => {
     );
 
     const credits = Object.fromEntries(
-      days.flatMap((day) => day.entries).map((entry) => [entry.lessonId, entry.commissionCredit])
+      days
+        .flatMap((day) => day.entries)
+        .flatMap((entry) => (entry.kind === "single" ? [[entry.id, entry.commissionCredit]] : []))
     );
     expect(credits).toEqual({ "credited-1": 1500, "credited-2": 250.5, plain: null });
     expect(buildSummary(days, context).commissionTotal).toBe(1750.5);
   });
 
   it("should report a zero commission total when students have a commission but nothing was credited", () => {
-    const context: IncomeHistoryContext = { taxPeriods: null, commissionCredits: new Map() };
+    const context: IncomeHistoryContext = { ...PLAIN, commissionCredits: new Map() };
     const days = groupIntoDays([makeRow()], "UTC", context);
 
-    expect(days[0].entries[0].commissionCredit).toBeNull();
+    expect(days[0].entries[0]).toMatchObject({ kind: "single", commissionCredit: null });
     expect(buildSummary(days, context).commissionTotal).toBe(0);
   });
 
@@ -501,6 +516,7 @@ describe("buildIncomeHistoryContext", () => {
   ): StudentCommissionAllocation => ({
     student: { id: "s1", commissionAmount: new Prisma.Decimal(3000), archived: false },
     lessons: [],
+    deletedCredits: [],
     allocation: { repaid: 0, remaining: 0, creditByLessonId: new Map(credits) },
   });
 

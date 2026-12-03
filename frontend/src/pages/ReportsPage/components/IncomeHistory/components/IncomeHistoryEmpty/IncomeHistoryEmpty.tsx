@@ -9,8 +9,7 @@ export const IncomeHistoryEmpty: FC = () => (
     <Styled.Icon aria-hidden />
     <Typography variant="subtitle1">За выбранный период поступлений нет</Typography>
     <Typography variant="body2" color="textSecondary">
-      Здесь появятся оплаченные уроки с датой оплаты в этом периоде. Выберите другой период и
-      нажмите «Обновить»
+      Чтобы посмотреть другие поступления, выберите период и нажмите «Обновить»
     </Typography>
   </Styled.Container>
 );

@@ -1,0 +1,385 @@
+{
+  "schema_version": 1,
+  "branch": "codex/042-group-lesson-payments",
+  "base_ref": "origin/main",
+  "base_sha": "cb6baefc7736a1219f096c8fef81b92ec465c5e3",
+  "mode": "working-tree",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-03T11:31:49.857Z",
+  "diff_stats": {
+    "files_changed": 196,
+    "insertions": 8975,
+    "deletions": 1036
+  },
+  "summary": {
+    "raw_findings": 11,
+    "after_dedup": 10,
+    "after_score_filter": 10,
+    "by_severity": {
+      "critical": 2,
+      "high": 8
+    },
+    "by_category": {
+      "logic": 2,
+      "bug": 3,
+      "type": 2,
+      "security": 3
+    },
+    "agents_failed": [
+      "claude-md",
+      "shallow-bug",
+      "removed-behavior",
+      "cross-file",
+      "wrapper-proxy",
+      "hacks"
+    ],
+    "scorers_failed": []
+  },
+  "coverage": {
+    "complete": false,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "unavailable",
+        "note": "ENOENT: no such file or directory, open '/Users/roman-kaluger/Documents/ChatGPT/super-app/.worktrees/042-group-lesson-payments/.codex/workflow/auto-feature/042-group-lesson-payments/review-1/claude-md.json'"
+      },
+      {
+        "role": "shallow-bug",
+        "status": "unavailable",
+        "note": "ENOENT: no such file or directory, open '/Users/roman-kaluger/Documents/ChatGPT/super-app/.worktrees/042-group-lesson-payments/.codex/workflow/auto-feature/042-group-lesson-payments/review-1/shallow-bug.json'"
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "unavailable",
+        "note": "ENOENT: no such file or directory, open '/Users/roman-kaluger/Documents/ChatGPT/super-app/.worktrees/042-group-lesson-payments/.codex/workflow/auto-feature/042-group-lesson-payments/review-1/removed-behavior.json'"
+      },
+      {
+        "role": "cross-file",
+        "status": "unavailable",
+        "note": "ENOENT: no such file or directory, open '/Users/roman-kaluger/Documents/ChatGPT/super-app/.worktrees/042-group-lesson-payments/.codex/workflow/auto-feature/042-group-lesson-payments/review-1/cross-file.json'"
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "unavailable",
+        "note": "ENOENT: no such file or directory, open '/Users/roman-kaluger/Documents/ChatGPT/super-app/.worktrees/042-group-lesson-payments/.codex/workflow/auto-feature/042-group-lesson-payments/review-1/wrapper-proxy.json'"
+      },
+      {
+        "role": "hacks",
+        "status": "unavailable",
+        "note": "ENOENT: no such file or directory, open '/Users/roman-kaluger/Documents/ChatGPT/super-app/.worktrees/042-group-lesson-payments/.codex/workflow/auto-feature/042-group-lesson-payments/review-1/hacks.json'"
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Объединение двух оплат за 1 декабря в часовом поясе Москвы заменяет разные исходные моменты полуночью UTC и на границе смены ставки повышает налог с 80 до 120 ₽ при неизменных календарной дате и суммах, нарушая FR-005."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В снимке до исправления изменение поступления перечитывает только просматриваемый урок, поэтому открытая форма редактирования сохраняет прежние данные об оплате и после исключения ведёт к удалённому поступлению."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В проверяемом диффе фильтр commissionAmount > 0 исключает существующего ученика до загрузки сохранённого зачёта, поэтому при обнулении комиссии итог отчёта нарушает FR-010."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В зафиксированном diff обработчик 409 записывает только ошибку, а сохранение повторно отправляет ожидаемую версию урока из сохранённого черновика, поэтому конфликт воспроизводится до обновления данных формы."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "В зафиксированном диффе обе кнопки доступны до появления оверлея, а поздний ответ первого запроса без проверки заменяет урок, открытый вторым ответом."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В зафиксированной версии проверка владельца охватывает только ученика, а обновление передаёт неизвестные поля в Prisma, поэтому добавленная веткой связь paymentReceipts выводит запись поступлений из-под проверок платёжного сервиса."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В зафиксированном diff ответ нового перехода из поступления без проверки сессии открывает глобальный диалог урока, а выход через SPA оставляет его данные доступными после входа другим репетитором."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В исходном diff валидатор ограничивает число дат только снизу, а сервис до сверки идентификаторов синхронно пересчитывает каждую дату, многократно создавая Intl.DateTimeFormat для часовых поясов к западу от UTC."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "В зафиксированном диффе разные исходные моменты одного местного дня ведут к полуночи UTC, поэтому на границе смены ставки объединение меняет налог с 80 ₽ на 120 ₽ вопреки FR-005."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В замороженном diff оба поля формата date-time принимают строку без смещения, которая в Node даёт разные UTC-моменты при TZ=UTC и TZ=Europe/Moscow."
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Оба валидатора принимают длинный непустой requestId без ограничения, а сервис записывает его без преобразования в составной первичный ключ PostgreSQL, поэтому несжимаемая строка сверх лимита B-tree прерывает транзакцию."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "title": "Объединение оплат за тот же день может изменить налог без правки сумм",
+      "category": "logic",
+      "file": "backend/src/services/paymentReceipts/paymentReceiptsDates.ts",
+      "line_start": 40,
+      "line_end": 44,
+      "rationale": "В Europe/Moscow две самостоятельные оплаты по 1000 ₽ в 00:30 и 01:30 1 декабря имеют разные UTC-моменты предыдущего дня. При смене ставки с 4% на 6% в 00:00 UTC 1 декабря обе до объединения дают налог 80 ₽. Объединение на тот же видимый день вызывает receiptInstant с обоими моментами, выбирает 00:00 UTC 1 декабря и повышает налог до 120 ₽ в истории и сводке. Суммы, календарная дата и налоговые настройки остались прежними, что нарушает FR-005.",
+      "fix_hint": "При объединении с сохранением календарного дня сохранять исходную налоговую привязку долей. Покрыть смену ставки внутри локальных суток при разных исходных UTC-моментах.",
+      "snippet": "    first &&\n    toDateKeyInTimezone(first, timezone) === day &&\n    existing.every((date) => date.getTime() === first.getTime())\n  ) {\n    return first;",
+      "agent": "deep-logic",
+      "id": "f1",
+      "score": 100,
+      "verification_note": "Объединение двух оплат за 1 декабря в часовом поясе Москвы заменяет разные исходные моменты полуночью UTC и на границе смены ставки повышает налог с 80 до 120 ₽ при неизменных календарной дате и суммах, нарушая FR-005.",
+      "sources": [
+        {
+          "id": "f1",
+          "role": "deep-logic",
+          "score": 100
+        },
+        {
+          "id": "f9",
+          "role": "type-safety",
+          "score": 100
+        }
+      ],
+      "severity": "critical"
+    },
+    {
+      "title": "Поздний ответ может открыть другой урок после перехода из поступления",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/receiptLessonNavigation.model.ts",
+      "line_start": 11,
+      "line_end": 13,
+      "rationale": "В деталях поступления с двумя живыми уроками обе кнопки доступны до появления общего оверлея через 300 мс. Если нажать «Открыть урок» у A, затем у B и получить ответ B раньше A, оба ответа без проверки откроют свой урок. Поздний результат A заменит карточку выбранного B либо снова откроет окно после закрытия B.",
+      "fix_hint": "Связать навигацию с последним запросом и исходным диалогом. Игнорировать поздние ответы после нового запроса или закрытия диалога.",
+      "snippet": "sample({ clock: receiptLessonOpened, target: loadReceiptLessonFx });\nsample({ clock: loadReceiptLessonFx.doneData, target: lessonsViewDialogModel.viewDialogOpened });\nsample({ clock: loadReceiptLessonFx.done, target: paymentReceiptsModel.receiptDialogClosed });",
+      "agent": "deep-logic",
+      "id": "f5",
+      "score": 100,
+      "verification_note": "В зафиксированном диффе обе кнопки доступны до появления оверлея, а поздний ответ первого запроса без проверки заменяет урок, открытый вторым ответом.",
+      "sources": [
+        {
+          "id": "f5",
+          "role": "deep-logic",
+          "score": 100
+        }
+      ],
+      "severity": "critical"
+    },
+    {
+      "title": "Валидатор ISO-момента принимает дату без часового пояса",
+      "category": "type",
+      "file": "backend/src/controllers/paymentReceipts/paymentReceipts.helpers.ts",
+      "line_start": 23,
+      "line_end": 27,
+      "snippet": "    typeof value !== \"string\" ||\n    !/^\\d{4}-\\d{2}-\\d{2}T/.test(value) ||\n    !isCalendarDay(value.slice(0, 10))\n  ) {\n    return invalid(\"Некорректная дата урока\");",
+      "rationale": "reference и expectedUpdatedAt объявлены как date-time. Строка 2026-12-01T10:00:00 проходит проверку и интерпретируется new Date в системном часовом поясе процесса. При одном и том же запросе граница поиска и нормализованная версия урока зависят от окружения сервера. Заголовок X-Timezone для разбора этих значений не используется.",
+      "fix_hint": "Проверять полный формат ISO-момента с обязательным Z или смещением и отклонять даты без зоны с 400. Проверить оба входа, которые используют readInstant.",
+      "agent": "type-safety",
+      "id": "f10",
+      "score": 75,
+      "verification_note": "В замороженном diff оба поля формата date-time принимают строку без смещения, которая в Node даёт разные UTC-моменты при TZ=UTC и TZ=Europe/Moscow.",
+      "sources": [
+        {
+          "id": "f10",
+          "role": "type-safety",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Длинный ключ повтора проходит валидацию и вызывает ошибку записи PostgreSQL",
+      "category": "type",
+      "file": "backend/src/controllers/paymentReceipts/paymentReceipts.validators.ts",
+      "line_start": 46,
+      "line_end": 50,
+      "snippet": "const readAmounts = (body: JsonObject) => ({\n  requestId: readString(body.requestId),\n  date: readDay(body.date),\n  amountKopecks: readKopecks(body.amountKopecks, MAX_RECEIPT_KOPECKS),\n});",
+      "rationale": "readString проверяет только непустое значение, а requestId записывается в индекс составного первичного ключа payment_operations как operationId. Ключ из нескольких тысяч несжимаемых ASCII-символов помещается в HTTP-запрос, однако превышает допустимый размер индексного ключа PostgreSQL. Сохранение откатывается, клиент получает 500. readVersion пропускает тот же ввод в остальные операции.",
+      "fix_hint": "Задать единый допустимый формат или безопасный предел длины requestId в OpenAPI и валидировать его в readAmounts и readVersion до транзакции.",
+      "agent": "type-safety",
+      "id": "f11",
+      "score": 75,
+      "verification_note": "Оба валидатора принимают длинный непустой requestId без ограничения, а сервис записывает его без преобразования в составной первичный ключ PostgreSQL, поэтому несжимаемая строка сверх лимита B-tree прерывает транзакцию.",
+      "sources": [
+        {
+          "id": "f11",
+          "role": "type-safety",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Редактирование ученика разрешает вложенную запись поступлений в обход авторизации платежей",
+      "category": "security",
+      "file": "backend/src/controllers/students/validators.ts",
+      "line_start": 85,
+      "line_end": 87,
+      "snippet": "export const prepareUpdateData = (updateData: UpdateStudentDto) => {\n  const { commissionAmount: _commissionAmount, ...rest } = updateData;\n  const preparedData: Prisma.StudentUpdateInput = { ...rest };",
+      "rationale": "PUT /students/:id проверяет владельца только у ученика и передаёт неизвестные поля тела в Prisma. Добавленная связь Student.paymentReceipts принимает вложенные изменения, включая изменение привязки поступления другого репетитора по ID. Проверки владельца поступления, версии, распределения и ключа операции при этом обходятся.",
+      "fix_hint": "Формировать обновление ученика из явно перечисленных полей публичного DTO с проверкой скалярных значений и включить tutorId в условие записи. Проверить, что посторонние и вложенные поля оставляют финансовые записи без изменений.",
+      "agent": "security",
+      "id": "f6",
+      "score": 75,
+      "verification_note": "В зафиксированной версии проверка владельца охватывает только ученика, а обновление передаёт неизвестные поля в Prisma, поэтому добавленная веткой связь paymentReceipts выводит запись поступлений из-под проверок платёжного сервиса.",
+      "sources": [
+        {
+          "id": "f6",
+          "role": "security",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Фактический зачёт удалённого урока исчезает из отчётов при обнулении комиссии ученика",
+      "category": "logic",
+      "file": "backend/src/services/commission/commission.helpers.ts",
+      "line_start": 95,
+      "line_end": 99,
+      "rationale": "Запишите поступление за проведённый урок с фактическим зачётом, удалите урок и установите комиссию этого ученика в 0 ₽. Ученик существует, сохранённый зачёт остаётся в доле, но запрос исключает ученика до загрузки удалённых зачётов по его ID. В сводке, истории и деталях он пропадает. Если у другого ученика есть положительная комиссия, карточка в сводке остаётся видимой и показывает уменьшенный итог. FR-010 сохраняет зачёт удалённого урока для существующего ученика.",
+      "fix_hint": "Загружать сохранённые фактические зачёты для существующих учеников независимо от текущего размера комиссии. Использовать текущую сумму для расчёта остатка и новых зачётов.",
+      "snippet": "  const students: CommissionStudentRow[] = await client.student.findMany({\n    where: {\n      tutorId,\n      commissionAmount: { gt: 0 },\n      ...(studentIds ? { id: { in: studentIds } } : {}),",
+      "agent": "deep-logic",
+      "id": "f3",
+      "score": 75,
+      "verification_note": "В проверяемом диффе фильтр commissionAmount > 0 исключает существующего ученика до загрузки сохранённого зачёта, поэтому при обнулении комиссии итог отчёта нарушает FR-010.",
+      "sources": [
+        {
+          "id": "f3",
+          "role": "deep-logic",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Разделение поступления вычисляет даты для непроверенного массива долей",
+      "category": "security",
+      "file": "backend/src/services/paymentReceipts/paymentReceiptsWrite.ts",
+      "line_start": 262,
+      "line_end": 266,
+      "snippet": "  const dates = new Map(\n    command.dates.map(({ allocationId, date }) => [\n      allocationId,\n      receiptInstant(date, timezone, [receipt.receivedAt]),\n    ])",
+      "rationale": "Валидатор не ограничивает число дат, а сервис сравнивает ID и число долей только после синхронного вычисления календарных границ для всего тела. В некоторых часовых поясах эта операция многократно создаёт Intl.DateTimeFormat на каждую дату и задерживает обработку остальных запросов, даже если операция заранее не соответствует составу поступления.",
+      "fix_hint": "Проверять число и идентификаторы долей по исходным значениям до преобразования дат. Повторно использовать результат преобразования для одинаковых дат.",
+      "agent": "security",
+      "id": "f8",
+      "score": 75,
+      "verification_note": "В исходном diff валидатор ограничивает число дат только снизу, а сервис до сверки идентификаторов синхронно пересчитывает каждую дату, многократно создавая Intl.DateTimeFormat для часовых поясов к западу от UTC.",
+      "sources": [
+        {
+          "id": "f8",
+          "role": "security",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "После исправления поступления открытая форма урока показывает старую оплату",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/lessonActions.model.ts",
+      "line_start": 186,
+      "line_end": 190,
+      "rationale": "Из формы редактирования связанного урока можно открыть поступление и изменить его дату, сумму или исключить запись. После успешной операции модель перечитывает только $viewingLesson, а LessonForm продолжает читать прежний $editingLesson. После исключения остаются надпись «Оплачено» и кнопка, которая открывает удалённое поступление с 404. При обычной правке остаются прежние дата и сумма.",
+      "fix_hint": "Обновлять платёжные поля открытого затронутого редактора из свежего урока. Сохранить остальные несохранённые поля формы и переключить платёжный интерфейс при снятии связи.",
+      "snippet": "sample({\n  clock: paymentReceiptsModel.receiptMutationSucceeded,\n  source: lessonsViewDialogModel.$viewingLesson,\n  filter: (lesson, { affectedLessonIds }) =>\n    lesson !== undefined && affectedLessonIds.includes(lesson.id),",
+      "agent": "deep-logic",
+      "id": "f2",
+      "score": 75,
+      "verification_note": "В снимке до исправления изменение поступления перечитывает только просматриваемый урок, поэтому открытая форма редактирования сохраняет прежние данные об оплате и после исключения ведёт к удалённому поступлению.",
+      "sources": [
+        {
+          "id": "f2",
+          "role": "deep-logic",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Повтор сохранения из формы после конфликта отправляет ту же устаревшую версию урока",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/lessonFormReceipt.model.ts",
+      "line_start": 108,
+      "line_end": 112,
+      "rationale": "Откройте редактирование неоплаченного урока и подготовьте групповое поступление. Если второй сеанс изменит цену закреплённого урока, сохранение вернёт 409. Форма показывает сообщение «Обновите данные и повторите действие», но сохраняет неподвижные версии в $pendingReceipt и $editingLesson. Повторное сохранение и повторный выбор внутри той же формы снова посылают старый expectedUpdatedAt закреплённого урока. Для восстановления надо закрыть форму и потерять попутные правки.",
+      "fix_hint": "Добавить обработку конфликта, которая перечитывает урок и пригодность выбранных долей, сохраняет остальные правки формы и предлагает повторно подтвердить актуальное распределение.",
+      "snippet": "sample({\n  clock: saveLessonWithReceiptFx.failData,\n  fn: (error) => extractAxiosError(error, \"Не удалось обновить урок и записать поступление\"),\n  target: $error,\n});",
+      "agent": "deep-logic",
+      "id": "f4",
+      "score": 75,
+      "verification_note": "В зафиксированном diff обработчик 409 записывает только ошибку, а сохранение повторно отправляет ожидаемую версию урока из сохранённого черновика, поэтому конфликт воспроизводится до обновления данных формы.",
+      "sources": [
+        {
+          "id": "f4",
+          "role": "deep-logic",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "После смены аккаунта переход из поступления может показать урок предыдущего репетитора",
+      "category": "security",
+      "file": "frontend/src/features/lessons/models/receiptLessonNavigation.model.ts",
+      "line_start": 11,
+      "line_end": 13,
+      "snippet": "sample({ clock: receiptLessonOpened, target: loadReceiptLessonFx });\nsample({ clock: loadReceiptLessonFx.doneData, target: lessonsViewDialogModel.viewDialogOpened });\nsample({ clock: loadReceiptLessonFx.done, target: paymentReceiptsModel.receiptDialogClosed });",
+      "rationale": "Результат перехода сохраняется в глобальном диалоге урока, который переживает SPA-выход. Если покинуть «Отчёты» с открытым диалогом и войти вторым репетитором в той же вкладке, «Уроки» могут показать имя ученика, оплату и заметки первого репетитора. Ожидающий ответ старой сессии тоже способен заполнить диалог после выхода.",
+      "fix_hint": "Сбрасывать просмотр урока при завершении сессии и проверять идентификатор сессии, в которой запущена загрузка, перед обработкой её результата.",
+      "agent": "security",
+      "id": "f7",
+      "score": 75,
+      "verification_note": "В зафиксированном diff ответ нового перехода из поступления без проверки сессии открывает глобальный диалог урока, а выход через SPA оставляет его данные доступными после входа другим репетитором.",
+      "sources": [
+        {
+          "id": "f7",
+          "role": "security",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    }
+  ],
+  "filtered_out": []
+}

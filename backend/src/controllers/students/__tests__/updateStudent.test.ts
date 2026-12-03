@@ -55,6 +55,21 @@ describe("updateStudent integration tests", () => {
       });
   });
 
+  it("should reject a receipt relation in the student update payload", async () => {
+    const student = await prisma.student.create({
+      data: { name: "Original", contactMethod: "WHATSAPP", tutorId: userId },
+    });
+
+    await request(app)
+      .put(`/api/students/${student.id}`)
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({ name: "Changed", paymentReceipts: {} })
+      .expect(400);
+
+    const saved = await prisma.student.findUniqueOrThrow({ where: { id: student.id } });
+    expect(saved.name).toBe("Original");
+  });
+
   it("returns 400 when validation fails (invalid hourlyRate)", async () => {
     const student = await prisma.student.create({
       data: {

@@ -8,8 +8,7 @@ import { formatCurrency } from "@shared";
 import type { Statistics } from "@shared";
 
 import * as Styled from "./IncomeCards.styled";
-import { reportsTabsModel } from "../../../model";
-import { formatPaymentsCount } from "../../IncomeHistory";
+import { formatPaymentsCount, reportsTabsModel } from "../../../model";
 import { scrollToReportsTabs } from "../../ReportsTabs";
 
 type IncomeCardsProps = {
@@ -49,8 +48,7 @@ export const IncomeCards: FC<IncomeCardsProps> = ({ statistics }) => {
               {formatCurrency(statistics.paymentsInRangeSum || 0, { withKopecks: true })}
             </Styled.TealAmount>
             <Typography variant="body2" color="textSecondary">
-              Фактические поступления ({formatPaymentsCount(statistics.paymentsInRangeCount || 0)}{" "}
-              по дате платежа)
+              {formatPaymentsCount(statistics.paymentsInRangeCount || 0)} по дате получения денег
             </Typography>
             <Styled.HistoryLink
               type="button"

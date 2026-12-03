@@ -1,7 +1,7 @@
-import { combine, createEffect, createEvent, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, sample } from "effector";
 
-import { lessonModel } from "@entities";
-import { lessonsModel } from "@features";
+import { lessonModel, userModel } from "@entities";
+import { lessonsModel, paymentReceiptsModel } from "@features";
 import { extractAxiosError, lessonsApi, notificationsModel } from "@shared";
 
 import {
@@ -21,12 +21,43 @@ const $reloadSource = combine({
 export const incomeHistoryLessonOpened = createEvent<string>();
 export const reportsReloadRequested = createEvent();
 
-export const openLessonFx = createEffect((lessonId: string) => lessonsApi.getById(lessonId));
+const $openLessonVersion = createStore(0);
+export const openLessonFx = createEffect(({ id }: { id: string; version: number }) =>
+  lessonsApi.getById(id)
+);
 
-sample({ clock: incomeHistoryLessonOpened, target: openLessonFx });
-sample({ clock: openLessonFx.doneData, target: lessonsModel.viewDialogOpened });
+const openRequested = sample({
+  clock: incomeHistoryLessonOpened,
+  source: $openLessonVersion,
+  fn: (version, id) => ({ id, version: version + 1 }),
+});
+sample({ clock: openRequested, fn: ({ version }) => version, target: $openLessonVersion });
+sample({ clock: openRequested, target: openLessonFx });
+sample({
+  clock: openLessonFx.done,
+  source: $openLessonVersion,
+  filter: (version, { params }) => version === params.version,
+  fn: (_, { result }) => result,
+  target: lessonsModel.viewDialogOpened,
+});
+sample({
+  clock: [
+    userModel.logoutUser,
+    userModel.tutorSessionCleared,
+    statisticsModel.ReportsPageGate.close,
+  ],
+  source: $openLessonVersion,
+  fn: (version) => version + 1,
+  target: $openLessonVersion,
+});
 
-const lessonNotFound = sample({ clock: openLessonFx.failData, filter: isNotFoundError });
+const openFailed = sample({
+  clock: openLessonFx.fail,
+  source: $openLessonVersion,
+  filter: (version, { params }) => version === params.version,
+  fn: (_, { error }) => error,
+});
+const lessonNotFound = sample({ clock: openFailed, filter: isNotFoundError });
 
 sample({
   clock: lessonNotFound,
@@ -36,14 +67,19 @@ sample({
 sample({ clock: lessonNotFound, target: reportsReloadRequested });
 
 sample({
-  clock: openLessonFx.failData,
+  clock: openFailed,
   filter: (error) => !isNotFoundError(error),
   fn: (error) => extractAxiosError(error, INCOME_HISTORY_LESSON_OPEN_ERROR),
   target: notificationsModel.showErrorEvent,
 });
 
 const reloadRequested = sample({
-  clock: [reportsReloadRequested, lessonModel.updateLessonFx.done, lessonModel.removeLessonFx.done],
+  clock: [
+    reportsReloadRequested,
+    lessonModel.updateLessonFx.done,
+    lessonModel.removeLessonFx.done,
+    paymentReceiptsModel.receiptMutationSucceeded,
+  ],
   source: statisticsModel.ReportsPageGate.status,
   filter: Boolean,
 });
@@ -53,7 +89,7 @@ sample({
   source: $reloadSource,
   filter: isReloadReady,
   fn: ({ range }) => range,
-  target: statisticsModel.loadStatisticsFx,
+  target: statisticsModel.statisticsRefreshRequested,
 });
 
 // Reloading down to the last loaded day keeps the rendered days and the scroll position.

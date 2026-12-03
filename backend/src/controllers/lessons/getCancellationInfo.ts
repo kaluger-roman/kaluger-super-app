@@ -1,22 +1,7 @@
 import type { Response } from "express";
 import type { AuthRequest } from "../../middleware/auth";
 import { prisma } from "../../lib/prisma";
-import type { Lesson } from "@prisma/client";
-
-export const findNextUnpaidLesson = async (tutorId: string, cancelledLesson: Lesson) =>
-  prisma.lesson.findFirst({
-    where: {
-      id: { not: cancelledLesson.id },
-      tutorId: tutorId,
-      studentId: cancelledLesson.studentId,
-      status: { in: ["SCHEDULED", "RESCHEDULED"] },
-      isPaid: false,
-      price: { equals: cancelledLesson.price },
-      startTime: { gt: new Date() },
-    },
-    orderBy: { startTime: "asc" },
-    include: { student: { select: { name: true } } },
-  });
+import { findNextUnpaidLesson } from "../../services/lessonUpdate";
 
 export const getLessonCancellationInfo = async (req: AuthRequest, res: Response) => {
   try {

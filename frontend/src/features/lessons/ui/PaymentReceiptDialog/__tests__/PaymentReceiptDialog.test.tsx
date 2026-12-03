@@ -1,0 +1,175 @@
+import { ThemeProvider } from "@mui/material";
+import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { allSettled, fork } from "effector";
+import { Provider } from "effector-react";
+import { describe, expect, it, vi } from "vitest";
+
+import { lessonListLoadHandlers } from "@entities/lesson/testSeams.helpers";
+import { theme } from "@shared";
+import type { PaymentReceipt } from "@shared";
+
+import { paymentReceiptsModel } from "../../../models";
+import { PaymentReceiptDialog } from "../PaymentReceiptDialog";
+
+const receipt: PaymentReceipt = {
+  kind: "receipt",
+  id: "receipt-1",
+  revision: "opaque-version",
+  studentId: "pupil",
+  student: { name: "Михаил Петров", archived: false },
+  studentName: "Михаил Петров",
+  date: "2026-11-30",
+  receivedAmount: 3000,
+  allocations: [
+    {
+      allocationId: "share-1",
+      lessonId: null,
+      subject: "MATHEMATICS",
+      lessonType: "SCHOOL",
+      lessonStartTime: "2026-12-01T10:00:00.000Z",
+      lessonEndTime: "2026-12-01T11:00:00.000Z",
+      lessonStatus: "COMPLETED",
+      price: 1200,
+      receivedAmount: 1200,
+      tax: null,
+      commissionCredit: null,
+    },
+    {
+      allocationId: "share-2",
+      lessonId: "live-lesson",
+      subject: "PHYSICS",
+      lessonType: "SCHOOL",
+      lessonStartTime: "2026-12-03T10:00:00.000Z",
+      lessonEndTime: "2026-12-03T11:00:00.000Z",
+      lessonStatus: "SCHEDULED",
+      price: 1800,
+      receivedAmount: 1800,
+      tax: null,
+      commissionCredit: null,
+    },
+  ],
+};
+
+const renderReceipt = async (scope: ReturnType<typeof fork>) => {
+  await allSettled(paymentReceiptsModel.receiptDialogOpened, { scope, params: receipt.id });
+  render(
+    <Provider value={scope}>
+      <ThemeProvider theme={theme}>
+        <LocalizationProvider dateAdapter={AdapterDateFns}>
+          <PaymentReceiptDialog />
+        </LocalizationProvider>
+      </ThemeProvider>
+    </Provider>
+  );
+};
+
+describe("PaymentReceiptDialog", () => {
+  it("оставляет ошибку в диалоге и повторяет правку с тем же ключом", async () => {
+    const update = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce({ receiptId: receipt.id, affectedLessonIds: [] });
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentReceiptsModel.loadReceiptFx, () => receipt],
+        [paymentReceiptsModel.updateReceiptFx, update],
+      ],
+    });
+    const user = userEvent.setup();
+    await renderReceipt(scope);
+    const lessons = within(screen.getByRole("list", { name: "Уроки поступления" }));
+    expect(lessons.getByText(/Урок удалён/)).toBeVisible();
+    expect(lessons.getAllByRole("button", { name: /Открыть урок/ })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Изменить поступление" }));
+    await user.click(screen.getByRole("button", { name: /Исключить урок 1 декабря/i }));
+
+    const save = screen.getByRole("button", { name: "Сохранить изменения" });
+    expect(save).toBeDisabled();
+    const share = screen.getByRole("textbox", { name: /Зачтено за 3 декабря/ });
+    await user.clear(share);
+    await user.type(share, "3000");
+    await user.click(save);
+    expect(await screen.findByText("Не удалось выполнить действие с поступлением")).toBeVisible();
+    await user.click(save);
+
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(update.mock.calls[1]).toEqual(update.mock.calls[0]);
+    expect(update).toHaveBeenCalledWith({
+      id: receipt.id,
+      input: {
+        requestId: expect.any(String),
+        expectedRevision: receipt.revision,
+        date: receipt.date,
+        amountKopecks: 300000,
+        allocations: [{ allocationId: "share-2", amountKopecks: 300000 }],
+      },
+    });
+  });
+
+  it("разделяет даже удалённую долю с собственной датой", async () => {
+    const split = vi.fn(() => ({ receiptIds: ["a", "b"], affectedLessonIds: [] }));
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentReceiptsModel.loadReceiptFx, () => receipt],
+        [paymentReceiptsModel.splitReceiptFx, split],
+      ],
+    });
+    const user = userEvent.setup();
+    await renderReceipt(scope);
+    await user.click(screen.getByRole("button", { name: "Разделить" }));
+    expect(screen.getByText(/После разделения/)).toBeVisible();
+    const splitDialog = screen.getByRole("dialog", { name: "Разделить поступление" });
+    const [deletedShareDate] = within(splitDialog).getAllByRole("group", {
+      name: "Дата получения",
+    });
+    const [day] = within(deletedShareDate).getAllByRole("spinbutton");
+    await user.click(day);
+    await user.keyboard("29");
+    await user.click(within(splitDialog).getByRole("button", { name: "Разделить" }));
+    expect(split).toHaveBeenCalledWith({
+      id: receipt.id,
+      input: {
+        requestId: expect.any(String),
+        expectedRevision: receipt.revision,
+        dates: [
+          { allocationId: "share-1", date: "2026-11-29" },
+          { allocationId: "share-2", date: receipt.date },
+        ],
+      },
+    });
+  });
+
+  it("исключает поступление после подтверждения отсутствия денег", async () => {
+    const remove = vi.fn(() => ({ receiptId: receipt.id, affectedLessonIds: [] }));
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentReceiptsModel.loadReceiptFx, () => receipt],
+        [paymentReceiptsModel.voidReceiptFx, remove],
+      ],
+    });
+    const user = userEvent.setup();
+    await renderReceipt(scope);
+    await user.click(screen.getByRole("button", { name: "Исключить ошибочную запись" }));
+    const confirm = screen.getByRole("button", { name: "Исключить поступление" });
+    expect(confirm).toBeDisabled();
+    expect(remove).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("checkbox", { name: "Деньги по этому поступлению не приходили" })
+    );
+    await user.click(confirm);
+    expect(remove).toHaveBeenCalledWith({
+      id: receipt.id,
+      input: {
+        requestId: expect.any(String),
+        expectedRevision: receipt.revision,
+        confirmedNoMoney: true,
+      },
+    });
+  });
+});

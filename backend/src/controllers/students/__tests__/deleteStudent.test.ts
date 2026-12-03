@@ -69,15 +69,19 @@ describe("deleteStudent integration tests", () => {
       },
     });
 
-    const originalDeleteMany = prisma.student.deleteMany;
-    prisma.student.deleteMany = jest.fn().mockRejectedValueOnce(new Error("DB error"));
+    const transaction = jest
+      .spyOn(prisma, "$transaction")
+      .mockRejectedValueOnce(new Error("DB error"));
+    try {
+      await request(app)
+        .delete(`/api/students/${student.id}`)
+        .set("Authorization", `Bearer ${authToken}`)
+        .expect(500);
+    } finally {
+      transaction.mockRestore();
+    }
 
-    await request(app)
-      .delete(`/api/students/${student.id}`)
-      .set("Authorization", `Bearer ${authToken}`)
-      .expect(500);
-
-    prisma.student.deleteMany = originalDeleteMany;
+    expect(await prisma.student.findUnique({ where: { id: student.id } })).not.toBeNull();
   });
 
   it("returns 404 on second DELETE when first already removed the student (regression: bug-hunt 2026-05-24 #6)", async () => {

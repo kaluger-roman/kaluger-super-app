@@ -40,7 +40,10 @@ describe("app/model/blocking.model — $isBlocking", () => {
       handlers: [[incomeHistoryReloadModel.openLessonFx, () => new Promise(() => undefined)]],
     });
 
-    void allSettled(incomeHistoryReloadModel.openLessonFx, { scope, params: "lesson-1" });
+    void allSettled(incomeHistoryReloadModel.openLessonFx, {
+      scope,
+      params: { id: "lesson-1", version: 1 },
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(scope.getState($isBlocking)).toBe(true);

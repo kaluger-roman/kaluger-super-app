@@ -1,12 +1,12 @@
 import type { Lesson } from "@prisma/client";
 import type { UpdateLessonDto } from "../../../types";
+import { validateLessonData } from "../validators";
+import { validateUpdateData } from "../../../services/lessonUpdate";
 import {
   RECEIVED_AMOUNT_INVALID_ERROR,
   RECEIVED_AMOUNT_UNPAID_ERROR,
-  validateLessonData,
-} from "../../lessons/validators";
-import { validateUpdateData } from "../updateLesson.validators";
-import { truncateToMinute } from "../../../utils/time";
+  truncateToMinute,
+} from "../../../utils";
 
 type CreateLessonDto = {
   subject?: string;

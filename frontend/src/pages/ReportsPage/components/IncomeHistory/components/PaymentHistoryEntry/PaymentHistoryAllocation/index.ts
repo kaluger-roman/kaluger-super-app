@@ -1,0 +1,1 @@
+export { PaymentHistoryAllocation } from "./PaymentHistoryAllocation";

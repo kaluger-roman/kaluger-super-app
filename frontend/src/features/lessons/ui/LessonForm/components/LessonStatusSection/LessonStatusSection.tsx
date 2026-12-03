@@ -20,7 +20,7 @@ export const LessonStatusSection: FC<LessonStatusSectionProps> = ({
   setFormData,
 }) => (
   <Styled.CheckboxContainer>
-    {lesson && (
+    {lesson && !lesson.paymentReceiptId && (
       <PaymentStatus
         lesson={{
           ...lesson,
@@ -28,6 +28,9 @@ export const LessonStatusSection: FC<LessonStatusSectionProps> = ({
           isPaid: formData.isPaid,
           paymentDate: formData.paymentDate,
         }}
+        groupAvailable={
+          !lesson.isPaid && !formData.withoutStudent && lesson.studentId === formData.studentId
+        }
         onPaymentChange={(_lessonId, isPaid, paymentDate, receivedAmount) =>
           setFormData((prev) => applyPaymentChange(prev, isPaid, paymentDate, receivedAmount))
         }

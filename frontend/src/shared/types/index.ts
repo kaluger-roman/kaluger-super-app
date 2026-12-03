@@ -29,10 +29,31 @@ export type {
   IncomeHistory,
   IncomeHistoryDay,
   IncomeHistoryEntry,
+  IncomeHistoryReceipt,
+  IncomeHistoryAllocation,
+  IncomeHistoryItem,
   IncomeHistoryPage,
   IncomeHistorySummary,
-  IncomeHistoryTax,
 } from "./incomeHistory";
+export type {
+  CreatePaymentReceiptDto,
+  IncomeHistoryTax,
+  IncomeLessonFields,
+  MergePaymentReceiptDto,
+  NewPaymentAllocationDto,
+  PaymentCandidate,
+  PaymentCandidateMode,
+  PaymentCandidatesPage,
+  PaymentCandidatesQuery,
+  PaymentReceipt,
+  PaymentReceiptAllocation,
+  PaymentReceiptMutationResult,
+  ReceiptVersionedCommand,
+  SplitPaymentReceiptDto,
+  SplitPaymentReceiptResult,
+  UpdatePaymentReceiptDto,
+  VoidPaymentReceiptDto,
+} from "./paymentReceipt";
 export type { NewsItem, NewsPagination, NewsListResponse } from "./news";
 export type {
   StudentSession,

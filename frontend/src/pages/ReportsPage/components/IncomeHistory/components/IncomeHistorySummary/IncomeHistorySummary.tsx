@@ -4,7 +4,7 @@ import { formatCurrency } from "@shared";
 import type { IncomeHistorySummary as IncomeHistorySummaryData } from "@shared";
 
 import * as Styled from "./IncomeHistorySummary.styled";
-import { formatPaymentsCount } from "../../IncomeHistory.helpers";
+import { formatPaymentsCount } from "../../../../model";
 
 type IncomeHistorySummaryProps = {
   summary: IncomeHistorySummaryData;

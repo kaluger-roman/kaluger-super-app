@@ -2,7 +2,7 @@ export {
   attachCommissionToLessons,
   attachCommissionToStudents,
   buildCommissionContext,
-  collectCommissionStatistics,
+  summarizeCommissionStatistics,
   tryAttachCommissionToLessons,
   tryAttachCommissionToStudents,
 } from "./commission";

@@ -6,12 +6,10 @@ import { useUnit } from "effector-react";
 import type { Lesson } from "@shared";
 import { ConfirmStatusDialog, getLessonDisplayName } from "@shared";
 
-import { buildPaymentChange } from "./LessonStatusIcons.helpers";
-import { usePaymentDate } from "./LessonStatusIcons.hooks";
 import * as lessonStatusIconsModel from "./LessonStatusIcons.model";
 import * as Styled from "./LessonStatusIcons.styled";
+import { paymentReceiptsModel, paymentWizardModel } from "../../models";
 import * as lessonActionsModel from "../../models/lessonActions.model";
-import { PaymentFields } from "../PaymentFields";
 
 type Props = {
   lesson: Lesson;
@@ -20,27 +18,29 @@ type Props = {
 export const LessonStatusIcons: FC<Props> = ({ lesson }) => {
   const openPaymentDialogFor = useUnit(lessonStatusIconsModel.$openPaymentDialogFor);
   const openHomeworkDialogFor = useUnit(lessonStatusIconsModel.$openHomeworkDialogFor);
-  const receivedAmountInput = useUnit(lessonStatusIconsModel.$receivedAmountInput);
-  const receivedAmountError = useUnit(lessonStatusIconsModel.$receivedAmountError);
 
   const actions = useUnit({
     lessonPaymentChanged: lessonActionsModel.lessonPaymentChanged,
     lessonHomeworkSentChanged: lessonActionsModel.lessonHomeworkSentChanged,
     paymentDialogOpened: lessonStatusIconsModel.paymentDialogOpened,
     paymentDialogClosed: lessonStatusIconsModel.paymentDialogClosed,
-    receivedAmountChanged: lessonStatusIconsModel.receivedAmountChanged,
+    lessonPaymentOpened: paymentWizardModel.lessonPaymentOpened,
+    receiptDialogOpened: paymentReceiptsModel.receiptDialogOpened,
   });
 
   const paymentDialogOpen = openPaymentDialogFor === lesson.id;
   const homeworkDialogOpen = openHomeworkDialogFor === lesson.id;
 
-  const { paymentDate, setPaymentDate } = usePaymentDate(lesson, paymentDialogOpen);
-  const isPaymentConfirmBlocked = !lesson.isPaid && Boolean(receivedAmountError);
+  const handlePaymentClick = () => {
+    if (lesson.paymentReceiptId) actions.receiptDialogOpened(lesson.paymentReceiptId);
+    else if (lesson.isPaid)
+      actions.paymentDialogOpened({ lessonId: lesson.id, price: lesson.price });
+    else actions.lessonPaymentOpened({ kind: "lesson", lesson, groupStudentId: lesson.studentId });
+  };
 
   const handlePaymentConfirm = () => {
-    if (isPaymentConfirmBlocked) return;
     actions.paymentDialogClosed();
-    actions.lessonPaymentChanged(buildPaymentChange(lesson, paymentDate, receivedAmountInput));
+    actions.lessonPaymentChanged({ lessonId: lesson.id, isPaid: false });
   };
 
   const handleHomeworkConfirm = () => {
@@ -65,7 +65,7 @@ export const LessonStatusIcons: FC<Props> = ({ lesson }) => {
               }
               onClick={(e) => {
                 e.stopPropagation();
-                actions.paymentDialogOpened({ lessonId: lesson.id, price: lesson.price });
+                handlePaymentClick();
               }}
             >
               <Styled.PaymentIcon $isPaid={lesson.isPaid} fontSize="small" />
@@ -74,11 +74,10 @@ export const LessonStatusIcons: FC<Props> = ({ lesson }) => {
 
           <ConfirmStatusDialog
             open={paymentDialogOpen}
-            title={lesson.isPaid ? "Отметить как неоплаченное" : "Отметить как оплачено"}
+            title="Отметить как неоплаченное"
             description={
               <>
-                Вы уверены, что хотите отметить урок как{" "}
-                <strong>{lesson.isPaid ? "неоплаченный" : "оплаченный"}</strong>?
+                Вы уверены, что хотите отметить урок как <strong>неоплаченный</strong>?
                 <Styled.DialogContent>
                   <Typography variant="body2" color="text.secondary">
                     Урок: <strong>{getLessonDisplayName(lesson)}</strong> • {lesson.price || 0} ₽
@@ -86,23 +85,10 @@ export const LessonStatusIcons: FC<Props> = ({ lesson }) => {
                 </Styled.DialogContent>
               </>
             }
-            confirmColor={lesson.isPaid ? "warning" : "success"}
-            confirmDisabled={isPaymentConfirmBlocked}
+            confirmColor="warning"
             onClose={actions.paymentDialogClosed}
             onConfirm={handlePaymentConfirm}
-          >
-            {!lesson.isPaid && (
-              <Styled.PaymentDateBox>
-                <PaymentFields
-                  paymentDate={paymentDate}
-                  receivedAmount={receivedAmountInput}
-                  receivedAmountError={receivedAmountError}
-                  onPaymentDateChange={setPaymentDate}
-                  onReceivedAmountChange={actions.receivedAmountChanged}
-                />
-              </Styled.PaymentDateBox>
-            )}
-          </ConfirmStatusDialog>
+          />
         </>
       ) : null}
 

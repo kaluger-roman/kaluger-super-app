@@ -6,8 +6,8 @@ import type { IncomeHistoryDay as IncomeHistoryDayData } from "@shared";
 
 import { formatHistoryDayLabel } from "./IncomeHistoryDay.helpers";
 import * as Styled from "./IncomeHistoryDay.styled";
-import { formatPaymentsCount } from "../../IncomeHistory.helpers";
-import { IncomeHistoryRow } from "../IncomeHistoryRow";
+import { formatPaymentsCount, getIncomeHistoryItemKey } from "../../../../model";
+import { PaymentHistoryEntry } from "../PaymentHistoryEntry";
 
 type IncomeHistoryDayProps = {
   day: IncomeHistoryDayData;
@@ -31,7 +31,7 @@ const IncomeHistoryDayView: FC<IncomeHistoryDayProps> = ({ day }) => (
     </Styled.Header>
     <Styled.Rows disablePadding>
       {day.entries.map((entry) => (
-        <IncomeHistoryRow key={entry.lessonId} entry={entry} />
+        <PaymentHistoryEntry key={getIncomeHistoryItemKey(entry)} entry={entry} date={day.date} />
       ))}
     </Styled.Rows>
   </Styled.Container>

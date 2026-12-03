@@ -1,5 +1,12 @@
 import { api } from "./base";
-import type { Lesson, CreateLessonDto, UpdateLessonDto, Statistics } from "../types";
+import type {
+  Lesson,
+  CreateLessonDto,
+  UpdateLessonDto,
+  Statistics,
+  CreatePaymentReceiptDto,
+  PaymentReceiptMutationResult,
+} from "../types";
 import type { PaymentsSummary } from "./lessons.types";
 
 export type { PaymentsSummary };
@@ -146,6 +153,15 @@ export const lessonsApi = {
   update: async (id: string, lessonData: UpdateLessonDto): Promise<Lesson> => {
     const response = await api.put(`/lessons/${id}`, lessonData);
     return response.data.lesson;
+  },
+
+  updateWithReceipt: async (
+    id: string,
+    lessonData: UpdateLessonDto,
+    paymentReceipt: CreatePaymentReceiptDto
+  ): Promise<{ message: string; lesson: Lesson; paymentReceipt: PaymentReceiptMutationResult }> => {
+    const response = await api.put(`/lessons/${id}`, { ...lessonData, paymentReceipt });
+    return response.data;
   },
 
   delete: async (id: string, deleteAllFuture?: boolean): Promise<void> => {

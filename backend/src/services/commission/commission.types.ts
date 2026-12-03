@@ -16,11 +16,19 @@ export type CommissionLessonRow = {
   status: LessonStatus;
   isPaid: boolean;
   paymentDate: Date | null;
+  paymentAllocation?: { sourcePaymentDate: Date | null } | null;
+};
+
+export type DeletedCommissionCredit = {
+  allocationId: string;
+  amount: number;
+  paymentDate: Date;
 };
 
 export type StudentCommissionAllocation = {
   student: CommissionStudentRow;
   lessons: CommissionLessonRow[];
+  deletedCredits: DeletedCommissionCredit[];
   allocation: CommissionAllocation;
 };
 

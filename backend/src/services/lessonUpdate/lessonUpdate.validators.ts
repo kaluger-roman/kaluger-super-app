@@ -1,13 +1,14 @@
+import { LessonStatus } from "@prisma/client";
 import type { Lesson } from "@prisma/client";
 import type { UpdateLessonDto } from "../../types";
-import { truncateToMinute } from "../../utils/time";
 import {
   CONTACT_METHODS,
+  truncateToMinute,
   MAX_RECEIVED_AMOUNT,
   RECEIVED_AMOUNT_INVALID_ERROR,
   RECEIVED_AMOUNT_UNPAID_ERROR,
   TAX_EXEMPT_INVALID_ERROR,
-} from "./validators";
+} from "../../utils";
 
 const isValidReceivedAmount = (value: unknown): boolean =>
   typeof value === "number" &&
@@ -32,7 +33,7 @@ export const validateUpdateData = (updateData: UpdateLessonDto, existingLesson: 
       ? truncateToMinute(new Date(updateData.endTime))
       : existingLesson.endTime;
 
-    if (start >= end) {
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) {
       return {
         isValid: false,
         error: "Время окончания должно быть позже времени начала",
@@ -40,7 +41,13 @@ export const validateUpdateData = (updateData: UpdateLessonDto, existingLesson: 
     }
   }
 
-  if (updateData.price && updateData.price < 0) {
+  if (
+    updateData.price !== undefined &&
+    updateData.price !== null &&
+    (typeof updateData.price !== "number" ||
+      !Number.isFinite(updateData.price) ||
+      updateData.price < 0)
+  ) {
     return { isValid: false, error: "Цена должна быть положительной" };
   }
 
@@ -52,6 +59,19 @@ export const validateUpdateData = (updateData: UpdateLessonDto, existingLesson: 
     return { isValid: false, error: TAX_EXEMPT_INVALID_ERROR };
   }
 
+  if (updateData.isPaid !== undefined && typeof updateData.isPaid !== "boolean") {
+    return { isValid: false, error: "Некорректная отметка об оплате" };
+  }
+
+  if (
+    updateData.paymentDate !== undefined &&
+    updateData.paymentDate !== null &&
+    ((typeof updateData.paymentDate !== "string" && !(updateData.paymentDate instanceof Date)) ||
+      !Number.isFinite(new Date(updateData.paymentDate).getTime()))
+  ) {
+    return { isValid: false, error: "Некорректная дата оплаты" };
+  }
+
   if (updateData.receivedAmount !== undefined) {
     if (!isValidReceivedAmount(updateData.receivedAmount)) {
       return { isValid: false, error: RECEIVED_AMOUNT_INVALID_ERROR };
@@ -61,7 +81,14 @@ export const validateUpdateData = (updateData: UpdateLessonDto, existingLesson: 
     }
   }
 
-  if ("studentId" in updateData && !updateData.studentId) {
+  if (updateData.status !== undefined && !Object.values(LessonStatus).includes(updateData.status)) {
+    return { isValid: false, error: "Некорректный статус урока" };
+  }
+
+  if (
+    "studentId" in updateData &&
+    (typeof updateData.studentId !== "string" || !updateData.studentId)
+  ) {
     return { isValid: false, error: "Нельзя отвязать ученика от урока" };
   }
 

@@ -1,6 +1,6 @@
 import { createStore, createEvent, sample } from "effector";
 
-import { lessonModel } from "@entities";
+import { lessonModel, userModel } from "@entities";
 import type { Lesson } from "@shared";
 
 import * as lessonCancellationModel from "./lessonCancellation.model";
@@ -38,7 +38,11 @@ sample({
 });
 
 sample({
-  clock: lessonCancellationModel.lessonCancellationConfirmed,
+  clock: [
+    lessonCancellationModel.lessonCancellationConfirmed,
+    userModel.logoutUser,
+    userModel.tutorSessionCleared,
+  ],
   target: dialogClosed,
 });
 

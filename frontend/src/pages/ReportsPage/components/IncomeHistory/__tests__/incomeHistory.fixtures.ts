@@ -1,5 +1,10 @@
 import { formatCurrency } from "@shared";
-import type { IncomeHistory, IncomeHistoryDay, IncomeHistoryEntry } from "@shared";
+import type {
+  IncomeHistory,
+  IncomeHistoryDay,
+  IncomeHistoryEntry,
+  IncomeHistoryItem,
+} from "@shared";
 
 // Testing Library collapses the non-breaking spaces of the rendered amount.
 export const money = (amount: number, withKopecks = false) =>
@@ -9,7 +14,11 @@ const localIso = (month: number, day: number, hour: number, minute = 0) =>
   new Date(2026, month, day, hour, minute).toISOString();
 
 export const makeEntry = (overrides: Partial<IncomeHistoryEntry> = {}): IncomeHistoryEntry => ({
+  kind: "single",
+  id: overrides.lessonId ?? "lesson-1",
+  revision: "2026-09-25T13:00:00.000Z",
   lessonId: "lesson-1",
+  studentId: "anna",
   student: { name: "Анна Смирнова", archived: false },
   prospectName: null,
   subject: "MATHEMATICS",
@@ -20,6 +29,7 @@ export const makeEntry = (overrides: Partial<IncomeHistoryEntry> = {}): IncomeHi
   price: 2000,
   receivedAmount: 2000,
   hasPaymentDate: true,
+  paymentDate: "2026-09-25T00:00:00.000Z",
   tax: null,
   commissionCredit: null,
   ...overrides,
@@ -27,7 +37,7 @@ export const makeEntry = (overrides: Partial<IncomeHistoryEntry> = {}): IncomeHi
 
 export const makeDay = (
   date: string,
-  entries: IncomeHistoryEntry[] = [makeEntry({ lessonId: `lesson-${date}` })],
+  entries: IncomeHistoryItem[] = [makeEntry({ lessonId: `lesson-${date}` })],
   overrides: Partial<IncomeHistoryDay> = {}
 ): IncomeHistoryDay => ({
   date,

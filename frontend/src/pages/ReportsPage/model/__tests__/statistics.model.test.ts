@@ -35,7 +35,7 @@ describe("statistics.model", () => {
 
     expect(periodApplied).toHaveBeenCalledWith(PERIOD);
     expect(scope.getState(statisticsModel.$appliedRange)).toEqual(PERIOD);
-    expect(loadStatistics).toHaveBeenCalledWith(PERIOD);
+    expect(loadStatistics).toHaveBeenCalledWith({ range: PERIOD, version: 1 });
   });
 
   it("should apply the period on «Обновить»", async () => {

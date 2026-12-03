@@ -1,14 +1,16 @@
 import type { Lesson, Prisma } from "@prisma/client";
-import type { ShiftResult, UpdateLessonDto } from "../../types";
+import type {
+  CreatePaymentReceipt,
+  PaymentReceiptResult,
+  ShiftResult,
+  UpdateLessonDto,
+} from "../../types";
 import type { ShiftPreview } from "../recurringHelpers";
+import type { UPDATED_LESSON_INCLUDE } from "./lessonUpdate.constants";
 
 export type LessonUpdateData = Prisma.LessonUncheckedUpdateInput;
 
-export type UpdatedLesson = Prisma.LessonGetPayload<{
-  include: {
-    student: { select: { id: true; name: true; studentUser: { select: { id: true } } } };
-  };
-}>;
+export type UpdatedLesson = Prisma.LessonGetPayload<{ include: typeof UPDATED_LESSON_INCLUDE }>;
 
 export type PreparedLessonUpdate = {
   dataToUpdate: LessonUpdateData;
@@ -19,16 +21,16 @@ export type PreparedLessonUpdate = {
 export type ApplyLessonUpdateParams = {
   id: string;
   userId: string;
-  existingLesson: Lesson;
   updateData: UpdateLessonDto;
-  dataToUpdate: LessonUpdateData;
-  start: Date;
-  end: Date;
-  nextLessonForTransfer: { id: string } | null;
+  paymentReceipt?: CreatePaymentReceipt;
+  timezone?: string;
 };
 
 export type LessonUpdateResult = {
+  existingLesson: Lesson;
   lesson: UpdatedLesson;
-  result: ShiftResult | undefined;
-  plannedShift: ShiftPreview | undefined;
+  result?: ShiftResult;
+  plannedShift?: ShiftPreview;
+  paymentReceipt?: PaymentReceiptResult;
+  replayed?: boolean;
 };

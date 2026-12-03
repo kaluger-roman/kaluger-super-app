@@ -128,10 +128,11 @@ describe("GET /api/statistics/income-history", () => {
     return timezone ? req.set("X-Timezone", timezone) : req;
   };
 
-  const getStatistics = async (query: Query) => {
+  const getStatistics = async (query: Query, timezone = "UTC") => {
     const res = await request(app)
       .get("/api/statistics")
       .set("Authorization", `Bearer ${authToken}`)
+      .set("X-Timezone", timezone)
       .query(query)
       .expect(200);
     return res.body;
@@ -595,6 +596,254 @@ describe("GET /api/statistics/income-history", () => {
       expect(entriesOf(res.body.days).map((entry) => entry.lessonId)).toEqual([kept.id]);
       expect(res.body.summary).toMatchObject({ total: 1500, count: 1 });
       expect(lessonRes.body).toEqual({ error: "Урок не найден" });
+    });
+  });
+
+  describe("receipts with lesson allocations", () => {
+    const timezone = "Europe/Moscow";
+    const paymentDate = "2026-09-30T00:00:00.000Z";
+    const september = {
+      startDate: "2026-08-31T21:00:00.000Z",
+      endDate: "2026-09-30T20:59:59.999Z",
+    };
+
+    const mergeTwoPayments = async (
+      originalPaymentDate = paymentDate,
+      secondPaymentDate = originalPaymentDate
+    ) => {
+      const first = await createPaidLesson({
+        startTime: "2026-10-03T10:00:00Z",
+        paymentDate: originalPaymentDate,
+        price: 1009,
+      });
+      const second = await createPaidLesson({
+        startTime: "2026-10-05T10:00:00Z",
+        paymentDate: secondPaymentDate,
+        price: 1009,
+      });
+
+      const merged = await request(app)
+        .post("/api/payment-receipts/merge")
+        .set("Authorization", `Bearer ${authToken}`)
+        .set("X-Timezone", timezone)
+        .send({
+          requestId: randomUUID(),
+          date: "2026-09-30",
+          amountKopecks: 201800,
+          sources: [first, second].map((lesson) => ({
+            kind: "single",
+            id: lesson.id,
+            revision: lesson.updatedAt.toISOString(),
+            amountKopecks: 100900,
+          })),
+        })
+        .expect(200);
+
+      return { first, second, receiptId: merged.body.receiptId };
+    };
+
+    beforeEach(async () => {
+      await setTaxPeriods([{ startDate: paymentDate, rate: 4 }]);
+      await setCommission(annaId, 1500);
+    });
+
+    it("should count a grouped receipt once and preserve tax rounding, commission and the local period", async () => {
+      const independent = await createPaidLesson({
+        studentId: borisId,
+        startTime: "2026-10-01T10:00:00Z",
+        paymentDate,
+        isTaxExempt: true,
+      });
+      const { first, second, receiptId } = await mergeTwoPayments();
+
+      const history = (await getHistory(september, timezone).expect(200)).body;
+
+      expect(history.summary).toEqual({
+        total: 3518,
+        count: 2,
+        taxTotal: 80,
+        taxExemptTotal: 1500,
+        commissionTotal: 1500,
+      });
+      expect(history.days).toHaveLength(1);
+      expect(history.days[0]).toMatchObject({
+        date: "2026-09-30",
+        total: 3518,
+        taxTotal: 80,
+        entries: [
+          {
+            kind: "receipt",
+            id: receiptId,
+            date: "2026-09-30",
+            receivedAmount: 2018,
+            allocations: [
+              {
+                lessonId: first.id,
+                receivedAmount: 1009,
+                commissionCredit: 1009,
+                tax: { amount: 40 },
+              },
+              {
+                lessonId: second.id,
+                receivedAmount: 1009,
+                commissionCredit: 491,
+                tax: { amount: 40 },
+              },
+            ],
+          },
+          { kind: "single", id: independent.id, receivedAmount: 1500 },
+        ],
+      });
+      expect(await getStatistics(september, timezone)).toMatchObject({
+        paymentsInRangeSum: 3518,
+        paymentsInRangeCount: 2,
+        taxAmount: 80,
+        taxExemptIncome: 1500,
+        commissionWrittenOffSum: 1500,
+      });
+
+      const october = {
+        startDate: "2026-09-30T21:00:00.000Z",
+        endDate: "2026-10-31T20:59:59.999Z",
+      };
+      expect((await getHistory(october, timezone).expect(200)).body.summary.count).toBe(0);
+      expect(await getStatistics(october, timezone)).toMatchObject({
+        paymentsInRangeSum: 0,
+        paymentsInRangeCount: 0,
+        earnings: 3518,
+      });
+    });
+
+    it("should preserve the tax from separate instants on the same local and UTC day", async () => {
+      await mergeTwoPayments("2026-09-29T21:00:00.000Z", "2026-09-29T22:00:00.000Z");
+
+      const history = (await getHistory(september, timezone).expect(200)).body;
+
+      expect(history.summary).toMatchObject({ total: 2018, count: 1, taxTotal: 0 });
+      expect(history.days[0]).toMatchObject({
+        date: "2026-09-30",
+        entries: [
+          {
+            allocations: [
+              { tax: { kind: "OUTSIDE_PERIODS" } },
+              { tax: { kind: "OUTSIDE_PERIODS" } },
+            ],
+          },
+        ],
+      });
+      expect(await getStatistics(september, timezone)).toMatchObject({
+        paymentsInRangeSum: 2018,
+        paymentsInRangeCount: 1,
+        taxAmount: 0,
+      });
+    });
+
+    it("preserves source tax and commission across UTC midnight on the same local day", async () => {
+      const { first, second, receiptId } = await mergeTwoPayments(
+        "2026-09-30T00:00:00.000Z",
+        "2026-09-29T22:00:00.000Z"
+      );
+      const history = (await getHistory(september, timezone).expect(200)).body;
+      expect(history.summary).toMatchObject({
+        total: 2018,
+        count: 1,
+        taxTotal: 40,
+        commissionTotal: 1500,
+      });
+      const [receipt] = history.days[0].entries;
+      expect(receipt.allocations).toMatchObject([
+        { lessonId: first.id, commissionCredit: 491, tax: { kind: "TAXED", amount: 40 } },
+        { lessonId: second.id, commissionCredit: 1009, tax: { kind: "OUTSIDE_PERIODS" } },
+      ]);
+      expect(await getStatistics(september, timezone)).toMatchObject({
+        paymentsInRangeSum: 2018,
+        paymentsInRangeCount: 1,
+        taxAmount: 40,
+        commissionWrittenOffSum: 1500,
+      });
+
+      await request(app)
+        .patch(`/api/payment-receipts/${receiptId}`)
+        .set("Authorization", `Bearer ${authToken}`)
+        .set("X-Timezone", timezone)
+        .send({
+          requestId: randomUUID(),
+          expectedRevision: receipt.revision,
+          date: "2026-10-01",
+          amountKopecks: 201800,
+          allocations: receipt.allocations.map(({ allocationId }: { allocationId: string }) => ({
+            allocationId,
+            amountKopecks: 100900,
+          })),
+        })
+        .expect(200);
+      expect((await getHistory(september, timezone).expect(200)).body.summary.count).toBe(0);
+      expect(
+        (
+          await getHistory(
+            {
+              startDate: "2026-09-30T21:00:00.000Z",
+              endDate: "2026-10-01T20:59:59.999Z",
+            },
+            timezone
+          ).expect(200)
+        ).body.summary
+      ).toMatchObject({ total: 2018, count: 1, taxTotal: 80 });
+    });
+
+    it("should preserve deleted allocations and their tax and fixed commission in the period", async () => {
+      const { first, second, receiptId } = await mergeTwoPayments();
+
+      await request(app)
+        .delete(`/api/lessons/${first.id}`)
+        .set("Authorization", `Bearer ${authToken}`)
+        .expect(200);
+
+      const history = (await getHistory(september, timezone).expect(200)).body;
+      expect(history.summary).toMatchObject({
+        total: 2018,
+        count: 1,
+        taxTotal: 80,
+        commissionTotal: 1500,
+      });
+      const [receipt] = history.days[0].entries;
+      expect(receipt.allocations).toMatchObject([
+        { lessonId: null, receivedAmount: 1009, commissionCredit: 1009, tax: { amount: 40 } },
+        { lessonId: second.id, receivedAmount: 1009, commissionCredit: 491, tax: { amount: 40 } },
+      ]);
+      expect(await getStatistics(september, timezone)).toMatchObject({
+        paymentsInRangeSum: 2018,
+        paymentsInRangeCount: 1,
+        taxAmount: 80,
+        commissionWrittenOffSum: 1500,
+        commissionRemainingTotal: 0,
+      });
+      const detail = await request(app)
+        .get(`/api/payment-receipts/${receiptId}`)
+        .set("Authorization", `Bearer ${authToken}`)
+        .set("X-Timezone", timezone)
+        .expect(200);
+      expect(detail.body).toEqual(receipt);
+
+      await setCommission(annaId, 0);
+      expect((await getHistory(september, timezone).expect(200)).body.summary.commissionTotal).toBe(
+        1009
+      );
+      expect(await getStatistics(september, timezone)).toMatchObject({
+        commissionWrittenOffSum: 1009,
+        commissionRemainingTotal: 0,
+      });
+
+      await request(app)
+        .delete(`/api/students/${annaId}`)
+        .set("Authorization", `Bearer ${authToken}`)
+        .expect(200);
+      const afterDeletion = (await getHistory(september, timezone).expect(200)).body;
+      expect(afterDeletion.summary).toMatchObject({ total: 2018, count: 1, taxTotal: 80 });
+      expect(afterDeletion.days[0].entries[0]).toMatchObject({
+        studentName: "Ученик удалён",
+        allocations: [{ lessonId: null }, { lessonId: null }],
+      });
     });
   });
 

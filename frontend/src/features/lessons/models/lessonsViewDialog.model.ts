@@ -1,6 +1,6 @@
 import { createStore, createEvent, sample } from "effector";
 
-import { lessonModel } from "@entities";
+import { lessonModel, userModel } from "@entities";
 import type { Lesson } from "@shared";
 import { lessonDeleteDialogModel } from "@shared/ui";
 
@@ -25,6 +25,12 @@ export const openDeleteConfirmForLesson = createEvent<Lesson>();
 // Stores
 export const $isViewDialogOpen = createStore<boolean>(false);
 export const $viewingLesson = createStore<Lesson | undefined>(undefined, { skipVoid: false });
+
+// A lesson dialog can stay mounted in the global model across SPA navigation.
+sample({
+  clock: [userModel.logoutUser, userModel.tutorSessionCleared],
+  target: viewDialogClosed,
+});
 
 // Logic - View Dialog
 sample({

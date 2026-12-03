@@ -17,9 +17,17 @@ import {
   lessonPaymentChanged,
   lessonHomeworkSentChanged,
   lessonTaxExemptChanged,
+  refreshPaidLessonFx,
 } from "../lessonActions.model";
+import * as lessonFormModel from "../lessonFormDraft.model";
 import { $confirmDialog } from "../lessonsConfirmDialog.model";
-import { $viewingLesson, restoreFromViewRequested } from "../lessonsViewDialog.model";
+import { dialogOpened } from "../lessonsEditDialog.model";
+import {
+  $viewingLesson,
+  restoreFromViewRequested,
+  viewDialogOpened,
+} from "../lessonsViewDialog.model";
+import { receiptMutationSucceeded } from "../paymentReceipts.model";
 
 const createMockLesson = (overrides: Partial<Lesson> = {}): Lesson => ({
   id: "lesson-1",
@@ -41,6 +49,52 @@ const createMockLesson = (overrides: Partial<Lesson> = {}): Lesson => ({
 describe("lessonActions.model", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("should refresh the editor payment and keep a pending description edit", async () => {
+    const lesson = createMockLesson({ paymentReceiptId: "receipt-1", receivedAmount: 1200 });
+    const after = createMockLesson({
+      paymentReceiptId: null,
+      receivedAmount: null,
+      paymentDate: undefined,
+      isPaid: false,
+      updatedAt: "2026-01-02T00:00:00.000Z",
+    });
+    const viewing = createMockLesson({ id: "lesson-2", paymentReceiptId: "receipt-1" });
+    const refresh = vi.fn((id: string) => ({ ...after, id }));
+    const scope = fork({
+      handlers: [...lessonListLoadHandlers(), [refreshPaidLessonFx, refresh]],
+    });
+
+    await allSettled(dialogOpened, { scope, params: lesson });
+    await allSettled(lessonFormModel.formOpened, { scope, params: { open: true, lesson } });
+    await allSettled(lessonFormModel.fieldChanged, {
+      scope,
+      params: { field: "description", value: "Несохранённое описание" },
+    });
+    await allSettled(viewDialogOpened, { scope, params: viewing });
+    await allSettled(receiptMutationSucceeded, {
+      scope,
+      params: { affectedLessonIds: [lesson.id, viewing.id] },
+    });
+
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledWith(lesson.id);
+    expect(refresh).toHaveBeenCalledWith(viewing.id);
+    expect(scope.getState($viewingLesson)).toMatchObject({
+      id: viewing.id,
+      paymentReceiptId: null,
+      isPaid: false,
+    });
+    expect(scope.getState(lessonFormModel.$editingLesson)).toMatchObject({
+      paymentReceiptId: null,
+      isPaid: false,
+    });
+    expect(scope.getState(lessonFormModel.$formData)).toMatchObject({
+      description: "Несохранённое описание",
+      isPaid: false,
+      receivedAmount: "",
+    });
   });
 
   describe("$isLoading store", () => {

@@ -123,7 +123,8 @@ export const applyWithoutStudentRules = (
 };
 
 export const prepareSubmitData = (
-  formData: LessonFormData
+  formData: LessonFormData,
+  managedPayment = false
 ): Omit<CreateLessonDto, "description" | "homework" | "notes"> & UpdateLessonDto => ({
   subject: formData.subject as CreateLessonDto["subject"],
   lessonType: formData.lessonType as CreateLessonDto["lessonType"],
@@ -142,11 +143,13 @@ export const prepareSubmitData = (
     : { studentId: formData.studentId, isRecurring: formData.isRecurring || undefined }),
   homework: formData.homework.trim() ? formData.homework : null,
   notes: formData.notes.trim() ? formData.notes : null,
-  isPaid: formData.isPaid,
   isHomeworkSentByTeacher: formData.isHomeworkSentByTeacher,
   isTaxExempt: formData.isTaxExempt,
-  paymentDate: formData.paymentDate ? new Date(formData.paymentDate).toISOString() : undefined,
-  ...(formData.isPaid ? { receivedAmount: parseReceivedAmount(formData.receivedAmount) } : {}),
+  ...(!managedPayment && {
+    isPaid: formData.isPaid,
+    paymentDate: formData.paymentDate ? new Date(formData.paymentDate).toISOString() : undefined,
+    ...(formData.isPaid ? { receivedAmount: parseReceivedAmount(formData.receivedAmount) } : {}),
+  }),
 });
 
 export const hasTimeChanged = (lesson: Lesson, formData: LessonFormData): boolean => {

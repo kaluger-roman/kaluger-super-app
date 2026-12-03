@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import type { CommissionLessonInput } from "../../types";
 import { allocateCommission } from "../../utils";
@@ -5,6 +6,7 @@ import type {
   CommissionLessonRow,
   CommissionPeriod,
   CommissionStudentRow,
+  DeletedCommissionCredit,
   StudentCommissionAllocation,
 } from "./commission.types";
 
@@ -17,6 +19,7 @@ const LESSON_SELECT = {
   status: true,
   isPaid: true,
   paymentDate: true,
+  paymentAllocation: { select: { sourcePaymentDate: true } },
 } as const;
 
 const toAmount = (value: { toNumber: () => number } | null) => value?.toNumber() ?? null;
@@ -24,22 +27,12 @@ const toAmount = (value: { toNumber: () => number } | null) => value?.toNumber()
 const toAllocatorInput = (lesson: CommissionLessonRow): CommissionLessonInput => ({
   id: lesson.id,
   startTime: lesson.startTime,
-  paymentDate: lesson.paymentDate,
+  paymentDate: lesson.paymentAllocation?.sourcePaymentDate ?? lesson.paymentDate,
   price: toAmount(lesson.price),
   receivedAmount: toAmount(lesson.receivedAmount),
   status: lesson.status,
   isPaid: lesson.isPaid,
 });
-
-export const findCommissionStudents = (tutorId: string, studentIds?: string[]) =>
-  prisma.student.findMany({
-    where: {
-      tutorId,
-      commissionAmount: { gt: 0 },
-      ...(studentIds ? { id: { in: studentIds } } : {}),
-    },
-    select: { id: true, commissionAmount: true, archived: true },
-  });
 
 export const groupLessonsByStudent = (lessons: CommissionLessonRow[]) => {
   const byStudentId = new Map<string, CommissionLessonRow[]>();
@@ -58,33 +51,94 @@ export const groupLessonsByStudent = (lessons: CommissionLessonRow[]) => {
   return byStudentId;
 };
 
-// No students with a commission means no extra query at all: a tutor who never
-// uses commissions must not pay a single request for the feature (FR-003).
+const loadDeletedCredits = async (
+  client: Prisma.TransactionClient,
+  tutorId: string,
+  studentIds: string[]
+) => {
+  const allocations = await client.paymentAllocation.findMany({
+    where: {
+      lessonId: null,
+      deletedCommissionCredit: { gt: 0 },
+      receipt: { tutorId, studentId: { in: studentIds } },
+    },
+    select: {
+      id: true,
+      deletedCommissionCredit: true,
+      receipt: { select: { studentId: true, receivedAt: true } },
+    },
+  });
+  const creditsByStudent = new Map<string, DeletedCommissionCredit[]>();
+
+  for (const { id, deletedCommissionCredit, receipt } of allocations) {
+    if (!receipt.studentId || !deletedCommissionCredit) continue;
+    const credit = {
+      allocationId: id,
+      amount: deletedCommissionCredit.toNumber(),
+      paymentDate: receipt.receivedAt,
+    };
+    const credits = creditsByStudent.get(receipt.studentId);
+    if (credits) credits.push(credit);
+    else creditsByStudent.set(receipt.studentId, [credit]);
+  }
+
+  return creditsByStudent;
+};
+
+// A deleted paid lesson has already repaid part of the commission. Keep that
+// credit in the receipt and reserve it before allocating the remaining balance.
 export const loadStudentAllocations = async (
   tutorId: string,
-  studentIds?: string[]
+  studentIds?: string[],
+  client: Prisma.TransactionClient = prisma
 ): Promise<StudentCommissionAllocation[]> => {
   if (studentIds && studentIds.length === 0) return [];
-
-  const students: CommissionStudentRow[] = await findCommissionStudents(tutorId, studentIds);
+  const students: CommissionStudentRow[] = await client.student.findMany({
+    where: {
+      tutorId,
+      OR: [
+        { commissionAmount: { gt: 0 } },
+        {
+          paymentReceipts: {
+            some: {
+              allocations: {
+                some: {
+                  lessonId: null,
+                  deletedCommissionCredit: { gt: 0 },
+                },
+              },
+            },
+          },
+        },
+      ],
+      ...(studentIds ? { id: { in: studentIds } } : {}),
+    },
+    select: { id: true, commissionAmount: true, archived: true },
+  });
   if (students.length === 0) return [];
 
-  const lessons = await prisma.lesson.findMany({
-    where: { tutorId, studentId: { in: students.map((student) => student.id) } },
-    select: LESSON_SELECT,
-  });
+  const ids = students.map((student) => student.id);
+  const [lessons, deletedByStudent] = await Promise.all([
+    client.lesson.findMany({ where: { tutorId, studentId: { in: ids } }, select: LESSON_SELECT }),
+    loadDeletedCredits(client, tutorId, ids),
+  ]);
   const lessonsByStudent = groupLessonsByStudent(lessons);
 
   return students.map((student) => {
     const studentLessons = lessonsByStudent.get(student.id) ?? [];
+    const deletedCredits = deletedByStudent.get(student.id) ?? [];
+    const total = student.commissionAmount.toNumber();
+    const available = Math.max(0, total - sumAmounts(deletedCredits.map(({ amount }) => amount)));
+    const allocation = allocateCommission({
+      commissionAmount: available,
+      lessons: studentLessons.map(toAllocatorInput),
+    });
 
     return {
       student,
       lessons: studentLessons,
-      allocation: allocateCommission({
-        commissionAmount: student.commissionAmount.toNumber(),
-        lessons: studentLessons.map(toAllocatorInput),
-      }),
+      deletedCredits,
+      allocation: { ...allocation, repaid: sumAmounts([total, -allocation.remaining]) },
     };
   });
 };

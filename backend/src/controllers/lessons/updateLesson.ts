@@ -1,105 +1,108 @@
 import type { Response } from "express";
 import type { UpdateLessonDto } from "../../types";
 import type { AuthRequest } from "../../middleware/auth";
-import { prisma } from "../../lib/prisma";
 import {
   applyLessonUpdate,
-  tryAttachCommissionToLessons,
-  buildLessonUpdateData,
   notifyLessonUpdated,
   syncAfterLessonUpdate,
-} from "../../services";
-import { RecurringShiftConflictError, SchedulingConflictError } from "../../utils";
-import { findNextUnpaidLesson } from "./getCancellationInfo";
-import { validateUpdateData } from "./updateLesson.validators";
+} from "../../services/lessonUpdate";
+import { tryAttachCommissionToLessons } from "../../services/commission";
+import { toLessonPaymentView } from "../../services/lessonsQuery";
+import { paymentTimezone } from "../../services/paymentReceipts";
+import {
+  LessonUpdateError,
+  PaymentReceiptError,
+  RecurringShiftConflictError,
+  SchedulingConflictError,
+} from "../../utils";
+import { parseCreatePaymentReceipt } from "../paymentReceipts";
+
+const LESSON_EDIT_FIELDS = [
+  "subject",
+  "lessonType",
+  "description",
+  "startTime",
+  "endTime",
+  "price",
+  "studentId",
+  "prospectName",
+  "prospectPhone",
+  "prospectContactMethod",
+  "homework",
+  "notes",
+  "isRecurring",
+  "isPaid",
+  "paymentDate",
+  "receivedAmount",
+  "isTaxExempt",
+  "isHomeworkSentByTeacher",
+  "grade",
+  "status",
+] as const satisfies readonly (keyof UpdateLessonDto)[];
+
+const readLessonEdit = (body: unknown) => {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new LessonUpdateError(400, "Некорректные данные урока");
+  }
+  const fields: Record<string, unknown> = body as Record<string, unknown>;
+  const updateData: UpdateLessonDto = Object.fromEntries(
+    LESSON_EDIT_FIELDS.filter((key) => Object.hasOwn(fields, key)).map((key) => [key, fields[key]])
+  );
+  return {
+    updateData,
+    paymentReceipt:
+      fields.paymentReceipt === undefined
+        ? undefined
+        : parseCreatePaymentReceipt(fields.paymentReceipt),
+  };
+};
 
 export const updateLesson = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const userId = req.user!.userId;
-    const updateData: UpdateLessonDto = req.body;
-
-    const existingLesson = await prisma.lesson.findFirst({
-      where: { id, tutorId: userId },
-    });
-
-    if (!existingLesson) {
-      return res.status(404).json({ error: "Урок не найден" });
-    }
-
-    const validation = validateUpdateData(updateData, existingLesson);
-    if (!validation.isValid) {
-      const statusCode = validation.statusCode || 400;
-      return res.status(statusCode).json({ error: validation.error });
-    }
-
-    if (updateData.studentId) {
-      const student = await prisma.student.findFirst({
-        where: { id: updateData.studentId, tutorId: userId },
-      });
-      if (!student) {
-        return res.status(404).json({ error: "Ученик не найден" });
-      }
-    }
-    const isLinkingStudent = !!updateData.studentId && !existingLesson.studentId;
-
-    const { dataToUpdate, start, end } = buildLessonUpdateData(
-      updateData,
-      existingLesson,
-      isLinkingStudent
-    );
-
-    let nextLessonForTransfer: Awaited<ReturnType<typeof findNextUnpaidLesson>> = null;
-    if (
-      updateData.status === "CANCELLED" &&
-      existingLesson.isPaid &&
-      existingLesson.paymentDate &&
-      existingLesson.studentId
-    ) {
-      nextLessonForTransfer = await findNextUnpaidLesson(userId, existingLesson);
-    }
-    // Without a recipient the money stays on the cancelled lesson: it was received,
-    // so it must remain in the income history, the tax and the commission credit.
-    if (nextLessonForTransfer) {
-      dataToUpdate.isPaid = false;
-      // Prisma treats `undefined` as "do not update this field". Use explicit
-      // `null` so paymentDate is actually cleared on the cancelled lesson —
-      // otherwise the row ends up with isPaid=false but a stale paymentDate.
-      dataToUpdate.paymentDate = null;
-      dataToUpdate.receivedAmount = null;
-    }
-
-    const updateResult = await applyLessonUpdate({
+    const { updateData, paymentReceipt } = readLessonEdit(req.body);
+    const updated = await applyLessonUpdate({
       id,
       userId,
-      existingLesson,
       updateData,
-      dataToUpdate,
-      start,
-      end,
-      nextLessonForTransfer,
+      paymentReceipt,
+      timezone: paymentTimezone(req.headers["x-timezone"]),
+    });
+    if (!updated.replayed) {
+      try {
+        await syncAfterLessonUpdate(id, updated.existingLesson, updateData, updated);
+      } catch (error) {
+        console.error("Sync after lesson update error:", error);
+      }
+    }
+
+    const [lesson] = await tryAttachCommissionToLessons(userId, [
+      toLessonPaymentView(updated.lesson),
+    ]);
+    res.json({
+      message: "Урок успешно обновлен",
+      lesson,
+      ...(updated.paymentReceipt && { paymentReceipt: updated.paymentReceipt }),
     });
 
-    await syncAfterLessonUpdate(id, existingLesson, updateData, updateResult);
-
-    // The open lesson view patches itself from this response, so the credit
-    // has to travel with it — otherwise the badge vanishes right after paying.
-    const [lessonWithCommission] = await tryAttachCommissionToLessons(userId, [
-      updateResult.lesson,
-    ]);
-
-    res.json({ message: "Урок успешно обновлен", lesson: lessonWithCommission });
-
-    notifyLessonUpdated(
-      userId,
-      existingLesson,
-      updateData,
-      updateResult.lesson,
-      updateResult.plannedShift
-    );
-
+    if (!updated.replayed) {
+      notifyLessonUpdated(
+        userId,
+        updated.existingLesson,
+        updateData,
+        updated.lesson,
+        updated.plannedShift
+      );
+    }
     return;
   } catch (error) {
+    if (error instanceof PaymentReceiptError && error.statusCode === 409) {
+      return res.status(409).json({ error: error.message, code: "PAYMENT_RECEIPT_CONFLICT" });
+    }
+    if (error instanceof LessonUpdateError || error instanceof PaymentReceiptError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
     if (error instanceof SchedulingConflictError || error instanceof RecurringShiftConflictError) {
       return res.status(409).json({ error: error.message });
     }

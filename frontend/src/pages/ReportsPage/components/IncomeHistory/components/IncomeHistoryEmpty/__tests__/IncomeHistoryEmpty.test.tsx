@@ -15,6 +15,6 @@ describe("IncomeHistoryEmpty", () => {
     );
 
     expect(screen.getByText("За выбранный период поступлений нет")).toBeInTheDocument();
-    expect(screen.getByText(/Выберите другой период и нажмите «Обновить»/)).toBeInTheDocument();
+    expect(screen.getByText(/выберите период и нажмите «Обновить»/)).toBeInTheDocument();
   });
 });

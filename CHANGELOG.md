@@ -2,6 +2,9 @@
 
 ## 2026-12-03
 
+### Added
+- Record one receipt for several lessons from the lesson payment dialog or income history. Allocate the received amount, reconcile it in both report tabs, and correct previously recorded payments.
+
 ### Fixed
 - Prevent automatic push subscription attempts and the resulting error message in regular iOS browser tabs. Preserve controls for active lesson reminders where the browser exposes the subscription APIs and for account call notifications if the worker fails to register.
 

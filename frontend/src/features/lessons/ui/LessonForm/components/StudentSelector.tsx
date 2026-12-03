@@ -35,7 +35,7 @@ export const StudentSelector: FC<StudentSelectorProps> = ({
   const availableStudents = isCompletedLesson
     ? [...activeStudents, ...archivedStudents]
     : activeStudents;
-  const isFieldDisabled = isLoading || isCompletedLesson;
+  const isFieldDisabled = isLoading || isCompletedLesson || Boolean(lesson?.paymentReceiptId);
 
   const selectedStudent =
     availableStudents.find((student) => student.id === formData.studentId) ?? null;

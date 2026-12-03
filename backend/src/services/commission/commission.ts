@@ -5,6 +5,7 @@ import type {
   CommissionContext,
   CommissionPeriod,
   CommissionStatistics,
+  StudentCommissionAllocation,
   StudentCommissionSummary,
 } from "./commission.types";
 
@@ -71,12 +72,10 @@ export const attachCommissionToStudents = async <
   }));
 };
 
-export const collectCommissionStatistics = async (
-  tutorId: string,
+export const summarizeCommissionStatistics = (
+  entries: StudentCommissionAllocation[],
   period: CommissionPeriod
-): Promise<CommissionStatistics> => {
-  const entries = await loadStudentAllocations(tutorId);
-
+): CommissionStatistics => {
   if (entries.length === 0) {
     return {
       hasCommissionStudents: false,
@@ -88,9 +87,13 @@ export const collectCommissionStatistics = async (
   const writtenOff: number[] = [];
   const remaining: number[] = [];
 
-  for (const { student, lessons, allocation } of entries) {
+  for (const { student, lessons, deletedCredits, allocation } of entries) {
     if (!student.archived) {
       remaining.push(allocation.remaining);
+    }
+
+    for (const { amount, paymentDate } of deletedCredits) {
+      if (paymentDate >= period.gte && paymentDate <= period.lte) writtenOff.push(amount);
     }
 
     for (const lesson of lessons) {

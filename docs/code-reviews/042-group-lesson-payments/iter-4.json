@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "branch": "codex/042-group-lesson-payments",
+  "base_ref": "origin/main",
+  "base_sha": "cb6baefc7736a1219f096c8fef81b92ec465c5e3",
+  "mode": "working-tree",
+  "threshold": 50,
+  "iteration": 4,
+  "timestamp": "2026-12-03T12:27:54.846Z",
+  "diff_stats": {
+    "files_changed": 210,
+    "insertions": 9770,
+    "deletions": 1133
+  },
+  "summary": {
+    "raw_findings": 5,
+    "after_dedup": 5,
+    "after_score_filter": 5,
+    "by_severity": {
+      "high": 4,
+      "medium": 1
+    },
+    "by_category": {
+      "bug": 3,
+      "logic": 1,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В зафиксированном диффе обработчик ошибки только показывает сообщение, а повтор отправляет прежний updatedAt закреплённого урока, который мастер не обновляет при возврате к выбору."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В зафиксированном diff возврат меняет только шаг мастера, а preparePaymentDraft сохраняет старые дату и сумму, как только в черновике есть распределение, поэтому повторное сохранение отправляет прежние значения."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Сверка с диффом подтвердила, что после конфликта форма берёт свежий updatedAt, но повторно отправляет старую стоимость из черновика и может затереть параллельную правку."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В зафиксированном diff размонтирование «Отчётов» не закрывает диалог поступления и не инвалидирует запрос урока, поэтому после возврата на «Уроки» может открыться прежний диалог или карточка урока."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В зафиксированном тесте удаление обновления полей оплаты добавленного урока сохранит проверяемый список долей, а исключение поступления очистит поля урока до итоговой проверки."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "title": "Повторное сохранение поступления может затереть параллельную правку урока",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/lessonFormReceipt.model.ts",
+      "line_start": 47,
+      "line_end": 51,
+      "snippet": "  fn: (lesson, updated): Lesson => ({\n    ...(lesson ?? updated),\n    updatedAt: updated.updatedAt,\n    paymentReceiptId: updated.paymentReceiptId,\n    isPaid: updated.isPaid,",
+      "rationale": "В форме измените только заметку и подготовьте общее поступление. Во второй вкладке измените стоимость исходного урока, оставив его неоплаченным. Первое сохранение вернёт конфликт версии. Повторный GET присваивает свежий updatedAt старой копии урока, а $formData обновляет только поля оплаты. После повторного выбора уроков якорь отправляет свежий expectedUpdatedAt, но prepareSubmitData (lessonForm.helpers.ts:125–136) по-прежнему включает прежнюю стоимость в запрос. Сервер принимает версию и восстанавливает старую цену, хотя пользователь первой вкладки её не менял. Аналогично теряются параллельные изменения времени и других полей формы.",
+      "fix_hint": "При восстановлении после конфликта сопоставить снимок, с которого открыли форму, свежий урок и локальные правки. Подставить новые значения в поля без локальных правок, сохранив введённые изменения. При конфликте правок одного поля предложить проверить его перед повторной отправкой.",
+      "agent": "cross-file",
+      "id": "f3",
+      "score": 75,
+      "verification_note": "Сверка с диффом подтвердила, что после конфликта форма берёт свежий updatedAt, но повторно отправляет старую стоимость из черновика и может затереть параллельную правку.",
+      "sources": [
+        {
+          "id": "f3",
+          "role": "cross-file",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Диалог поступления открывается снова после ухода из отчётов",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/paymentReceipts.model.ts",
+      "line_start": 101,
+      "line_end": 103,
+      "snippet": "const receiptReset = [receiptDialogClosed, userModel.logoutUser, userModel.tutorSessionCleared];\n\nsample({ clock: receiptReset, fn: () => null, target: [$receipt, $receiptId, $receiptError] });",
+      "rationale": "«Отчёты» и «Уроки» монтируют LessonDialogs, а глобальный receiptId сохраняется при размонтировании. Если перейти с «Уроков» в «Отчёты», открыть детали поступления и нажать браузерную кнопку «Назад», то то же модальное окно откроется на странице «Уроки». При медленном ответе после нажатия «Открыть урок» карточка также откроется уже на другой странице, потому что receiptLessonNavigation инвалидирует запрос только при закрытии диалога или сессии. Переход из строки истории уже учитывает уход со страницы через ReportsPageGate.close.",
+      "fix_hint": "При размонтировании владельца диалогов сбрасывать состояние поступления и инвалидировать незавершённый запрос перехода к уроку. Проверить возврат браузером при открытом поступлении и при ожидающем ответе.",
+      "agent": "wrapper-proxy",
+      "id": "f4",
+      "score": 75,
+      "verification_note": "В зафиксированном diff размонтирование «Отчётов» не закрывает диалог поступления и не инвалидирует запрос урока, поэтому после возврата на «Уроки» может открыться прежний диалог или карточка урока.",
+      "sources": [
+        {
+          "id": "f4",
+          "role": "wrapper-proxy",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "После возврата к одиночному шагу фактическая дата и сумма остаются прежними",
+      "category": "logic",
+      "file": "frontend/src/features/lessons/models/paymentWizard.helpers.ts",
+      "line_start": 13,
+      "line_end": 17,
+      "snippet": "  if (\n    lessons.length === current.allocations.length &&\n    lessons.every((lesson, index) => lesson.id === current.allocations[index].lesson.id)\n  ) {\n    return current;",
+      "rationale": "Из распределения можно нажать «Назад» дважды и изменить «Дата оплаты» или «Получено (₽)» на первом шаге. Затем «Добавить уроки» и «Продолжить» с прежним набором возвращают весь старый черновик, игнорируя новые single.date и введённую сумму. Если выбрать другой набор, ветвь hasDraft всё равно сохраняет прежние дату и итог. При ранее сбалансированных долях кнопка сохранения снова сразу активна, поэтому новое подтверждение может записать прежнюю дату или сумму после явной правки.",
+      "fix_hint": "Синхронизировать поля общей оплаты при возврате к первому шагу либо отслеживать их правки после возврата и переносить такие изменения в черновик. Сохранять распределение при навигации без правок. Проверить возврат, изменение даты и суммы, повторный вход с теми же уроками.",
+      "agent": "deep-logic",
+      "id": "f2",
+      "score": 75,
+      "verification_note": "В зафиксированном diff возврат меняет только шаг мастера, а preparePaymentDraft сохраняет старые дату и сумму, как только в черновике есть распределение, поэтому повторное сохранение отправляет прежние значения.",
+      "sources": [
+        {
+          "id": "f2",
+          "role": "deep-logic",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "После конфликта запись из карточки снова отправляет устаревшую версию текущего урока",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/paymentWizardSubmit.model.ts",
+      "line_start": 124,
+      "line_end": 128,
+      "snippet": "  clock: paymentReceiptsModel.createReceiptFx.fail,\n  source: $attempt,\n  filter: (attempt, { params }) => attempt?.requestId === params.requestId,\n  fn: (_, { error }) => extractAxiosError(error, \"Не удалось записать поступление\"),\n  target: $error,",
+      "rationale": "Открыть общую оплату из карточки урока A, выбрать второй урок и изменить в другом сеансе только описание A. Сервер отклонит сохранение с 409 по expectedUpdatedAt. Диалог выводит текст ошибки и снова включает сохранение. Повтор и возврат в список берут версию A из неизменного $entry.lesson; обновление вкладок списка не помогает, потому что закреплённый A не входит в запрос кандидатов. Чтобы взять свежую версию, приходится закрыть мастер, потеряв дату, сумму и распределение. User Story 4, сценарий 6, предусматривает обновление данных или повтор после такого конфликта.",
+      "fix_hint": "Предложить по 409 обновить закреплённый урок и данные выбранных уроков. Если один из них стал недоступен, показать причину и предложить пересмотреть распределение.",
+      "agent": "shallow-bug",
+      "id": "f1",
+      "score": 75,
+      "verification_note": "В зафиксированном диффе обработчик ошибки только показывает сообщение, а повтор отправляет прежний updatedAt закреплённого урока, который мастер не обновляет при возврате к выбору.",
+      "sources": [
+        {
+          "id": "f1",
+          "role": "shallow-bug",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Тест перераспределения пропускает неоплаченный добавленный урок",
+      "category": "hack",
+      "file": "backend/src/controllers/paymentReceipts/__tests__/paymentReceiptLifecycle.test.ts",
+      "line_start": 78,
+      "line_end": 82,
+      "snippet": "    const beforeVoid: IncomeHistoryReceiptDto = (await tutor.get(uri).expect(200)).body;\n    expect(beforeVoid.date).toBe(\"2026-12-01\");\n    expect(beforeVoid.allocations.map(({ lessonId }) => lessonId).sort()).toEqual(\n      [second.id, third.id].sort()\n    );",
+      "rationale": "После добавления третьего урока тест проверяет его ID в долях и исключает поступление. Если убрать setProjectedPayment для новых долей в editReceipt, ID всё равно попадёт в список через paymentAllocation.createMany, а итоговая проверка нуля оплаченных уроков после исключения также пройдёт. До исключения GET /lessons/:id будет отдавать добавленный урок с идентификатором поступления, но с isPaid: false и без даты и полученной суммы. Карточка урока читает эти поля из Lesson.",
+      "fix_hint": "Перед исключением загрузить добавленный урок обычным GET /lessons/:id и проверить isPaid, полученную сумму, дату и идентификатор поступления. Для сохранённой доли проверить новую дату и явно изменённую сумму.",
+      "agent": "hacks",
+      "id": "f5",
+      "score": 50,
+      "verification_note": "В зафиксированном тесте удаление обновления полей оплаты добавленного урока сохранит проверяемый список долей, а исключение поступления очистит поля урока до итоговой проверки.",
+      "sources": [
+        {
+          "id": "f5",
+          "role": "hacks",
+          "score": 50
+        }
+      ],
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": []
+}

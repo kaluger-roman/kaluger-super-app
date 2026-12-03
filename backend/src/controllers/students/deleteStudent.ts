@@ -1,15 +1,12 @@
 import type { Response } from "express";
 import type { AuthRequest } from "../../middleware/auth";
-import { prisma } from "../../lib/prisma";
+import { deleteStudentWithLessons } from "../../services/students";
 
 export const deleteStudent = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const userId = req.user?.userId;
-
-    const result = await prisma.student.deleteMany({
-      where: { id, tutorId: userId },
-    });
+    const tutorId = req.user!.userId;
+    const result = await deleteStudentWithLessons(tutorId, id);
 
     if (result.count === 0) {
       return res.status(404).json({ error: "Ученик не найден" });

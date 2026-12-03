@@ -5,10 +5,7 @@ export type IncomeHistoryTaxDto =
   | { kind: "OUTSIDE_PERIODS" }
   | { kind: "EXEMPT" };
 
-export type IncomeHistoryEntryDto = {
-  lessonId: string;
-  student: { name: string; archived: boolean } | null;
-  prospectName: string | null;
+type IncomeLessonFieldsDto = {
   subject: Subject;
   lessonType: LessonType;
   lessonStartTime: string;
@@ -16,10 +13,42 @@ export type IncomeHistoryEntryDto = {
   lessonStatus: LessonStatus;
   price: number;
   receivedAmount: number;
-  hasPaymentDate: boolean;
   tax: IncomeHistoryTaxDto | null;
   commissionCredit: number | null;
 };
+
+type IncomeStudentDto = { name: string; archived: boolean } | null;
+
+export type IncomeHistorySingleDto = IncomeLessonFieldsDto & {
+  kind: "single";
+  id: string;
+  revision: string;
+  lessonId: string;
+  studentId: string | null;
+  student: IncomeStudentDto;
+  prospectName: string | null;
+  hasPaymentDate: boolean;
+  paymentDate: string | null;
+};
+
+export type IncomeHistoryAllocationDto = IncomeLessonFieldsDto & {
+  allocationId: string;
+  lessonId: string | null;
+};
+
+export type IncomeHistoryReceiptDto = {
+  kind: "receipt";
+  id: string;
+  revision: string;
+  studentId: string | null;
+  student: IncomeStudentDto;
+  studentName: string;
+  date: string;
+  receivedAmount: number;
+  allocations: IncomeHistoryAllocationDto[];
+};
+
+export type IncomeHistoryEntryDto = IncomeHistorySingleDto | IncomeHistoryReceiptDto;
 
 export type IncomeHistoryDayDto = {
   date: string;

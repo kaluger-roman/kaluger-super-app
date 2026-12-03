@@ -36,6 +36,9 @@ export type {
 export type {
   IncomeHistoryTaxDto,
   IncomeHistoryEntryDto,
+  IncomeHistorySingleDto,
+  IncomeHistoryAllocationDto,
+  IncomeHistoryReceiptDto,
   IncomeHistoryDayDto,
   IncomeHistorySummaryDto,
   IncomeHistoryPageDto,
@@ -107,3 +110,15 @@ export type {
   CallSnapshot,
   CallSnapshotStatus,
 } from "./call";
+export type {
+  CreatePaymentReceipt,
+  EditPaymentReceipt,
+  ExistingPaymentAllocation,
+  MergePaymentReceipts,
+  NewPaymentAllocation,
+  PaymentReceiptResult,
+  SplitPaymentReceipt,
+  SplitPaymentReceiptResult,
+  VersionedPaymentReceipt,
+  VoidPaymentReceipt,
+} from "./paymentReceipts";

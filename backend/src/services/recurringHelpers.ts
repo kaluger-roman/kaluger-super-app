@@ -161,11 +161,12 @@ export const shiftFutureRecurringLessons = async (
 // Update price for future recurring lessons in the same group
 export const updatePriceForFutureRecurringLessons = async (
   existingLesson: Lesson,
-  newPrice: number | null
+  newPrice: number | null,
+  client: PrismaLike = prisma
 ): Promise<{ updated: number }> => {
   const key = getRecurringLessonKey(existingLesson);
 
-  const futureLessons = await prisma.lesson.findMany({
+  const futureLessons = await client.lesson.findMany({
     where: {
       tutorId: existingLesson.tutorId,
       studentId: existingLesson.studentId,
@@ -178,10 +179,10 @@ export const updatePriceForFutureRecurringLessons = async (
 
   if (toUpdate.length === 0) return { updated: 0 };
 
-  // Perform updates in a transaction
-  await prisma.$transaction(
-    toUpdate.map((t) => prisma.lesson.update({ where: { id: t.id }, data: { price: newPrice } }))
-  );
+  const { count } = await client.lesson.updateMany({
+    where: { id: { in: toUpdate.map(({ id }) => id) }, tutorId: existingLesson.tutorId },
+    data: { price: newPrice },
+  });
 
-  return { updated: toUpdate.length };
+  return { updated: count };
 };

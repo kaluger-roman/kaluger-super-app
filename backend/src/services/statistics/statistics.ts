@@ -1,10 +1,11 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { truncateToMinute } from "../../utils/time";
-import { collectCommissionStatistics } from "../commission";
-import { ACTIVE_STATUSES, DAY_MS, TAX_USER_SELECT } from "./statistics.constants";
-import { computeTaxSummary, decimalToNumber, paidInRangeWhere } from "./statistics.helpers";
-import type { LessonStatistics, LessonStatisticsInput } from "./statistics.types";
+import { summarizeCommissionStatistics } from "../commission";
+import { allocationLesson, loadPaymentLedger, sumMoney } from "../paymentLedger";
+import { ACTIVE_STATUSES, DAY_MS } from "./statistics.constants";
+import { computeTaxSummary, decimalToNumber } from "./statistics.helpers";
+import type { LessonStatistics, LessonStatisticsInput, PaidLessonForTax } from "./statistics.types";
 
 export const collectLessonStatistics = async ({
   userId,
@@ -34,9 +35,7 @@ export const collectLessonStatistics = async ({
     lostEarnings,
     unpaid,
     unpaidOver24h,
-    paymentsInRange,
-    currentUser,
-    commission,
+    ledger,
   ] = await Promise.all([
     prisma.lesson.count({ where: { ...where, status: "COMPLETED" } }),
     prisma.lesson.count({ where: { ...where, status: "CANCELLED" } }),
@@ -81,22 +80,25 @@ export const collectLessonStatistics = async ({
       _count: { id: true },
       _sum: { price: true },
     }),
-    prisma.lesson.aggregate({
-      where: paidInRangeWhere(userId, paymentDateRange),
-      _count: { id: true },
-      _sum: { receivedAmount: true },
-    }),
-    prisma.user.findUnique({ where: { id: userId }, select: TAX_USER_SELECT }),
-    collectCommissionStatistics(userId, paymentDateRange),
+    loadPaymentLedger(userId, paymentDateRange),
   ]);
 
-  const paidLessonsForTax = currentUser?.taxEnabled
-    ? await prisma.lesson.findMany({
-        where: paidInRangeWhere(userId, paymentDateRange),
-        // Tax is normally assigned by paymentDate; if it's missing we use
-        // startTime as the effective date (legacy lessons fallback).
-        select: { receivedAmount: true, paymentDate: true, startTime: true, isTaxExempt: true },
-      })
+  const { legacy, receipts, user, commissions } = ledger;
+  const paidLessonsForTax: PaidLessonForTax[] | null = user?.taxEnabled
+    ? [
+        ...legacy,
+        ...receipts.flatMap((receipt) =>
+          receipt.allocations.map((allocation) => {
+            const lesson = allocationLesson(allocation);
+            return {
+              receivedAmount: allocation.amount,
+              paymentDate: allocation.sourcePaymentDate ?? receipt.receivedAt,
+              startTime: lesson.startTime,
+              isTaxExempt: lesson.isTaxExempt,
+            };
+          })
+        ),
+      ]
     : null;
 
   return {
@@ -114,9 +116,12 @@ export const collectLessonStatistics = async ({
     unpaidDebtCount: unpaid._count.id || 0,
     unpaidDebtOver24hSum: decimalToNumber(unpaidOver24h._sum.price),
     unpaidDebtOver24hCount: unpaidOver24h._count.id || 0,
-    paymentsInRangeSum: decimalToNumber(paymentsInRange._sum.receivedAmount),
-    paymentsInRangeCount: paymentsInRange._count.id || 0,
-    ...commission,
-    ...computeTaxSummary(currentUser, paidLessonsForTax, paymentDateRange),
+    paymentsInRangeSum: sumMoney([
+      ...legacy.map((lesson) => decimalToNumber(lesson.receivedAmount)),
+      ...receipts.map((receipt) => receipt.amount.toNumber()),
+    ]),
+    paymentsInRangeCount: legacy.length + receipts.length,
+    ...summarizeCommissionStatistics(commissions, paymentDateRange),
+    ...computeTaxSummary(user, paidLessonsForTax, paymentDateRange),
   };
 };

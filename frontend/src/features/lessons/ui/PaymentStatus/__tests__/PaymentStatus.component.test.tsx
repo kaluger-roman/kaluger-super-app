@@ -1,5 +1,5 @@
 import { ThemeProvider } from "@mui/material";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { allSettled, createWatch, fork } from "effector";
 import { Provider } from "effector-react";
@@ -11,13 +11,17 @@ import type { Lesson } from "@shared";
 import { theme } from "@shared";
 
 import { lessonPaymentChanged } from "../../../models/lessonActions.model";
+import { LessonPaymentDialog } from "../../LessonPaymentDialog";
 import { PaymentStatus } from "../PaymentStatus";
 import * as paymentStatusModel from "../PaymentStatus.model";
 
 const renderWithTheme = (ui: React.ReactElement, scope = fork()) =>
   render(
     <Provider value={scope}>
-      <ThemeProvider theme={theme}>{ui}</ThemeProvider>
+      <ThemeProvider theme={theme}>
+        {ui}
+        <LessonPaymentDialog />
+      </ThemeProvider>
     </Provider>
   );
 
@@ -134,30 +138,33 @@ describe("PaymentStatus Component", () => {
     it("should render confirmation dialog when open", async () => {
       const scope = fork();
 
-      await allSettled(paymentStatusModel.confirmDialogOpened, {
-        scope,
-        params: { isPaid: true, price: 2000 },
-      });
-
       renderWithTheme(<PaymentStatus lesson={mockLesson} />, scope);
 
+      await userEvent.click(screen.getByRole("checkbox"));
       expect(screen.getByText(/отметить как оплачено/i)).toBeInTheDocument();
+    });
+
+    it("confirms a single payment after clearing its date", async () => {
+      const onPaymentChange = vi.fn();
+      renderWithTheme(<PaymentStatus lesson={mockLesson} onPaymentChange={onPaymentChange} />);
+
+      await userEvent.click(screen.getByRole("checkbox"));
+      fireEvent.change(screen.getByLabelText("Дата оплаты"), { target: { value: "" } });
+      await userEvent.click(screen.getByRole("button", { name: "Подтвердить" }));
+
+      expect(onPaymentChange).toHaveBeenCalledWith(mockLesson.id, true, "", mockLesson.price);
     });
 
     it("should call confirm action when confirmed", async () => {
       const scope = fork();
       const mockOnPaymentChange = vi.fn();
 
-      await allSettled(paymentStatusModel.confirmDialogOpened, {
-        scope,
-        params: { isPaid: true, price: 2000 },
-      });
-
       renderWithTheme(
         <PaymentStatus lesson={mockLesson} onPaymentChange={mockOnPaymentChange} />,
         scope
       );
 
+      await userEvent.click(screen.getByRole("checkbox"));
       const confirmButton = screen.getByRole("button", { name: /подтвердить/i });
       await userEvent.click(confirmButton);
 
@@ -172,13 +179,9 @@ describe("PaymentStatus Component", () => {
     it("should render cancel button in dialog", async () => {
       const scope = fork();
 
-      await allSettled(paymentStatusModel.confirmDialogOpened, {
-        scope,
-        params: { isPaid: true, price: 2000 },
-      });
-
       renderWithTheme(<PaymentStatus lesson={mockLesson} />, scope);
 
+      await userEvent.click(screen.getByRole("checkbox"));
       const cancelButton = screen.getByRole("button", { name: /отмена/i });
       expect(cancelButton).toBeInTheDocument();
     });
@@ -207,13 +210,9 @@ describe("PaymentStatus Component", () => {
     it("should allow setting payment date in dialog", async () => {
       const scope = fork();
 
-      await allSettled(paymentStatusModel.confirmDialogOpened, {
-        scope,
-        params: { isPaid: true, price: 2000 },
-      });
-
       renderWithTheme(<PaymentStatus lesson={mockLesson} />, scope);
 
+      await userEvent.click(screen.getByRole("checkbox"));
       const dateField = screen.getByLabelText(/дата оплаты/i);
       expect(dateField).toBeInTheDocument();
     });
@@ -301,7 +300,7 @@ describe("PaymentStatus Component", () => {
       expect(screen.getByRole("button", { name: /подтвердить/i })).toBeDisabled();
       await userEvent.type(screen.getByRole("dialog"), "{Enter}");
       expect(payloads).toEqual([]);
-      expect(scope.getState(paymentStatusModel.$isOpen)).toBe(true);
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
 
     it("should not show the amount field when removing the payment", async () => {

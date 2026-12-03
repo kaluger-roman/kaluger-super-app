@@ -1,0 +1,577 @@
+{
+  "schema_version": 1,
+  "branch": "codex/042-group-lesson-payments",
+  "base_ref": "origin/main",
+  "base_sha": "cb6baefc7736a1219f096c8fef81b92ec465c5e3",
+  "mode": "working-tree",
+  "threshold": 50,
+  "iteration": 3,
+  "timestamp": "2026-12-03T12:02:02.669Z",
+  "diff_stats": {
+    "files_changed": 207,
+    "insertions": 9480,
+    "deletions": 1113
+  },
+  "summary": {
+    "raw_findings": 18,
+    "after_dedup": 17,
+    "after_score_filter": 17,
+    "by_severity": {
+      "critical": 2,
+      "high": 13,
+      "medium": 2
+    },
+    "by_category": {
+      "logic": 3,
+      "type": 3,
+      "claude-md": 5,
+      "security": 1,
+      "bug": 4,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В зафиксированном diff контроллер возвращает 409 при пересечении уроков, а форма заменяет сообщение о конфликте расписания подсказкой для распределения поступления."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "HTTP-парсер сверяет суммы, но insertNewReceipt записывает сумму поступления и суммы долей независимо, поэтому сервис допускает расхождение в обход бизнес-инварианта."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В зафиксированном диффе компонент и модель отдельно проверяют заполнение дат всех долей, хотя правила фронтенда относят условия отправки к модели."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В проверяемом diff файл lessonForm.model.ts начал реэкспортировать значения из lessonFormDraft.model.ts, хотя docs/conventions/frontend.md разрешает реэкспорт моделей только через index.ts."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Добавленный обработчик sample.fn при изменении ранее отправленного черновика вызывает crypto.randomUUID(), поэтому одинаковые входы дают разные ключи, нарушая явное требование чистоты из docs/conventions/frontend.md:171."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В замороженном diff переход к распределению передаёт только дату, поэтому сумма 3000,01 ₽ заменяется суммой цен 3000 ₽ и форма разрешает сохранить поступление без недостающей копейки."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В проверенном снимке выбор сохраняет уроки из разных лет, а распределение показывает одинаковые даты без года и совпадающие имена полей для уроков с одинаковыми днём, месяцем и временем."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "При объединении московских оплат в 01:00 и 10:00 за один день код подставляет обеим долям полночь UTC, поэтому налог по ранней облагаемой доле в 1000 ₽ на границе ставок 4% и 6% растёт с 40 до 60 ₽ в нарушение FR-005."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При первом переходе к распределению форма без предупреждения заменяет введённую сумму суммой тарифов, поэтому может сохранить неверный итог поступления."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Валидатор не ограничивает число долей, а создание передаёт все идентификаторы параметрами одного запроса PostgreSQL до проверки принадлежности уроков, поэтому запрос в пределах ограничения на размер тела может вернуть 500."
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Объединение заменяет исходное время оплат одним моментом, поэтому при обратном порядке проведения двух уроков за одни сутки ограниченный остаток комиссии переходит на другой урок и меняет детализацию зачёта по FR-005."
+      },
+      {
+        "finding_id": "f12",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Проверил, что валидатор принимает время 24:00:00Z в обоих полях и Date сдвигает его на следующие сутки вопреки формату date-time в OpenAPI."
+      },
+      {
+        "finding_id": "f13",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "API передаёт нулевой Decimal как строку, поэтому проверки истинности открывают новый сценарий общей оплаты для урока, который сервер отклоняет при создании поступления."
+      },
+      {
+        "finding_id": "f14",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "В сохранённом диффе подтверждение одиночной оплаты безусловно вызывает crypto.randomUUID до отправки события, поэтому в небезопасном HTTP-контексте календарь и форма редактирования гарантированно теряют этот сценарий."
+      },
+      {
+        "finding_id": "f15",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Открытая до обновления вкладка действительно передаёт `undefined` вместо идентификатора урока при клике на новое поступление, при этом проблема ограничена старой версией SPA, а согласованный контракт явно вводит новый тип строки без требования поддерживать прежние клиенты."
+      },
+      {
+        "finding_id": "f16",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "После 409 обновление урока с paymentReceiptId оставляет черновик в $pendingReceipt, поэтому обычное сохранение заблокировано, а повтор отправляет прежнее поступление."
+      },
+      {
+        "finding_id": "f17",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В сохранённой версии обработчик Enter исключает только textarea и подавляет активацию новой кнопки «Открыть поступление», сохраняя урок при доступной отправке формы."
+      },
+      {
+        "finding_id": "f18",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Обработчики «Сводки» различают запросы по ссылке на период, а тест сам копирует период и пропустит удаление обязательной копии из рабочего пути перезагрузки."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "title": "Объединение оплат одного дня может сменить налог у ранней доли",
+      "category": "logic",
+      "file": "backend/src/services/paymentReceipts/paymentReceiptsDates.ts",
+      "line_start": 43,
+      "line_end": 47,
+      "snippet": "    if (\n      existing.every(\n        (date) =>\n          date.toISOString().slice(0, 10) === utcDate && toDateKeyInTimezone(date, timezone) === day\n      )",
+      "rationale": "Проверка сохраняет старую налоговую дату только когда все оплаты одного локального дня попали в одни UTC-сутки. В Москве облагаемые 1000 ₽ в 01:00 и освобождённые 1000 ₽ в 10:00 1 декабря относятся к одному дню отчёта. Если ставка сменилась с 4% на 6% в полночь UTC, до объединения налог равен 40 ₽. При объединении за 1 декабря с теми же долями и отметками receiptInstant выбирает 00:00 UTC, и в обоих отчётах налог становится 60 ₽. Этот случай с разными UTC-сутками остаётся после исправления случая с общими UTC-сутками. FR-005 сохраняет налог при неизменных календарных датах, долях и условиях.",
+      "fix_hint": "Сохранять исходную привязку к дате налогового расчёта у каждой доли, чья локальная дата не меняется. При смене дня применять ставку введённой даты. Проверить объединение облагаемой и освобождённой оплат вокруг полуночи UTC.",
+      "agent": "deep-logic",
+      "id": "f8",
+      "score": 100,
+      "verification_note": "При объединении московских оплат в 01:00 и 10:00 за один день код подставляет обеим долям полночь UTC, поэтому налог по ранней облагаемой доле в 1000 ₽ на границе ставок 4% и 6% растёт с 40 до 60 ₽ в нарушение FR-005.",
+      "sources": [
+        {
+          "id": "f8",
+          "role": "deep-logic",
+          "score": 100
+        }
+      ],
+      "severity": "critical"
+    },
+    {
+      "title": "Одиночная отметка оплаты перестаёт работать без crypto.randomUUID",
+      "category": "logic",
+      "file": "frontend/src/features/lessons/ui/LessonPaymentDialog/LessonPaymentDialog.tsx",
+      "line_start": 51,
+      "line_end": 56,
+      "snippet": "    if (step === \"pick\" || step === \"student\") {\n      callbacks.next(step);\n    } else {\n      callbacks.submit({ step, requestId: crypto.randomUUID() });\n    }",
+      "rationale": "При открытии приложения с обычного HTTP-адреса по IP браузер не предоставляет crypto.randomUUID. Нажатие «Подтвердить» в существующем сценарии одиночной оплаты выбрасывает TypeError до события оплаты. Такой же вызов ломает отложенную отметку из формы редактирования. В бэкенд для одиночной оплаты по-прежнему уходит обычный PUT /lessons/:id, а ветка singleConfirmed не использует requestId. До изменений у этой отметки не было зависимости от Web Crypto. Проект уже учитывает отсутствие randomUUID для WebSocket в socketConnection.helpers.ts.",
+      "fix_hint": "Отправлять событие одиночной оплаты без requestId. Создавать ключ повтора только для записи поступления с помощью генератора, доступного в поддерживаемых контекстах.",
+      "agent": "removed-behavior",
+      "id": "f14",
+      "score": 100,
+      "verification_note": "В сохранённом диффе подтверждение одиночной оплаты безусловно вызывает crypto.randomUUID до отправки события, поэтому в небезопасном HTTP-контексте календарь и форма редактирования гарантированно теряют этот сценарий.",
+      "sources": [
+        {
+          "id": "f14",
+          "role": "removed-behavior",
+          "score": 100
+        }
+      ],
+      "severity": "critical"
+    },
+    {
+      "title": "Проверка date-time принимает 24:00 и сдвигает момент на следующие сутки",
+      "category": "type",
+      "file": "backend/src/controllers/paymentReceipts/paymentReceipts.helpers.ts",
+      "line_start": 23,
+      "line_end": 25,
+      "snippet": "    typeof value !== \"string\" ||\n    !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value) ||\n    !isCalendarDay(value.slice(0, 10))",
+      "rationale": "OpenAPI задаёт формат date-time для reference и expectedUpdatedAt. Этот формат допускает часы 00–23. Новый валидатор пропускает 2026-12-01T24:00:00Z, а JavaScript нормализует его до 2026-12-02T00:00:00.000Z. Запрос кандидатов принимает недопустимое значение и ищет относительно следующих суток. Версионный запрос также принимает недопустимое значение в качестве версии на полночь другого дня.",
+      "fix_hint": "Ограничить часы допустимым диапазоном до преобразования в Date и возвращать 400 для 24:00 в обоих входных полях.",
+      "agent": "type-safety",
+      "id": "f12",
+      "score": 75,
+      "verification_note": "Проверил, что валидатор принимает время 24:00:00Z в обоих полях и Date сдвигает его на следующие сутки вопреки формату date-time в OpenAPI.",
+      "sources": [
+        {
+          "id": "f12",
+          "role": "type-safety",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Сервис записи поступлений опирается на проверку суммы в HTTP-парсере",
+      "file": "backend/src/controllers/paymentReceipts/paymentReceipts.validators.ts",
+      "line_start": 29,
+      "line_end": 33,
+      "rationale": "Сумма долей проверяется только HTTP-валидатором. В backend/src/services/paymentReceipts/paymentReceiptsWrite.ts сумма шапки и суммы долей записываются отдельно из числовых полей команды. Типы команд допускают расхождение, SQL-проверки гарантируют только положительность. При вызове сервиса с корректно типизированной командой на 100 копеек и одной долей в 90 копеек обе записи допустимы для БД. Тот же сервис создания доступен из транзакции редактирования урока. backend/AGENTS.md:6 и docs/conventions/backend.md:129–135 закрепляют бизнес-инварианты за сервисами.",
+      "fix_hint": "Проверять равенство сумм в сервисном слое на фактических долях перед записью. Применить одну проверку к созданию из обоих входов, изменению и объединению. Оставить разбор структуры и типов запроса в контроллерах.",
+      "category": "claude-md",
+      "snippet": "  if (new Set(items.map(key)).size !== items.length)\n    invalid(\"Одна и та же доля выбрана несколько раз\");\n  if (items.reduce((sum, item) => Math.min(total + 1, sum + item.amountKopecks), 0) !== total) {\n    invalid(\"Сумма долей должна совпадать с суммой поступления\");\n  }",
+      "agent": "claude-md",
+      "id": "f2",
+      "score": 75,
+      "verification_note": "HTTP-парсер сверяет суммы, но insertNewReceipt записывает сумму поступления и суммы долей независимо, поэтому сервис допускает расхождение в обход бизнес-инварианта.",
+      "sources": [
+        {
+          "id": "f2",
+          "role": "claude-md",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Размер списка долей и источников не ограничен",
+      "category": "security",
+      "file": "backend/src/controllers/paymentReceipts/paymentReceipts.validators.ts",
+      "line_start": 19,
+      "line_end": 22,
+      "snippet": "const readItems = (value: unknown, minimum = 1): JsonObject[] =>\n  Array.isArray(value) && value.length >= minimum\n    ? value.map(readObject)\n    : invalid(\"Выберите доли поступления\");",
+      "rationale": "Общий валидатор проверяет только минимум элементов. При создании поступления все переданные идентификаторы уроков попадают в параметризованный SQL IN для блокировки строк до проверки принадлежности каждого урока. Большой список в допустимом теле запроса может превысить предел параметров БД и вернуть 500. При объединении корректных источников цикл выполняет последовательные запросы под блокировкой всех изменений расписания и оплат этого репетитора. Ожидающие транзакции занимают соединения общего пула.",
+      "fix_hint": "Проверять верхнюю границу числа долей, источников и строк разделения до преобразования массива и открытия транзакции. Использовать один предел для отдельного API и сохранения поступления из урока. Возвращать 400 с ясной причиной.",
+      "agent": "security",
+      "id": "f10",
+      "score": 75,
+      "verification_note": "Валидатор не ограничивает число долей, а создание передаёт все идентификаторы параметрами одного запроса PostgreSQL до проверки принадлежности уроков, поэтому запрос в пределах ограничения на размер тела может вернуть 500.",
+      "sources": [
+        {
+          "id": "f10",
+          "role": "security",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "При объединении оплат за одни сутки зачёт комиссии может перейти на другой урок",
+      "category": "type",
+      "file": "backend/src/services/paymentReceipts/paymentReceiptsWrite.ts",
+      "line_start": 170,
+      "line_end": 173,
+      "snippet": "  const sources = [...newShares, ...storedShares];\n  for (const { lessonId, amount } of sources) {\n    await setProjectedPayment(tx, tutorId, lessonId, receipt.receivedAt, amount);\n  }",
+      "rationale": "При объединении все выбранные уроки получают один paymentDate, а распределитель комиссии сортирует сначала по точному моменту оплаты, затем по времени урока. При остатке комиссии 1000 ₽ и двух проведённых уроках с оплатами по 1000 ₽ в 10:00 и 12:00 одного дня комиссия до объединения полностью приходится на первую оплату. Если урок второй оплаты проведён раньше, после объединения комиссия целиком переходит на него. Оба исходных момента могут лежать в одних сутках UTC. Дата, суммы и условия зачёта остаются прежними, а детализация комиссии изменяется вопреки FR-005.",
+      "fix_hint": "При объединении без смены календарной даты сохранить исходный порядок оплаты отдельных долей для расчёта комиссии. Проверить случай с обратным порядком времени оплаты и проведения уроков.",
+      "agent": "type-safety",
+      "id": "f11",
+      "score": 75,
+      "verification_note": "Объединение заменяет исходное время оплат одним моментом, поэтому при обратном порядке проведения двух уроков за одни сутки ограниченный остаток комиссии переходит на другой урок и меняет детализацию зачёта по FR-005.",
+      "sources": [
+        {
+          "id": "f11",
+          "role": "type-safety",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Модель формы реэкспортирует подписки и события из соседней модели",
+      "file": "frontend/src/features/lessons/models/lessonForm.model.ts",
+      "line_start": 24,
+      "line_end": 28,
+      "rationale": "docs/conventions/frontend.md:247–267 требует экспортировать namespace моделей через index.ts и прямо запрещает реэкспорт одной модели из файла другой. Новый реэкспорт делает черновик частью неявного контракта lessonForm.model.ts, а публичный models/index.ts экспортирует только namespace этой обёртки.",
+      "fix_hint": "Экспортировать модель черновика или общий публичный интерфейс через models/index.ts. Обновить потребителей и убрать реэкспорт из lessonForm.model.ts.",
+      "category": "claude-md",
+      "snippet": "import type { LessonFormData, ConfirmDialogData } from \"../ui/LessonForm/LessonForm.types\";\n\nexport { $editingLesson, $formData, fieldChanged, formOpened } from \"./lessonFormDraft.model\";\n\nconst { $editingLesson, $formData, fieldChanged, formOpened } = lessonFormDraftModel;",
+      "agent": "claude-md",
+      "id": "f4",
+      "score": 75,
+      "verification_note": "В проверяемом diff файл lessonForm.model.ts начал реэкспортировать значения из lessonFormDraft.model.ts, хотя docs/conventions/frontend.md разрешает реэкспорт моделей только через index.ts.",
+      "sources": [
+        {
+          "id": "f4",
+          "role": "claude-md",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Конфликт расписания в форме с поступлением показывается как конфликт оплаты",
+      "file": "frontend/src/features/lessons/models/lessonFormReceipt.model.ts",
+      "line_start": 155,
+      "line_end": 159,
+      "rationale": "В форме редактирования один запрос PATCH сохраняет время урока и поступление. Контроллер backend/src/controllers/lessons/updateLesson.ts возвращает HTTP 409 также для SchedulingConflictError и RecurringShiftConflictError. Модель формы заменяет любой 409 на совет заново добавить уроки в распределение, хотя при конфликте времени нужно изменить пересекающийся интервал. Это скрывает конкретную русскую ошибку API вопреки общему обработчику ошибок из docs/conventions/frontend.md:146. Путь восстановления дополнительно запрашивает прежний урок для любого 409.",
+      "fix_hint": "Сохранить конкретную ошибку API. Включать специальный сценарий обновления распределения только по типизированному коду конфликта поступления или убрать специальное распознавание 409.",
+      "category": "claude-md",
+      "snippet": "  clock: saveLessonWithReceiptFx.failData,\n  fn: (error) =>\n    isPaymentConflict(error)\n      ? \"Данные уроков изменились. Добавьте уроки заново и проверьте распределение.\"\n      : extractAxiosError(error, \"Не удалось обновить урок и записать поступление\"),",
+      "agent": "claude-md",
+      "id": "f1",
+      "score": 75,
+      "verification_note": "В зафиксированном diff контроллер возвращает 409 при пересечении уроков, а форма заменяет сообщение о конфликте расписания подсказкой для распределения поступления.",
+      "sources": [
+        {
+          "id": "f1",
+          "role": "claude-md",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Effector генерирует ключ операции внутри преобразования sample",
+      "file": "frontend/src/features/lessons/models/lessonFormReceipt.model.ts",
+      "line_start": 127,
+      "line_end": 131,
+      "rationale": "docs/conventions/frontend.md:165–173 требует чистого fn в sample. После первой попытки этот fn генерирует новый случайный ключ, даже когда совпадающий черновик должен переиспользовать прежний ключ. Идентичное изменение черновика и состояние могут дать разную команду при повторном проигрывании событий. Остальные диалоги передают сгенерированный ключ в событии подтверждения.",
+      "fix_hint": "Передать новый ключ как вход события из границы действия пользователя или получить его в эффекте. Выбрать между прежним и новым ключом чистой функцией.",
+      "category": "claude-md",
+      "snippet": "    const { requestId, ...receipt } = pendingReceipt!;\n    const attempt = resolvePaymentAttempt(\n      { data, receipt },\n      previous,\n      previous ? crypto.randomUUID() : requestId",
+      "agent": "claude-md",
+      "id": "f5",
+      "score": 75,
+      "verification_note": "Добавленный обработчик sample.fn при изменении ранее отправленного черновика вызывает crypto.randomUUID(), поэтому одинаковые входы дают разные ключи, нарушая явное требование чистоты из docs/conventions/frontend.md:171.",
+      "sources": [
+        {
+          "id": "f5",
+          "role": "claude-md",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Форма урока сохраняет черновик после конфликта с другим поступлением",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/lessonFormReceipt.model.ts",
+      "line_start": 99,
+      "line_end": 103,
+      "snippet": "sample({\n  clock: [editorPaymentReset, studentMismatch, lessonsEditDialogModel.dialogClosed],\n  fn: () => null,\n  target: [$pendingReceipt, $attempt, $error],\n});",
+      "rationale": "Откройте редактирование неоплаченного урока и подготовьте общее поступление. Во второй вкладке привяжите исходный урок к другому поступлению. При сохранении в первой вкладке API отклонит прежнюю версию (paymentReceipts.helpers.ts:57–65). После 409 модель обновит paymentReceiptId, но оставит $pendingReceipt. LessonStatusSection теперь скрывает переключатель оплаты, StudentSelector блокирует выбор ученика, а следующий клик «Сохранить» снова отправляет устаревшее поступление (строки 116–139). Чтобы сохранить обычные изменения, приходится закрыть форму и заново вводить их.",
+      "fix_hint": "При обновлении исходного урока, который уже привязан к поступлению, сбросить неприменимый черновик и ключ операции, сохранить другие поля формы и показать причину сброса.",
+      "agent": "cross-file",
+      "id": "f16",
+      "score": 75,
+      "verification_note": "После 409 обновление урока с paymentReceiptId оставляет черновик в $pendingReceipt, поэтому обычное сохранение заблокировано, а повтор отправляет прежнее поступление.",
+      "sources": [
+        {
+          "id": "f16",
+          "role": "cross-file",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Введённая сумма перевода сбрасывается при переходе из оплаты урока к распределению",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/paymentWizard.model.ts",
+      "line_start": 176,
+      "line_end": 180,
+      "rationale": "Если в карточке урока ввести 3000,01 ₽, нажать «Добавить уроки» и выбрать уроки стоимостью в сумме 3000 ₽, на первом переходе к распределению модель передаёт только single.date. preparePaymentDraft подставляет 3000 ₽ по ценам выбранных уроков. Доли тоже берутся из цен, поэтому форма разрешает записать 3000 ₽ при фактически введённых 3000,01 ₽.",
+      "fix_hint": "Передать в начальный черновик сумму, которую репетитор явно изменил на первом шаге. Для поля с исходным значением оставить предложенную сумму выбранных уроков.",
+      "snippet": "sample({\n  clock: draftEntered,\n  fn: ({ draft, chosen, single }) => preparePaymentDraft(draft, chosen, single.date),\n  target: $draft,\n});",
+      "agent": "shallow-bug",
+      "id": "f6",
+      "score": 75,
+      "verification_note": "В замороженном diff переход к распределению передаёт только дату, поэтому сумма 3000,01 ₽ заменяется суммой цен 3000 ₽ и форма разрешает сохранить поступление без недостающей копейки.",
+      "sources": [
+        {
+          "id": "f6",
+          "role": "shallow-bug",
+          "score": 75
+        },
+        {
+          "id": "f9",
+          "role": "deep-logic",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Нулевая цена из API открывает общую оплату для неподходящего урока",
+      "category": "type",
+      "file": "frontend/src/features/lessons/ui/LessonStatusIcons/LessonStatusIcons.tsx",
+      "line_start": 35,
+      "line_end": 39,
+      "snippet": "    if (lesson.paymentReceiptId) actions.receiptDialogOpened(lesson.paymentReceiptId);\n    else if (lesson.isPaid)\n      actions.paymentDialogOpened({ lessonId: lesson.id, price: lesson.price });\n    else actions.lessonPaymentOpened({ kind: \"lesson\", lesson, groupStudentId: lesson.studentId });\n  };",
+      "rationale": "Список и карточка урока возвращают Prisma Decimal цены без преобразования, поэтому цена 0 попадает во фронтенд строкой «0». Проверки lesson.price в LessonStatusIcons и PaymentStatus считают её истинной. Для урока с учеником новый вход предлагает добавить другие уроки, хотя создание поступления отклонит зафиксированный исходный урок с нулевой ценой. Ввод положительной доли для него проходит проверку распределения и заканчивается конфликтом при сохранении.",
+      "fix_hint": "Определять доступность общей оплаты по числовой положительной цене исходного урока в обоих входах. Уточнить нормализацию Decimal при чтении урока, сохранив поведение самостоятельной отметки.",
+      "agent": "type-safety",
+      "id": "f13",
+      "score": 75,
+      "verification_note": "API передаёт нулевой Decimal как строку, поэтому проверки истинности открывают новый сценарий общей оплаты для урока, который сервер отклоняет при создании поступления.",
+      "sources": [
+        {
+          "id": "f13",
+          "role": "type-safety",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Даты уроков разных лет неразличимы при распределении",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/ui/PaymentDistribution/PaymentDistribution.helpers.ts",
+      "line_start": 7,
+      "line_end": 11,
+      "rationale": "FR-014 и FR-016 позволяют выбрать уроки разных лет через «По месяцу». Два урока по одному предмету 3 декабря в 18:00 разных лет различаются в списке выбора, а в распределении оба подписаны «3 декабря · 18:00». Подписи полей «Зачтено» также совпадают, поэтому невозможно проверить, какая сумма относится к какому году. Этот формат также используется при просмотре и разделении сохранённого поступления.",
+      "fix_hint": "Показывать год в строках и доступных именах полей, когда в распределении присутствуют уроки разных лет.",
+      "snippet": "export const formatPaymentLessonTime = ({ date, time }: PaymentLesson): string =>\n  `${new Date(`${date}T00:00:00`).toLocaleDateString(\"ru-RU\", {\n    day: \"numeric\",\n    month: \"long\",\n  })} · ${time}`;",
+      "agent": "shallow-bug",
+      "id": "f7",
+      "score": 75,
+      "verification_note": "В проверенном снимке выбор сохраняет уроки из разных лет, а распределение показывает одинаковые даты без года и совпадающие имена полей для уроков с одинаковыми днём, месяцем и временем.",
+      "sources": [
+        {
+          "id": "f7",
+          "role": "shallow-bug",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Enter на кнопке «Открыть поступление» сохраняет урок",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/ui/PaymentLessonDetails/PaymentLessonDetails.tsx",
+      "line_start": 35,
+      "line_end": 37,
+      "snippet": "      <Button variant=\"outlined\" size=\"small\" onClick={() => openReceipt(paymentReceiptId)}>\n        Открыть поступление\n      </Button>",
+      "rationale": "Форма связанного урока выводит эту кнопку из LessonFormContent внутри Box с LessonForm.handleKeyDown. Если фокус на кнопке и форму можно сохранить, всплывающий Enter вызывает preventDefault и formSubmitted (LessonForm.tsx:66–76, 103). Активация кнопки подавляется. Например, изменение заметки, затем Tab до «Открыть поступление» и Enter сохранят заметку и закроют форму вместо открытия поступления.",
+      "fix_hint": "Ограничить обработку Enter в форме полями ввода, для которых Enter сохраняет урок. Оставить кнопкам браузерную активацию и проверить открытие поступления по Enter без запроса сохранения.",
+      "agent": "wrapper-proxy",
+      "id": "f17",
+      "score": 75,
+      "verification_note": "В сохранённой версии обработчик Enter исключает только textarea и подавляет активацию новой кнопки «Открыть поступление», сохраняя урок при доступной отправке формы.",
+      "sources": [
+        {
+          "id": "f17",
+          "role": "wrapper-proxy",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Кнопки корректировки поступления повторяют условия моделей",
+      "file": "frontend/src/features/lessons/ui/PaymentSplitDialog/PaymentSplitDialog.tsx",
+      "line_start": 74,
+      "line_end": 78,
+      "rationale": "Компонент сам проверяет заполнение дат каждой доли, а frontend/src/features/lessons/models/paymentReceiptEditorSubmit.model.ts:48–50 независимо применяет обратный предикат для разрешения запроса. Для редактирования, исключения и объединения источники готовности также заданы отдельно в JSX и в моделях. docs/conventions/frontend.md:104 и :214 относят бизнес-логику и валидацию к моделям. Следующее изменение условия потребует синхронной правки кнопки и фактического запроса.",
+      "fix_hint": "Вычислять готовность команд в моделях и использовать тот же результат в условиях отправки и в disabled у кнопок.",
+      "category": "claude-md",
+      "snippet": "        <Button\n          variant=\"contained\"\n          disabled={saving || receipt.allocations.some(({ allocationId }) => !dates[allocationId])}\n          onClick={() => actions.split(crypto.randomUUID())}\n        >",
+      "agent": "claude-md",
+      "id": "f3",
+      "score": 75,
+      "verification_note": "В зафиксированном диффе компонент и модель отдельно проверяют заполнение дат всех долей, хотя правила фронтенда относят условия отправки к модели.",
+      "sources": [
+        {
+          "id": "f3",
+          "role": "claude-md",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Открытые до обновления клиенты теряют переход из истории к уроку для общей оплаты",
+      "category": "logic",
+      "file": "backend/src/services/incomeHistory/incomeHistory.helpers.ts",
+      "line_start": 156,
+      "line_end": 160,
+      "snippet": "  return {\n    kind: \"receipt\",\n    id: receipt.id,\n    revision: makePaymentReceiptRevision(receipt),\n    studentId: receipt.studentId,",
+      "rationale": "Существующий HTTP-метод истории отдаёт элементы receipt в прежнем массиве day.entries без признака версии запроса. В уже открытой вкладке со старым фронтендом IncomeHistoryDay передаёт каждый элемент в IncomeHistoryRow, где урок открывается через entry.lessonId. Если из новой вкладки записать общее поступление и обновить отчёт кнопкой в старой вкладке, у новой строки отсутствуют lessonId, lessonStartTime и поля темы, поэтому появляются некорректные данные и GET /lessons/undefined. Старый клиент остаётся рабочим для строк kind=single, сохранивших прежние поля.",
+      "fix_hint": "Ввести явное согласование новой формы ответа или версию метода. Сохранять прежний контракт для клиентской вкладки, которая его запрашивает.",
+      "agent": "removed-behavior",
+      "id": "f15",
+      "score": 50,
+      "verification_note": "Открытая до обновления вкладка действительно передаёт `undefined` вместо идентификатора урока при клике на новое поступление, при этом проблема ограничена старой версией SPA, а согласованный контракт явно вводит новый тип строки без требования поддерживать прежние клиенты.",
+      "sources": [
+        {
+          "id": "f15",
+          "role": "removed-behavior",
+          "score": 50
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "title": "Защита «Сводки» от старого ответа зависит от копирования объекта периода",
+      "category": "hack",
+      "file": "frontend/src/pages/ReportsPage/model/incomeHistoryReload.model.ts",
+      "line_start": 89,
+      "line_end": 92,
+      "snippet": "  source: $reloadSource,\n  filter: isReloadReady,\n  fn: ({ range }) => ({ ...range }),\n  target: statisticsModel.loadStatisticsFx,",
+      "rationale": "Первый запрос «Сводки» получает тот же объект, который periodApplied записывает в $appliedRange. Проверки в statistics.model.ts:58–77 различают запросы по ссылке на этот объект, поэтому на повторной загрузке за тот же период необходима копия. Если при правке заменить копирование на передачу range, старый ответ снова перезапишет новый итог после исправления поступления. Тест statistics.model.test.ts:76–82 сам создаёт для второго запроса копию и напрямую вызывает эффект, поэтому продолжит проходить даже при удалении копирования из рабочего пути. Тест перезагрузки после правки сравнивает только значения периода.",
+      "fix_hint": "Присваивать запросу идентификатор при запуске в модели «Сводки» и сравнивать его в обработчиках ответов. В регрессионном тесте запустить загрузку страницы, отправить событие успешной правки поступления и вернуть ответы в обратном порядке.",
+      "agent": "hacks",
+      "id": "f18",
+      "score": 50,
+      "verification_note": "Обработчики «Сводки» различают запросы по ссылке на период, а тест сам копирует период и пропустит удаление обязательной копии из рабочего пути перезагрузки.",
+      "sources": [
+        {
+          "id": "f18",
+          "role": "hacks",
+          "score": 50
+        }
+      ],
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": []
+}
