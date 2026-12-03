@@ -6,7 +6,8 @@ import { notificationsApi, showNotification } from "@shared";
 import type { User } from "@shared";
 
 import * as notificationsModel from "../notifications.model";
-import { $autoSubscribeAttempted } from "../notificationsToggle.model";
+import { $autoSubscribeAttempted, autoSubscribePushFx } from "../notificationsSubscription.model";
+import "../index";
 
 vi.mock("@shared", async () => {
   const actual = await vi.importActual("@shared");
@@ -32,6 +33,7 @@ const mockedUpdateSettings = vi.mocked(notificationsApi.updateSettings);
 describe("notifications.model", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(notificationsApi.subscribe).mockReset();
   });
 
   describe("VAPID key loading", () => {
@@ -358,12 +360,7 @@ describe("notifications.model", () => {
       });
     });
 
-    it("should not push enabled=true on later subscribePushFx.done after unsubscribePushFx.fail (regression: $isManualToggle stale)", async () => {
-      // Regression for bug-hunt 2026-05-09 round-2: $isManualToggle was reset
-      // on subscribePushFx.fail and updateSettingsFx.finally, but not on
-      // unsubscribePushFx.fail. After a failed unsubscribe, a subsequent
-      // subscribePushFx.done (e.g. auto-subscribe on settings reload) would see
-      // stale $isManualToggle=true and incorrectly push enabled=true to server.
+    it("should not enable reminders on a later subscription after a failed unsubscribe", async () => {
       const scope = fork({
         values: [
           [
@@ -391,11 +388,7 @@ describe("notifications.model", () => {
         ],
       });
 
-      // Manual disable toggle → unsubscribePushFx → fails.
       await allSettled(notificationsModel.remindersToggled, { scope });
-
-      // A later subscribePushFx.done (e.g. auto-subscribe) should not flip the
-      // server back to enabled=true once $isManualToggle has been reset.
       await allSettled(notificationsModel.subscribePushFx, {
         scope,
         params: { vapidKey: "k", registration: {} as ServiceWorkerRegistration },
@@ -404,8 +397,12 @@ describe("notifications.model", () => {
       expect(vi.mocked(notificationsApi.updateSettings)).not.toHaveBeenCalled();
     });
 
-    it("should auto-subscribe only once per session even on repeated loadSettingsFx (regression: bug-hunt 2026-05-24 #2)", async () => {
-      const subscribePushHandler = vi.fn();
+    it("should auto-subscribe only once per session even if settings reload while it waits", async () => {
+      let finishSubscription: () => void = () => undefined;
+      const pendingSubscription = new Promise<void>((resolve) => {
+        finishSubscription = resolve;
+      });
+      const subscribePushHandler = vi.fn(() => pendingSubscription);
 
       const scope = fork({
         values: [
@@ -419,7 +416,7 @@ describe("notifications.model", () => {
           [notificationsModel.$serviceWorkerRegistration, {} as ServiceWorkerRegistration],
           [userModel.$user, TUTOR],
         ],
-        handlers: [[notificationsModel.subscribePushFx, subscribePushHandler]],
+        handlers: [[autoSubscribePushFx, subscribePushHandler]],
       });
 
       mockedGetSettings.mockResolvedValue({
@@ -429,13 +426,153 @@ describe("notifications.model", () => {
         callNotificationsEnabled: true,
       });
 
-      await allSettled(notificationsModel.loadSettings, { scope });
-      await allSettled(notificationsModel.loadSettings, { scope });
+      const firstLoad = allSettled(notificationsModel.loadSettings, { scope });
+      await vi.waitFor(() => expect(subscribePushHandler).toHaveBeenCalledOnce());
+
+      mockedGetSettings.mockResolvedValue({
+        enabled: true,
+        intervals: [5],
+        muteWhenInLesson: false,
+        callNotificationsEnabled: true,
+      });
+      const reload = allSettled(notificationsModel.loadSettings, { scope });
+      await vi.waitFor(() => {
+        expect(scope.getState(notificationsModel.$reminderSettings).intervals).toEqual([5]);
+      });
+      expect(subscribePushHandler).toHaveBeenCalledOnce();
+
+      finishSubscription();
+      await Promise.all([firstLoad, reload]);
       await allSettled(notificationsModel.loadSettings, { scope });
 
       expect(subscribePushHandler).toHaveBeenCalledTimes(1);
       expect(scope.getState($autoSubscribeAttempted)).toBe(true);
     });
+
+    it("should let the next tutor subscribe without using a late result from the prior session", async () => {
+      vi.stubGlobal("Notification", {
+        permission: "granted",
+        requestPermission: () => Promise.resolve("granted"),
+      });
+      let finishPreviousLookup: (subscription: PushSubscription) => void = () => undefined;
+      const previousLookup = new Promise<PushSubscription>((resolve) => {
+        finishPreviousLookup = resolve;
+      });
+      const getSubscription = vi.fn().mockReturnValueOnce(previousLookup).mockResolvedValue(null);
+      const endpoint = "https://push.example.com/new";
+      const subscribe = vi.fn().mockResolvedValue({
+        endpoint,
+        toJSON: () => ({ endpoint, keys: { p256dh: "p", auth: "a" } }),
+      });
+      const registration = {
+        pushManager: { getSubscription, subscribe },
+      } as unknown as ServiceWorkerRegistration;
+      const scope = fork({
+        values: [
+          [userModel.$user, TUTOR],
+          [notificationsModel.$isPushSupported, true],
+          [notificationsModel.$vapidKey, "BA"],
+          [notificationsModel.$serviceWorkerRegistration, registration],
+        ],
+      });
+      mockedGetSettings.mockResolvedValue({
+        enabled: true,
+        intervals: [],
+        muteWhenInLesson: false,
+        callNotificationsEnabled: false,
+      });
+
+      const previousSession = allSettled(notificationsModel.loadSettings, { scope });
+      await vi.waitFor(() => expect(getSubscription).toHaveBeenCalledOnce());
+
+      const signOut = allSettled(userModel.tutorSessionCleared, { scope });
+      const signIn = allSettled(userModel.$user, { scope, params: { ...TUTOR, id: "tutor-2" } });
+      const currentSession = allSettled(notificationsModel.loadSettings, { scope });
+      await vi.waitFor(() => expect(notificationsApi.subscribe).toHaveBeenCalledOnce());
+
+      const unsubscribe = vi.fn().mockResolvedValue(true);
+      finishPreviousLookup({
+        options: { applicationServerKey: Uint8Array.of(42).buffer },
+        unsubscribe,
+      } as unknown as PushSubscription);
+      await Promise.all([previousSession, signOut, signIn, currentSession]);
+
+      expect(unsubscribe).not.toHaveBeenCalled();
+      expect(notificationsApi.subscribe).toHaveBeenCalledExactlyOnceWith(
+        { subscription: { endpoint, keys: { p256dh: "p", auth: "a" } } },
+        { signal: expect.any(AbortSignal), token: null }
+      );
+      expect(scope.getState(notificationsModel.$isPushSubscribed)).toBe(true);
+    });
+
+    it.each(["before", "after"] as const)(
+      "completes automatic subscription when the same tutor renews their token %s the request",
+      async (renewal) => {
+        const tutorToken = (tokenVersion: number) =>
+          `header.${btoa(JSON.stringify({ userId: TUTOR.id, tokenVersion }))}.signature`;
+        localStorage.setItem("authToken", tutorToken(1));
+        vi.stubGlobal("Notification", {
+          permission: "granted",
+          requestPermission: () => Promise.resolve("granted"),
+        });
+        let finishLookup: (value: PushSubscription | null) => void = () => undefined;
+        const lookup = new Promise<PushSubscription | null>((resolve) => {
+          finishLookup = resolve;
+        });
+        const getSubscription = vi.fn(() => lookup);
+        const endpoint = "https://push.example.com/renewed-token";
+        const registration = {
+          pushManager: {
+            getSubscription,
+            subscribe: async () => ({
+              endpoint,
+              toJSON: () => ({ endpoint, keys: { p256dh: "p", auth: "a" } }),
+            }),
+          },
+        } as unknown as ServiceWorkerRegistration;
+        const scope = fork();
+        const send = vi.mocked(notificationsApi.subscribe);
+        let rejectOldRequest: (error: Error) => void = () => undefined;
+        let notifyRequestStarted: () => void = () => undefined;
+        const requestStarted = new Promise<void>((resolve) => {
+          notifyRequestStarted = resolve;
+        });
+        if (renewal === "after") {
+          send.mockImplementationOnce(() => {
+            notifyRequestStarted();
+            return new Promise((_, reject) => {
+              rejectOldRequest = reject;
+            });
+          });
+        }
+        const pending = allSettled(autoSubscribePushFx, {
+          scope,
+          params: { vapidKey: "BA", registration, controller: new AbortController() },
+        });
+        await vi.waitFor(() => expect(getSubscription).toHaveBeenCalledOnce());
+
+        if (renewal === "before") localStorage.setItem("authToken", tutorToken(2));
+        finishLookup(null);
+        if (renewal === "after") {
+          await requestStarted;
+          localStorage.setItem("authToken", tutorToken(2));
+          rejectOldRequest(
+            Object.assign(new Error("Revoked token"), {
+              isAxiosError: true,
+              response: { status: 401 },
+            })
+          );
+        }
+        await pending;
+
+        expect(send).toHaveBeenCalledTimes(renewal === "before" ? 1 : 2);
+        expect(send).toHaveBeenLastCalledWith(
+          expect.objectContaining({ subscription: expect.objectContaining({ endpoint }) }),
+          { signal: expect.any(AbortSignal), token: tutorToken(2) }
+        );
+        expect(scope.getState(notificationsModel.$isPushSubscribed)).toBe(true);
+      }
+    );
 
     it("should reset $autoSubscribeAttempted on logoutUser", async () => {
       const scope = fork({
@@ -447,7 +584,7 @@ describe("notifications.model", () => {
       expect(scope.getState($autoSubscribeAttempted)).toBe(false);
     });
 
-    it("should mark attempted even when subscribePushFx fails (regression: avoid retry loop on permission denied)", async () => {
+    it("should not retry automatic subscription after it fails", async () => {
       const subscribePushHandler = vi.fn(() => {
         throw new Error("permission denied");
       });
@@ -464,7 +601,7 @@ describe("notifications.model", () => {
           [notificationsModel.$serviceWorkerRegistration, {} as ServiceWorkerRegistration],
           [userModel.$user, TUTOR],
         ],
-        handlers: [[notificationsModel.subscribePushFx, subscribePushHandler]],
+        handlers: [[autoSubscribePushFx, subscribePushHandler]],
       });
 
       mockedGetSettings.mockResolvedValue({

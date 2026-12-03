@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_REMINDER_SETTINGS } from "../notifications.constants";
 import {
   isWebPushSupported,
+  readTutorTokenOwner,
   removeDevice,
   shouldAutoSubscribe,
   subscribeDevice,
@@ -57,6 +58,21 @@ const autoSubscribeState = (overrides: Partial<AutoSubscribeState> = {}): AutoSu
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("readTutorTokenOwner", () => {
+  const token = (payload: unknown) => `h.${btoa(JSON.stringify(payload)).replace(/=+$/, "")}.s`;
+
+  it.each([
+    [token({ userId: "tutor-1" }), "tutor-1"],
+    [token({ userId: "tutor-2", tokenVersion: 3 }), "tutor-2"],
+    [token({ tutorId: "tutor-3" }), null],
+    [token({ userId: 27 }), null],
+    ["h.?.s", null],
+    [null, null],
+  ])("returns the tutor ID only when the token has a valid owner field", (jwt, expected) => {
+    expect(readTutorTokenOwner(jwt)).toBe(expected);
+  });
 });
 
 describe("isWebPushSupported", () => {

@@ -7,6 +7,7 @@ import type { User } from "@shared";
 import { DEFAULT_REMINDER_SETTINGS } from "../notifications.constants";
 import * as notificationsModel from "../notifications.model";
 import type { PushPermissionState, ReminderSettings } from "../notifications.types";
+import { autoSubscribePushFx } from "../notificationsSubscription.model";
 import "../index";
 
 const REGISTRATION = {} as ServiceWorkerRegistration;
@@ -38,8 +39,8 @@ const tutorDevice = ({
     ],
     handlers: [
       [notificationsModel.loadSettingsFx, () => ({ ...DEFAULT_REMINDER_SETTINGS, ...settings })],
-      [notificationsModel.subscribePushFx, subscribe],
-      [notificationsModel.checkPushSubscriptionFx, () => false],
+      [autoSubscribePushFx, subscribe],
+      [notificationsModel.checkPushSubscriptionFx, () => subscribed],
       [notificationsModel.syncSubscriptionFx, sync],
     ],
   });
@@ -55,7 +56,9 @@ describe("entities/notifications/notificationsToggle.model", () => {
 
       await allSettled(notificationsModel.loadSettings, { scope });
 
-      expect(subscribe).toHaveBeenCalledWith({ vapidKey: "vapid-key", registration: REGISTRATION });
+      expect(subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({ vapidKey: "vapid-key", registration: REGISTRATION })
+      );
     });
 
     it("should not ask for permission on start for calls alone", async () => {
@@ -186,10 +189,59 @@ describe("entities/notifications/notificationsToggle.model", () => {
 
       await allSettled(userModel.tutorSessionCleared, { scope });
       await allSettled(userModel.$user, { scope, params: TUTOR });
-      await allSettled(notificationsModel.$isPushSubscribed, { scope, params: true });
+      await allSettled(notificationsModel.checkPushSubscriptionFx, { scope, params: REGISTRATION });
       await allSettled(notificationsModel.loadSettings, { scope });
 
       expect(sync).toHaveBeenCalledTimes(2);
+    });
+
+    it("syncs an existing subscription even if automatic registration has already started", async () => {
+      let foundSubscription: (subscribed: boolean) => void = () => undefined;
+      const lookup = new Promise<boolean>((resolve) => {
+        foundSubscription = resolve;
+      });
+      let finishAutomatic: () => void = () => undefined;
+      const automatic = new Promise<void>((resolve) => {
+        finishAutomatic = resolve;
+      });
+      const subscribe = vi.fn(() => automatic);
+      const sync = vi.fn().mockResolvedValue(true);
+      const scope = fork({
+        values: [
+          [userModel.$user, TUTOR],
+          [notificationsModel.$isPushSupported, true],
+          [notificationsModel.$pushPermission, "granted"],
+          [notificationsModel.$vapidKey, "vapid-key"],
+        ],
+        handlers: [
+          [notificationsModel.checkPushSubscriptionFx, () => lookup],
+          [
+            notificationsModel.loadSettingsFx,
+            () => ({ ...DEFAULT_REMINDER_SETTINGS, enabled: true, intervals: [60] }),
+          ],
+          [autoSubscribePushFx, subscribe],
+          [notificationsModel.syncSubscriptionFx, sync],
+        ],
+      });
+      const registered = allSettled(notificationsModel.serviceWorkerRegistered, {
+        scope,
+        params: REGISTRATION,
+      });
+      const loaded = allSettled(notificationsModel.loadSettings, { scope });
+
+      await vi.waitFor(() => {
+        expect(scope.getState(notificationsModel.$reminderSettings).intervals).toEqual([60]);
+        expect(subscribe).toHaveBeenCalledOnce();
+      });
+      expect(sync).not.toHaveBeenCalled();
+      expect(scope.getState(notificationsModel.$isPushSubscribed)).toBe(false);
+
+      foundSubscription(true);
+      await vi.waitFor(() => expect(sync).toHaveBeenCalledOnce());
+      finishAutomatic();
+      await Promise.all([registered, loaded]);
+      expect(sync).toHaveBeenCalledOnce();
+      expect(scope.getState(notificationsModel.$isPushSubscribed)).toBe(true);
     });
   });
 

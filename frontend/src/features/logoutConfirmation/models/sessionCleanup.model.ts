@@ -37,6 +37,13 @@ sample({
 
 sample({
   clock: logoutStarted,
+  filter: (role) => role === "tutor",
+  fn: () => undefined,
+  target: notificationsModel.automaticPushSubscriptionCancelled,
+});
+
+sample({
+  clock: logoutStarted,
   source: notificationsModel.$serviceWorkerRegistration,
   fn: (registration, role): CleanupParams => ({ role, registration }),
   target: cleanupFx,

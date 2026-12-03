@@ -3,6 +3,7 @@
 ## 2026-12-03
 
 ### Fixed
+- Keep the dashboard usable while automatic push subscription waits for the browser.
 - Prevent automatic push subscription attempts and the resulting error message in regular iOS browser tabs. Preserve controls for active lesson reminders where the browser exposes the subscription APIs and for account call notifications if the worker fails to register.
 
 ### Infrastructure

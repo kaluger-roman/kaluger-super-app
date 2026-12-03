@@ -13,7 +13,7 @@ export const api = axios.create({
 // Add auth token and timezone to requests
 api.interceptors.request.use((config) => {
   const token = getTutorToken();
-  if (token) {
+  if (token && !config.headers.has("Authorization")) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   config.headers["X-Timezone"] = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -25,7 +25,9 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      expireTutorSession();
+      const token = getTutorToken();
+      const authorization = token ? `Bearer ${token}` : undefined;
+      if (error.config?.headers?.Authorization === authorization) expireTutorSession();
     }
     return Promise.reject(error);
   }

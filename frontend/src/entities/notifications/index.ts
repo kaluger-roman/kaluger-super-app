@@ -1,4 +1,5 @@
 import "./notificationsToggle.model";
+import "./notificationsSubscription.model";
 import "./callNotificationsToggle.model";
 
 export * as notificationsModel from "./notifications.model";

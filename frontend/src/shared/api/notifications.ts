@@ -1,3 +1,5 @@
+import { AxiosError } from "axios";
+
 import { api } from "./base";
 import type {
   VapidKeyResponse,
@@ -13,8 +15,31 @@ export const notificationsApi = {
     return response.data;
   },
 
-  subscribe: async (data: SubscribeRequest): Promise<PushSubscriptionInfo> => {
-    const response = await api.post("/push/subscribe", data);
+  subscribe: async (
+    data: SubscribeRequest,
+    background?: { signal: AbortSignal; token: string | null }
+  ): Promise<PushSubscriptionInfo> => {
+    const response = await api.post<PushSubscriptionInfo>(
+      "/push/subscribe",
+      data,
+      background
+        ? {
+            signal: background.signal,
+            headers: { Authorization: background.token ? `Bearer ${background.token}` : null },
+            // A background response must not end the session while credentials are being renewed.
+            validateStatus: (status) => status === 401 || (status >= 200 && status < 300),
+          }
+        : undefined
+    );
+    if (response.status === 401) {
+      throw new AxiosError(
+        "Request failed with status code 401",
+        AxiosError.ERR_BAD_REQUEST,
+        response.config,
+        response.request,
+        response
+      );
+    }
     return response.data;
   },
 

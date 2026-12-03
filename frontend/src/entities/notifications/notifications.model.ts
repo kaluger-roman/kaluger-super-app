@@ -2,13 +2,13 @@ import { combine, createStore, createEvent, createEffect, sample } from "effecto
 
 import { notificationsApi, showNotification } from "@shared";
 
-import { DEFAULT_REMINDER_SETTINGS, PERMISSION_NOT_GRANTED_ERROR } from "./notifications.constants";
+import { DEFAULT_REMINDER_SETTINGS } from "./notifications.constants";
 import {
   hasPushSubscriptionApis,
   isWebPushSupported,
   readPushPermission,
   removeDevice,
-  subscribeDevice,
+  subscribeTutorDevice,
   syncDevice,
   toVapidKey,
 } from "./notifications.helpers";
@@ -53,16 +53,18 @@ export const remindersToggled = createEvent();
 export const intervalToggled = createEvent<number>();
 export const muteToggled = createEvent();
 export const callNotificationsToggled = createEvent();
+export const pushSubscriptionSucceeded = createEvent();
+export const pushSubscriptionFailed = createEvent();
+export const automaticPushSubscriptionCancelled = createEvent();
 
 // Effects
 export const loadVapidKeyFx = createEffect(async () =>
   toVapidKey(await notificationsApi.getVapidKey())
 );
 
-export const subscribePushFx = createEffect(async (params: SubscribePushParams): Promise<void> => {
-  const permission = await subscribeDevice(params, notificationsApi.subscribe);
-  if (permission !== "granted") throw new Error(PERMISSION_NOT_GRANTED_ERROR);
-});
+export const subscribePushFx = createEffect((params: SubscribePushParams) =>
+  subscribeTutorDevice(params)
+);
 
 // The permission changes without an event the app listens to (a refusal in the system dialog, the
 // browser or phone settings): it is read again after a failed subscribe and when the app comes back.
@@ -120,20 +122,29 @@ sample({
 });
 
 sample({
-  clock: subscribePushFx.doneData,
+  clock: subscribePushFx.done,
+  target: pushSubscriptionSucceeded,
+});
+
+sample({
+  clock: subscribePushFx.fail,
+  target: pushSubscriptionFailed,
+});
+
+sample({
+  clock: pushSubscriptionSucceeded,
   fn: () => true,
   target: $isPushSubscribed,
 });
 
 sample({
-  clock: subscribePushFx.doneData,
+  clock: pushSubscriptionSucceeded,
   fn: (): PushPermissionState => "granted",
   target: $pushPermission,
 });
 
 sample({
-  clock: subscribePushFx.fail,
-  fn: () => undefined,
+  clock: pushSubscriptionFailed,
   target: readPushPermissionFx,
 });
 
@@ -176,7 +187,7 @@ sample({
 });
 
 sample({
-  clock: subscribePushFx.fail,
+  clock: pushSubscriptionFailed,
   fn: () => ({ message: "Не удалось подписаться на уведомления", type: "error" as const }),
   target: showNotification,
 });
