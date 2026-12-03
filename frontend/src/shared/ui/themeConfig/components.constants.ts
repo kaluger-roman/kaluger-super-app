@@ -67,6 +67,15 @@ export const componentOverrides = {
       },
     },
   },
+  MuiPickersInputBase: {
+    styleOverrides: {
+      sectionsContainer: {
+        "@media (pointer: coarse)": {
+          fontSize: "1rem",
+        },
+      },
+    },
+  },
   MuiTextField: {
     styleOverrides: {
       root: {

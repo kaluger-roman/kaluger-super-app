@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-ios-time-picker-zoom",
+  "base_ref": "origin/main",
+  "base_sha": "dca1c25f5f541aa7192d733043a5038328fab8e6",
+  "merge_base": "97f5a43af804d7e2ca19488440dafa27a1146742",
+  "source": "working-tree",
+  "patch_sha256": "e406f03304ce89546bf25d0656154631f78568ccce8d687924a959ebf5ab63d4",
+  "threshold": 50,
+  "iteration": 2,
+  "timestamp": "2026-12-03T08:26:55.931507+00:00",
+  "diff_stats": {
+    "files_changed": 8,
+    "insertions": 206,
+    "deletions": 57
+  },
+  "summary": {
+    "raw_findings": 5,
+    "after_dedup": 4,
+    "after_score_filter": 4,
+    "by_severity": {
+      "critical": 0,
+      "high": 1,
+      "medium": 3,
+      "low": 0
+    },
+    "by_category": {
+      "convention": 3,
+      "bug": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/shared/ui/themeConfig/__tests__/theme.test.ts",
+      "line_start": 60,
+      "line_end": 63,
+      "title": "Юнит-тест проверяет внутреннюю структуру темы",
+      "snippet": "    const sectionsOverride: unknown =\n      theme.components?.MuiPickersInputBase?.styleOverrides?.sectionsContainer;\n    const coarsePointerRule = isRecord(sectionsOverride)\n      ? sectionsOverride[\"@media (pointer: coarse)\"]",
+      "rationale": "Точная структура правила привязывает тест к одному слоту. Браузерная регрессия уже проверяет применённый шрифт и фокус.",
+      "fix_hint": "Убрать отдельную проверку структуры правила и оставить проверку поведения в браузере.",
+      "score": 75,
+      "severity": "high",
+      "verification_note": "Конвенции требуют проверять наблюдаемое поведение. Браузерный сценарий уже проверяет вычисленный размер шрифта.",
+      "candidate_ids": ["f1"]
+    },
+    {
+      "id": "f4",
+      "agent": "hacks",
+      "category": "convention",
+      "file": "frontend/e2e/lessons/edit-dates-on-touch.spec.ts",
+      "line_start": 30,
+      "line_end": 33,
+      "title": "Сенсорный сценарий не проверяет ручной ввод времени",
+      "snippet": "      await hours.tap();\n      await expect(hours).toBeFocused();\n      // iOS uses the editable section's font size to determine focus zoom.\n      await expect(hours).toHaveCSS(\"font-size\", \"16px\");",
+      "rationale": "Роль, фокус и размер шрифта сохраняются в режиме readOnly. Сценарий проходит при недоступном ручном вводе.",
+      "fix_hint": "Ввести другое число часов и проверить новое значение редактируемой секции.",
+      "score": 50,
+      "severity": "medium",
+      "verification_note": "Фокус и шрифт проверены. Изменение значения самой секции отсутствует в браузерном сценарии.",
+      "candidate_ids": ["f4"]
+    },
+    {
+      "id": "f2",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/e2e/lessons/edit-dates-on-touch.spec.ts",
+      "line_start": 59,
+      "line_end": 60,
+      "title": "Проверка пропускает поля, занявшие часть ряда",
+      "snippet": "      expect(narrowTo.y).toBeGreaterThan(narrowFrom.y);\n      expect(narrowTo.width).toBeCloseTo(narrowFrom.width, 1);",
+      "rationale": "Относительные сравнения пропустят дополнительное ограничение ширины сетки. Reviewer hacks обнаружил общий пробел и для двух колонок.",
+      "fix_hint": "На обеих ширинах сопоставить границы полей с областью оплаты.",
+      "score": 50,
+      "severity": "medium",
+      "verification_note": "Сетка меньшей ширины может сохранить порядок и равные колонки, и тест всё равно пройдёт.",
+      "candidate_ids": ["f2", "f5"]
+    },
+    {
+      "id": "f3",
+      "agent": "removed-behavior",
+      "category": "bug",
+      "file": "frontend/src/pages/lessons/components/LessonsFilters/LessonsFilters.tsx",
+      "line_start": 41,
+      "line_end": 44,
+      "title": "Подсказка сброса повторно открывается при выборе периода",
+      "snippet": "  const resetButton = (\n    <Tooltip title={isPaymentDateActive ? \"Сбросить\" : \"\"}>\n      <Styled.ResetButton\n        $hidden={!isPaymentDateActive}",
+      "rationale": "Сохранённый Tooltip может вернуть открытое состояние при выборе пресета сразу после сброса.",
+      "fix_hint": "Показывать Tooltip только при активном периоде. В остальное время резервировать место скрытой кнопкой.",
+      "score": 50,
+      "severity": "medium",
+      "verification_note": "Пустой заголовок скрывает подсказку MUI, а её открытое состояние сохраняется до таймера отпускания.",
+      "candidate_ids": ["f3"]
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Наблюдаемое поведение уже покрыто браузерным тестом. Проверка структуры слота остаётся прямой привязкой к реализации."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Одинаковые, но частично заполняющие ряд поля пройдут имеющиеся проверки."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При быстром повторном выборе пресета подсказка может открыться из сохранившегося состояния MUI."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Readonly секция часов сохраняет возможность фокусировки, хотя ввод отсутствует."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Ограничение сетки до 370 px при доступных 382 px сохраняет обе колонки и проходит прежнюю проверку."
+      }
+    ]
+  }
+}

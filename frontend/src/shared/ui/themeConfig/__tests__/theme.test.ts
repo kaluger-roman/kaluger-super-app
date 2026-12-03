@@ -15,6 +15,7 @@ const INPUT_COMPONENTS = [
   "MuiTextField",
   "MuiSelect",
   "MuiAutocomplete",
+  "MuiPickersInputBase",
 ] as const;
 
 const collectFontSizeRules = (node: unknown, path: string[] = []): FontSizeRule[] => {

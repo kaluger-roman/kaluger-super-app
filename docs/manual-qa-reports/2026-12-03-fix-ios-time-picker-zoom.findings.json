@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-ios-time-picker-zoom",
+  "feature_id": "codex/fix-ios-time-picker-zoom",
+  "spec_path": null,
+  "base_url": "http://localhost:3060",
+  "revision": "03ab60e162ed77f25089c0cb753325a01fada1a3",
+  "worktree_dirty": true,
+  "run_at": "2026-12-03T08:48:04Z",
+  "iteration": 1,
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom.md",
+  "readiness": "green",
+  "coverage": {
+    "total": 9,
+    "passed": 8,
+    "failed": 0,
+    "warned": 1,
+    "scenarios": [
+      {
+        "id": "P1.1",
+        "title": "Ввод времени в iOS Safari",
+        "priority": "P1",
+        "status": "pass",
+        "environment": "Safari, iPhone 16 Pro Simulator, iOS 18.1; дополнительная проверка в Playwright WebKit 26.0",
+        "note": "Основной агент наблюдал сохранение масштаба и положения формы при появлении цифровой клавиатуры и после «Готово». Ввод изменил 11:46 на 10:46. В WebKit фокус часов и ввод при 16 CSS px подтверждены.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/01-ios-after-focus.png",
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/17-edit-start-hour.png"
+        ]
+      },
+      {
+        "id": "P1.2",
+        "title": "Ширина полей и сброс периода на сенсорном экране",
+        "priority": "P1",
+        "status": "pass",
+        "note": "320, 360 и 393 CSS px — два полноширинных ряда. 430 CSS px — два поля по 185 CSS px в одном ряду. Текст помещается. Сброс рядом с пресетами, очищает обе даты и параметры запроса, расположение полей сохраняется.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/10-mobile-320-week.png",
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/11-mobile-360-week.png",
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/12-mobile-393-week.png",
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/13-mobile-430-week.png"
+        ]
+      },
+      {
+        "id": "P1.3",
+        "title": "Календари и навигация клавиатурой",
+        "priority": "P1",
+        "status": "pass",
+        "note": "Обе даты выбраны через календарь. Изменение дня клавиатурой принято. Валидные GET /api/lessons вернули 200. Tab следует порядку «Пр. месяц», «Сбросить» при активном периоде, «С», «По».",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/14-choose-filter-start.png",
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/15-typed-filter-date.png"
+        ]
+      },
+      {
+        "id": "P2.1",
+        "title": "Поле даты при переносе урока",
+        "priority": "P2",
+        "status": "pass",
+        "note": "День 04 → 05 при 16 CSS px, форму закрыли кнопкой «Отмена».",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/18-edit-reschedule-date.png"
+        ]
+      },
+      {
+        "id": "P2.2",
+        "title": "Период отчёта",
+        "priority": "P2",
+        "status": "pass",
+        "note": "День окончания 03 → 02 при 16 CSS px, GET /api/statistics → 200 с новой датой.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/19-report-period.png"
+        ]
+      },
+      {
+        "id": "P2.3",
+        "title": "Фильтры с мышью",
+        "priority": "P2",
+        "status": "pass",
+        "note": "В WebKit 1280 × 800 с pointer: fine поля по 160 CSS px рядом с пресетами, сброс справа от полей. Сброс очищает обе даты.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/20-desktop-filters.png"
+        ]
+      },
+      {
+        "id": "P2.4",
+        "title": "Доступ без входа",
+        "priority": "P2",
+        "status": "pass",
+        "note": "Чистый контекст перенаправлен с /lessons на /login. Рабочий вход преподавателя подтверждён переходом на /dashboard.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/21-guest-redirect.png"
+        ]
+      },
+      {
+        "id": "P2.5",
+        "title": "Начало периода позже окончания",
+        "priority": "P2",
+        "status": "pass",
+        "note": "Подсказка о порядке дат отображается, API отклоняет диапазон с 400. После исправления подсказка исчезает, API возвращает 200.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/22-invalid-range-feedback.png"
+        ]
+      },
+      {
+        "id": "P2.6",
+        "title": "Промежуточное значение дня при наборе даты",
+        "priority": "P2",
+        "status": "warn",
+        "finding_ids": [1],
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/23-clear-filter-day.png",
+          "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/24-type-leading-zero.png"
+        ]
+      }
+    ],
+    "untested": []
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 1,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 1
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 1,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": [
+    {
+      "id": 1,
+      "title": "Выбрасывается исключение при вводе дня с ведущим нулём",
+      "category": "bug",
+      "severity": "low",
+      "scenario_id": "P2.6",
+      "steps": [
+        "Войти демонстрационным преподавателем и открыть «Уроки» в мобильном Playwright WebKit.",
+        "Через календари выбрать «С» 03.12.2026 и «По» 05.12.2026.",
+        "Сфокусировать секцию дня в поле «С» и начать ввод 04 с одного нажатия 0.",
+        "Проверить значение 00, консоль и сетевой журнал. Нажать 4 для завершения ввода."
+      ],
+      "file": "frontend/src/features/lessons/models/lessonsFilters.helpers.ts",
+      "line_hint": 6,
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/23-clear-filter-day.png",
+        "docs/manual-qa-reports/2026-12-03-fix-ios-time-picker-zoom/screenshots/24-type-leading-zero.png"
+      ],
+      "expected": "Запрос уроков запускается после ввода валидного дня, прежняя выборка доступна во время набора.",
+      "actual": "Секция показывает 00, выборка сохраняется, в консоли RangeError: Invalid Date до отправки запроса. После ввода 04 GET /api/lessons возвращает 200 с новыми границами.",
+      "unambiguous_fix": false,
+      "autofix_status": "disabled",
+      "autofix_files_modified": null,
+      "autofix_tests_added": null,
+      "autofix_note": null,
+      "console_excerpt": "RangeError: Invalid Date, toISOString → buildLessonFilterParams → buildPagedLessonParams",
+      "network_excerpt": "Backspace → 200 с верхней границей. На вводе 0 запрос отсутствует. На завершении ввода 04 → GET /api/lessons 200 с обеими границами.",
+      "fix_suggestion": "Проверять валидность значения перед построением запроса, сохраняя различие между незавершённым вводом и явной очисткой поля.",
+      "scope_note": "Путь преобразования и callbacks дат совпадают с кодом базы PR. Браузерный прогон проведён на проверяемом рабочем дереве."
+    }
+  ],
+  "scope_notes": [
+    "Изолированный локальный dev-стенд с временной БД PostgreSQL 17.6 и демонстрационными данными.",
+    "Нативная проверка на iPhone 16 Pro Simulator, iOS 18.1, выполнена основным агентом. Изменения уроков в smoke-сценариях без сохранения.",
+    "Физическое устройство и production-сборка Docker вне объёма этого прогона."
+  ]
+}
