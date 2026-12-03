@@ -21,6 +21,7 @@ import {
 
 type Setup = {
   supported?: boolean;
+  hasPushSubscriptionApis?: boolean;
   vapidKey?: string | null;
   enabled?: boolean;
   permission?: PushPermissionState;
@@ -30,6 +31,7 @@ const DENIED_HELP = /Уведомления запрещены в настрой
 
 const settingsScope = ({
   supported = true,
+  hasPushSubscriptionApis = supported,
   vapidKey = "key",
   enabled = true,
   permission = "default",
@@ -37,6 +39,7 @@ const settingsScope = ({
   fork({
     values: [
       [notificationsModel.$isPushSupported, supported],
+      [notificationsModel.$hasPushSubscriptionApis, hasPushSubscriptionApis],
       [notificationsModel.$vapidKey, vapidKey],
       [notificationsModel.$pushPermission, permission],
       [
@@ -75,29 +78,41 @@ describe("CallNotificationSettings", () => {
     expect(screen.getByRole("checkbox", { name: CALL_NOTIFICATIONS_LABEL })).not.toBeChecked();
   });
 
-  it("should toggle call notifications on a click", async () => {
-    server.use(
-      http.put("*/api/reminder-settings", () =>
-        HttpResponse.json({
-          enabled: false,
-          intervals: [],
-          muteWhenInLesson: false,
-          callNotificationsEnabled: false,
-        })
-      )
-    );
-    const scope = settingsScope();
-    const toggled = vi.fn();
-    createWatch({ unit: notificationsModel.callNotificationsToggled, fn: toggled, scope });
-    renderSettings(scope);
+  it.each([
+    ["in a supported browser", {}],
+    [
+      "when the browser APIs are available but the device could not register its worker",
+      { supported: false, hasPushSubscriptionApis: true },
+    ],
+  ] as const)(
+    "should turn off call notifications for the account %s",
+    async (_environment, setup) => {
+      server.use(
+        http.put("*/api/reminder-settings", () =>
+          HttpResponse.json({
+            enabled: false,
+            intervals: [],
+            muteWhenInLesson: false,
+            callNotificationsEnabled: false,
+          })
+        )
+      );
+      const scope = settingsScope(setup);
+      const toggled = vi.fn();
+      const unsubscribe = vi.fn();
+      createWatch({ unit: notificationsModel.callNotificationsToggled, fn: toggled, scope });
+      createWatch({ unit: notificationsModel.unsubscribePushFx, fn: unsubscribe, scope });
+      renderSettings(scope);
 
-    await userEvent.click(screen.getByRole("checkbox", { name: CALL_NOTIFICATIONS_LABEL }));
+      await userEvent.click(screen.getByRole("checkbox", { name: CALL_NOTIFICATIONS_LABEL }));
 
-    expect(toggled).toHaveBeenCalledTimes(1);
-    expect(
-      await screen.findByRole("checkbox", { name: CALL_NOTIFICATIONS_LABEL, checked: false })
-    ).toBeInTheDocument();
-  });
+      expect(toggled).toHaveBeenCalledTimes(1);
+      expect(
+        await screen.findByRole("checkbox", { name: CALL_NOTIFICATIONS_LABEL, checked: false })
+      ).toBeInTheDocument();
+      expect(unsubscribe).not.toHaveBeenCalled();
+    }
+  );
 
   it("should show calls off on a device without a subscription and subscribe it in one tap", async () => {
     const subscribe = vi.fn();

@@ -16,15 +16,22 @@ type Device = {
   settings: Pick<ReminderSettings, "enabled" | "callNotificationsEnabled">;
   permission?: PushPermissionState;
   subscribed?: boolean;
+  supported?: boolean;
 };
 
-const tutorDevice = ({ settings, permission = "granted", subscribed = false }: Device) => {
+const tutorDevice = ({
+  settings,
+  permission = "granted",
+  subscribed = false,
+  supported = true,
+}: Device) => {
   const subscribe = vi.fn();
   const sync = vi.fn().mockResolvedValue(true);
   const scope = fork({
     values: [
       [userModel.$user, TUTOR],
       [notificationsModel.$pushPermission, permission],
+      [notificationsModel.$isPushSupported, supported],
       [notificationsModel.$isPushSubscribed, subscribed],
       [notificationsModel.$vapidKey, "vapid-key"],
       [notificationsModel.$serviceWorkerRegistration, REGISTRATION],
@@ -84,6 +91,18 @@ describe("entities/notifications/notificationsToggle.model", () => {
   });
 
   describe("binding a subscription the browser already holds to this tutor", () => {
+    it("should not send a previous subscription when Web Push is unavailable", async () => {
+      const { scope, sync } = tutorDevice({
+        settings: { enabled: true, callNotificationsEnabled: true },
+        subscribed: true,
+        supported: false,
+      });
+
+      await allSettled(notificationsModel.loadSettings, { scope });
+
+      expect(sync).not.toHaveBeenCalled();
+    });
+
     it("should send it again once the tutor's settings are known (regression: another account's subscription)", async () => {
       const { scope, subscribe, sync } = tutorDevice({
         settings: { enabled: false, callNotificationsEnabled: true },
