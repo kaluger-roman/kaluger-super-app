@@ -7,7 +7,7 @@ code comments, Russian for UI and error messages, and the existing language for 
 
 ## Start here
 
-1. **Identify the expected result.** An audit, local draft or report stays local.
+1. **Identify the expected result.** Keep ordinary audits and `--draft`/`--report` output local.
    Implementation normally starts with a draft PR. Follow any delivery limits in the request.
 2. **Check the checkout and base.** Inspect `git status --short --branch` and preserve
    unrelated changes. Reuse an assigned worktree or task branch. For new implementation
@@ -54,9 +54,9 @@ code comments, Russian for UI and error messages, and the existing language for 
   procedure, state and resume rules. Keep generated technology context in its managed block.
 - `auto-feature` pauses for approval after the spec and applicable mockups.
   `auto-bug-fix` pauses after diagnosis. An approval applies while its artifact is current.
-  Use the [role map](docs/subagents.md) for delegated stages, nine-role review and
-  independent scoring. Review the final diff for correctness, access control,
-  regressions, migration compatibility, tests and conventions.
+  Use the configured Codex model and maximum supported reasoning effort for analysis,
+  coding and review. Follow the [role map](docs/subagents.md) for delegation, nine-role review and scoring.
+  Check the diff for correctness, access control, regressions, migrations, tests and conventions.
 
 ## Git and external actions
 
