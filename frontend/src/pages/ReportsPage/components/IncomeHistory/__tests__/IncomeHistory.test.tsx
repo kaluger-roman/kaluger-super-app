@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { allSettled, createWatch, fork } from "effector";
 import type { Scope } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
+import { http, HttpResponse } from "msw";
 import { describe, it, expect, vi } from "vitest";
 
 import { paymentReceiptsModel } from "@features";
@@ -17,6 +18,7 @@ import {
   makeHistory,
   money,
 } from "./incomeHistory.fixtures";
+import { server } from "../../../../../__tests__/mocks/server";
 import { incomeHistoryModel, statisticsModel } from "../../../model";
 import { IncomeHistory } from "../IncomeHistory";
 
@@ -74,6 +76,7 @@ describe("IncomeHistory", () => {
   });
 
   it("should let the tutor start recording a payment in an empty period", async () => {
+    server.use(http.get("*/api/students", () => HttpResponse.json({ students: [] })));
     const scope = createScope({ history: EMPTY_HISTORY });
     const opened = vi.fn();
     createWatch({ unit: paymentReceiptsModel.recordDialogOpened, fn: opened, scope });
@@ -84,6 +87,7 @@ describe("IncomeHistory", () => {
     expect(screen.queryByRole("list")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Записать поступление" }));
+    await allSettled(scope);
 
     expect(opened).toHaveBeenCalledTimes(1);
   });
