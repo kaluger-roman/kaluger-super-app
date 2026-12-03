@@ -1,21 +1,21 @@
-import type { FC } from "react";
+import { useId, type FC } from "react";
 
 import ClearIcon from "@mui/icons-material/Clear";
 import {
   FormControlLabel,
   Switch,
   Chip,
-  IconButton,
   Tooltip,
   Typography,
   Divider,
+  useMediaQuery,
 } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { useUnit } from "effector-react";
 
 import { lessonsModel } from "@features";
 
-import { PAYMENT_DATE_PRESETS } from "./LessonsFilters.constants";
+import { COARSE_POINTER_QUERY, PAYMENT_DATE_PRESETS } from "./LessonsFilters.constants";
 import * as Styled from "./LessonsFilters.styled";
 
 export const LessonsFilters: FC = () => {
@@ -24,6 +24,8 @@ export const LessonsFilters: FC = () => {
   const paymentDateFrom = useUnit(lessonsModel.$paymentDateFrom);
   const paymentDateTo = useUnit(lessonsModel.$paymentDateTo);
   const paymentDatePreset = useUnit(lessonsModel.$paymentDatePreset);
+  const hasCoarsePointer = useMediaQuery(COARSE_POINTER_QUERY);
+  const paymentLabelId = useId();
 
   const actions = useUnit({
     setOnlyUnpaid: lessonsModel.setOnlyUnpaid,
@@ -37,6 +39,21 @@ export const LessonsFilters: FC = () => {
   const isPaymentDateActive = paymentDateFrom !== null || paymentDateTo !== null;
   const isDateRangeInvalid =
     paymentDateFrom !== null && paymentDateTo !== null && paymentDateFrom > paymentDateTo;
+  const resetButton = (
+    <Styled.ResetButton
+      $hidden={!isPaymentDateActive}
+      aria-label="Сбросить"
+      onClick={() => actions.resetPaymentDateFilter()}
+      size="small"
+    >
+      <ClearIcon fontSize="small" />
+    </Styled.ResetButton>
+  );
+  const resetControl = isPaymentDateActive ? (
+    <Tooltip title="Сбросить">{resetButton}</Tooltip>
+  ) : (
+    resetButton
+  );
 
   return (
     <Styled.Container>
@@ -66,62 +83,67 @@ export const LessonsFilters: FC = () => {
 
       <Divider />
 
-      <Styled.Row>
-        <Typography variant="body2" color="text.secondary" whiteSpace="nowrap">
-          Оплата:
-        </Typography>
+      <Styled.Row role="group" aria-labelledby={paymentLabelId}>
+        <Styled.PaymentPresets>
+          <Typography
+            id={paymentLabelId}
+            variant="body2"
+            color="text.secondary"
+            whiteSpace="nowrap"
+          >
+            Оплата:
+          </Typography>
 
-        {PAYMENT_DATE_PRESETS.map(({ value, label }) => (
-          <Chip
-            key={value}
-            label={label}
-            color={paymentDatePreset === value ? "primary" : "default"}
-            variant={paymentDatePreset === value ? "filled" : "outlined"}
-            onClick={() => actions.setPaymentDatePreset(value)}
-            disabled={onlyUnpaid}
-            size="small"
-          />
-        ))}
+          {PAYMENT_DATE_PRESETS.map(({ value, label }) => (
+            <Chip
+              key={value}
+              label={label}
+              color={paymentDatePreset === value ? "primary" : "default"}
+              variant={paymentDatePreset === value ? "filled" : "outlined"}
+              onClick={() => actions.setPaymentDatePreset(value)}
+              disabled={onlyUnpaid}
+              size="small"
+            />
+          ))}
+        </Styled.PaymentPresets>
 
-        <Styled.DatePickerBox>
-          <DatePicker
-            label="С"
-            value={paymentDateFrom}
-            onChange={(date) => actions.setPaymentDateFrom(date)}
-            disabled={onlyUnpaid}
-            slotProps={{
-              textField: {
-                size: "small",
-                fullWidth: true,
-                error: isDateRangeInvalid,
-              },
-            }}
-          />
-        </Styled.DatePickerBox>
+        {hasCoarsePointer && resetControl}
 
-        <Styled.DatePickerBox>
-          <DatePicker
-            label="По"
-            value={paymentDateTo}
-            onChange={(date) => actions.setPaymentDateTo(date)}
-            disabled={onlyUnpaid}
-            slotProps={{
-              textField: {
-                size: "small",
-                fullWidth: true,
-                error: isDateRangeInvalid,
-              },
-            }}
-          />
-        </Styled.DatePickerBox>
+        <Styled.DatePickers>
+          <Styled.DatePickerBox>
+            <DatePicker
+              label="С"
+              value={paymentDateFrom}
+              onChange={(date) => actions.setPaymentDateFrom(date)}
+              disabled={onlyUnpaid}
+              slotProps={{
+                textField: {
+                  size: "small",
+                  fullWidth: true,
+                  error: isDateRangeInvalid,
+                },
+              }}
+            />
+          </Styled.DatePickerBox>
 
-        {isPaymentDateActive && (
-          <Tooltip title="Сбросить">
-            <IconButton onClick={() => actions.resetPaymentDateFilter()} size="small">
-              <ClearIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        )}
+          <Styled.DatePickerBox>
+            <DatePicker
+              label="По"
+              value={paymentDateTo}
+              onChange={(date) => actions.setPaymentDateTo(date)}
+              disabled={onlyUnpaid}
+              slotProps={{
+                textField: {
+                  size: "small",
+                  fullWidth: true,
+                  error: isDateRangeInvalid,
+                },
+              }}
+            />
+          </Styled.DatePickerBox>
+        </Styled.DatePickers>
+
+        {!hasCoarsePointer && isPaymentDateActive && resetControl}
       </Styled.Row>
 
       {isDateRangeInvalid && (

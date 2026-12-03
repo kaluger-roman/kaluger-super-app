@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-ios-time-picker-zoom",
+  "base_ref": "origin/main",
+  "base_sha": "dca1c25f5f541aa7192d733043a5038328fab8e6",
+  "merge_base": "97f5a43af804d7e2ca19488440dafa27a1146742",
+  "source": "working-tree",
+  "patch_sha256": "75adcb7b61d19560ac538f7c3c24e11779d89a2519ad9cb2814d1ede243d8c3a",
+  "threshold": 50,
+  "iteration": 3,
+  "timestamp": "2026-12-03T08:36:20.894318+00:00",
+  "diff_stats": {
+    "files_changed": 8,
+    "insertions": 230,
+    "deletions": 59
+  },
+  "summary": {
+    "raw_findings": 2,
+    "after_dedup": 2,
+    "after_score_filter": 2,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 0
+    },
+    "by_category": {
+      "hack": 1,
+      "logic": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f2",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/e2e/lessons/edit-dates-on-touch.spec.ts",
+      "line_start": 11,
+      "line_end": 16,
+      "title": "Тест ширины измеряет обёртку поля даты",
+      "snippet": "const readPickerFrame = (sections: Locator) =>\n  sections.evaluate((element) => {\n    if (!element.parentElement) throw new Error(\"Не удалось определить границы поля даты\");\n    const { x, y, width } = element.parentElement.getBoundingClientRect();\n    return { x, y, width };",
+      "rationale": "MUI назначает role=group непосредственно рамке поля. Её родитель FormControl имеет собственную ширину.",
+      "fix_hint": "Измерять группы «С» и «По» без перехода к родительскому элементу.",
+      "score": 50,
+      "severity": "medium",
+      "verification_note": "При замере родительского FormControl E2E пропустит сужение рамки поля при прежней ширине обёртки."
+    },
+    {
+      "id": "f1",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/e2e/lessons/edit-dates-on-touch.spec.ts",
+      "line_start": 41,
+      "line_end": 44,
+      "title": "Проверка ввода времени зависит от перехода на летнее время",
+      "snippet": "      const currentHour = Number(await hours.getAttribute(\"aria-valuenow\"));\n      const nextHour = (currentHour + 1) % 24;\n      await page.keyboard.type(String(nextHour).padStart(2, \"0\"));\n      await expect(hours).toHaveAttribute(\"aria-valuenow\", String(nextHour));",
+      "rationale": "В часовом поясе с переходом на летнее время ожидаемый следующий час может отсутствовать.",
+      "fix_hint": "Задать браузерному контексту часовой пояс UTC.",
+      "score": 50,
+      "severity": "medium",
+      "verification_note": "Адаптер нормализует введённый несуществующий час. В этом случае тест может упасть при исправном поле."
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При замере родительского FormControl E2E пропустит сужение рамки поля при прежней ширине обёртки."
+      },
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Адаптер нормализует введённый несуществующий час. В этом случае тест может упасть при исправном поле."
+      }
+    ]
+  }
+}
