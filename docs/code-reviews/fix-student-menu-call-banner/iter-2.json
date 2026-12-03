@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-student-menu-call-banner",
+  "base_ref": "origin/main",
+  "iteration": 2,
+  "timestamp": "2026-12-03T12:45:59.152Z",
+  "snapshot": {
+    "mode": "working-tree",
+    "head": "8c4903c0a4b3e1796f807ec6efad311d67ad81dd",
+    "merge_base": "cb6baefc7736a1219f096c8fef81b92ec465c5e3",
+    "sha256": "36c2c6510082080b81f729b67e671538457733031e08727b402186eaa02b902f",
+    "superseded_by_iteration": 3
+  },
+  "diff_stats": {
+    "files_changed": 15,
+    "insertions": 329,
+    "deletions": 128
+  },
+  "summary": {
+    "raw_findings": 3,
+    "after_dedup": 1,
+    "after_score_filter": 1,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "by_category": {
+      "logic": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "threshold": 50,
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "deep-logic",
+      "source_agents": [
+        "deep-logic",
+        "cross-file",
+        "hacks"
+      ],
+      "title": "Расширенная плашка другой вкладки закрывает кнопки установки приложения",
+      "category": "logic",
+      "file": "frontend/src/app/components/SessionElsewhereBanner/SessionElsewhereBanner.styled.ts",
+      "line_start": 6,
+      "line_end": 10,
+      "snippet": "  [theme.breakpoints.up(\"sm\")]: {\n    // The centered Snackbar has left: 50%. Size it against the entire viewport.\n    width: \"max-content\",\n    maxWidth: \"calc(100% - 48px)\",\n  },",
+      "rationale": "При одновременном показе на ширине 600 px плашка звонка расширяется до 552 px. Проба Chromium B5 обнаружила перехват двух кнопок установки. При возврате автоматической ширины плашка звонка занимает 300 px, кнопки получают нажатие.",
+      "fix_hint": "Оставить исходные ограничения ширины Snackbar и разрешить перенос действия внутри общего компонента. Проверить обе кнопки установки при одновременном показе.",
+      "score": 50,
+      "verification_note": "При ширине около 600 CSS px расширенный Snackbar с z-index 1400 перекрывает кнопку закрытия независимо показанной плашки установки с z-index 1300, до которой прежний Snackbar не дотягивался.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Проверены AGENTS.md и соглашения для исходников и тестов фронтенда."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "В изменённых строках проверены очевидные ошибки исполнения и обработчики."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Обнаружено перекрытие плашки установки при увеличении ширины плашки другой вкладки."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Проверены источники текста, состояние доступа и обработчики действий."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Проверены типы трёх обёрток, передача className, style и ref в MUI Alert, параметры слотов, роли и обработчики кнопок."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Сопоставлены прежние сценарии звонка, положение и пропуск нажатий офлайн-плашки, запуск и закрытие установки в Chrome и подсказка на iOS."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Перекрытие подтверждено по совместному позиционированию и слоям Snackbar и плашки установки."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Проверены ref и style от Grow до DOM Alert, className, проход нажатий в полноэкранном звонке, роли и обработчики."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": "Найдено то же перекрытие, подтверждённое возвратом автоматической ширины."
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При ширине около 600 CSS px расширенный Snackbar с z-index 1400 перекрывает кнопку закрытия независимо показанной плашки установки с z-index 1300, до которой прежний Snackbar не дотягивался."
+      }
+    ]
+  }
+}

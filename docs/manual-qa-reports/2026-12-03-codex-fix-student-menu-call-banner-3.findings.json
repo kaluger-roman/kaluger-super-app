@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-student-menu-call-banner",
+  "feature_id": "codex/fix-student-menu-call-banner",
+  "spec_path": null,
+  "base_url": "http://shared-banner.qa.test/student/cabinet/schedule",
+  "run_at": "2026-12-03T12:34:01.765Z",
+  "revision": "8c4903c0a4b3e1796f807ec6efad311d67ad81dd (dirty)",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-3.md",
+  "readiness": "yellow",
+  "coverage": {
+    "total": 5,
+    "passed": 3,
+    "failed": 2,
+    "warned": 0,
+    "scenarios": [
+      { "id": "B1", "title": "Плашка звонка в другой вкладке на телефоне", "priority": "P1", "status": "pass" },
+      { "id": "B2", "title": "Плашка потери сети в кабинете и во время звонка", "priority": "P1", "status": "pass" },
+      { "id": "B3", "title": "Установка из браузера и подсказка на iPhone", "priority": "P1", "status": "pass" },
+      { "id": "B4", "title": "Визуальное совпадение трёх плашек с согласованным макетом", "priority": "P1", "status": "fail", "finding_ids": [1] },
+      { "id": "B5", "title": "Одновременный показ плашки звонка и установки", "priority": "P2", "status": "fail", "finding_ids": [2] }
+    ],
+    "untested": [
+      { "id": "E2E1", "title": "Настоящий межвкладочный звонок", "priority": "P2", "reason": "Стенд получает состояния звонка через тестовые Effector stores" },
+      { "id": "E2E2", "title": "Системная установка PWA и доставка push", "priority": "P2", "reason": "Стенд использует тестовое предложение установки и ответ пользователя" }
+    ]
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 2,
+    "by_severity": { "critical": 0, "high": 0, "medium": 1, "low": 1 },
+    "by_category": { "spec-mismatch": 1, "bug": 1, "ux": 0, "improvement": 0 },
+    "unambiguous_fix_count": 1
+  },
+  "findings": [
+    {
+      "id": 1,
+      "title": "Заголовок общей плашки мельче пояснения",
+      "category": "spec-mismatch",
+      "severity": "low",
+      "scenario_id": "B4",
+      "steps": [
+        "Открыть кабинет на ширине 390 px.",
+        "По отдельности показать плашки звонка в другой вкладке, потери сети и установки приложения.",
+        "Сравнить кегль заголовка с пояснением и согласованным макетом. Повторить на 320 и 1280 px."
+      ],
+      "file": "frontend/src/shared/ui/StatusBanner/StatusBanner.styled.ts",
+      "line_hint": 87,
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-3/screenshots/01-chromium-390-call-disabled.png",
+        "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-3/screenshots/11-chromium-390-offline-cabinet.png",
+        "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-3/screenshots/20-chromium-390-install-browser.png"
+      ],
+      "expected": "Заголовок 14 px, пояснение 13 px",
+      "actual": "Заголовок 12 px при 320 и 390 px и 12,8 px при 1280 px. Пояснение 13 px",
+      "unambiguous_fix": true,
+      "autofix_status": "disabled",
+      "autofix_files_modified": null,
+      "autofix_tests_added": null,
+      "autofix_note": null,
+      "console_excerpt": null,
+      "network_excerpt": null,
+      "fix_suggestion": "Задать общему заголовку размер 14 px через тему приложения"
+    },
+    {
+      "id": 2,
+      "title": "Плашка звонка перехватывает нажатия на кнопки установки",
+      "category": "bug",
+      "severity": "medium",
+      "scenario_id": "B5",
+      "steps": [
+        "Открыть кабинет в Chromium при 600×844 px.",
+        "Одновременно показать плашку активного звонка в другой вкладке и браузерную плашку установки.",
+        "Навести мышь на центр «Закрыть плашку установки» и на центр «Установить». Попытаться нажать крестик.",
+        "Для сравнения применить к контейнеру плашки звонка width: auto и max-width: none в DOM и повторить проверку."
+      ],
+      "file": "frontend/src/app/components/SessionElsewhereBanner/SessionElsewhereBanner.styled.ts",
+      "line_hint": 5,
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-3/screenshots/43-chromium-600-both-banners.png",
+        "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-3/screenshots/44-chromium-600-both-banners-width-control.png"
+      ],
+      "expected": "Обе кнопки плашки установки получают нажатие при одновременном показе",
+      "actual": "Плашка звонка шириной 552 px перехватывает нажатия на обе кнопки. В DOM-контроле шириной 300 px обе кнопки получают нажатие",
+      "unambiguous_fix": false,
+      "autofix_status": "disabled",
+      "autofix_files_modified": null,
+      "autofix_tests_added": null,
+      "autofix_note": null,
+      "console_excerpt": null,
+      "network_excerpt": null,
+      "fix_suggestion": "Согласовать размещение плашек при одновременном показе и проверить попадание нажатий по обеим кнопкам"
+    }
+  ]
+}

@@ -1,5 +1,4 @@
-import CloseIcon from "@mui/icons-material/Close";
-import { IconButton } from "@mui/material";
+import SmartphoneOutlinedIcon from "@mui/icons-material/SmartphoneOutlined";
 import { useUnit } from "effector-react";
 
 import * as Styled from "./InstallPrompt.styled";
@@ -28,29 +27,15 @@ export const InstallPrompt = () => {
   const handleDismiss = () => (isChrome ? actions.dismiss() : actions.dismissIos());
 
   return (
-    <Styled.Banner elevation={3}>
-      <Styled.TextWrapper>
-        <Styled.Text>
-          {isChrome
-            ? "Установите приложение для быстрого доступа и push-уведомлений"
-            : "Установите приложение для push-уведомлений"}
-        </Styled.Text>
-        {!isChrome && (
-          <Styled.IosInstruction>
-            Нажмите <Styled.ShareIcon /> → «На экран Домой»
-          </Styled.IosInstruction>
-        )}
-      </Styled.TextWrapper>
-      {isChrome && (
-        <Styled.InstallButton variant="contained" size="small" onClick={handleInstall}>
-          Установить
-        </Styled.InstallButton>
-      )}
-      <Styled.CloseButtonWrapper>
-        <IconButton size="small" aria-label="Закрыть баннер установки" onClick={handleDismiss}>
-          <CloseIcon fontSize="small" />
-        </IconButton>
-      </Styled.CloseButtonWrapper>
-    </Styled.Banner>
+    <Styled.Banner
+      tone="brand"
+      role="status"
+      icon={<SmartphoneOutlinedIcon fontSize="small" />}
+      title="Установите приложение"
+      description={isChrome ? "Для быстрого доступа и push-уведомлений." : "Для push-уведомлений."}
+      instruction={isChrome ? undefined : "Нажмите «Поделиться», затем «На экран Домой»."}
+      action={isChrome ? { label: "Установить", onClick: handleInstall } : undefined}
+      dismiss={{ label: "Закрыть плашку установки", onClick: handleDismiss }}
+    />
   );
 };

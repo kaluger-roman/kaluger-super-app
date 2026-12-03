@@ -2,7 +2,7 @@
 import { ThemeProvider } from "@mui/material";
 import { render, screen } from "@testing-library/react";
 import { allSettled, fork } from "effector";
-import { Provider as EffectorProvider, useUnit } from "effector-react";
+import { Provider as EffectorProvider } from "effector-react";
 import { describe, it, expect, vi } from "vitest";
 
 import { userModel } from "@entities";
@@ -10,6 +10,7 @@ import { theme } from "@shared";
 
 import { signedInBackgroundHandlers } from "../../__tests__/mocks/handlers";
 import { server } from "../../__tests__/mocks/server";
+import { OfflineIndicator } from "../components/OfflineIndicator";
 import { appInitModel } from "../model";
 
 vi.mock("@shared", async () => {
@@ -18,15 +19,6 @@ vi.mock("@shared", async () => {
     ...actual,
   };
 });
-
-// Simple OfflineIndicator component extracted for testing
-const OfflineTestComponent = () => {
-  const isOnline = useUnit(appInitModel.$isOnline);
-
-  if (isOnline) return null;
-
-  return <div role="alert">Нет подключения к интернету. Данные могут быть неактуальны</div>;
-};
 
 const renderWithProviders = (ui: React.ReactElement, scope: ReturnType<typeof fork>) =>
   render(
@@ -41,11 +33,10 @@ describe("offline indicator", () => {
       values: [[appInitModel.$isOnline, false]],
     });
 
-    renderWithProviders(<OfflineTestComponent />, scope);
+    renderWithProviders(<OfflineIndicator />, scope);
 
-    expect(
-      screen.getByText("Нет подключения к интернету. Данные могут быть неактуальны")
-    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Нет подключения к интернету");
+    expect(screen.getByText("Данные могут быть неактуальны.")).toBeInTheDocument();
   });
 
   it("should not show message when online", () => {
@@ -53,11 +44,9 @@ describe("offline indicator", () => {
       values: [[appInitModel.$isOnline, true]],
     });
 
-    renderWithProviders(<OfflineTestComponent />, scope);
+    renderWithProviders(<OfflineIndicator />, scope);
 
-    expect(
-      screen.queryByText("Нет подключения к интернету. Данные могут быть неактуальны")
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("should update $isOnline store on onlineStatusChanged event", async () => {

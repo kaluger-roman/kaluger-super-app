@@ -4,6 +4,7 @@
 
 ### Fixed
 - Prevent automatic push subscription attempts and the resulting error message in regular iOS browser tabs. Preserve controls for active lesson reminders where the browser exposes the subscription APIs and for account call notifications if the worker fails to register.
+- Give notices for calls in another tab, offline status, and app installation a shared design with clearer contrast and an action below the message on small screens (#145).
 
 ### Infrastructure
 - Refer to the production server as Asus in the operations runbook, project links and GitHub Actions deployment workflow.

@@ -1,7 +1,8 @@
-import { Alert } from "@mui/material";
+import WifiOffOutlinedIcon from "@mui/icons-material/WifiOffOutlined";
 import { useUnit } from "effector-react";
 
 import { callFullscreenModel, callModel } from "@features/videoCall";
+import { StatusBanner } from "@shared";
 
 import * as Styled from "./OfflineIndicator.styled";
 import { appInitModel } from "../../model";
@@ -21,9 +22,12 @@ export const OfflineIndicator = () => {
       $passThrough={isCallFullscreen}
       data-pass-through={isCallFullscreen}
     >
-      <Alert severity="warning" variant="filled">
-        Нет подключения к интернету. Данные могут быть неактуальны
-      </Alert>
+      <StatusBanner
+        tone="warning"
+        icon={<WifiOffOutlinedIcon fontSize="small" />}
+        title="Нет подключения к интернету"
+        description="Данные могут быть неактуальны."
+      />
     </Styled.Indicator>
   );
 };

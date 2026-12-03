@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-student-menu-call-banner",
+  "feature_id": "codex/fix-student-menu-call-banner",
+  "spec_path": null,
+  "base_url": "http://shared-banner.qa.test/student/cabinet/schedule",
+  "run_at": "2026-12-03T12:43:41.467Z",
+  "revision": "8c4903c0a4b3e1796f807ec6efad311d67ad81dd (dirty)",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-4.md",
+  "readiness": "green",
+  "coverage": {
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      { "id": "B1", "title": "Плашка звонка в другой вкладке на телефоне", "priority": "P1", "status": "pass" },
+      { "id": "B2", "title": "Плашка потери сети в кабинете и во время звонка", "priority": "P1", "status": "pass" },
+      { "id": "B3", "title": "Установка из браузера и подсказка на iPhone", "priority": "P1", "status": "pass" },
+      { "id": "B4", "title": "Визуальное совпадение трёх плашек с согласованным макетом", "priority": "P1", "status": "pass" }
+    ],
+    "untested": [
+      { "id": "E2E1", "title": "Настоящий межвкладочный звонок", "priority": "P2", "reason": "Стенд получает состояния звонка через тестовые Effector stores" },
+      { "id": "E2E2", "title": "Системная установка PWA и доставка push", "priority": "P2", "reason": "Стенд использует тестовое предложение установки и ответ пользователя" }
+    ]
+  },
+  "recheck_results": [
+    {
+      "finding_title": "Заголовок общей плашки мельче пояснения",
+      "status": "fixed",
+      "screenshot": "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-4/screenshots/01-chromium-390-typography-call.png",
+      "note": "Заголовок 14 px и пояснение 13 px во всех трёх плашках при 320, 390 и 1280 px"
+    },
+    {
+      "finding_title": "Плашка звонка перехватывает нажатия на кнопки установки",
+      "status": "fixed",
+      "screenshot": "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-4/screenshots/04-chromium-600-both-banners.png",
+      "note": "При 600 px Chromium и WebKit зарегистрировали установку и два закрытия по реальным кликам. На базе и в текущей версии центры доступны при 600 px, а левый край действия частично перекрыт. При 390 px плашка звонка закрывает обе кнопки в обеих версиях."
+    }
+  ],
+  "baseline_comparison": {
+    "revision": "cb6baefc7736a1219f096c8fef81b92ec465c5e3",
+    "engine": "Chromium 143.0.7499.4",
+    "viewport_390": { "base_centers_reachable": false, "current_centers_reachable": false },
+    "viewport_600": { "base_centers_reachable": true, "current_centers_reachable": true, "left_quarter_of_install_covered_in_both": true },
+    "screenshots": [
+      "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-4/screenshots/47-chromium-390-both-banners-base.png",
+      "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-4/screenshots/48-chromium-600-both-banners-base.png",
+      "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-4/screenshots/49-chromium-390-both-banners-current.png",
+      "docs/manual-qa-reports/2026-12-03-codex-fix-student-menu-call-banner-4/screenshots/50-chromium-600-both-banners-current.png"
+    ]
+  },
+  "summary": {
+    "total_findings": 0,
+    "by_severity": { "critical": 0, "high": 0, "medium": 0, "low": 0 },
+    "by_category": { "spec-mismatch": 0, "bug": 0, "ux": 0, "improvement": 0 },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}
