@@ -63,9 +63,7 @@ test.describe("История поступлений", { tag: ["@regression", "@
     await applyPeriod(page, daysAgo(5));
 
     await expect(page.getByTestId("payments-in-range")).toHaveText(/^4\s300\s₽$/);
-    await expect(
-      page.getByText("Фактические поступления (3 оплаты по дате платежа)")
-    ).toBeVisible();
+    await expect(page.getByText("3 поступления по дате получения денег")).toBeVisible();
 
     await page.getByRole("button", { name: "История поступлений по дням" }).click();
 

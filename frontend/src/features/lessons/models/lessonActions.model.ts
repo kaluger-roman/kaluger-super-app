@@ -1,12 +1,15 @@
-import { createEvent, sample, createStore } from "effector";
+import { createEffect, createEvent, sample, createStore } from "effector";
 
 import { lessonModel } from "@entities";
+import { lessonsApi } from "@shared";
 import type { Lesson } from "@shared";
 import { lessonDeleteDialogModel, rescheduleDialogModel } from "@shared/ui";
 
 import * as lessonsConfirmDialogModel from "./lessonsConfirmDialog.model";
 import * as lessonsDeleteDialogModel from "./lessonsDeleteDialog.model";
+import * as lessonsEditDialogModel from "./lessonsEditDialog.model";
 import * as lessonsViewDialogModel from "./lessonsViewDialog.model";
+import * as paymentReceiptsModel from "./paymentReceipts.model";
 
 export const $isLoading = createStore<boolean>(false);
 export const $isRescheduling = createStore<boolean>(false);
@@ -177,4 +180,43 @@ sample({
 sample({
   clock: lessonModel.removeLessonFx.pending,
   target: lessonDeleteDialogModel.$isLoading,
+});
+
+export const refreshPaidLessonFx = createEffect((id: string) => lessonsApi.getById(id));
+
+const affectedOpenLessons = sample({
+  clock: paymentReceiptsModel.receiptMutationSucceeded,
+  source: {
+    editing: lessonsEditDialogModel.$editingLesson,
+    viewing: lessonsViewDialogModel.$viewingLesson,
+  },
+  fn: ({ editing, viewing }, { affectedLessonIds }) => ({
+    editingId: editing && affectedLessonIds.includes(editing.id) ? editing.id : undefined,
+    viewingId:
+      viewing && viewing.id !== editing?.id && affectedLessonIds.includes(viewing.id)
+        ? viewing.id
+        : undefined,
+  }),
+});
+sample({
+  clock: affectedOpenLessons.filterMap(({ editingId }) => editingId),
+  target: refreshPaidLessonFx,
+});
+sample({
+  clock: affectedOpenLessons.filterMap(({ viewingId }) => viewingId),
+  target: refreshPaidLessonFx,
+});
+sample({ clock: paymentReceiptsModel.receiptLessonRefreshRequested, target: refreshPaidLessonFx });
+sample({
+  clock: refreshPaidLessonFx.doneData,
+  target: paymentReceiptsModel.receiptLessonRefreshed,
+});
+
+sample({
+  clock: refreshPaidLessonFx.doneData,
+  source: lessonsViewDialogModel.$viewingLesson,
+  filter: (viewing, updated) =>
+    viewing?.id === updated.id && viewing.updatedAt <= updated.updatedAt,
+  fn: (_, updated) => updated,
+  target: lessonsViewDialogModel.$viewingLesson,
 });

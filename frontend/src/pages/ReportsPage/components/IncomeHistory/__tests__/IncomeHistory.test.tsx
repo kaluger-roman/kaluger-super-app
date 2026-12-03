@@ -4,8 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { allSettled, createWatch, fork } from "effector";
 import type { Scope } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
+import { http, HttpResponse } from "msw";
 import { describe, it, expect, vi } from "vitest";
 
+import { paymentReceiptsModel } from "@features";
 import type { IncomeHistory as IncomeHistoryData } from "@shared";
 import { formatWeekRange, theme } from "@shared";
 
@@ -16,6 +18,7 @@ import {
   makeHistory,
   money,
 } from "./incomeHistory.fixtures";
+import { server } from "../../../../../__tests__/mocks/server";
 import { incomeHistoryModel, statisticsModel } from "../../../model";
 import { IncomeHistory } from "../IncomeHistory";
 
@@ -72,12 +75,21 @@ describe("IncomeHistory", () => {
     expect(screen.queryByText("Поступило за период")).toBeNull();
   });
 
-  it("should show the empty state without the total and the list", () => {
-    renderHistory(createScope({ history: EMPTY_HISTORY }));
+  it("should let the tutor start recording a payment in an empty period", async () => {
+    server.use(http.get("*/api/students", () => HttpResponse.json({ students: [] })));
+    const scope = createScope({ history: EMPTY_HISTORY });
+    const opened = vi.fn();
+    createWatch({ unit: paymentReceiptsModel.recordDialogOpened, fn: opened, scope });
+    renderHistory(scope);
 
     expect(screen.getByText("За выбранный период поступлений нет")).toBeInTheDocument();
     expect(screen.queryByText("Поступило за период")).toBeNull();
     expect(screen.queryByRole("list")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Записать поступление" }));
+    await allSettled(scope);
+
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 
   it("should explain the applied period and list the days in the response order", () => {
@@ -85,7 +97,9 @@ describe("IncomeHistory", () => {
 
     expect(
       screen.getByText(
-        new RegExp(`Оплаты за ${formatWeekRange(APPLIED_RANGE.startDate, APPLIED_RANGE.endDate)}`)
+        new RegExp(
+          `Поступления за ${formatWeekRange(APPLIED_RANGE.startDate, APPLIED_RANGE.endDate)}`
+        )
       )
     ).toBeInTheDocument();
     expect(screen.getByText("Поступило за период")).toBeInTheDocument();

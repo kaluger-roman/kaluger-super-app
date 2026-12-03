@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { PaidLessonForTax, TaxUser } from "../statistics";
-import { computeTaxSummary, paidInRangeWhere } from "../statistics";
+import { computeTaxSummary } from "../statistics";
+import { paidInRangeWhere } from "../paymentLedger";
 
 const range = {
   gte: new Date("2026-03-01T00:00:00Z"),
@@ -29,6 +30,7 @@ describe("paidInRangeWhere", () => {
       tutorId: "tutor-1",
       isPaid: true,
       receivedAmount: { gt: 0 },
+      paymentAllocation: null,
       OR: [{ paymentDate: range }, { paymentDate: null, startTime: range }],
     });
   });

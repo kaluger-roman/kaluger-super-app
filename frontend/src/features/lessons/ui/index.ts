@@ -6,3 +6,7 @@ export { HomeworkSentStatus, homeworkSentStatusModel } from "./HomeworkSentStatu
 export { LessonStatusIcons, lessonStatusIconsModel } from "./LessonStatusIcons";
 export { LessonsList } from "./LessonsList";
 export { formatWeekRange } from "./LessonsList";
+export { LessonPaymentDialog } from "./LessonPaymentDialog";
+export * from "./PaymentDistribution";
+export { PaymentDateField } from "./PaymentDateField";
+export { PaymentLessonDetails } from "./PaymentLessonDetails";

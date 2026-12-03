@@ -14,6 +14,7 @@ import {
   lessonPaymentChanged,
   lessonHomeworkSentChanged,
 } from "../../../models/lessonActions.model";
+import { LessonPaymentDialog } from "../../LessonPaymentDialog";
 import { LessonStatusIcons } from "../LessonStatusIcons";
 import * as lessonStatusIconsModel from "../LessonStatusIcons.model";
 
@@ -22,7 +23,10 @@ const PAYMENT_DIALOG = { lessonId: "lesson-1", price: 2000 };
 const renderWithTheme = (ui: React.ReactElement, scope = fork()) =>
   render(
     <Provider value={scope}>
-      <ThemeProvider theme={theme}>{ui}</ThemeProvider>
+      <ThemeProvider theme={theme}>
+        {ui}
+        <LessonPaymentDialog />
+      </ThemeProvider>
     </Provider>
   );
 
@@ -159,12 +163,6 @@ describe("LessonStatusIcons", () => {
 
       const paymentButton = screen.getByRole("button", { name: /не оплачено/i });
       await userEvent.click(paymentButton);
-
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: { lessonId: "lesson-1", price: 2000 },
-      });
-
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
 
@@ -225,10 +223,7 @@ describe("LessonStatusIcons", () => {
       const lesson = createMockLesson({ price: 2000, isPaid: false });
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
       expect(screen.getByRole("dialog")).toBeInTheDocument();
       expect(screen.getByText("Отметить как оплачено")).toBeInTheDocument();
@@ -239,10 +234,7 @@ describe("LessonStatusIcons", () => {
       const lesson = createMockLesson({ price: 2000, isPaid: false });
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
       expect(screen.getByText("Отметить как оплачено")).toBeInTheDocument();
     });
@@ -252,10 +244,7 @@ describe("LessonStatusIcons", () => {
       const lesson = createMockLesson({ price: 2000, isPaid: true });
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
       expect(screen.getByText("Отметить как неоплаченное")).toBeInTheDocument();
     });
@@ -265,10 +254,7 @@ describe("LessonStatusIcons", () => {
       const lesson = createMockLesson({ price: 2000, isPaid: false });
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
       expect(screen.getByLabelText(/дата оплаты/i)).toBeInTheDocument();
     });
@@ -278,10 +264,7 @@ describe("LessonStatusIcons", () => {
       const lesson = createMockLesson({ price: 2000, isPaid: true });
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
       expect(screen.queryByLabelText(/дата оплаты/i)).not.toBeInTheDocument();
     });
@@ -301,10 +284,7 @@ describe("LessonStatusIcons", () => {
 
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
       const dateInput = screen.getByLabelText(/дата оплаты/i);
       await userEvent.clear(dateInput);
@@ -336,10 +316,7 @@ describe("LessonStatusIcons", () => {
 
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
       const confirmButton = screen.getByRole("button", { name: /подтвердить/i });
       await userEvent.click(confirmButton);
@@ -355,10 +332,7 @@ describe("LessonStatusIcons", () => {
       const lesson = createMockLesson({ price: 2000 });
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
       expect(screen.getByText(/иван иванов/i)).toBeInTheDocument();
     });
@@ -368,12 +342,9 @@ describe("LessonStatusIcons", () => {
       const lesson = createMockLesson({ price: 2000 });
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
-      expect(screen.getByText(/2000 ₽/i)).toBeInTheDocument();
+      expect(screen.getByText(/2\s*000\s*₽/i)).toBeInTheDocument();
     });
 
     it("should initialize date input with current payment date if exists", async () => {
@@ -385,10 +356,7 @@ describe("LessonStatusIcons", () => {
       });
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
       const dateInput = screen.getByLabelText(/дата оплаты/i) as HTMLInputElement;
       expect(dateInput.value).toBe("2026-02-10");
@@ -399,10 +367,7 @@ describe("LessonStatusIcons", () => {
       const lesson = createMockLesson({ price: 2000, isPaid: false, paymentDate: undefined });
       renderWithTheme(<LessonStatusIcons lesson={lesson} />, scope);
 
-      await allSettled(lessonStatusIconsModel.paymentDialogOpened, {
-        scope,
-        params: PAYMENT_DIALOG,
-      });
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
 
       const dateInput = screen.getByLabelText(/дата оплаты/i) as HTMLInputElement;
       expect(dateInput.value).toBe("2026-02-15");

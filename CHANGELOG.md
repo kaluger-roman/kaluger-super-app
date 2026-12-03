@@ -2,6 +2,9 @@
 
 ## 2026-12-03
 
+### Added
+- Record one receipt for several lessons from the lesson payment dialog or income history. Allocate the received amount, reconcile it in both report tabs, and correct previously recorded payments.
+
 ### Fixed
 - Keep the dashboard usable while automatic push subscription waits for the browser.
 - Prevent iOS Safari from zooming in when editing date and time fields, and let lesson payment date filters use the available width on touch screens (#103).

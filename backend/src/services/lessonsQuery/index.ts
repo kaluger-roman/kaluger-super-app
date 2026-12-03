@@ -11,3 +11,4 @@ export type {
   LessonsQueryParams,
   PaymentsSummary,
 } from "./lessonsQuery.types";
+export { LESSON_PAYMENT_INCLUDE, toLessonPaymentView } from "./lessonPaymentView";

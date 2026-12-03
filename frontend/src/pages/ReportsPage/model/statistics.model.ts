@@ -14,6 +14,7 @@ export const startDateChanged = createEvent<Date | null>();
 export const endDateChanged = createEvent<Date | null>();
 export const statisticsLoadRequested = createEvent();
 export const periodApplied = createEvent<ReportsPeriod>();
+export const statisticsRefreshRequested = createEvent<ReportsPeriod>();
 
 export const $statistics = createStore<Statistics | null>(null);
 export const $startDate = createStore<Date>(
@@ -25,10 +26,11 @@ export const $error = createStore<string | null>(null);
 // The period the cards and the history were loaded for; the date fields may
 // already differ until «Обновить» is pressed.
 export const $appliedRange = createStore<ReportsPeriod | null>(null);
+const $latestRequestVersion = createStore(0);
 
 export const loadStatisticsFx = createEffect(
-  async (params: { startDate?: string; endDate?: string }) => {
-    const response = await statisticsApi.getStatistics(params);
+  async ({ range }: { range: ReportsPeriod; version: number }) => {
+    const response = await statisticsApi.getStatistics(range);
     return response.data as Statistics;
   }
 );
@@ -47,23 +49,36 @@ sample({
 
 sample({
   clock: loadStatisticsFx,
+  fn: ({ version }) => version,
+  target: $latestRequestVersion,
+});
+
+sample({
+  clock: loadStatisticsFx,
   fn: () => true,
   target: $isLoading,
 });
 
 sample({
   clock: loadStatisticsFx.finally,
+  source: $latestRequestVersion,
+  filter: (version, { params }) => version === params.version,
   fn: () => false,
   target: $isLoading,
 });
 
 sample({
-  clock: loadStatisticsFx.doneData,
+  clock: loadStatisticsFx.done,
+  source: $latestRequestVersion,
+  filter: (version, { params }) => version === params.version,
+  fn: (_, { result }) => result,
   target: $statistics,
 });
 
 sample({
   clock: loadStatisticsFx.fail,
+  source: $latestRequestVersion,
+  filter: (version, { params }) => version === params.version,
   fn: () => "Не удалось загрузить статистику",
   target: $error,
 });
@@ -84,10 +99,25 @@ sample({
   target: periodApplied,
 });
 
-sample({ clock: periodApplied, target: [$appliedRange, loadStatisticsFx] });
+sample({ clock: periodApplied, target: $appliedRange });
+sample({
+  clock: [periodApplied, statisticsRefreshRequested],
+  source: $latestRequestVersion,
+  fn: (previous, range) => ({ range, version: previous + 1 }),
+  target: loadStatisticsFx,
+});
+
+const sessionEnded = [userModel.logoutUser, userModel.tutorSessionCleared];
 
 sample({
-  clock: [userModel.logoutUser, userModel.tutorSessionCleared],
+  clock: sessionEnded,
   fn: () => null,
   target: [$statistics, $appliedRange, $error],
+});
+sample({ clock: sessionEnded, fn: () => false, target: $isLoading });
+sample({
+  clock: sessionEnded,
+  source: $latestRequestVersion,
+  fn: (version) => version + 1,
+  target: $latestRequestVersion,
 });

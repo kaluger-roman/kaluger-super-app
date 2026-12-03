@@ -66,7 +66,7 @@ describe("incomeHistory effects", () => {
 
     const { status, value } = await allSettled(incomeHistoryReloadModel.openLessonFx, {
       scope,
-      params: "lesson-1",
+      params: { id: "lesson-1", version: 1 },
     });
 
     expect(status).toBe("done");

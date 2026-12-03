@@ -7,3 +7,4 @@ export * from "./passwordResetToken";
 export * from "./prismaErrorHandler";
 export * from "./time";
 export * from "./verification";
+export * from "./lessonValidation";

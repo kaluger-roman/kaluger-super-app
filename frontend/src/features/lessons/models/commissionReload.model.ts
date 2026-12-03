@@ -12,6 +12,7 @@ import {
 } from "./lessonsTabs.constants";
 import * as tabsModel from "./lessonsTabs.model";
 import * as viewModeModel from "./lessonsViewMode.model";
+import * as paymentReceiptsModel from "./paymentReceipts.model";
 
 // A commission credit depends on every other lesson of the same student, so a
 // mutation shifts badges and repayment progress far beyond the changed row.
@@ -19,6 +20,7 @@ import * as viewModeModel from "./lessonsViewMode.model";
 const lessonMutated = [
   lessonModel.addLessonFx.doneData,
   lessonModel.lessonChanged,
+  paymentReceiptsModel.receiptMutationSucceeded,
   lessonModel.removeLessonFx.doneData,
 ];
 

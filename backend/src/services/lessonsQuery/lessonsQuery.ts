@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { tryAttachCommissionToLessons } from "../commission";
 import { LESSON_STUDENT_INCLUDE } from "./lessonsQuery.constants";
+import { LESSON_PAYMENT_INCLUDE, toLessonPaymentView } from "./lessonPaymentView";
 import type { LessonsPageOptions, PaymentsSummary } from "./lessonsQuery.types";
 
 export const fetchLessonsPage = async (
@@ -11,7 +12,7 @@ export const fetchLessonsPage = async (
   const [lessons, total, paymentsAggregate] = await Promise.all([
     prisma.lesson.findMany({
       where,
-      include: LESSON_STUDENT_INCLUDE,
+      include: { ...LESSON_STUDENT_INCLUDE, ...LESSON_PAYMENT_INCLUDE },
       orderBy: { startTime: orderAsc ? "asc" : "desc" },
       ...(pagination ? { skip: pagination.skip, take: pagination.limit } : {}),
     }),
@@ -33,7 +34,7 @@ export const fetchLessonsPage = async (
     : null;
 
   return {
-    lessons: await tryAttachCommissionToLessons(tutorId, lessons),
+    lessons: await tryAttachCommissionToLessons(tutorId, lessons.map(toLessonPaymentView)),
     total,
     paymentsSummary,
   };

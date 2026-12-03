@@ -50,7 +50,7 @@ test.describe("Отметка оплаты урока", { tag: ["@regression", "
 
     await expect(confirmDialog).toBeHidden();
 
-    await expect(viewDialog.getByLabel("Оплачено")).toBeVisible();
+    await expect(viewDialog.getByLabel("Оплачено", { exact: true })).toBeVisible();
 
     const { lessons } = await getLessonsFor(tutor.userId);
     expect(lessons[0]!.isPaid).toBe(true);

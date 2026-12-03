@@ -109,3 +109,23 @@ export class EmailSendError extends Error {
     this.name = "EmailSendError";
   }
 }
+
+export class PaymentReceiptError extends Error {
+  constructor(
+    public readonly statusCode: 400 | 404 | 409,
+    message: string
+  ) {
+    super(message);
+    this.name = "PaymentReceiptError";
+  }
+}
+
+export class LessonUpdateError extends Error {
+  constructor(
+    public readonly statusCode: 400 | 404,
+    message: string
+  ) {
+    super(message);
+    this.name = "LessonUpdateError";
+  }
+}

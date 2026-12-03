@@ -1,0 +1,109 @@
+import { createEffect, createEvent, createStore, sample } from "effector";
+
+import { userModel } from "@entities";
+import { extractAxiosError, paymentReceiptsApi } from "@shared";
+import type {
+  CreatePaymentReceiptDto,
+  Lesson,
+  MergePaymentReceiptDto,
+  PaymentReceipt,
+  SplitPaymentReceiptDto,
+  UpdatePaymentReceiptDto,
+  VoidPaymentReceiptDto,
+} from "@shared";
+
+type ReceiptRequest = { id: string; version: number };
+
+export const $receiptId = createStore<string | null>(null);
+export const $receipt = createStore<PaymentReceipt | null>(null);
+export const $receiptError = createStore<string | null>(null);
+const $receiptRequestVersion = createStore(0);
+
+export const recordDialogOpened = createEvent();
+export const receiptDialogOpened = createEvent<string>();
+export const receiptDialogClosed = createEvent();
+export const receiptReloadRequested = createEvent();
+export const receiptMutationSucceeded = createEvent<{ affectedLessonIds: string[] }>();
+export const receiptLessonRefreshRequested = createEvent<string>();
+export const receiptLessonRefreshed = createEvent<Lesson>();
+
+export const loadReceiptFx = createEffect(({ id }: ReceiptRequest) =>
+  paymentReceiptsApi.getById(id)
+);
+export const createReceiptFx = createEffect((input: CreatePaymentReceiptDto) =>
+  paymentReceiptsApi.create(input)
+);
+export const mergeReceiptsFx = createEffect((input: MergePaymentReceiptDto) =>
+  paymentReceiptsApi.merge(input)
+);
+export const updateReceiptFx = createEffect(
+  ({ id, input }: { id: string; input: UpdatePaymentReceiptDto }) =>
+    paymentReceiptsApi.update(id, input)
+);
+export const splitReceiptFx = createEffect(
+  ({ id, input }: { id: string; input: SplitPaymentReceiptDto }) =>
+    paymentReceiptsApi.split(id, input)
+);
+export const voidReceiptFx = createEffect(
+  ({ id, input }: { id: string; input: VoidPaymentReceiptDto }) =>
+    paymentReceiptsApi.voidReceipt(id, input)
+);
+
+const receiptRequestBuilt = sample({
+  clock: receiptDialogOpened,
+  source: $receiptRequestVersion,
+  fn: (version, id): ReceiptRequest => ({ id, version: version + 1 }),
+});
+
+sample({ clock: receiptRequestBuilt, fn: ({ id }) => id, target: $receiptId });
+sample({
+  clock: receiptRequestBuilt,
+  fn: ({ version }) => version,
+  target: $receiptRequestVersion,
+});
+sample({ clock: receiptRequestBuilt, target: loadReceiptFx });
+sample({ clock: receiptDialogOpened, fn: () => null, target: [$receipt, $receiptError] });
+
+sample({
+  clock: receiptReloadRequested,
+  source: $receiptId,
+  filter: Boolean,
+  target: receiptDialogOpened,
+});
+
+sample({
+  clock: loadReceiptFx.done,
+  source: $receiptRequestVersion,
+  filter: (version, { params }) => version === params.version,
+  fn: (_, { result }) => result,
+  target: $receipt,
+});
+
+sample({
+  clock: loadReceiptFx.fail,
+  source: $receiptRequestVersion,
+  filter: (version, { params }) => version === params.version,
+  fn: (_, { error }) => extractAxiosError(error, "Не удалось открыть поступление"),
+  target: $receiptError,
+});
+
+sample({
+  clock: [
+    createReceiptFx.doneData,
+    mergeReceiptsFx.doneData,
+    updateReceiptFx.doneData,
+    splitReceiptFx.doneData,
+    voidReceiptFx.doneData,
+  ],
+  target: receiptMutationSucceeded,
+});
+
+const receiptReset = [receiptDialogClosed, userModel.logoutUser, userModel.tutorSessionCleared];
+
+sample({ clock: receiptReset, fn: () => null, target: [$receipt, $receiptId, $receiptError] });
+sample({
+  clock: receiptReset,
+  source: $receiptRequestVersion,
+  fn: (version) => version + 1,
+  target: $receiptRequestVersion,
+});

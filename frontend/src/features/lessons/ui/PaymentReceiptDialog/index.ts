@@ -1,0 +1,1 @@
+export { PaymentReceiptDialog } from "./PaymentReceiptDialog";

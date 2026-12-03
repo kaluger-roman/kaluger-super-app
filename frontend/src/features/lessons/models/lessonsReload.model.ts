@@ -12,6 +12,7 @@ import {
 } from "./lessonsTabs.constants";
 import * as tabsModel from "./lessonsTabs.model";
 import * as viewModeModel from "./lessonsViewMode.model";
+import * as paymentReceiptsModel from "./paymentReceipts.model";
 
 sample({
   clock: lessonModel.addLessonFx.doneData,
@@ -32,7 +33,7 @@ sample({
 });
 
 sample({
-  clock: lessonModel.lessonChanged,
+  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
   source: {
     lessonsViewMode: viewModeModel.$lessonsViewMode,
     currentWeek: viewModeModel.$currentWeek,
@@ -50,7 +51,7 @@ sample({
 });
 
 sample({
-  clock: lessonModel.lessonChanged,
+  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
   source: viewModeModel.$lessonsViewMode,
   filter: (lessonsViewMode) => lessonsViewMode === "schedule",
   fn: getScheduleDateRange,
@@ -58,7 +59,7 @@ sample({
 });
 
 sample({
-  clock: lessonModel.lessonChanged,
+  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
   source: {
     lessonsViewMode: viewModeModel.$lessonsViewMode,
     currentTab: tabsModel.$currentTab,
@@ -80,7 +81,7 @@ sample({
 });
 
 sample({
-  clock: lessonModel.lessonChanged,
+  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
   source: {
     lessonsViewMode: viewModeModel.$lessonsViewMode,
     currentTab: tabsModel.$currentTab,
@@ -102,7 +103,7 @@ sample({
 });
 
 sample({
-  clock: lessonModel.lessonChanged,
+  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
   source: {
     lessonsViewMode: viewModeModel.$lessonsViewMode,
     currentTab: tabsModel.$currentTab,
@@ -124,7 +125,7 @@ sample({
 });
 
 sample({
-  clock: lessonModel.lessonChanged,
+  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
   source: {
     lessonsViewMode: viewModeModel.$lessonsViewMode,
     allPagination: lessonModel.$allPagination,

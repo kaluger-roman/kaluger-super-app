@@ -27,6 +27,7 @@ if (process.env.NODE_ENV !== "test") {
 import { authRouter } from "./routes/auth";
 import { studentsRouter } from "./routes/students";
 import { lessonsRouter } from "./routes/lessons";
+import { paymentReceiptsRouter } from "./routes/paymentReceipts";
 import { statisticsRouter } from "./routes/statistics";
 import { newsRouter } from "./routes/news";
 import { pushRouter } from "./routes/push";
@@ -63,6 +64,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api/auth", authRouter);
 app.use("/api/students", studentsRouter);
 app.use("/api/lessons", lessonsRouter);
+app.use("/api/payment-receipts", paymentReceiptsRouter);
 app.use("/api/statistics", statisticsRouter);
 app.use("/api/news", newsRouter);
 app.use("/api/push", pushRouter);

@@ -2,22 +2,23 @@ import { allSettled, fork } from "effector";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { lessonsApi } from "@shared";
-import type { Lesson } from "@shared";
+import type { CreatePaymentReceiptDto, Lesson } from "@shared";
 
 import {
   $canSubmit,
-  $formData,
   $errors,
   $receivedAmountError,
-  $editingLesson,
   $confirmDialog,
-  formOpened,
-  fieldChanged,
   dateChanged,
   formSubmitted,
   confirmDialogOpened,
   confirmDialogClosed,
 } from "../lessonForm.model";
+import { $editingLesson, $formData, fieldChanged, formOpened } from "../lessonFormDraft.model";
+import * as lessonFormReceiptModel from "../lessonFormReceipt.model";
+import * as lessonsEditDialogModel from "../lessonsEditDialog.model";
+import * as paymentReceiptsModel from "../paymentReceipts.model";
+import * as paymentWizardSubmitModel from "../paymentWizardSubmit.model";
 
 vi.mock("@shared", async () => {
   const actual = await vi.importActual("@shared");
@@ -31,6 +32,7 @@ vi.mock("@shared", async () => {
       getByDateRange: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateWithReceipt: vi.fn(),
       delete: vi.fn(),
     },
   };
@@ -516,5 +518,152 @@ describe("lessonForm.model", () => {
       expect(payload).toHaveProperty("isPaid", false);
       expect(payload).not.toHaveProperty("receivedAmount");
     });
+  });
+});
+
+describe("lesson form and receipt", () => {
+  const receipt: CreatePaymentReceiptDto = {
+    requestId: "draft-1",
+    studentId: "student-1",
+    date: "2026-01-15",
+    amountKopecks: 250000,
+    allocations: [
+      {
+        lessonId: "lesson-1",
+        expectedUpdatedAt: "2026-01-01T00:00:00.000Z",
+        amountKopecks: 150000,
+      },
+      {
+        lessonId: "lesson-2",
+        expectedUpdatedAt: "2026-01-01T00:00:00.000Z",
+        amountKopecks: 100000,
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    vi.mocked(lessonsApi.update).mockReset();
+    vi.mocked(lessonsApi.updateWithReceipt).mockReset();
+    vi.mocked(lessonsApi.getById).mockReset();
+  });
+
+  const setUpEditor = async () => {
+    const lesson = createMockLesson();
+    const scope = fork();
+    await allSettled(lessonsEditDialogModel.dialogOpened, { scope, params: lesson });
+    await allSettled(formOpened, { scope, params: { lesson, open: true } });
+    await allSettled(paymentWizardSubmitModel.receiptDraftStaged, {
+      scope,
+      params: { lessonId: lesson.id, paymentReceipt: receipt },
+    });
+    return { lesson, scope };
+  };
+
+  it("отправляет изменения урока и распределение одним запросом только по сохранению", async () => {
+    const { lesson, scope } = await setUpEditor();
+    expect(lessonsApi.updateWithReceipt).not.toHaveBeenCalled();
+    await allSettled(fieldChanged, {
+      scope,
+      params: { field: "description", value: "План урока" },
+    });
+    vi.mocked(lessonsApi.updateWithReceipt).mockResolvedValue({
+      message: "",
+      lesson: { ...lesson, paymentReceiptId: "receipt-1" },
+      paymentReceipt: { receiptId: "receipt-1", affectedLessonIds: [] },
+    });
+    await allSettled(formSubmitted, { scope });
+
+    expect(lessonsApi.update).not.toHaveBeenCalled();
+    expect(lessonsApi.updateWithReceipt).toHaveBeenCalledOnce();
+    expect(lessonsApi.updateWithReceipt).toHaveBeenCalledWith(
+      lesson.id,
+      expect.objectContaining({ description: "План урока" }),
+      receipt
+    );
+    expect(vi.mocked(lessonsApi.updateWithReceipt).mock.calls[0][1]).not.toHaveProperty("isPaid");
+  });
+
+  it("сохраняет правки формы, если урок уже вошёл в другое поступление", async () => {
+    const { lesson, scope } = await setUpEditor();
+    const paid = { ...lesson, price: 1550, isPaid: true, paymentReceiptId: "another-receipt" };
+    await allSettled(fieldChanged, {
+      scope,
+      params: { field: "description", value: "План урока" },
+    });
+    vi.mocked(lessonsApi.updateWithReceipt).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 409, data: { code: "PAYMENT_RECEIPT_CONFLICT" } },
+    });
+    vi.mocked(lessonsApi.getById).mockResolvedValue(paid);
+    vi.mocked(lessonsApi.update).mockResolvedValue(paid);
+
+    await allSettled(formSubmitted, { scope });
+    expect(scope.getState(lessonFormReceiptModel.$pendingReceipt)).toBeNull();
+    expect(scope.getState($formData)).toMatchObject({ description: "План урока", price: "1550" });
+    expect(scope.getState($editingLesson)?.paymentReceiptId).toBe("another-receipt");
+    await allSettled(formSubmitted, { scope });
+    expect(lessonsApi.updateWithReceipt).toHaveBeenCalledOnce();
+    expect(lessonsApi.update).toHaveBeenCalledWith(
+      lesson.id,
+      expect.objectContaining({ description: "План урока", price: 1550 })
+    );
+  });
+
+  it("принимает новый черновик после смены ученика в другом сеансе", async () => {
+    const { lesson, scope } = await setUpEditor();
+    const changed = { ...lesson, studentId: "student-2", updatedAt: "2026-12-03T11:00:00.000Z" };
+    await allSettled(paymentReceiptsModel.receiptLessonRefreshed, { scope, params: changed });
+    expect(scope.getState(lessonFormReceiptModel.$pendingReceipt)).toBeNull();
+
+    const newPayment = { ...receipt, requestId: "new-draft", studentId: "student-2" };
+    await allSettled(paymentWizardSubmitModel.receiptDraftStaged, {
+      scope,
+      params: { lessonId: lesson.id, paymentReceipt: newPayment },
+    });
+
+    expect(scope.getState(lessonFormReceiptModel.$pendingReceipt)).toEqual(newPayment);
+  });
+
+  it("показывает конфликт расписания без повторного подбора уроков", async () => {
+    const { scope } = await setUpEditor();
+    vi.mocked(lessonsApi.updateWithReceipt).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 409, data: { error: "Урок пересекается с другим уроком" } },
+    });
+
+    await allSettled(formSubmitted, { scope });
+    expect(lessonsApi.getById).not.toHaveBeenCalled();
+    expect(scope.getState(lessonFormReceiptModel.$pendingReceipt)).toEqual(receipt);
+    expect(scope.getState(lessonFormReceiptModel.$error)).toBe("Урок пересекается с другим уроком");
+  });
+
+  it("отбрасывает распределение при закрытии формы", async () => {
+    const { lesson, scope } = await setUpEditor();
+    await allSettled(lessonsEditDialogModel.dialogClosed, { scope });
+    await allSettled(lessonsEditDialogModel.dialogOpened, { scope, params: lesson });
+    await allSettled(formOpened, { scope, params: { lesson, open: true } });
+    vi.mocked(lessonsApi.update).mockResolvedValue(lesson);
+    await allSettled(formSubmitted, { scope });
+
+    expect(lessonsApi.updateWithReceipt).not.toHaveBeenCalled();
+    expect(lessonsApi.update).toHaveBeenCalledOnce();
+  });
+
+  it("сохраняет новую цену связанного урока без прямой правки платежа", async () => {
+    const lesson = createMockLesson({
+      isPaid: true,
+      receivedAmount: 1200,
+      paymentReceiptId: "receipt-1",
+    });
+    const scope = fork();
+    await allSettled(formOpened, { scope, params: { lesson, open: true } });
+    await allSettled(fieldChanged, { scope, params: { field: "price", value: "1400" } });
+    vi.mocked(lessonsApi.update).mockResolvedValue(lesson);
+    await allSettled(formSubmitted, { scope });
+    const payload = vi.mocked(lessonsApi.update).mock.calls[0][1];
+    expect(payload).toHaveProperty("price", 1400);
+    expect(payload).not.toHaveProperty("isPaid");
+    expect(payload).not.toHaveProperty("receivedAmount");
+    expect(payload).not.toHaveProperty("paymentDate");
   });
 });

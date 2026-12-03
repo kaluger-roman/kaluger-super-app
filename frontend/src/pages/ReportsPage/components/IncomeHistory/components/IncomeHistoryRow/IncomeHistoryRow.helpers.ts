@@ -5,12 +5,14 @@ import {
   getStatusColor,
   getStatusLabel,
 } from "@shared";
-import type { IncomeHistoryEntry, LessonStatus } from "@shared";
+import type { IncomeHistoryEntry, IncomeLessonFields, LessonStatus } from "@shared";
 
 export const getEntryName = (entry: IncomeHistoryEntry): string =>
   entry.student?.name ?? entry.prospectName ?? "";
 
-export const formatEntryLessonLine = (entry: IncomeHistoryEntry): string => {
+export const formatEntryLessonLine = (
+  entry: Pick<IncomeLessonFields, "subject" | "lessonType" | "lessonStartTime" | "lessonEndTime">
+): string => {
   const date = new Date(entry.lessonStartTime).toLocaleDateString("ru-RU", {
     day: "numeric",
     month: "short",

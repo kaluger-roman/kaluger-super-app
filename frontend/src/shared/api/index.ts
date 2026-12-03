@@ -3,6 +3,7 @@ export { ADMIN_TOKEN_KEY } from "./admin.constants";
 export { authApi } from "./auth";
 export { studentsApi } from "./students";
 export { lessonsApi } from "./lessons";
+export { paymentReceiptsApi } from "./paymentReceipts";
 export { statisticsApi } from "./statistics";
 export { newsApi } from "./news";
 export { notificationsApi } from "./notifications";

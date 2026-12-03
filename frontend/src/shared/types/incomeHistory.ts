@@ -1,31 +1,30 @@
-import type { LessonStatus, LessonType, Subject } from "./lesson";
+import type {
+  IncomeLessonFields,
+  PaymentReceipt,
+  PaymentReceiptAllocation,
+} from "./paymentReceipt";
 
-export type IncomeHistoryTax =
-  | { kind: "TAXED"; amount: number; rate: number }
-  | { kind: "OUTSIDE_PERIODS" }
-  | { kind: "EXEMPT" };
-
-export type IncomeHistoryEntry = {
+export type IncomeHistoryEntry = IncomeLessonFields & {
+  kind: "single";
+  id: string;
+  revision: string;
   lessonId: string;
+  studentId: string | null;
   student: { name: string; archived: boolean } | null;
   prospectName: string | null;
-  subject: Subject;
-  lessonType: LessonType;
-  lessonStartTime: string;
-  lessonEndTime: string;
-  lessonStatus: LessonStatus;
-  price: number;
-  receivedAmount: number;
   hasPaymentDate: boolean;
-  tax: IncomeHistoryTax | null;
-  commissionCredit: number | null;
+  paymentDate: string | null;
 };
+
+export type IncomeHistoryReceipt = PaymentReceipt;
+export type IncomeHistoryAllocation = PaymentReceiptAllocation;
+export type IncomeHistoryItem = IncomeHistoryEntry | IncomeHistoryReceipt;
 
 export type IncomeHistoryDay = {
   date: string;
   total: number;
   taxTotal: number | null;
-  entries: IncomeHistoryEntry[];
+  entries: IncomeHistoryItem[];
 };
 
 export type IncomeHistorySummary = {

@@ -1,13 +1,11 @@
-import { prisma } from "../../lib/prisma";
-import type { IncomeHistoryDto } from "../../types";
-import { loadStudentAllocations } from "../commission";
-import { TAX_USER_SELECT, paidInRangeWhere } from "../statistics";
-import { INCOME_HISTORY_LESSON_SELECT } from "./incomeHistory.constants";
+import type { IncomeHistoryDto, IncomeHistoryReceiptDto } from "../../types";
+import { loadPaymentLedger, loadReceiptDetails } from "../paymentLedger";
 import {
   buildIncomeHistoryContext,
   buildSummary,
   groupIntoDays,
   slicePage,
+  toReceiptEntry,
 } from "./incomeHistory.helpers";
 import type { IncomeHistoryInput } from "./incomeHistory.types";
 
@@ -18,16 +16,21 @@ export const collectIncomeHistory = async ({
   before,
   through,
 }: IncomeHistoryInput): Promise<IncomeHistoryDto> => {
-  const [rows, user, allocations] = await Promise.all([
-    prisma.lesson.findMany({
-      where: paidInRangeWhere(userId, range),
-      select: INCOME_HISTORY_LESSON_SELECT,
-    }),
-    prisma.user.findUnique({ where: { id: userId }, select: TAX_USER_SELECT }),
-    loadStudentAllocations(userId),
-  ]);
-  const context = buildIncomeHistoryContext(user, allocations);
-  const days = groupIntoDays(rows, timezone, context);
+  const { legacy, receipts, user, commissions } = await loadPaymentLedger(userId, range);
+  const context = buildIncomeHistoryContext(user, commissions);
+  const days = groupIntoDays(legacy, timezone, context, receipts);
 
   return { summary: buildSummary(days, context), ...slicePage(days, { before, through }) };
+};
+
+export const getPaymentReceiptForTutor = async (
+  tutorId: string,
+  id: string,
+  timezone: string
+): Promise<IncomeHistoryReceiptDto | null> => {
+  const record = await loadReceiptDetails(tutorId, id);
+  if (!record) return null;
+
+  const context = buildIncomeHistoryContext(record.user, record.commissions);
+  return toReceiptEntry(record.receipt, timezone, context);
 };

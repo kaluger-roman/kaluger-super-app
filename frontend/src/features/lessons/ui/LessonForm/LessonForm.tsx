@@ -1,7 +1,7 @@
 import type { FC, KeyboardEvent } from "react";
 import { useEffect } from "react";
 
-import { Box, useMediaQuery, useTheme } from "@mui/material";
+import { Alert, Box, useMediaQuery, useTheme } from "@mui/material";
 import { useUnit } from "effector-react";
 
 import { lessonModel } from "@entities";
@@ -9,14 +9,25 @@ import { ConfirmDialog } from "@shared/ui";
 
 import { LessonFormContent, LessonFormActions } from "./components";
 import * as Styled from "./LessonForm.styled";
-import { lessonsModel, lessonFormModel, lessonCancellationModel } from "../../models";
+import {
+  lessonsModel,
+  lessonFormModel,
+  lessonCancellationModel,
+  lessonFormReceiptModel,
+} from "../../models";
 
 export const LessonForm: FC = () => {
   const open = useUnit(lessonsModel.$isDialogOpen);
-  const lesson = useUnit(lessonsModel.$editingLesson);
+  const sourceLesson = useUnit(lessonsModel.$editingLesson);
+  const editingLesson = useUnit(lessonFormModel.$editingLesson);
+  const lesson = sourceLesson?.id === editingLesson?.id ? editingLesson : sourceLesson;
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-  const isLoading = useUnit(lessonModel.$lessonApiIsLoading);
+  const lessonLoading = useUnit(lessonModel.$lessonApiIsLoading);
+  const savingReceipt = useUnit(lessonFormReceiptModel.saveLessonWithReceiptFx.pending);
+  const pendingReceipt = useUnit(lessonFormReceiptModel.$pendingReceipt);
+  const receiptError = useUnit(lessonFormReceiptModel.$error);
+  const isLoading = lessonLoading || savingReceipt;
 
   const formData = useUnit(lessonFormModel.$formData);
   const errors = useUnit(lessonFormModel.$errors);
@@ -24,8 +35,8 @@ export const LessonForm: FC = () => {
   const canSubmit = useUnit(lessonFormModel.$canSubmit);
 
   useEffect(() => {
-    lessonFormModel.formOpened({ lesson, open });
-  }, [lesson, open]);
+    lessonFormModel.formOpened({ lesson: sourceLesson, open });
+  }, [sourceLesson, open]);
 
   const handleChange = (field: string) => (e: { target?: { value: unknown } } | unknown) => {
     const value =
@@ -57,7 +68,9 @@ export const LessonForm: FC = () => {
       e.key === "Enter" &&
       !isLoading &&
       canSubmit &&
-      (e.target as HTMLElement).tagName !== "TEXTAREA"
+      !e.defaultPrevented &&
+      e.target instanceof HTMLElement &&
+      !e.target.closest("button, [role='button'], textarea, a[href]")
     ) {
       e.preventDefault();
       handleSubmit();
@@ -100,6 +113,11 @@ export const LessonForm: FC = () => {
           handleDateChange={handleDateChange}
           setFormData={setFormData}
         />
+
+        {pendingReceipt && (
+          <Alert severity="info">Поступление будет записано при сохранении урока.</Alert>
+        )}
+        {receiptError && <Alert severity="error">{receiptError}</Alert>}
 
         <LessonFormActions
           lesson={lesson}

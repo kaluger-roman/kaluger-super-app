@@ -1,0 +1,429 @@
+{
+  "schema_version": 1,
+  "branch": "codex/042-group-lesson-payments",
+  "base_ref": "origin/main",
+  "base_sha": "cb6baefc7736a1219f096c8fef81b92ec465c5e3",
+  "mode": "working-tree",
+  "threshold": 50,
+  "iteration": 2,
+  "timestamp": "2026-12-03T11:31:50.648Z",
+  "diff_stats": {
+    "files_changed": 204,
+    "insertions": 9292,
+    "deletions": 1057
+  },
+  "summary": {
+    "raw_findings": 12,
+    "after_dedup": 12,
+    "after_score_filter": 12,
+    "by_severity": {
+      "critical": 2,
+      "high": 8,
+      "medium": 2
+    },
+    "by_category": {
+      "bug": 4,
+      "claude-md": 3,
+      "type": 1,
+      "logic": 1,
+      "hack": 3
+    },
+    "agents_failed": [
+      "deep-logic",
+      "security",
+      "type-safety"
+    ],
+    "scorers_failed": []
+  },
+  "coverage": {
+    "complete": false,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "unavailable",
+        "note": "ENOENT: no such file or directory, open '/Users/roman-kaluger/Documents/ChatGPT/super-app/.worktrees/042-group-lesson-payments/.codex/workflow/auto-feature/042-group-lesson-payments/review-2/deep-logic.json'"
+      },
+      {
+        "role": "security",
+        "status": "unavailable",
+        "note": "ENOENT: no such file or directory, open '/Users/roman-kaluger/Documents/ChatGPT/super-app/.worktrees/042-group-lesson-payments/.codex/workflow/auto-feature/042-group-lesson-payments/review-2/security.json'"
+      },
+      {
+        "role": "type-safety",
+        "status": "unavailable",
+        "note": "ENOENT: no such file or directory, open '/Users/roman-kaluger/Documents/ChatGPT/super-app/.worktrees/042-group-lesson-payments/.codex/workflow/auto-feature/042-group-lesson-payments/review-2/type-safety.json'"
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Обработчик диалога отменяет штатную активацию обеих кнопок по Enter и при допустимой сумме передаёт команду сохранения оплаты."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В замороженном диффе три HTTP-контроллера добавляют бизнес-правило сохранения поступлений в транзакции удаления, хотя backend/AGENTS.md и соглашения прямо относят такую оркестрацию к сервисам."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В зафиксированном диффе компонент повторно проверяет сумму распределения и валидность всех долей, хотя правило фронтенда требует держать бизнес-логику в модели, где эти же условия уже определяют готовность к отправке."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "После возврата из распределения и изменения списка уроков preparePaymentDraft заменяет введённую сумму суммой цен выбранных уроков, которая может пройти проверку и сохраниться вместо фактически полученной суммы по FR-002."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "После ошибки первого запроса повтор запускает candidateModeChanged без tryLater, поэтому при пустом списке прошедших уроков предстоящие автоматически не открываются, хотя FR-016 требует этот переход."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Прежний диалог проверял только сумму, а новый блокирует сохранение обычной одиночной оплаты после очистки даты, хотя история поддерживает учёт такой отметки по дню урока."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В зафиксированном diff Prisma Decimal передаётся в JSON без преобразования, поэтому цена приходит строкой вопреки числовому типу в OpenAPI."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "После снятия сохранённой одиночной оплаты в черновике форма предлагает добавить уроки, хотя сервер до применения изменений отклоняет сохранённый isPaid исходного урока с кодом 409."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Переход из поступления открывает просмотр урока без закрытия редактора, а в зафиксированном диффе find гарантированно возвращает только первый из двух затронутых уроков, оставляя данные второго устаревшими."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Устаревшая версия отклоняется в stageReceiptCreation до вызова changeLesson, поэтому тест не обнаружит регрессию отката правки урока при ошибке после её записи."
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Компонентный тест нарушает правило проверки пользовательского поведения: он заполняет дату и суммы вызовом mergeDraftChanged и пропустит поломку обработчиков полей диалога."
+      },
+      {
+        "finding_id": "f12",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В зафиксированном диффе тест отправляет исходную дату для обеих долей и пройдёт, даже если изменение даты удалённой доли перестанет влиять на запрос разделения."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "title": "После исправления поступления обновляются данные только одного из двух открытых уроков",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/lessonActions.model.ts",
+      "line_start": 193,
+      "line_end": 194,
+      "snippet": "  fn: ({ editing, viewing }, { affectedLessonIds }) =>\n    [editing, viewing].find((lesson) => lesson && affectedLessonIds.includes(lesson.id))?.id,",
+      "rationale": "Из формы редактора урока A можно открыть поступление и перейти из него к просмотру урока B. При этом форма A остаётся открытой. Если открыть то же поступление из B и разделить или исключить его, API возвращает оба идентификатора. find передаёт на обновление только A, поэтому в карточке B сохраняется ссылка на удалённое поступление.",
+      "fix_hint": "Запрашивать обновление для каждого различного идентификатора открытого урока, если он присутствует в affectedLessonIds. Добавить проверку с двумя одновременно открытыми уроками и ответом API, содержащим оба идентификатора.",
+      "agent": "wrapper-proxy",
+      "id": "f9",
+      "score": 100,
+      "verification_note": "Переход из поступления открывает просмотр урока без закрытия редактора, а в зафиксированном диффе find гарантированно возвращает только первый из двух затронутых уроков, оставляя данные второго устаревшими.",
+      "sources": [
+        {
+          "id": "f9",
+          "role": "wrapper-proxy",
+          "score": 100
+        }
+      ],
+      "severity": "critical"
+    },
+    {
+      "title": "Enter на «Добавить уроки» или «Отмена» подтверждает оплату",
+      "category": "claude-md",
+      "file": "frontend/src/features/lessons/ui/LessonPaymentDialog/LessonPaymentDialog.tsx",
+      "line_start": 68,
+      "line_end": 72,
+      "snippet": "        if (event.key !== \"Enter\") return;\n        event.stopPropagation();\n        if (step === \"single\") {\n          event.preventDefault();\n          if (canContinue) advance();",
+      "rationale": "Правило клавиатурной доступности в docs/conventions/frontend.md:107–132 требует, чтобы интерактивные элементы выполняли своё действие с клавиатуры. На первом шаге обработчик диалога ловит Enter с любой кнопки и отменяет сгенерированный браузером click. При валидной сумме нажатие Enter на «Добавить уроки» или «Отмена» вызывает подтверждение оплаты. При невалидной сумме кнопки не срабатывают.",
+      "fix_hint": "Сохранить штатную активацию кнопок и элементов выбора даты. Ограничить быстрый ввод Enter конкретным полем, если сценарий его требует, и проверить Enter при фокусе на «Добавить уроки» и «Отмена».",
+      "agent": "claude-md",
+      "id": "f1",
+      "score": 100,
+      "verification_note": "Обработчик диалога отменяет штатную активацию обеих кнопок по Enter и при допустимой сумме передаёт команду сохранения оплаты.",
+      "sources": [
+        {
+          "id": "f1",
+          "role": "claude-md",
+          "score": 100
+        }
+      ],
+      "severity": "critical"
+    },
+    {
+      "title": "Транзакции удаления с сохранением поступлений находятся в HTTP-контроллерах",
+      "category": "claude-md",
+      "file": "backend/src/controllers/lessons/deleteLesson.ts",
+      "line_start": 47,
+      "line_end": 51,
+      "snippet": "        if (deletedIds.length > 0) {\n          await preserveDeletedAllocations(tx, userId, deletedIds);\n          await tx.scheduledReminder.updateMany({\n            where: { lessonId: { in: deletedIds }, status: { in: [...ACTIVE_REMINDER_STATUSES] } },\n            data: { status: \"CANCELLED\", claimedAt: null },",
+      "rationale": "backend/AGENTS.md:6 и docs/conventions/backend.md:129–135 относят бизнес-правила и сложные операции к сервисам. После изменения контроллер удаления определяет состав серии, сохраняет снимки распределений, отменяет напоминания и удаляет строки в одной транзакции. Новая оркестрация сохранения распределений при архивации и удалении ученика также размещена в контроллерах. Финансовый инвариант удаления поэтому приходится поддерживать в HTTP-обработчиках.",
+      "fix_hint": "Перенести транзакционные операции удаления урока, архивации и удаления ученика в сервисы соответствующих областей, переиспользуя preserveDeletedAllocations. Оставить в обработчиках разбор запроса и HTTP-ответ.",
+      "agent": "claude-md",
+      "id": "f2",
+      "score": 75,
+      "verification_note": "В замороженном диффе три HTTP-контроллера добавляют бизнес-правило сохранения поступлений в транзакции удаления, хотя backend/AGENTS.md и соглашения прямо относят такую оркестрацию к сервисам.",
+      "sources": [
+        {
+          "id": "f2",
+          "role": "claude-md",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "API списка уроков отдаёт стоимость строкой",
+      "category": "type",
+      "file": "backend/src/services/paymentReceipts/paymentReceiptsCandidates.ts",
+      "line_start": 121,
+      "line_end": 121,
+      "snippet": "      return { lessons, nextCursor, total };",
+      "rationale": "Эндпоинт отдаёт выбранное поле Prisma Decimal напрямую через res.json, поэтому цена 1500,50 ₽ приходит как строка «1500.5». OpenAPI Candidate.price и фронтенд PaymentCandidate.price определяют числовое поле. Текущие расчёты клиента неявно преобразуют строку и маскируют нарушение контракта.",
+      "fix_hint": "Преобразовать price в число при формировании DTO ответа и закрепить числовой тип цены в проверке HTTP-ответа.",
+      "agent": "cross-file",
+      "id": "f7",
+      "score": 75,
+      "verification_note": "В зафиксированном diff Prisma Decimal передаётся в JSON без преобразования, поэтому цена приходит строкой вопреки числовому типу в OpenAPI.",
+      "sources": [
+        {
+          "id": "f7",
+          "role": "cross-file",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "После повтора первой загрузки не открываются предстоящие уроки",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/paymentCandidates.model.ts",
+      "line_start": 154,
+      "line_end": 158,
+      "snippet": "  clock: candidatesRetryRequested,\n  source: { page: $candidatePage, mode: $candidateMode },\n  filter: ({ page }) => page === null,\n  fn: ({ mode }) => mode,\n  target: candidateModeChanged,",
+      "rationale": "При первом открытии список проверяет прошедшие уроки и при пустом результате автоматически переходит к предстоящим. Если первая попытка завершилась ошибкой, кнопка «Повторить» отправляет запрос через candidateModeChanged и теряет tryLater. Если у ученика есть только предстоящие уроки, после успешного повтора остаётся пустая вкладка «Прошедшие».",
+      "fix_hint": "При повторе первой загрузки отправить исходный запрос с его признаком автоматического перехода и новой версией. Для вкладки, которую пользователь выбрал вручную, сохранить текущий режим.",
+      "agent": "shallow-bug",
+      "id": "f5",
+      "score": 75,
+      "verification_note": "После ошибки первого запроса повтор запускает candidateModeChanged без tryLater, поэтому при пустом списке прошедших уроков предстоящие автоматически не открываются, хотя FR-016 требует этот переход.",
+      "sources": [
+        {
+          "id": "f5",
+          "role": "shallow-bug",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "При смене выбранных уроков затирается введённая сумма перевода",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/paymentWizard.helpers.ts",
+      "line_start": 20,
+      "line_end": 22,
+      "snippet": "    amount: String(\n      lessons.reduce((total, lesson) => total + Math.round(lesson.price * 100), 0) / 100\n    ),",
+      "rationale": "Репетитор вводит полученную сумму 3000,01 ₽, возвращается к выбору и исключает урок, чтобы распределить те же деньги между остальными. При повторном переходе форма подставляет сумму прейскуранта оставшихся уроков в поле «Получено». Эта сумма может совпасть с долями и пройти проверку, хотя фактический перевод был на другую сумму.",
+      "fix_hint": "При первом входе предложить сумму по стоимости уроков. При возврате после редактирования сохранить вручную введённую общую сумму и повторно показать остаток.",
+      "agent": "shallow-bug",
+      "id": "f4",
+      "score": 75,
+      "verification_note": "После возврата из распределения и изменения списка уроков preparePaymentDraft заменяет введённую сумму суммой цен выбранных уроков, которая может пройти проверку и сохраниться вместо фактически полученной суммы по FR-002.",
+      "sources": [
+        {
+          "id": "f4",
+          "role": "shallow-bug",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Переключатель оплаты перестал сохранять одиночную оплату без даты",
+      "category": "logic",
+      "file": "frontend/src/features/lessons/models/paymentWizard.model.ts",
+      "line_start": 66,
+      "line_end": 66,
+      "snippet": "    if (step === \"single\") return Boolean(single.date) && error === null;",
+      "rationale": "Через переключатель в деталях или форме урока репетитор мог очистить предложенную дату и подтвердить одиночную оплату с корректной суммой. После замены диалога пустая дата блокирует подтверждение, хотя для такой записи API и история по-прежнему поддерживают учёт по дню урока.",
+      "fix_hint": "При обычной одиночной отметке определять доступность подтверждения по корректности суммы. Сохранить обязательность фактической даты для записываемого поступления.",
+      "agent": "removed-behavior",
+      "id": "f6",
+      "score": 75,
+      "verification_note": "Прежний диалог проверял только сумму, а новый блокирует сохранение обычной одиночной оплаты после очистки даты, хотя история поддерживает учёт такой отметки по дню урока.",
+      "sources": [
+        {
+          "id": "f6",
+          "role": "removed-behavior",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Форма предлагает групповую оплату для урока с сохранённой одиночной оплатой",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/ui/LessonForm/components/LessonStatusSection/LessonStatusSection.tsx",
+      "line_start": 28,
+      "line_end": 31,
+      "snippet": "          isPaid: formData.isPaid,\n          paymentDate: formData.paymentDate,\n        }}\n        groupAvailable={!formData.withoutStudent && lesson.studentId === formData.studentId}",
+      "rationale": "Если в редакторе снять сохранённую одиночную отметку и сразу снова включить оплату, черновик формы уже считает урок неоплаченным и предлагает «Добавить уроки». Пользователь может выбрать уроки и подтвердить распределение, но сохранение формы всегда отклоняется с 409: сервер проверяет сохранённый isPaid исходного урока в loadNewAllocations до изменения формы.",
+      "fix_hint": "Показывать групповое действие лишь для неоплаченного исходного урока, если сохранённая отдельная оплата должна объединяться через историю.",
+      "agent": "cross-file",
+      "id": "f8",
+      "score": 75,
+      "verification_note": "После снятия сохранённой одиночной оплаты в черновике форма предлагает добавить уроки, хотя сервер до применения изменений отклоняет сохранённый isPaid исходного урока с кодом 409.",
+      "sources": [
+        {
+          "id": "f8",
+          "role": "cross-file",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Компонент распределения сам определяет корректность долей",
+      "category": "claude-md",
+      "file": "frontend/src/features/lessons/ui/PaymentDistribution/PaymentDistribution.tsx",
+      "line_start": 35,
+      "line_end": 39,
+      "snippet": "  const allocated = getAllocationTotal(draft);\n  const difference = getPaymentKopecks(draft.amount) - allocated;\n  const hasInvalidShare = draft.allocations.some(\n    (allocation) => !isValidPaymentShare(allocation.amount)\n  );",
+      "rationale": "docs/conventions/frontend.md:104 относит бизнес-логику к моделям. Представление независимо определяет остаток и валидность долей для предупреждения и статуса завершения распределения. Модель отдельно проверяет те же финансовые условия в paymentAmounts.helpers.ts:21–25 перед отправкой. При изменении правил эти два составных предиката придётся синхронизировать.",
+      "fix_hint": "Получать остаток и состояние проверки долей из общей функции модели, которую использует и isPaymentDraftComplete. В представлении выбирать текст и оформление по рассчитанному состоянию.",
+      "agent": "claude-md",
+      "id": "f3",
+      "score": 75,
+      "verification_note": "В зафиксированном диффе компонент повторно проверяет сумму распределения и валидность всех долей, хотя правило фронтенда требует держать бизнес-логику в модели, где эти же условия уже определяют готовность к отправке.",
+      "sources": [
+        {
+          "id": "f3",
+          "role": "claude-md",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Тест объединения вводит дату и суммы напрямую в модель",
+      "category": "hack",
+      "file": "frontend/src/pages/ReportsPage/components/IncomeHistory/__tests__/IncomeHistoryPayments.test.tsx",
+      "line_start": 184,
+      "line_end": 188,
+      "snippet": "    const preview = scope.getState(incomeHistoryPaymentsModel.$mergePreview);\n    expect(preview).not.toBeNull();\n    if (!preview) throw new Error(\"Merge preview must be open\");\n    await act(async () => {\n      await allSettled(incomeHistoryPaymentsModel.mergeDraftChanged, {",
+      "rationale": "Тест имитирует заполнение формы прямым вызовом события Effector. Он продолжит проходить, если изменение даты, общей суммы или доли в диалоге перестанет обновлять черновик.",
+      "fix_hint": "Заполнить дату и отличающиеся суммы через поля открытого диалога, затем сохранить существующие проверки доступности кнопки и тела запроса при повторе.",
+      "agent": "hacks",
+      "id": "f11",
+      "score": 75,
+      "verification_note": "Компонентный тест нарушает правило проверки пользовательского поведения: он заполняет дату и суммы вызовом mergeDraftChanged и пропустит поломку обработчиков полей диалога.",
+      "sources": [
+        {
+          "id": "f11",
+          "role": "hacks",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "title": "Тест атомарного сохранения проверяет отказ до записи урока",
+      "category": "hack",
+      "file": "backend/src/controllers/paymentReceipts/__tests__/paymentReceipts.test.ts",
+      "line_start": 160,
+      "line_end": 164,
+      "snippet": "    const updatedOther = await prisma.lesson.update({\n      where: { id: other.id },\n      data: { price: 1400, updatedAt: new Date(other.updatedAt.getTime() + 1000) },\n    });\n    await tutor",
+      "rationale": "Устаревшая версия отклоняется в stageReceiptCreation до changeLesson. Проверка неизменившегося урока поэтому пройдёт, даже если его успевшее сохраниться изменение останется после ошибки записи поступления.",
+      "fix_hint": "Отправить актуальные версии и изменение заметок вместе с обнулением цены редактируемого урока. Это пройдёт первичную проверку и даст 409 после изменения урока. Затем проверить исходные цену и заметки, отсутствие поступления и сохранение отметок об оплате.",
+      "agent": "hacks",
+      "id": "f10",
+      "score": 50,
+      "verification_note": "Устаревшая версия отклоняется в stageReceiptCreation до вызова changeLesson, поэтому тест не обнаружит регрессию отката правки урока при ошибке после её записи.",
+      "sources": [
+        {
+          "id": "f10",
+          "role": "hacks",
+          "score": 50
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "title": "Тест отдельной даты удалённой доли проверяет две одинаковые даты",
+      "category": "hack",
+      "file": "frontend/src/features/lessons/ui/PaymentReceiptDialog/__tests__/PaymentReceiptDialog.test.tsx",
+      "line_start": 131,
+      "line_end": 135,
+      "snippet": "        expectedRevision: receipt.revision,\n        dates: [\n          { allocationId: \"share-1\", date: receipt.date },\n          { allocationId: \"share-2\", date: receipt.date },\n        ],",
+      "rationale": "Тест не меняет дату удалённой доли и ожидает исходную дату в обеих записях. Он пройдёт, если отдельный выбор даты перестанет влиять на запрос разделения.",
+      "fix_hint": "Изменить дату в поле удалённой доли через диалог и проверить, что тело запроса содержит новую дату для её идентификатора и прежнюю для второй доли.",
+      "agent": "hacks",
+      "id": "f12",
+      "score": 50,
+      "verification_note": "В зафиксированном диффе тест отправляет исходную дату для обеих долей и пройдёт, даже если изменение даты удалённой доли перестанет влиять на запрос разделения.",
+      "sources": [
+        {
+          "id": "f12",
+          "role": "hacks",
+          "score": 50
+        }
+      ],
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": []
+}

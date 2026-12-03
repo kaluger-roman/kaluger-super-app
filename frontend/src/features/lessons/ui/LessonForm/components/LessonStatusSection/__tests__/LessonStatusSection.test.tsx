@@ -1,11 +1,14 @@
 import { ThemeProvider } from "@mui/material";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { fork } from "effector";
+import { Provider } from "effector-react";
 import { describe, it, expect, vi } from "vitest";
 
 import { theme } from "@shared";
 import type { Lesson } from "@shared";
 
+import { LessonPaymentDialog } from "../../../../LessonPaymentDialog";
 import type { LessonFormData } from "../../../LessonForm.types";
 import { LessonStatusSection } from "../LessonStatusSection";
 
@@ -49,7 +52,14 @@ const lesson: Lesson = {
 };
 
 const renderWithTheme = (ui: React.ReactElement) =>
-  render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
+  render(
+    <Provider value={fork()}>
+      <ThemeProvider theme={theme}>
+        {ui}
+        <LessonPaymentDialog />
+      </ThemeProvider>
+    </Provider>
+  );
 
 describe("LessonStatusSection", () => {
   it("should render nothing inside the container when there is no lesson", () => {
@@ -97,7 +107,7 @@ describe("LessonStatusSection", () => {
       const [paymentToggle] = screen.getAllByRole("checkbox");
       await u.click(paymentToggle);
 
-      expect(screen.getByText(/2500 ₽/)).toBeInTheDocument();
+      expect(screen.getByText(/2\s500\s₽/)).toBeInTheDocument();
       expect(screen.getByLabelText(/получено/i)).toHaveValue(2500);
       await u.click(screen.getByRole("button", { name: /отмена/i }));
     });

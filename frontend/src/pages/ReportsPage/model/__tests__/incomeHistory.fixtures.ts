@@ -11,7 +11,11 @@ const makeDay = (date: string, total = 1500): IncomeHistoryDay => ({
   taxTotal: null,
   entries: [
     {
+      kind: "single",
+      id: `lesson-${date}`,
+      revision: `${date}T10:00:00.000Z`,
       lessonId: `lesson-${date}`,
+      studentId: "anna",
       student: { name: "Анна", archived: false },
       prospectName: null,
       subject: "MATHEMATICS",
@@ -22,6 +26,7 @@ const makeDay = (date: string, total = 1500): IncomeHistoryDay => ({
       price: total,
       receivedAmount: total,
       hasPaymentDate: true,
+      paymentDate: `${date}T10:00:00.000Z`,
       tax: null,
       commissionCredit: null,
     },

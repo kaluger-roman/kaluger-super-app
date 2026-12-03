@@ -29,7 +29,7 @@ describe("IncomeHistorySummary", () => {
 
     expect(screen.getByText("Поступило за период")).toBeInTheDocument();
     expect(screen.getByTestId("income-history-total")).toHaveTextContent(money(17700.5, true));
-    expect(screen.getByText("10 оплат")).toBeInTheDocument();
+    expect(screen.getByText("10 поступлений")).toBeInTheDocument();
     expect(screen.queryByText("Налог")).toBeNull();
     expect(screen.queryByText("Не облагается налогом")).toBeNull();
     expect(screen.queryByText("В счёт комиссий")).toBeNull();

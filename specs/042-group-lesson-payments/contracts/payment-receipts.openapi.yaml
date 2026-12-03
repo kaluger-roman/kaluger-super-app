@@ -1,0 +1,411 @@
+openapi: 3.1.0
+info:
+  title: Kaluger Super App Payment Receipts
+  version: 1.0.0
+servers:
+  - url: /api
+security:
+  - tutorBearer: []
+paths:
+  /payment-receipts:
+    post:
+      operationId: createPaymentReceipt
+      parameters: [{ $ref: '#/components/parameters/Timezone' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateReceipt' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Mutation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /payment-receipts/lessons:
+    get:
+      operationId: listPaymentCandidates
+      parameters:
+        - { $ref: '#/components/parameters/Timezone' }
+        - { in: query, name: studentId, required: true, schema: { type: string } }
+        - { in: query, name: reference, required: true, schema: { type: string, format: date-time } }
+        - { in: query, name: mode, required: true, schema: { type: string, enum: [before, after, month] } }
+        - { in: query, name: month, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }, description: Required in month mode. }
+        - { in: query, name: cursor, schema: { type: string } }
+        - { in: query, name: anchorLessonId, schema: { type: string } }
+      responses:
+        '200':
+          description: Candidates matching the mode, in stable order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lessons, nextCursor, total]
+                properties:
+                  lessons: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/Candidate' } }
+                  nextCursor: { type: [string, 'null'] }
+                  total: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /payment-receipts/merge:
+    post:
+      operationId: mergePaymentReceipts
+      parameters: [{ $ref: '#/components/parameters/Timezone' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, date, amountKopecks, sources]
+              properties:
+                requestId: { $ref: '#/components/schemas/RequestId' }
+                date: { $ref: '#/components/schemas/Day' }
+                amountKopecks: { $ref: '#/components/schemas/ReceiptAmountKopecks' }
+                sources:
+                  type: array
+                  minItems: 2
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [kind, id, revision, amountKopecks]
+                    properties:
+                      kind: { type: string, enum: [single, receipt] }
+                      id: { type: string }
+                      revision: { type: string }
+                      amountKopecks: { $ref: '#/components/schemas/ShareAmountKopecks' }
+      responses:
+        '200': { $ref: '#/components/responses/Mutation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /payment-receipts/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ReceiptId' }
+      - { $ref: '#/components/parameters/Timezone' }
+    get:
+      operationId: getPaymentReceipt
+      responses:
+        '200': { description: Payment receipt., content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: editPaymentReceipt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/VersionedCommand' }
+                - type: object
+                  required: [date, amountKopecks, allocations]
+                  properties:
+                    date: { $ref: '#/components/schemas/Day' }
+                    amountKopecks: { $ref: '#/components/schemas/ReceiptAmountKopecks' }
+                    allocations:
+                      type: array
+                      minItems: 1
+                      maxItems: 500
+                      items:
+                        oneOf:
+                          - { $ref: '#/components/schemas/NewShare' }
+                          - { $ref: '#/components/schemas/ExistingShare' }
+      responses:
+        '200': { $ref: '#/components/responses/Mutation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /payment-receipts/{id}/split:
+    parameters:
+      - { $ref: '#/components/parameters/ReceiptId' }
+      - { $ref: '#/components/parameters/Timezone' }
+    post:
+      operationId: splitPaymentReceipt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/VersionedCommand' }
+                - type: object
+                  required: [dates]
+                  properties:
+                    dates:
+                      type: array
+                      minItems: 2
+                      maxItems: 500
+                      items:
+                        type: object
+                        required: [allocationId, date]
+                        properties:
+                          allocationId: { type: string }
+                          date: { $ref: '#/components/schemas/Day' }
+      responses:
+        '200':
+          description: Created receipt IDs and affected live lessons.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [receiptIds, affectedLessonIds]
+                properties:
+                  receiptIds: { type: array, items: { type: string } }
+                  affectedLessonIds: { type: array, items: { type: string } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /payment-receipts/{id}/void:
+    parameters: [{ $ref: '#/components/parameters/ReceiptId' }]
+    post:
+      operationId: voidPaymentReceipt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/VersionedCommand' }
+                - type: object
+                  required: [confirmedNoMoney]
+                  properties:
+                    confirmedNoMoney: { const: true }
+      responses:
+        '200': { $ref: '#/components/responses/Mutation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /lessons/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { $ref: '#/components/parameters/Timezone' }
+    put:
+      operationId: updateLessonWithOptionalPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Existing lesson edit fields, plus the optional atomic payment command.
+              properties:
+                paymentReceipt: { $ref: '#/components/schemas/CreateReceipt' }
+      responses:
+        '200':
+          description: Updated lesson, extended with paymentReceiptId for a linked lesson.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, lesson]
+                properties:
+                  message: { type: string }
+                  lesson:
+                    type: object
+                    properties:
+                      paymentReceiptId: { type: [string, 'null'] }
+                  paymentReceipt: { $ref: '#/components/schemas/MutationResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /statistics/income-history:
+    get:
+      operationId: getIncomeHistoryWithPaymentReceipts
+      parameters:
+        - { $ref: '#/components/parameters/Timezone' }
+        - { in: query, name: startDate, schema: { type: string, format: date-time } }
+        - { in: query, name: endDate, schema: { type: string, format: date-time } }
+        - { in: query, name: before, schema: { $ref: '#/components/schemas/Day' } }
+        - { in: query, name: through, schema: { $ref: '#/components/schemas/Day' } }
+      responses:
+        '200':
+          description: Whole-period summary and a page of complete days.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [summary, days, page]
+                properties:
+                  summary: { $ref: '#/components/schemas/IncomeSummary' }
+                  days:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, total, taxTotal, entries]
+                      properties:
+                        date: { $ref: '#/components/schemas/Day' }
+                        total: { type: number }
+                        taxTotal: { type: [number, 'null'] }
+                        entries:
+                          type: array
+                          items:
+                            oneOf:
+                              - { $ref: '#/components/schemas/LegacyIncomeEntry' }
+                              - { $ref: '#/components/schemas/Receipt' }
+                            discriminator:
+                              propertyName: kind
+                              mapping:
+                                single: '#/components/schemas/LegacyIncomeEntry'
+                                receipt: '#/components/schemas/Receipt'
+                  page:
+                    type: object
+                    required: [nextCursor, remainingCount]
+                    properties:
+                      nextCursor: { type: [string, 'null'], format: date }
+                      remainingCount: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    tutorBearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    ReceiptId: { name: id, in: path, required: true, schema: { type: string } }
+    Timezone: { name: X-Timezone, in: header, schema: { type: string, default: UTC } }
+  responses:
+    Mutation:
+      description: Stored result of the confirmed operation.
+      content: { application/json: { schema: { $ref: '#/components/schemas/MutationResult' } } }
+    Error:
+      description: Request or current-state error.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+              code: { type: string, description: PAYMENT_RECEIPT_CONFLICT identifies a receipt conflict during a lesson update. }
+  schemas:
+    Day: { type: string, format: date }
+    RequestId: { type: string, minLength: 1, maxLength: 128 }
+    ShareAmountKopecks: { type: integer, minimum: 1, maximum: 9999999999 }
+    ReceiptAmountKopecks: { type: integer, minimum: 1, maximum: 999999999999 }
+    MutationResult:
+      type: object
+      required: [receiptId, affectedLessonIds]
+      properties:
+        receiptId: { type: string }
+        affectedLessonIds: { type: array, items: { type: string } }
+    VersionedCommand:
+      type: object
+      required: [requestId, expectedRevision]
+      properties:
+        requestId: { $ref: '#/components/schemas/RequestId' }
+        expectedRevision: { type: string }
+    CreateReceipt:
+      type: object
+      required: [requestId, studentId, date, amountKopecks, allocations]
+      properties:
+        requestId: { $ref: '#/components/schemas/RequestId' }
+        studentId: { type: string }
+        date: { $ref: '#/components/schemas/Day' }
+        amountKopecks: { $ref: '#/components/schemas/ReceiptAmountKopecks' }
+        allocations: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/components/schemas/NewShare' } }
+    NewShare:
+      type: object
+      required: [lessonId, expectedUpdatedAt, amountKopecks]
+      additionalProperties: false
+      properties:
+        lessonId: { type: string }
+        expectedUpdatedAt: { type: string, format: date-time }
+        amountKopecks: { $ref: '#/components/schemas/ShareAmountKopecks' }
+    ExistingShare:
+      type: object
+      required: [allocationId, amountKopecks]
+      additionalProperties: false
+      properties:
+        allocationId: { type: string }
+        amountKopecks: { $ref: '#/components/schemas/ShareAmountKopecks' }
+    Candidate:
+      type: object
+      required: [id, subject, lessonType, startTime, endTime, status, price, updatedAt]
+      properties:
+        id: { type: string }
+        subject: { type: string }
+        lessonType: { type: string }
+        startTime: { type: string, format: date-time }
+        endTime: { type: string, format: date-time }
+        status: { type: string }
+        price: { type: number }
+        updatedAt: { type: string, format: date-time }
+    Student:
+      type: [object, 'null']
+      required: [name, archived]
+      properties:
+        name: { type: string }
+        archived: { type: boolean }
+    Tax:
+      oneOf:
+        - type: object
+          required: [kind, amount, rate]
+          properties:
+            kind: { const: TAXED }
+            amount: { type: number }
+            rate: { type: number }
+        - type: object
+          required: [kind]
+          properties:
+            kind: { enum: [OUTSIDE_PERIODS, EXEMPT] }
+        - { type: 'null' }
+    IncomeLessonFields:
+      type: object
+      required: [lessonId, subject, lessonType, lessonStartTime, lessonEndTime, lessonStatus, price, receivedAmount, tax, commissionCredit]
+      properties:
+        lessonId: { type: [string, 'null'] }
+        subject: { type: string }
+        lessonType: { type: string }
+        lessonStartTime: { type: string, format: date-time }
+        lessonEndTime: { type: string, format: date-time }
+        lessonStatus: { type: string }
+        price: { type: number }
+        receivedAmount: { type: number }
+        tax: { $ref: '#/components/schemas/Tax' }
+        commissionCredit: { type: [number, 'null'] }
+    LegacyIncomeEntry:
+      allOf:
+        - { $ref: '#/components/schemas/IncomeLessonFields' }
+        - type: object
+          required: [kind, id, revision, studentId, student, prospectName, hasPaymentDate, paymentDate]
+          properties:
+            kind: { const: single }
+            id: { type: string }
+            lessonId: { type: string }
+            revision: { type: string }
+            studentId: { type: [string, 'null'] }
+            student: { $ref: '#/components/schemas/Student' }
+            prospectName: { type: [string, 'null'] }
+            hasPaymentDate: { type: boolean }
+            paymentDate: { type: [string, 'null'], format: date-time }
+    Receipt:
+      type: object
+      required: [kind, id, revision, studentId, student, studentName, date, receivedAmount, allocations]
+      properties:
+        kind: { const: receipt }
+        id: { type: string }
+        revision: { type: string }
+        studentId: { type: [string, 'null'] }
+        student: { $ref: '#/components/schemas/Student' }
+        studentName: { type: string }
+        date: { $ref: '#/components/schemas/Day' }
+        receivedAmount: { type: number }
+        allocations:
+          type: array
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/IncomeLessonFields' }
+              - type: object
+                required: [allocationId]
+                properties:
+                  allocationId: { type: string }
+    IncomeSummary:
+      type: object
+      required: [total, count, taxTotal, taxExemptTotal, commissionTotal]
+      properties:
+        total: { type: number }
+        count: { type: integer }
+        taxTotal: { type: [number, 'null'] }
+        taxExemptTotal: { type: [number, 'null'] }
+        commissionTotal: { type: [number, 'null'] }

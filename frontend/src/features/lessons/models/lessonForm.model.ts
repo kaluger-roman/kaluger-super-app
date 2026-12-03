@@ -2,7 +2,7 @@ import { createStore, createEvent, sample } from "effector";
 import { createGate } from "effector-react";
 
 import { lessonModel, studentModel } from "@entities";
-import type { Lesson, CreateLessonDto, UpdateLessonDto } from "@shared";
+import type { CreateLessonDto, Lesson } from "@shared";
 
 import {
   applyHourlyRateAutofill,
@@ -19,31 +19,13 @@ import {
   updateFormField,
   updateFormDate,
 } from "./lessonForm.helpers";
+import * as lessonFormDraftModel from "./lessonFormDraft.model";
+import * as lessonFormReceiptModel from "./lessonFormReceipt.model";
 import type { LessonFormData, ConfirmDialogData } from "../ui/LessonForm/LessonForm.types";
 
-export const LessonFormGate = createGate<{ lesson?: Lesson; open: boolean }>();
+const { $editingLesson, $formData, fieldChanged, formOpened } = lessonFormDraftModel;
 
-export const $formData = createStore<LessonFormData>({
-  subject: "PHYSICS",
-  lessonType: "EGE",
-  description: "",
-  startTime: new Date(),
-  endTime: new Date(Date.now() + 60 * 60 * 1000),
-  price: "",
-  studentId: "",
-  withoutStudent: false,
-  prospectName: "",
-  prospectPhone: "",
-  prospectContactMethod: "",
-  homework: "",
-  notes: "",
-  isRecurring: false,
-  isPaid: false,
-  isHomeworkSentByTeacher: false,
-  isTaxExempt: false,
-  paymentDate: undefined,
-  receivedAmount: "",
-});
+export const LessonFormGate = createGate<{ lesson?: Lesson; open: boolean }>();
 
 export const $errors = createStore<Record<string, string>>({});
 
@@ -51,17 +33,14 @@ export const $canSubmit = $formData.map(canSubmitLessonForm);
 
 export const $receivedAmountError = $formData.map(getFormReceivedAmountError);
 
-export const $confirmDialog = createStore<ConfirmDialogData>({
+const emptyConfirmation: ConfirmDialogData = {
   open: false,
   title: "",
   message: "",
   action: () => undefined,
-});
+};
+export const $confirmDialog = createStore(emptyConfirmation);
 
-export const $editingLesson = createStore<Lesson | undefined>(undefined, { skipVoid: false });
-
-export const formOpened = createEvent<{ lesson?: Lesson; open: boolean }>();
-export const fieldChanged = createEvent<{ field: string; value: unknown }>();
 export const dateChanged = createEvent<{ field: "startTime" | "endTime"; value: Date | null }>();
 export const formSubmitted = createEvent();
 export const confirmDialogOpened = createEvent<ConfirmDialogData>();
@@ -134,8 +113,12 @@ sample({
 
 const validated = sample({
   clock: formSubmitted,
-  source: { formData: $formData, isLoading: lessonModel.$lessonApiIsLoading },
-  filter: ({ isLoading }) => !isLoading,
+  source: {
+    formData: $formData,
+    isLoading: lessonModel.$lessonApiIsLoading,
+    savingReceipt: lessonFormReceiptModel.saveLessonWithReceiptFx.pending,
+  },
+  filter: ({ isLoading, savingReceipt }) => !isLoading && !savingReceipt,
   fn: ({ formData }) => validateFormData(formData),
 });
 
@@ -187,36 +170,18 @@ sample({
   target: $confirmDialog,
 });
 
-sample({
-  clock: [validFormSubmit, confirmActionTriggered],
-  source: { formData: $formData, editingLesson: $editingLesson },
-  filter: shouldUpdateDirectly,
-  fn: (state: { formData: LessonFormData; editingLesson: Lesson }) => ({
-    id: state.editingLesson.id,
-    data: prepareSubmitData(state.formData) as UpdateLessonDto,
-  }),
-  target: lessonModel.updateLesson,
-});
+const directUpdate = sample({ clock: validFormSubmit, filter: shouldUpdateDirectly });
 
 sample({
-  clock: confirmActionTriggered,
+  clock: [directUpdate, confirmActionTriggered],
   source: { formData: $formData, editingLesson: $editingLesson },
   filter: (state): state is { formData: LessonFormData; editingLesson: Lesson } =>
     state.editingLesson !== undefined,
-  fn: (state: { formData: LessonFormData; editingLesson: Lesson }) => ({
-    id: state.editingLesson.id,
-    data: prepareSubmitData(state.formData) as UpdateLessonDto,
-  }),
-  target: lessonModel.updateLesson,
+  target: lessonFormReceiptModel.lessonUpdateRequested,
 });
 
 sample({
   clock: confirmActionTriggered,
-  fn: () => ({
-    open: false,
-    title: "",
-    message: "",
-    action: () => undefined,
-  }),
+  fn: () => emptyConfirmation,
   target: $confirmDialog,
 });

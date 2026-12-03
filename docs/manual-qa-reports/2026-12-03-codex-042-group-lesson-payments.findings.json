@@ -1,0 +1,256 @@
+{
+  "schema_version": 1,
+  "branch": "codex/042-group-lesson-payments",
+  "feature_id": "042-group-lesson-payments",
+  "spec_path": "specs/042-group-lesson-payments/spec.md",
+  "base_url": "http://localhost:3070",
+  "run_at": "2026-12-03T11:21:00Z",
+  "revision": "8d7bc4e309dd0b65069bc8b6d2a7dbfce0404b90",
+  "dirty_worktree": true,
+  "environment": {
+    "mode": "url-override",
+    "frontend": "Vite, исходники текущего worktree",
+    "backend": "http://localhost:3071, Express в режиме E2E",
+    "database": "Выделенная тестовая PostgreSQL worktree, синтетические данные",
+    "browser": "Playwright Chromium 143",
+    "viewport_mobile": "375 × 812",
+    "browser_timezone": "Europe/Moscow",
+    "production_build_tested": false,
+    "reason": "Сборка CRA в Docker остановилась на правиле max-lines. Повторная сборка не успела предоставить URL к моменту старта этих проверок. Использовался Vite с исходниками того же worktree и реальным тестовым API. Production-сборка в этот прогон не входила."
+  },
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments.md",
+  "readiness": "yellow",
+  "coverage": {
+    "total": 13,
+    "passed": 12,
+    "failed": 1,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "P1.record-empty-mobile",
+        "title": "Запись из пустой истории на телефоне",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "На 375 × 812 доступна одна кнопка внутри вкладки. При расхождении в обе стороны на 0,01 ₽ сохранение блокируется. Отмена сохраняет две неоплаченные отметки. После выравнивания история и «Сводка» показывают один перевод 3 000,01 ₽. Оба урока отмечены оплаченными.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/01-empty-mobile.png",
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/02-unallocated-kopeck.png",
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/03-expanded-mobile.png"
+        ]
+      },
+      {
+        "id": "P1.lesson-long-picker",
+        "title": "Оплата от текущего урока при длинной истории",
+        "priority": "P1",
+        "status": "fail",
+        "actual": "Текущий урок закреплён. Показаны 10 из 23 прошедших, затем 20 из 23 с сохранением отметки. Варианты исключили оплаченный, бесплатный, отменённый урок и урок другого ученика. «Позже» показывает 4 будущих от декабря до марта в порядке дат. В «По месяцу» выбор февраля 2027 открыл февраль 2026 и сообщение о пустом месяце. До распределения трёх долей и возврата из него сценарий не дошёл.",
+        "finding_ids": [
+          1
+        ],
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/05-picker-more.png",
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/06-picker-wrong-year.png"
+        ]
+      },
+      {
+        "id": "P1.period",
+        "title": "Один перевод на границе месяцев",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "В ноябре история и «Сводка» показали 3 000,01 ₽ и одно поступление, в декабре 0 ₽ и пустую историю. Доли 1 200 ₽ и 1 800,01 ₽ имеют дату 30.11.2026. Открытие и закрытие декабрьского урока сохранили раскрытие, период и позицию просмотра.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/03-expanded-mobile.png",
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/04-open-lesson.png"
+        ]
+      },
+      {
+        "id": "P1.edit-atomic",
+        "title": "Создание поступления при сохранении редактора урока",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "После отмены цена осталась 1 800 ₽, оба урока остались неоплаченными, история пустой. После сохранения редактора цена стала 1 900 ₽, оба урока оплачены, история показала одно поступление 3 100 ₽.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/07-edit-pending.png"
+        ]
+      },
+      {
+        "id": "P1.lesson-entry",
+        "title": "Оплата двух уроков из карточки исходного",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Два урока по 1 200 ₽ и 1 800 ₽ сохранены из карточки исходного урока. Урок стал оплаченным, из него открываются детали, история показывает одну строку 3 000 ₽."
+      },
+      {
+        "id": "P2.merge-split",
+        "title": "Объединение и разделение ранее внесённых оплат",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "Предпросмотр показал отдельные оплаты 1 200 ₽ от 30 ноября и 1 800 ₽ от 3 декабря. После объединения в ноябре 3 000 ₽, в декабре 0 ₽. После разделения с разными датами в декабре снова 1 800 ₽. За общий период сумма 3 000 ₽, количество 2 → 1 → 2, оба урока остались оплаченными.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/08-merge-existing-dates.png",
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/09-split-dates.png"
+        ]
+      },
+      {
+        "id": "P2.void-gate",
+        "title": "Подтверждение ошибочной записи",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "До отметки «Деньги по этому поступлению не приходили» кнопка недоступна, после отметки включается. «Назад» сохранила первую запись. Исключение второй уменьшило обе вкладки с 6 000 до 3 000 ₽, сняло две оплаченные отметки и сохранило первую запись с её отметками.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/10-void-locked.png",
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/11-void-enabled.png"
+        ]
+      },
+      {
+        "id": "P1.single-choice",
+        "title": "Один урок, смена ученика, пустой список и обычное подтверждение",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Смена ученика сбросила отмеченный урок. У второго ученика с будущим уроком первым показан список «Предстоящие». Пустой список сообщил об отсутствии уроков и позволил вернуться. Одиночная оплата подтвердилась одним действием, в отчёте 1 800 ₽.",
+        "screenshots": []
+      },
+      {
+        "id": "P1.tax-commission",
+        "title": "Равенство налога и зачёта комиссии при объединении",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "В обеих вкладках до и после объединения 80 ₽ налога и 1 500 ₽ зачёта комиссии. История после показала одно поступление 2 018 ₽. Детали показали налог 40 ₽ + 40 ₽ и зачёт 1 009 ₽ + 491 ₽ по двум урокам.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/14-tax-commission.png"
+        ]
+      },
+      {
+        "id": "P2.linked-lifecycle",
+        "title": "Сохранение поступления при изменениях расписания",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "Рост цены с 1 200 до 1 400 ₽ сохранил долю 1 200 ₽. При отмене она перешла на подходящий запланированный урок. Удаление другой доли сохранило поступление 3 000 ₽. У этой доли появилась пометка «Урок удалён» без перехода, доля осталась в форме правки.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/12-cancel-linked.png",
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/13-deleted-lesson-receipt.png"
+        ]
+      },
+      {
+        "id": "P2.concurrent",
+        "title": "Конфликт в двух сеансах и повтор одной операции",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "В двух вкладках подготовлена оплата одних уроков. Первая команда сохранилась, повтор команды вернул тот же receiptId. Вторая получила 409 с объяснением. В итогах одно поступление 3 000 ₽ и две оплаченные отметки.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/16-conflict-two-tabs.png"
+        ]
+      },
+      {
+        "id": "SMOKE.auth",
+        "title": "Гость, обычный вход и изоляция данных другого репетитора",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "Гость направлен на страницу входа. Защищённый API вернул 401. Обычный вход второго репетитора прошёл. В выборе нет чужого ученика, запрос чужих данных дал 404.",
+        "screenshots": []
+      },
+      {
+        "id": "P1.separate-and-pages",
+        "title": "Два одинаковых поступления за один день, раскрытие и пагинация",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "История сохранила 52 отдельные строки по 100 ₽, в том числе две с одним учеником, суммой и днём. Общее поступление с двумя раскрытыми долями добавило одну строку. Счётчик «Показать ещё» совпал с разницей между итогом и загруженными поступлениями. После догрузки обе вкладки показали 8 200 ₽ и 53 поступления.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/15-history-pages.png"
+        ]
+      }
+    ],
+    "untested": [
+      {
+        "id": "P2.merge-variants",
+        "title": "Источник без даты, смешанный набор, явная правка долей",
+        "priority": "P2",
+        "reason": "Проверили объединение оплат с известными датами и сохранение исходных долей. Отдельно нужны источники без даты, смешанный набор и явная правка сумм."
+      },
+      {
+        "id": "P2.lifecycle-variants",
+        "title": "Удаление всех долей, серии или ученика. Отмена без получателя",
+        "priority": "P2",
+        "reason": "Изменение цены, отмена с получателем и удаление одного урока покрыты. Отдельные пути удаления всех долей, серии или ученика и отмена без получателя не пройдены."
+      },
+      {
+        "id": "P2.legacy-zero",
+        "title": "Одиночная нулевая оплата и оплата урока без ученика",
+        "priority": "P2",
+        "reason": "Обычная оплата проверена на платном уроке с учеником. Нужны отдельные случаи с нулевой полученной суммой и без ученика."
+      },
+      {
+        "id": "P2.tax-first-day",
+        "title": "Первая дата новой налоговой ставки при положительном смещении UTC",
+        "priority": "P2",
+        "reason": "Сравнение налога до и после объединения покрыто при одной ставке. День смены ставки не проверялся в браузере."
+      },
+      {
+        "id": "P1.deep-navigation",
+        "title": "Возврат из урока после догрузки старых дней",
+        "priority": "P1",
+        "reason": "Возврат с сохранением позиции проверен на одной странице, пагинация проверена отдельно. Их совместный маршрут не пройден."
+      },
+      {
+        "id": "P2.receipt-edit-submit",
+        "title": "Подтверждённое изменение даты/суммы и перераспределение доли",
+        "priority": "P2",
+        "reason": "Форма правки со снимком удалённого урока открылась. Сохранение исправленной даты или распределения отдельно не пройдено."
+      },
+      {
+        "id": "P2.archived-commission",
+        "title": "Налог и зачёт комиссии после удаления проведённого урока",
+        "priority": "P2",
+        "reason": "Сумма и снимок удалённого урока проверены. Комиссия и налог проверены отдельным объединением активных уроков."
+      }
+    ]
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 1,
+    "by_severity": {
+      "critical": 0,
+      "high": 1,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 1,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 1
+  },
+  "findings": [
+    {
+      "id": 1,
+      "title": "Сбрасывается следующий год при выборе месяца",
+      "category": "spec-mismatch",
+      "severity": "high",
+      "scenario_id": "P1.lesson-long-picker",
+      "steps": [
+        "Подготовить завершённый урок на 2 декабря 2026 и неоплаченный запланированный урок того же ученика на 11 февраля 2027.",
+        "В оплате декабрьского урока нажать «Добавить уроки», отметить один ноябрьский урок и перейти в «По месяцу».",
+        "Открыть календарь, переключиться на годовой вид, выбрать 2027 год, затем выбрать «февраль».",
+        "Сверить год в поле месяца и список доступных уроков."
+      ],
+      "file": "frontend/src/features/lessons/ui/PaymentLessonPicker/PaymentLessonPicker.tsx",
+      "line_hint": 89,
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments/screenshots/06-picker-wrong-year.png"
+      ],
+      "expected": "Выбран февраль 2027, запланированный урок 11 февраля доступен. Текущий и отмеченный ноябрьский уроки остаются в выборе.",
+      "actual": "Поле показывает февраль 2026. Список сообщает, что в этом периоде нет неоплаченных уроков. Запланированный февральский урок 2027 нельзя добавить через календарь.",
+      "unambiguous_fix": true,
+      "console_excerpt": null,
+      "network_excerpt": "GET /api/payment-receipts/lessons с mode=month&month=2026-02 вернул 200 и пустой список.",
+      "fix_suggestion": "Сохранять выбранный год между этапами выбора и применять его вместе с месяцем. Закрепить переход из декабря в февраль следующего года браузерной проверкой.",
+      "autofix_status": "disabled",
+      "autofix_files_modified": null,
+      "autofix_tests_added": null,
+      "autofix_note": null
+    }
+  ]
+}

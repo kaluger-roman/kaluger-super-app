@@ -66,7 +66,35 @@ export const validateCreateStudentDto = (data: CreateStudentDto) => {
   return errors;
 };
 
+const STUDENT_UPDATE_FIELDS = new Set<string>([
+  "name",
+  "contactMethod",
+  "parentPhone",
+  "parentName",
+  "parentContactMethod",
+  "telegramNick",
+  "parentTelegramNick",
+  "phone",
+  "notes",
+  "hourlyRate",
+  "commissionAmount",
+  "grade",
+] satisfies (keyof UpdateStudentDto)[]);
+
 export const validateUpdateStudentDto = (data: UpdateStudentDto) => {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data) ||
+    Object.entries(data).some(
+      ([field, value]) =>
+        !STUDENT_UPDATE_FIELDS.has(field) ||
+        (value != null && typeof value !== "string" && typeof value !== "number")
+    )
+  ) {
+    return ["Некорректные поля ученика"];
+  }
+
   const errors: string[] = [];
 
   if ("contactMethod" in data && !data.contactMethod) {
@@ -83,8 +111,8 @@ export const validateUpdateStudentDto = (data: UpdateStudentDto) => {
 };
 
 export const prepareUpdateData = (updateData: UpdateStudentDto) => {
-  const { commissionAmount: _commissionAmount, ...rest } = updateData;
-  const preparedData: Prisma.StudentUpdateInput = { ...rest };
+  const preparedData: Prisma.StudentUpdateInput =
+    updateData.name === undefined ? {} : { name: updateData.name };
   if ("contactMethod" in updateData) {
     preparedData.contactMethod = updateData.contactMethod || undefined;
   }

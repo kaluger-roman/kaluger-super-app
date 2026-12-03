@@ -1,0 +1,52 @@
+import type { Prisma } from "@prisma/client";
+
+const LESSON_FIELDS = {
+  subject: true,
+  lessonType: true,
+  startTime: true,
+  endTime: true,
+  status: true,
+  price: true,
+  isTaxExempt: true,
+} as const satisfies Prisma.LessonSelect;
+
+const STUDENT_FIELDS = { name: true, archived: true } as const satisfies Prisma.StudentSelect;
+
+export const LEGACY_PAYMENT_SELECT = {
+  ...LESSON_FIELDS,
+  id: true,
+  studentId: true,
+  student: { select: STUDENT_FIELDS },
+  prospectName: true,
+  receivedAmount: true,
+  paymentDate: true,
+  updatedAt: true,
+} as const satisfies Prisma.LessonSelect;
+
+export const PAYMENT_RECEIPT_SELECT = {
+  id: true,
+  studentId: true,
+  student: { select: STUDENT_FIELDS },
+  receivedAt: true,
+  amount: true,
+  updatedAt: true,
+  allocations: {
+    select: {
+      ...LESSON_FIELDS,
+      id: true,
+      lessonId: true,
+      amount: true,
+      sourcePaymentDate: true,
+      deletedCommissionCredit: true,
+      lesson: { select: { ...LESSON_FIELDS, updatedAt: true } },
+    },
+  },
+} as const satisfies Prisma.PaymentReceiptSelect;
+
+export const TAX_USER_SELECT = {
+  taxEnabled: true,
+  taxRatePeriods: {
+    orderBy: { startDate: "asc" },
+    select: { id: true, startDate: true, rate: true },
+  },
+} as const satisfies Prisma.UserSelect;

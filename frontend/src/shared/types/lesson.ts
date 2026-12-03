@@ -25,6 +25,7 @@ export type Lesson = {
   receivedAmount?: number | null;
   isPaid: boolean;
   paymentDate?: string;
+  paymentReceiptId?: string | null;
   isTaxExempt?: boolean;
   isHomeworkSentByTeacher?: boolean;
   homework?: string;

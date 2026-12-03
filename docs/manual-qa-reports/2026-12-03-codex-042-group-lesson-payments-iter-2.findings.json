@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "branch": "codex/042-group-lesson-payments",
+  "feature_id": "042-group-lesson-payments",
+  "spec_path": "specs/042-group-lesson-payments/spec.md",
+  "base_url": "http://localhost:3070",
+  "run_at": "2026-12-03T11:46:45Z",
+  "iteration": 2,
+  "revision": "8d7bc4e309dd0b65069bc8b6d2a7dbfce0404b90",
+  "dirty_worktree": true,
+  "environment": {
+    "mode": "url-override",
+    "frontend": "Vite",
+    "backend": "http://localhost:3071, Express в режиме E2E",
+    "database": "Выделенная тестовая PostgreSQL текущей рабочей копии",
+    "browser": "Playwright Chromium 143",
+    "browser_timezone": "Europe/Moscow",
+    "viewports": [
+      "1280×720",
+      "1280×800",
+      "1280×1000"
+    ],
+    "production_build_tested": false,
+    "reason": "Повтор выполнен на Vite с исходниками текущей рабочей копии. API Express на порту 3071 использовал выделенную тестовую PostgreSQL и синтетические данные. Production-сборка проверяется отдельно."
+  },
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2.md",
+  "baseline_report": "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments.md",
+  "readiness": "yellow",
+  "coverage": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "P1.keep-entered-amount",
+        "title": "Ручная сумма сохраняется при добавлении уроков",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "В обычной отметке указано 2 950 ₽. После добавления урока поле «Получено» сохранило 2 950 ₽, хотя доли составляли 3 000 ₽. Диалог показал превышение на 50 ₽ и заблокировал сохранение.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2/screenshots/03-entered-amount-preserved.png"
+        ]
+      },
+      {
+        "id": "P1.open-receipt-keyboard",
+        "title": "Открытие поступления по Enter из формы урока",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Enter на кнопке «Открыть поступление» открыл детали на 3 000 ₽. Запрос деталей вернул 200, PUT урока отсутствовал. После закрытия деталей в форме осталась черновая цена 1 910 ₽, в базе сохранилась цена 1 800 ₽.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2/screenshots/04-edit-enter-opens-receipt.png"
+        ]
+      },
+      {
+        "id": "P1.deep-navigation",
+        "title": "Возврат из урока после догрузки старых дней",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Загружена вторая страница, всего 53 поступления. Из самого старого раскрытого поступления открыт урок. После его закрытия период 09.10–03.12.2026, 53 загруженные записи и раскрытие сохранились. Прокрутка окна осталась на 7 406 px. Верх строки сместился на 2 px.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2/screenshots/05-history-second-page.png",
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2/screenshots/06-history-deep-lesson.png",
+          "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2/screenshots/07-history-deep-return.png"
+        ]
+      }
+    ],
+    "untested": [
+      {
+        "id": "P2.merge-variants",
+        "title": "Источник без даты, смешанный набор, явная правка долей",
+        "priority": "P2",
+        "reason": "Проверили объединение оплат с известными датами и сохранение исходных долей. Отдельно нужны источники без даты, смешанный набор и явная правка сумм."
+      },
+      {
+        "id": "P2.lifecycle-variants",
+        "title": "Удаление всех долей, серии или ученика. Отмена без получателя",
+        "priority": "P2",
+        "reason": "Изменение цены, отмена с получателем и удаление одного урока покрыты. Отдельные пути удаления всех долей, серии или ученика и отмена без получателя не пройдены."
+      },
+      {
+        "id": "P2.legacy-zero",
+        "title": "Одиночная нулевая оплата и оплата урока без ученика",
+        "priority": "P2",
+        "reason": "Обычная оплата проверена на платном уроке с учеником. Нужны отдельные случаи с нулевой полученной суммой и без ученика."
+      },
+      {
+        "id": "P2.tax-first-day",
+        "title": "Первая дата новой налоговой ставки при положительном смещении UTC",
+        "priority": "P2",
+        "reason": "Сравнение налога до и после объединения покрыто при одной ставке. День смены ставки не проверялся в браузере."
+      },
+      {
+        "id": "P2.receipt-edit-submit",
+        "title": "Подтверждённое изменение даты/суммы и перераспределение доли",
+        "priority": "P2",
+        "reason": "Форма правки со снимком удалённого урока открылась. Сохранение исправленной даты или распределения отдельно не пройдено."
+      },
+      {
+        "id": "P2.archived-commission",
+        "title": "Налог и зачёт комиссии после удаления проведённого урока",
+        "priority": "P2",
+        "reason": "Сумма и снимок удалённого урока проверены. Комиссия и налог проверены отдельным объединением активных уроков."
+      }
+    ]
+  },
+  "recheck_results": [
+    {
+      "finding_title": "Сбрасывается следующий год при выборе месяца",
+      "scenario_id": "P1.lesson-long-picker",
+      "status": "fixed",
+      "screenshot": "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2/screenshots/10-picker-next-year-720.png",
+      "note": "После перехода с декабря 2026 на годовой вид, выбора 2027 и февраля поле показывает февраль 2027, а список содержит урок 11 февраля 2027. В распределении три урока на 3 900 ₽. При возврате февральский и ноябрьский уроки остаются отмеченными.",
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2/screenshots/09-year-720.png",
+        "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2/screenshots/10-picker-next-year-720.png",
+        "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2/screenshots/11-distribution-three-lessons.png",
+        "docs/manual-qa-reports/2026-12-03-codex-042-group-lesson-payments-iter-2/screenshots/12-picker-back.png"
+      ]
+    }
+  ],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}

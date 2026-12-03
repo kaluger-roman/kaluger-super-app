@@ -16,6 +16,7 @@ import type { Lesson } from "@shared";
 import * as Styled from "./LessonDetails.styled";
 import { LessonCallList } from "../../../../videoCall";
 import { HomeworkSentStatus } from "../../HomeworkSentStatus";
+import { PaymentLessonDetails } from "../../PaymentLessonDetails";
 import { PaymentStatus } from "../../PaymentStatus";
 import { TaxExemptStatus } from "../../TaxExemptStatus";
 
@@ -48,9 +49,13 @@ export const LessonDetails: FC<LessonDetailsProps> = ({ lesson }) => {
           <CommissionBadge credit={lesson.commissionCredit} variant="full" />
         </Styled.PriceGroup>
         <Styled.PaymentStatusBox>
-          <PaymentStatus lesson={lesson} />
+          {lesson.paymentReceiptId ? (
+            <PaymentLessonDetails lesson={lesson} />
+          ) : (
+            <PaymentStatus lesson={lesson} />
+          )}
         </Styled.PaymentStatusBox>
-        {lesson.isPaid && lesson.paymentDate && (
+        {!lesson.paymentReceiptId && lesson.isPaid && lesson.paymentDate && (
           <Typography variant="body2" color="success.main" gutterBottom>
             💳 Оплачено: {formatDate(lesson.paymentDate)}
           </Typography>

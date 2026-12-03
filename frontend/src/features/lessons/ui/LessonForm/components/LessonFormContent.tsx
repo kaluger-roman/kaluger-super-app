@@ -15,6 +15,7 @@ import { PastDateNotice } from "./PastDateNotice";
 import { PriceInput } from "./PriceInput";
 import { RecurringCheckbox } from "./RecurringCheckbox";
 import { SubjectTypeSelector } from "./SubjectTypeSelector";
+import { PaymentLessonDetails } from "../../PaymentLessonDetails";
 import { TaxExemptSwitch, TAX_EXEMPT_HINT } from "../../TaxExemptSwitch";
 import type { LessonFormData } from "../LessonForm.types";
 
@@ -96,7 +97,8 @@ export const LessonFormContent = ({
             onChange={handleChange}
           />
 
-          {formData.isPaid && (
+          {lesson?.paymentReceiptId && <PaymentLessonDetails lesson={lesson} />}
+          {formData.isPaid && !lesson?.paymentReceiptId && (
             <PaidDetailsFields
               formData={formData}
               isLoading={isLoading}

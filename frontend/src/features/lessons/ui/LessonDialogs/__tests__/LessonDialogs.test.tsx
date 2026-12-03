@@ -1,7 +1,7 @@
 import { ThemeProvider } from "@mui/material";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createWatch, fork } from "effector";
+import { allSettled, createWatch, fork } from "effector";
 import type { Scope, ValueMap } from "effector";
 import { Provider } from "effector-react";
 import { describe, it, expect, vi } from "vitest";
@@ -10,7 +10,7 @@ import { lessonModel } from "@entities";
 import { lessonDeleteDialogModel, rescheduleDialogModel, theme } from "@shared";
 import type { Lesson } from "@shared";
 
-import { lessonsModel } from "../../../models";
+import { lessonsModel, paymentReceiptsModel, receiptLessonNavigationModel } from "../../../models";
 import { LessonDialogs } from "../LessonDialogs";
 
 vi.mock("@entities/callRecord/api", () => ({
@@ -63,6 +63,31 @@ const renderDialogs = (scope: Scope) =>
   );
 
 describe("LessonDialogs", () => {
+  it("closes the receipt and ignores a late lesson when the page dialogs unmount", async () => {
+    let complete: (lesson: Lesson) => void = () => undefined;
+    const pendingLesson = new Promise<Lesson>((resolve) => {
+      complete = resolve;
+    });
+    const load = vi.fn(() => pendingLesson);
+    const scope = fork({
+      values: [[paymentReceiptsModel.$receiptId, "receipt-1"]],
+      handlers: [[receiptLessonNavigationModel.loadReceiptLessonFx, load]],
+    });
+    const { unmount } = renderDialogs(scope);
+    const opened = allSettled(receiptLessonNavigationModel.receiptLessonOpened, {
+      scope,
+      params: LESSON.id,
+    });
+    await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+
+    unmount();
+    complete(LESSON);
+    await opened;
+
+    expect(scope.getState(paymentReceiptsModel.$receiptId)).toBeNull();
+    expect(scope.getState(lessonsModel.$isViewDialogOpen)).toBe(false);
+  });
+
   it("should render nothing visible while every dialog is closed", () => {
     renderDialogs(createScope());
 

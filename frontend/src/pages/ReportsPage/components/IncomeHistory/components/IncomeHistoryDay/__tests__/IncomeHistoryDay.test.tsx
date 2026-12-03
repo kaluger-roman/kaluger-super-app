@@ -26,7 +26,7 @@ describe("IncomeHistoryDay", () => {
     renderDay(makeDay("2026-09-25", twoEntries));
 
     expect(screen.getByText(formatHistoryDayLabel("2026-09-25"))).toBeInTheDocument();
-    expect(screen.getByText("2 оплаты")).toBeInTheDocument();
+    expect(screen.getByText("2 поступления")).toBeInTheDocument();
     expect(screen.getByText(money(3000.5, true))).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });

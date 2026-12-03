@@ -34,7 +34,7 @@ export const updateStudent = async (req: AuthRequest, res: Response) => {
     const preparedData = prepareUpdateData(updateData);
 
     const student = await prisma.student.update({
-      where: { id },
+      where: { id, tutorId: userId },
       data: preparedData,
     });
 

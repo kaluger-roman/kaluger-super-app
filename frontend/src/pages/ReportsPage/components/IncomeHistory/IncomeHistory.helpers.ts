@@ -1,9 +1,6 @@
-import { formatDateLong, formatWeekRange, pluralize } from "@shared";
+import { formatDateLong, formatWeekRange } from "@shared";
 
-import { PAYMENTS_FORMS } from "./IncomeHistory.constants";
 import type { ReportsPeriod } from "../../model";
-
-export const formatPaymentsCount = (count: number): string => pluralize(count, PAYMENTS_FORMS);
 
 // formatWeekRange prints the year only once, at the end of the range.
 export const formatAppliedPeriod = (range: ReportsPeriod | null): string => {

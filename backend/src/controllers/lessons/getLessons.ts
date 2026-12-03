@@ -3,6 +3,8 @@ import type { AuthRequest } from "../../middleware/auth";
 import { prisma } from "../../lib/prisma";
 import {
   LESSON_STUDENT_INCLUDE,
+  LESSON_PAYMENT_INCLUDE,
+  toLessonPaymentView,
   tryAttachCommissionToLessons,
   buildLessonsWhere,
   fetchLessonsPage,
@@ -68,14 +70,16 @@ export const getLesson = async (req: AuthRequest, res: Response) => {
         id,
         tutorId: userId,
       },
-      include: LESSON_STUDENT_INCLUDE,
+      include: { ...LESSON_STUDENT_INCLUDE, ...LESSON_PAYMENT_INCLUDE },
     });
 
     if (!lesson) {
       return res.status(404).json({ error: "Урок не найден" });
     }
 
-    const [lessonWithCommission] = await tryAttachCommissionToLessons(userId!, [lesson]);
+    const [lessonWithCommission] = await tryAttachCommissionToLessons(userId!, [
+      toLessonPaymentView(lesson),
+    ]);
 
     return res.json({ lesson: lessonWithCommission });
   } catch (error) {

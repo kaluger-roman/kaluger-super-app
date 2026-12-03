@@ -44,12 +44,7 @@ describe("applyLessonUpdate under concurrency", () => {
     return applyLessonUpdate({
       id: lesson.id,
       userId: tutorId,
-      existingLesson: lesson,
       updateData: { startTime: start, endTime: end },
-      dataToUpdate: { startTime: start, endTime: end },
-      start,
-      end,
-      nextLessonForTransfer: null,
     });
   };
 
