@@ -5,6 +5,9 @@
 ### Fixed
 - Prevent automatic push subscription attempts and the resulting error message in regular iOS browser tabs. Preserve controls for active lesson reminders where the browser exposes the subscription APIs and for account call notifications if the worker fails to register.
 
+### Infrastructure
+- Refer to the production server as Asus in the operations runbook, project links and GitHub Actions deployment workflow.
+
 ## 2026-12-02
 
 ### Fixed
@@ -13,6 +16,9 @@
 
 ### Infrastructure
 - Record the former VPS TURN bandwidth limit and document relay capacity planning and allocation quota diagnostics for coturn.
+- Consolidate shared Codex skill instructions and clarify the PR review base, CI failure handling, issue creation and production runbook.
+- Include a changelog entry with the first published hunt report so the draft PR passes the changelog check before fixes are selected.
+- Update the Playwright examples to select the current worktree's UI and API through the dev stack.
 
 ## 2026-11-26
 

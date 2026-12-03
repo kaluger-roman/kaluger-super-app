@@ -36,6 +36,5 @@ bash scripts/dev-stack.sh run-frontend
 [Работа с Codex](docs/codex-workflow.md) · [Навыки](docs/skills.md) ·
 [Карта документации](docs/README.md).
 
-Разработка ведётся на Mac. С ноября 2026 production работает на `home`
-с публичным HTTPS и приватным LAN/Tailscale-доступом.
-[Эксплуатация production на home](docs/ops/home-production.md).
+Разработка и тесты выполняются на Mac. Размещение и обслуживание production описаны
+в [руководстве по эксплуатации Asus](docs/ops/asus-production.md).

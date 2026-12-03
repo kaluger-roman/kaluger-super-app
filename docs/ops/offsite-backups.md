@@ -1,9 +1,9 @@
-# Offsite backups (prod -> home)
+# Offsite backups from the former VPS to Asus
 
 > Infrastructure status, 2026-11-04: the former VPS is lost. This runbook describes
-> the previous VPS-to-home backup scheme. Production recovery now uses a separate
-> Docker stack on home: [current runbook](home-production.md). Development runs on
-> macOS; do not execute these old remote/cron procedures as part of local setup.
+> the previous backup scheme from the VPS to Asus, called `home` in the archived
+> instructions below. See the [current Asus runbook](asus-production.md).
+> Development runs on macOS; do not execute these old remote/cron procedures as part of local setup.
 
 Prod (`45.133.234.3`, `tutor.kaluger.ru`) dumps its database on its own; the
 home dev machine (`home`, Tailscale `100.67.75.106`) pulls every dump over a

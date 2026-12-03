@@ -47,14 +47,18 @@ E2e **не для**:
 
 ## Source of truth для покрытия
 
-Покрытие e2e ведётся **в самих тестах**, не в отдельном `coverage.md`. Имя `test.describe` + теги — это и есть журнал journeys. Команды:
+Покрытие e2e ведётся **в самих тестах** по именам `test.describe` и тегам. Запускайте
+команды из корня рабочей копии. Обёртка передаёт Playwright адреса UI и API этого
+worktree. Для прогона поднимите БД через `bash scripts/dev-stack.sh up` и запустите
+в отдельном терминале `bash scripts/dev-stack.sh run-backend-e2e`. Для просмотра
+списка сценариев достаточно `--list`.
 
 ```bash
 # Все функциональные journeys (полный локальный прогон)
-npm run test:e2e -- --grep-invert "@draft|@visual"
+bash scripts/dev-stack.sh e2e --grep-invert '@draft|@visual'
 
-# По области
-npm run test:e2e -- --grep "@auth" --list
+# Список сценариев в области авторизации
+bash scripts/dev-stack.sh e2e --grep '@auth' --list
 ```
 
 Что планируется покрыть — описывается в спеках фич (`specs/<NNN>-<feature>/spec.md`, секция «User journeys»). После реализации journeys превращаются в `test.describe(...)`. Параллельный долгоживущий чеклист **не вести** — он протухает.

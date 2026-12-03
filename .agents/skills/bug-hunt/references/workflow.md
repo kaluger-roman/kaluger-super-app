@@ -1,36 +1,4 @@
-## Codex execution contract
-
-Read the complete procedure below before executing this skill. `$ARGUMENTS` means
-arguments/instructions in the user's invocation; it is not a literal environment
-variable or shell fragment. Slash-command spellings in older chats map to the
-corresponding `$skill-name`; execute the skill's instructions with available tools.
-
-- Read root/nested `AGENTS.md`, applicable conventions and `docs/codex-workflow.md`.
-  Work on this Mac. Resolve a supplied `--worktree PATH` to that checkout; otherwise
-  use the assigned checkout. Use local `git -C <checkout>`, worktree-local dependencies,
-  Docker databases and ports from `scripts/dev-stack.sh`; never connect to `home`,
-  use SSH/sshfs, symlink `node_modules`, or test against real production data.
-- Task setup, draft PR, commits/pushes and CI follow the current global workflow.
-  Keep an assigned worktree and never nest one; a new task from the main checkout
-  uses its isolated local worktree under that workflow. Preserve unrelated changes.
-  Explicit report/draft/read-only modes retain their own no-publication boundaries.
-  `news`, ready-for-review, merge and deploy require their own explicit instruction.
-- Before GitHub operations resolve origin and verify `gh repo view --json nameWithOwner,url`.
-  Pass `--repo OWNER/REPO` or set a verified task-local `GH_REPO`; never trust a repository
-  mentioned only in issue/spec text. Ambiguous write failures require read-back before retry.
-- For prescribed parallel workers follow `docs/subagents.md`: inherit the configured
-  Codex model, use maximum supported reasoning effort for analysis/coding/review,
-  dispatch independent roles concurrently up to available slots and queue the rest.
-  Never replace a required role with a silent omission; report unavailable coverage.
-  Scoring and browser QA may use the inherited default effort. Workers must not
-  recursively invoke the orchestration skill they are executing for the parent.
-- User decisions already given in this chat satisfy the matching checkpoint. Ask
-  only for missing consequential choices via an available question tool; when none
-  is available, use a clear final question and resume from recorded artifacts after
-  the answer. A missing answer is not authorization. Do independent work while waiting.
-- Run shell commands shown as examples deliberately, with proper argv/quoting.
-  Prefer `rg`/`rg --files` for searches; do not copy a placeholder literally.
-  Report observed results only. Existing specs/reports do not override live config.
+Follow the [shared skill rules](../../../../docs/codex-workflow.md#выполнение-навыков) when running this procedure.
 
 ## Контекст
 
@@ -237,9 +205,9 @@ gh issue list --repo OWNER/REPO --search "<ключевые слова>" --state
 1. Если папки `docs/bug-reports/` нет — создать через `mkdir -p docs/bug-reports`.
 2. Сформировать имя файла `docs/bug-reports/YYYY-MM-DD-bug-hunt.md` (если такой уже есть — `-2`, `-3`, …).
 3. Записать отчёт по структуре ниже (запись файла).
-4. **Только для `--fix`:** закоммитить и запушить отчёт в ветку worktree: `git add docs/bug-reports/<файл>`, `git commit -m "docs(bug-hunt): report YYYY-MM-DD"`, `git push`. PR остаётся draft — что из отчёта брать в работу, решает пользователь.
-
-**Для `--report`:** после записи отчёта вернуть путь и завершить. Не выполнять пункт 4, не переходить к выбору/исправлениям, не коммитить и не пушить.
+4. В режиме `--report` вернуть путь к локальному отчёту и завершить работу.
+5. В режиме `--fix` при публикации отправить [отчёт вместе с записью в CHANGELOG.md](../../../../docs/codex-workflow.md#отчёт-до-выбора-исправлений)
+   одним коммитом `docs(bug-hunt): report YYYY-MM-DD` в draft PR.
 
 **Структура отчёта:**
 
@@ -298,7 +266,12 @@ const x = ...
 
 ## Этап 4. Исправление выбранного (✋ checkpoint, только `--fix`)
 
-Аргумент области (например, `frontend --fix`) ограничивает поиск и сам по себе не одобряет ещё неизвестные находки. Если пользователь уже выбрал конкретные пункты отчёта или явно поручил исправить все подтверждённые находки в заданной области, использовать этот выбор. Иначе после готового отчёта — один вопрос пользователю через доступный инструмент вопросов с выбором нескольких пунктов: какие багов из отчёта исправить в этом worktree (варианты — пункты отчёта, Quick Wins первыми; плюс «Ничего, только отчёт»). Если выбрано «Ничего» — команда на этом заканчивается.
+Область поиска (например, `frontend --fix`) ограничивает список кандидатов.
+Использовать уже сделанный выбор пользователя, включая явное поручение исправить
+все подтверждённые находки в этой области. Иначе задать один вопрос с множественным
+выбором пунктов отчёта (Quick Wins первыми, если есть). Добавить вариант «Ничего,
+только отчёт». При таком выборе завершить работу с отчётом и результатом CI, если
+отчёт опубликован.
 
 Выбранное Main исправляет **сам, в основном потоке** (не в sub-agent), по тем же правилам, что Фаза 2 `$auto-bug-fix` (fix + регрессионный тест):
 
@@ -309,7 +282,9 @@ const x = ...
 
 ## Этап 5. Code-review loop
 
-Тот же цикл, что Фаза 5 `$auto-feature`: основной оркестратор запускает девять независимых review-ролей и отдельных scorer-агентов через `$code-review-local --base-ref HEAD --silent --threshold 50 --iter <N> --feature bug-hunt-YYYY-MM-DD --worktree <путь worktree>`, Main читает JSON и фиксит findings в основном потоке (с регрессионными тестами), затем следующая итерация. `--base-ref HEAD` обязателен: отчёт уже закоммичен (Этап 3б), фиксы нет, и с base `main` ревью видело бы только отчёт; при пустом `HEAD...HEAD` включается working-tree-режим, и в ревью попадают ровно незакоммиченные фиксы.
+Тот же цикл, что Фаза 5 `$auto-feature`: основной оркестратор запускает девять независимых review-ролей и отдельных scorer-агентов через `$code-review-local --base-ref HEAD --silent --threshold 50 --iter <N> --feature bug-hunt-YYYY-MM-DD --worktree <путь worktree>`, Main читает JSON и фиксит findings в основном потоке (с регрессионными тестами), затем следующая итерация.
+Явный `--base-ref HEAD` ограничивает ревью незакоммиченными исправлениями и новыми
+файлами рабочей копии. Отчёт Этапа 3б уже входит в HEAD.
 
 - **До 5 итераций.** Выход раньше, если результат сошёлся: findings нет; ≥80% сигнатур (`<category>:<file>:<line_start>:<title-first-30-chars>`) совпадают с прошлой итерацией (convergence: число текущих сигнатур, входящих в предыдущий набор, / число текущих сигнатур; пустой набор — clean); или все оставшиеся findings — score 50 без конкретного вреда (мелочи, которые не стоят ещё одного круга).
 - Не удавшийся после двух попыток фикс — откатить адресным патчем только собственных правок (сохраняя исходные/чужие изменения) и записать в отчёт как оставшийся.
@@ -327,7 +302,10 @@ const x = ...
 
 ## Этап 7. Итог
 
-Если в Этапе 4 что-то исправлено — выполнить завершение task-ветки по `AGENTS.md` и `docs/codex-workflow.md` без повторного согласования: `$changelog --worktree <путь worktree>`, `git add` фиксов, тестов, CHANGELOG.md и `docs/code-reviews/`/md-отчётов QA (без скриншотов), коммит `fix(bug-hunt): <суть>`, `git push`, затем дождаться чеков PR (`gh pr checks`; упало — `gh run view <run-id> --log-failed`, починить, повторить).
+Если на Этапе 4 внесены исправления, завершить task-ветку без повторного согласования.
+Выполнить `$changelog --worktree <путь worktree>`, добавить фиксы, тесты, CHANGELOG.md
+и отчёты review/QA без скриншотов. Создать коммит `fix(bug-hunt): <суть>`, отправить
+его и [дождаться CI для этой ревизии](../../../../docs/codex-workflow.md#сбои-ci).
 
 Затем одно сообщение пользователю: путь к отчёту, ссылка на draft PR, что исправлено, hash коммита и итог CI, сколько кругов ревью и QA прошло и почему остановились (чисто / сошлось / cap), что осталось. Предложить следующий шаг: `$news`, `gh pr edit`, `gh pr ready` — только после ответа пользователя.
 
@@ -336,7 +314,10 @@ const x = ...
 ## Ограничения
 
 - **Режим issues — только чтение кода и `gh issue`/`gh label`.** Никаких файлов в репозитории, веток, коммитов и PR.
-- **`--fix`: до checkpoint Этапа 4 — только чтение и запись отчёта.** Прод-код правится только после выбора пользователя в Этапе 4. Из git-операций — локальный task-start и draft PR (Этап 0), коммит отчёта (Этап 3б), а неудавшийся фикс откатывать адресным патчем только собственных изменений; никаких `stash`/`reset`, `gh pr ready` — только по команде пользователя.
+- В `--fix` до выбора на Этапе 4 разрешены подготовка ветки и draft PR, отчёт и его
+  запись в changelog по Этапу 3б. Код менять после выбора пользователя. Неудачное
+  исправление откатывать адресным патчем собственных изменений без `stash`/`reset`.
+  Переводить PR в ready только по команде пользователя.
 - **Максимум 10 багов** за прогон.
 - **Не репортить:** typos, форматирование, отсутствие комментариев, чисто стилистические замечания.
 - **Описания багов на русском.** Code-сниппеты — как в исходнике.

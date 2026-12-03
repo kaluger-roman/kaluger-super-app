@@ -26,8 +26,6 @@ review JSON, mockups и исследования фиксируют состоя
 
 ## Операционные материалы
 
-[Production на home](ops/home-production.md) — восстановление из бэкапа,
-отдельный Docker-стек, публичный HTTPS, приватный LAN/Tailscale-доступ и
-деплой через GitHub. Разработка остаётся на Mac.
-[Бэкапы](ops/offsite-backups.md) и [TURN](ops/turn-relay.md) описывают прежнюю схему
-потерянного VPS; их команды не применяются к новому production без адаптации.
+[Руководство по эксплуатации Asus](ops/asus-production.md) описывает размещение,
+деплой и восстановление production. Документы про [бэкапы](ops/offsite-backups.md)
+и [TURN](ops/turn-relay.md) сохраняют сведения о прежней инфраструктуре.
