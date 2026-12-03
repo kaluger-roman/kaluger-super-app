@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_REMINDER_SETTINGS } from "../notifications.constants";
 import {
+  isWebPushSupported,
   removeDevice,
   shouldAutoSubscribe,
   subscribeDevice,
@@ -43,6 +44,7 @@ const stubPermission = (answer: NotificationPermission) => {
 
 const autoSubscribeState = (overrides: Partial<AutoSubscribeState> = {}): AutoSubscribeState => ({
   attempted: false,
+  pushSupported: true,
   isTutorSession: true,
   settingsLoaded: true,
   settings: { ...DEFAULT_REMINDER_SETTINGS, enabled: true },
@@ -55,6 +57,40 @@ const autoSubscribeState = (overrides: Partial<AutoSubscribeState> = {}): AutoSu
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("isWebPushSupported", () => {
+  beforeEach(() => {
+    vi.stubGlobal("Notification", vi.fn());
+    vi.stubGlobal("PushManager", vi.fn());
+    vi.stubGlobal("navigator", { userAgent: "Chrome", serviceWorker: {} });
+  });
+
+  it.each([
+    ["an iPhone tab", "iPhone", false, false],
+    ["an installed iPhone app", "iPhone", true, true],
+    ["an Android tab", "Android", false, true],
+    ["a desktop tab", "Linux", false, true],
+  ] as const)(
+    "should report Web Push support in %s",
+    (_device, userAgent, standalone, supported) => {
+      vi.stubGlobal("navigator", { userAgent, standalone, serviceWorker: {} });
+
+      expect(isWebPushSupported()).toBe(supported);
+    }
+  );
+
+  it.each(["Notification", "PushManager"])("should require the %s API", (api) => {
+    vi.stubGlobal(api, undefined);
+
+    expect(isWebPushSupported()).toBe(false);
+  });
+
+  it("should require service workers", () => {
+    vi.stubGlobal("navigator", { userAgent: "Chrome" });
+
+    expect(isWebPushSupported()).toBe(false);
+  });
 });
 
 describe("toSubscribeRequest", () => {

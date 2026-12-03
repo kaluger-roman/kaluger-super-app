@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-ios-tab-push",
+  "base_ref": "origin/main",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-03T07:38:58.737Z",
+  "diff_stats": {
+    "files_changed": 8,
+    "insertions": 140,
+    "deletions": 15
+  },
+  "summary": {
+    "raw_findings": 5,
+    "after_dedup": 3,
+    "after_score_filter": 3,
+    "by_severity": {
+      "high": 2,
+      "medium": 1
+    },
+    "by_category": {
+      "convention": 1,
+      "logic": 1,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Сценарий звонка без входящего вызова зависит от поддержки Web Push в тестовом окружении",
+      "category": "convention",
+      "file": "frontend/src/entities/notifications/notifications.model.ts",
+      "line_start": 106,
+      "line_end": 107,
+      "snippet": "  filter: $isPushSupported,\n  target: checkPushSubscriptionFx,",
+      "rationale": "AGENTS.md:54–57 требует проверить весь затронутый набор тестов. В `frontend/src/features/videoCall/model/__tests__/devicePush.model.test.ts:158–168` обычный `fork()` наследует `$isPushSupported = false` в Happy DOM (`frontend/vitest.config.ts:34`). Новый фильтр пропускает вызов `getSubscription`, а существующий тест ожидает ровно один вызов от модели уведомлений. (also flagged by: cross-file)",
+      "fix_hint": "Передать `values: [[notificationsModel.$isPushSupported, true]]` в `fork()` этого теста и сохранить проверку ровно одного вызова `getSubscription`.",
+      "score": 75,
+      "verification_note": "В Happy DOM отсутствуют PushManager и serviceWorker, поэтому при пустом fork новый фильтр оставляет ноль вызовов getSubscription, а тест ожидает один.",
+      "severity": "high",
+      "related_finding_ids": [
+        "f4"
+      ]
+    },
+    {
+      "id": "f3",
+      "agent": "removed-behavior",
+      "title": "В обычной вкладке iOS пропадает управление включёнными напоминаниями",
+      "category": "logic",
+      "file": "frontend/src/entities/notifications/notifications.model.ts",
+      "line_start": 24,
+      "line_end": 24,
+      "snippet": "export const $isPushSupported = createStore(isWebPushSupported());",
+      "rationale": "В обычной вкладке iOS с доступными Notification и PushManager новое значение закрывает доступ ко всем настройкам в ReminderSettings.tsx:22–30. Отключение включённых напоминаний, выбор интервалов и режим «Не беспокоить» ранее обновляли настройки аккаунта без обращения к Push API и влияли на доставку в установленное приложение. (also flagged by: security)",
+      "fix_hint": "Использовать проверку Web Push для операций с подпиской и сохранить доступ к серверным настройкам уже включённых напоминаний в затронутой вкладке.",
+      "score": 75,
+      "verification_note": "В обычной вкладке iOS с доступными PushManager и Service Worker прежняя проверка показывала настройки, а новая оставляет только предупреждение и скрывает управление уже включёнными напоминаниями аккаунта.",
+      "severity": "high",
+      "related_finding_ids": [
+        "f2"
+      ]
+    },
+    {
+      "id": "f5",
+      "agent": "hacks",
+      "title": "Регрессионный тест обходит определение поддержки Web Push в модели",
+      "category": "hack",
+      "file": "frontend/src/entities/notifications/__tests__/notificationsToggle.model.test.ts",
+      "line_start": 62,
+      "line_end": 62,
+      "snippet": "          [notificationsModel.$isPushSupported, false],",
+      "rationale": "Сценарий задаёт готовое значение стора, а тесты хелпера вызывают его отдельно. Если вернуть инициализацию стора только по наличию API, обе проверки пройдут, а обычная вкладка iOS с доступными API снова сможет запустить автоматическую подписку.",
+      "fix_hint": "В изолированном тесте задать окружение обычной вкладки iOS с доступными API до импорта модели. Запустить существующий сценарий старта с вычисленным значением стора и проверить, что запроса разрешения и сообщения об ошибке нет.",
+      "score": 50,
+      "verification_note": "Тест запуска принудительно задаёт $isPushSupported=false, тесты помощника вызывают его напрямую, а тест инициализации стора проверяет только тип, поэтому возврат прежней проверки API в модели пройдёт эти тесты.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В Happy DOM отсутствуют PushManager и serviceWorker, поэтому при пустом fork новый фильтр оставляет ноль вызовов getSubscription, а тест ожидает один."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 25,
+        "verification_note": "Условие скрытия переключателя существовало до правки, а в обычной вкладке Safari на iOS отсутствие PushManager подтверждено WebKit, поэтому регрессия для этого сценария не доказана. [WebKit #264074](https://bugs.webkit.org/show_bug.cgi?id=264074)"
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В обычной вкладке iOS с доступными PushManager и Service Worker прежняя проверка показывала настройки, а новая оставляет только предупреждение и скрывает управление уже включёнными напоминаниями аккаунта."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В Happy DOM отсутствуют PushManager и navigator.serviceWorker, поэтому новый фильтр при обычном fork() оставляет ноль вызовов getSubscription и ломает обязательный тест, ожидающий один вызов."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Тест запуска принудительно задаёт $isPushSupported=false, тесты помощника вызывают его напрямую, а тест инициализации стора проверяет только тип, поэтому возврат прежней проверки API в модели пройдёт эти тесты."
+      }
+    ]
+  },
+  "deduplicated": [
+    {
+      "id": "f2",
+      "agent": "security",
+      "title": "В обычной вкладке iOS пропадает возможность отключить напоминания аккаунта",
+      "category": "security",
+      "file": "frontend/src/entities/notifications/notifications.model.ts",
+      "line_start": 24,
+      "line_end": 24,
+      "snippet": "export const $isPushSupported = createStore(isWebPushSupported());",
+      "rationale": "Вкладка iOS, в которой доступны PushManager и serviceWorker, раньше показывала переключатель «Включить напоминания». Теперь ReminderSettings возвращает только предупреждение и скрывает переключатель даже при settings.enabled=true. Репетитор теряет возможность из этой вкладки остановить отправку напоминаний с именами учеников на ранее подписанные устройства.",
+      "fix_hint": "Показывать переключатель отключения при settings.enabled=true даже без поддержки Web Push. Сохранить проверку поддержки для операций браузерной подписки.",
+      "score": 25,
+      "verification_note": "Условие скрытия переключателя существовало до правки, а в обычной вкладке Safari на iOS отсутствие PushManager подтверждено WebKit, поэтому регрессия для этого сценария не доказана. [WebKit #264074](https://bugs.webkit.org/show_bug.cgi?id=264074)"
+    },
+    {
+      "id": "f4",
+      "agent": "cross-file",
+      "title": "Проверка чтения push-подписки в тесте видеозвонков теряет ожидаемый вызов",
+      "category": "bug",
+      "file": "frontend/src/entities/notifications/notifications.model.ts",
+      "line_start": 106,
+      "line_end": 106,
+      "snippet": "  filter: $isPushSupported,",
+      "rationale": "В devicePush.model.test.ts:158–168 пустой fork наследует $isPushSupported=false, поскольку в happy-dom отсутствует PushManager. Новый фильтр пропускает проверку подписки, поэтому тест получает ноль вызовов getSubscription вместо одного.",
+      "fix_hint": "В этом сценарии явно задать $isPushSupported=true в fork. Тогда тест проверит, что на устройстве с Web Push модель уведомлений читает подписку один раз, а модель видеозвонков не делает дополнительного вызова.",
+      "score": 75,
+      "verification_note": "В Happy DOM отсутствуют PushManager и navigator.serviceWorker, поэтому новый фильтр при обычном fork() оставляет ноль вызовов getSubscription и ломает обязательный тест, ожидающий один вызов."
+    }
+  ]
+}

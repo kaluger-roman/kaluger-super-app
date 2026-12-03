@@ -14,6 +14,7 @@ export type SubscribePushParams = {
 
 export type AutoSubscribeState = {
   attempted: boolean;
+  pushSupported: boolean;
   isTutorSession: boolean;
   settingsLoaded: boolean;
   settings: ReminderSettings;
@@ -30,6 +31,7 @@ export type AutoSubscribeReady = AutoSubscribeState & {
 
 export type SubscriptionSyncState = {
   synced: boolean;
+  pushSupported: boolean;
   isTutorSession: boolean;
   settingsLoaded: boolean;
   settings: ReminderSettings;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-03
+
+### Fixed
+- Prevent automatic push subscription attempts and the resulting error message in regular iOS browser tabs. Preserve controls for active lesson reminders where the browser exposes the subscription APIs and for account call notifications if the worker fails to register.
+
+### Infrastructure
+- Refer to the production server as Asus in the operations runbook, project links and GitHub Actions deployment workflow.
+
 ## 2026-12-02
 
 ### Fixed

@@ -35,6 +35,7 @@ sample({
   ],
   source: {
     attempted: $autoSubscribeAttempted,
+    pushSupported: notificationsModel.$isPushSupported,
     isTutorSession: userModel.$isAuthenticated,
     settingsLoaded: $areSettingsLoaded,
     settings: notificationsModel.$reminderSettings,
@@ -62,6 +63,7 @@ sample({
   ],
   source: {
     synced: $isSubscriptionSynced,
+    pushSupported: notificationsModel.$isPushSupported,
     isTutorSession: userModel.$isAuthenticated,
     settingsLoaded: $areSettingsLoaded,
     settings: notificationsModel.$reminderSettings,

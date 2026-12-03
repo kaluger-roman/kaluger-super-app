@@ -1,3 +1,4 @@
+import { isInStandaloneMode, isIos } from "@shared";
 import type { SubscribeRequest, VapidKeyResponse } from "@shared";
 
 import type {
@@ -10,10 +11,18 @@ import type {
   SubscriptionSyncState,
 } from "./notifications.types";
 
+export const hasPushSubscriptionApis = (): boolean =>
+  typeof window !== "undefined" &&
+  typeof window.PushManager !== "undefined" &&
+  "serviceWorker" in window.navigator;
+
+export const isWebPushSupported = (): boolean =>
+  hasPushSubscriptionApis() &&
+  typeof window.Notification !== "undefined" &&
+  (!isIos() || isInStandaloneMode());
+
 export const readPushPermission = (): PushPermissionState =>
-  typeof window !== "undefined" && "Notification" in window
-    ? (Notification.permission as PushPermissionState)
-    : "default";
+  typeof window === "undefined" ? "default" : (window.Notification?.permission ?? "default");
 
 export const toggleInterval = (
   settings: ReminderSettings,
@@ -116,8 +125,16 @@ export const removeDevice = async (
 // Reminders may ask for the permission on start, as before; calls alone only bring back a
 // subscription the device already allowed (FR-021: no new permission requests on opening the app).
 export const shouldAutoSubscribe = (state: AutoSubscribeState): state is AutoSubscribeReady => {
-  const { attempted, isTutorSession, settingsLoaded, settings, subscribed, permission } = state;
-  if (attempted || !isTutorSession || !settingsLoaded || subscribed) return false;
+  const {
+    attempted,
+    pushSupported,
+    isTutorSession,
+    settingsLoaded,
+    settings,
+    subscribed,
+    permission,
+  } = state;
+  if (!pushSupported || attempted || !isTutorSession || !settingsLoaded || subscribed) return false;
   if (state.vapidKey === null || state.reg === null) return false;
   return settings.enabled || (settings.callNotificationsEnabled && permission === "granted");
 };
@@ -127,8 +144,16 @@ export const shouldAutoSubscribe = (state: AutoSubscribeState): state is AutoSub
 export const shouldSyncSubscription = (
   state: SubscriptionSyncState
 ): state is SubscriptionSyncReady => {
-  const { synced, isTutorSession, settingsLoaded, settings, subscribed, permission } = state;
-  if (synced || !isTutorSession || !settingsLoaded || !subscribed) return false;
+  const {
+    synced,
+    pushSupported,
+    isTutorSession,
+    settingsLoaded,
+    settings,
+    subscribed,
+    permission,
+  } = state;
+  if (!pushSupported || synced || !isTutorSession || !settingsLoaded || !subscribed) return false;
   if (permission !== "granted" || state.reg === null || state.vapidKey === null) return false;
   return settings.enabled || settings.callNotificationsEnabled;
 };

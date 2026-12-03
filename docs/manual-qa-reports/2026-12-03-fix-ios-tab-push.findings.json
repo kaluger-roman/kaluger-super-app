@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-ios-tab-push",
+  "feature_id": "codex/fix-ios-tab-push",
+  "spec_path": null,
+  "base_url": "http://localhost:3050",
+  "run_at": "2026-12-03T08:15:21.823Z",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-03-fix-ios-tab-push.md",
+  "revision": {
+    "head": "048b7b7f5a0397984fcb0fbd4ac9e98edd43d804",
+    "dirty": true,
+    "scope": "Рабочее дерево с исходниками исправления и регрессионным тестом"
+  },
+  "environment": {
+    "iteration": 1,
+    "playwright": "1.57.0",
+    "chromium": "143.0.7499.4",
+    "api_fixture": "http://localhost:3051",
+    "service_worker": "/push-sw.js",
+    "limitations": [
+      "Эмуляция iPhone внутри Chromium, без проверки Safari/WebKit на физическом устройстве",
+      "Ответы API, сессия, разрешения и PushManager заданы локально, без проверки доставки системного push"
+    ]
+  },
+  "readiness": "green",
+  "coverage": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "R1",
+        "title": "Повтор бага: обычная вкладка iPhone",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Пройдены оба варианта. Service worker активен, подсказка «На экран Домой» видна. Разрешение и подписка не запрашивались, ошибочного тоста не было. Без Push API форма скрыта. С доступными интерфейсами и разрешением denied выключение отправило только PUT настроек с enabled=false.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-tab-push/screenshots/01-ios-tab-apis-missing.png",
+          "docs/manual-qa-reports/2026-12-03-fix-ios-tab-push/screenshots/02-ios-tab-permission-denied.png",
+          "docs/manual-qa-reports/2026-12-03-fix-ios-tab-push/screenshots/03-ios-tab-reminders-disabled.png"
+        ]
+      },
+      {
+        "id": "R2",
+        "title": "Установленное PWA синхронизирует действующую подписку",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Один POST существующей подписки с ожидаемым адресом. Ноль запросов разрешения и созданий подписки. Входящие звонки включены, подсказки установки и ошибочного тоста нет.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-tab-push/screenshots/04-ios-standalone.png",
+          "docs/manual-qa-reports/2026-12-03-fix-ios-tab-push/screenshots/06-ios-standalone-calls.png"
+        ]
+      },
+      {
+        "id": "R3",
+        "title": "Браузер с поддержкой Web Push оформляет подписку",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Один вызов subscribe с актуальным ключом VAPID и один POST новой подписки с ожидаемым адресом. Подсказки установки iPhone и ошибочного тоста нет.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-03-fix-ios-tab-push/screenshots/05-chromium-supported.png"
+        ]
+      }
+    ],
+    "untested": []
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": { "critical": 0, "high": 0, "medium": 0, "low": 0 },
+    "by_category": { "spec-mismatch": 0, "bug": 0, "ux": 0, "improvement": 0 },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}
