@@ -37,4 +37,4 @@ bash scripts/dev-stack.sh run-frontend
 [Карта документации](docs/README.md).
 
 Разработка и тесты выполняются на Mac. Размещение и обслуживание production описаны
-в [руководстве по эксплуатации](docs/ops/home-production.md).
+в [руководстве по эксплуатации Asus](docs/ops/asus-production.md).

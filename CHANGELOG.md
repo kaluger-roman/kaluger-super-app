@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-03
+
+### Infrastructure
+- Refer to the production server as Asus in the operations runbook, project links and GitHub Actions deployment workflow.
+
 ## 2026-12-02
 
 ### Fixed
