@@ -5,6 +5,9 @@
 ### Fixed
 - Open the incoming call from its notification even when the previous connection closes after the notification tap (#135).
 
+### Security
+- Protect push subscription ownership when several registrations arrive at the same time (#132).
+
 ## 2026-12-03
 
 ### Added

@@ -112,6 +112,24 @@ describe("bindPushSubscription", () => {
     expect(stored).toMatchObject({ userId: tutorId, studentUserId: null });
   });
 
+  it("should bind one subscription when a tutor and student register the same browser", async () => {
+    const endpoint = newEndpoint();
+    const [tutorResult, studentResult] = await Promise.all([
+      bindPushSubscription(tutor(), dto(endpoint)),
+      bindPushSubscription(student(), dto(endpoint)),
+    ]);
+
+    expect([tutorResult.outcome, studentResult.outcome].sort()).toEqual(["created", "updated"]);
+    const stored = await prisma.pushSubscription.findUniqueOrThrow({ where: { endpoint } });
+    expect(tutorResult).toHaveProperty("subscription.id", stored.id);
+    expect(studentResult).toHaveProperty("subscription.id", stored.id);
+    expect(stored).toMatchObject(
+      tutorResult.outcome === "updated"
+        ? { userId: tutorId, studentUserId: null }
+        : { userId: null, studentUserId }
+    );
+  });
+
   describe("devices per owner cap", () => {
     it("should drop the owner's device registered longest ago beyond the cap", async () => {
       const seeded = await seedDevices({ studentUserId }, MAX_PUSH_SUBSCRIPTIONS_PER_OWNER);
