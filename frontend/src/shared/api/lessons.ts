@@ -1,6 +1,7 @@
 import { api } from "./base";
 import type {
   Lesson,
+  CreatedLesson,
   CreateLessonDto,
   UpdateLessonDto,
   Statistics,
@@ -145,9 +146,14 @@ export const lessonsApi = {
     return response.data;
   },
 
-  create: async (lessonData: CreateLessonDto): Promise<Lesson> => {
-    const response = await api.post("/lessons", lessonData);
-    return response.data.lesson;
+  create: async (lessonData: CreateLessonDto): Promise<CreatedLesson> => {
+    const { data } = await api.post<{ lesson: Lesson; firstTaxExceptionSkipped?: boolean }>(
+      "/lessons",
+      lessonData
+    );
+    return data.firstTaxExceptionSkipped
+      ? { ...data.lesson, firstTaxExceptionSkipped: true }
+      : data.lesson;
   },
 
   update: async (id: string, lessonData: UpdateLessonDto): Promise<Lesson> => {

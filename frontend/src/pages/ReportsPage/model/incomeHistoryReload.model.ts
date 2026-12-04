@@ -1,6 +1,6 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 
-import { lessonModel, userModel } from "@entities";
+import { lessonModel, studentModel, userModel } from "@entities";
 import { lessonsModel, paymentReceiptsModel } from "@features";
 import { extractAxiosError, lessonsApi, notificationsModel } from "@shared";
 
@@ -73,12 +73,18 @@ sample({
   target: notificationsModel.showErrorEvent,
 });
 
+const studentLessonsTaxChanged = sample({
+  clock: studentModel.studentTaxRuleConfirmed,
+  filter: ({ changedLessonIds }) => changedLessonIds.length > 0,
+});
+
 const reloadRequested = sample({
   clock: [
     reportsReloadRequested,
     lessonModel.updateLessonFx.done,
     lessonModel.removeLessonFx.done,
     paymentReceiptsModel.receiptMutationSucceeded,
+    studentLessonsTaxChanged,
   ],
   source: statisticsModel.ReportsPageGate.status,
   filter: Boolean,

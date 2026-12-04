@@ -6,6 +6,8 @@ export {
   deleteStudent,
   archiveStudent,
   unarchiveStudent,
+  confirmStudentTaxRule,
+  getStudentTaxRulePreview,
   tutorIssueInvitation,
   tutorReadInvitationStatus,
   tutorRevokeInvitation,

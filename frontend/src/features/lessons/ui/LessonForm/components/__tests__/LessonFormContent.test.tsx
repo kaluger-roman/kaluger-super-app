@@ -27,7 +27,6 @@ const mockFormData: LessonFormData = {
   isPaid: false,
   paymentDate: undefined,
   isHomeworkSentByTeacher: false,
-  isTaxExempt: false,
   receivedAmount: "",
   homework: "",
   notes: "",
@@ -404,36 +403,37 @@ describe("LessonFormContent", () => {
     it.each([
       ["create", undefined],
       ["edit", mockLesson],
-    ])("should render a switch, not a checkbox, in the %s form", (_mode, lesson) => {
+    ])("shows the tax choice in the %s form", (_mode, lesson) => {
       renderWithTax(true, { lesson });
 
-      expect(screen.getByRole("switch", { name: "Не облагается налогом" })).toBeInTheDocument();
-      expect(screen.queryByRole("checkbox", { name: "Не облагается налогом" })).toBeNull();
+      expect(screen.getByRole("combobox", { name: /Налоговый режим/ })).toBeInTheDocument();
+      expect(screen.queryByRole("checkbox", { name: /Налоговый режим/ })).toBeNull();
     });
 
-    it("should take the switch value from formData.isTaxExempt", () => {
-      renderWithTax(true, { formData: { ...mockFormData, isTaxExempt: true } });
+    it("shows a picked mode with a single information line", () => {
+      renderWithTax(true, { formData: { ...mockFormData, taxChoice: "withoutTax" } });
 
-      const control = screen.getByRole("switch", { name: "Не облагается налогом" });
-      expect((control as HTMLInputElement).checked).toBe(true);
+      expect(screen.getByRole("combobox", { name: /Налоговый режим/ })).toHaveTextContent(
+        "Без налога"
+      );
+      expect(screen.getByText("Режим урока выбран вручную.")).toBeInTheDocument();
     });
 
-    it("should toggle isTaxExempt through setFormData", async () => {
-      const setFormData = vi.fn();
-      renderWithTax(true, { setFormData });
-
-      await userEvent.click(screen.getByRole("switch", { name: "Не облагается налогом" }));
-
-      expect(setFormData).toHaveBeenCalledTimes(1);
-      const updater = setFormData.mock.calls[0][0] as (prev: LessonFormData) => LessonFormData;
-      expect(updater(mockFormData)).toEqual({ ...mockFormData, isTaxExempt: true });
+    it("hides the mode and its source when editing with tax accounting turned off", () => {
+      renderWithTax(false, {
+        lesson: { ...mockLesson, tax: { mode: "withoutTax", source: "manual" } },
+      });
+      expect(screen.queryByRole("combobox", { name: /Налоговый режим/ })).not.toBeInTheDocument();
+      expect(screen.queryByText(/Режим урока выбран вручную/)).not.toBeInTheDocument();
     });
 
-    it("should hide the switch when tax accounting is disabled", () => {
-      renderWithTax(false, { lesson: mockLesson });
-
-      expect(screen.queryByRole("switch", { name: "Не облагается налогом" })).toBeNull();
-      expect(screen.queryByText("Не облагается налогом")).toBeNull();
+    it("shows an automatic source for a saved trial lesson without a student", () => {
+      renderWithTax(true, {
+        lesson: { ...mockLesson, studentId: null, tax: { mode: "withTax", source: "automatic" } },
+        formData: { ...mockFormData, studentId: "", withoutStudent: true },
+      });
+      expect(screen.getByText("Сохранено автоматически")).toBeInTheDocument();
+      expect(screen.queryByText("Сохранено по настройке ученика")).not.toBeInTheDocument();
     });
   });
 });

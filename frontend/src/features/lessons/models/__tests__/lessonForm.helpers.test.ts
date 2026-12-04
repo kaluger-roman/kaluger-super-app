@@ -9,6 +9,8 @@ import {
   canSubmitLessonForm,
   getFormReceivedAmountError,
   prepareFormData,
+  getSavedLessonTax,
+  resolveLessonInheritedTaxMode,
   validateFormData,
   prepareSubmitData,
   hasTimeChanged,
@@ -99,13 +101,46 @@ describe("prepareFormData", () => {
     expect(duration).toBe(60 * 60 * 1000); // 1 hour in milliseconds
   });
 
-  it("should take isTaxExempt from the lesson", () => {
-    expect(prepareFormData(createMockLesson({ isTaxExempt: true })).isTaxExempt).toBe(true);
+  it("keeps the saved result out of the draft choice and shows its original source", () => {
+    const lesson = createMockLesson({
+      isTaxExempt: true,
+      tax: { mode: "withoutTax", source: "manual" },
+    });
+
+    expect(prepareFormData(lesson).taxChoice).toBeUndefined();
+    expect(getSavedLessonTax(lesson)).toEqual({ mode: "withoutTax", source: "manual" });
+    expect(getSavedLessonTax(createMockLesson({ isTaxExempt: true }))).toEqual({
+      mode: "withoutTax",
+      source: "legacy",
+    });
   });
 
-  it("should default isTaxExempt to false for a lesson without the field and a new lesson", () => {
-    expect(prepareFormData(createMockLesson()).isTaxExempt).toBe(false);
-    expect(prepareFormData().isTaxExempt).toBe(false);
+  it("uses the supplied fallback for the same old series, and defaults for another student", () => {
+    const lesson = createMockLesson({ studentId: "student-1", inheritedTaxMode: "withoutTax" });
+    expect(resolveLessonInheritedTaxMode(undefined, "student-1", lesson)).toBe("withoutTax");
+    expect(resolveLessonInheritedTaxMode(undefined, "student-2", lesson)).toBe("withTax");
+  });
+
+  it("uses the rule from the newer snapshot regardless of which request returned it", () => {
+    const lesson = createMockLesson({
+      studentId: "student-1",
+      inheritedTaxMode: "withoutTax",
+      inheritedTaxRuleRevision: 2,
+    });
+    const cachedStudent: Student = {
+      id: "student-1",
+      name: "Ученик",
+      archived: false,
+      createdAt: lesson.createdAt,
+      updatedAt: lesson.updatedAt,
+      taxRule: "withTax",
+      taxRuleRevision: 1,
+    };
+
+    expect(resolveLessonInheritedTaxMode(cachedStudent, "student-1", lesson)).toBe("withoutTax");
+    expect(
+      resolveLessonInheritedTaxMode({ ...cachedStudent, taxRuleRevision: 3 }, "student-1", lesson)
+    ).toBe("withTax");
   });
 });
 
@@ -127,7 +162,6 @@ describe("validateFormData", () => {
     isRecurring: false,
     isPaid: false,
     isHomeworkSentByTeacher: false,
-    isTaxExempt: false,
     receivedAmount: "",
     ...overrides,
   });
@@ -235,7 +269,6 @@ describe("prepareSubmitData", () => {
     isRecurring: true,
     isPaid: true,
     isHomeworkSentByTeacher: true,
-    isTaxExempt: false,
     receivedAmount: "",
     ...overrides,
   });
@@ -305,10 +338,65 @@ describe("prepareSubmitData", () => {
     expect(result.isRecurring).toBeUndefined();
   });
 
-  it.each([true, false])("should always send isTaxExempt as a boolean (%s)", (isTaxExempt) => {
-    const result = prepareSubmitData(createValidFormData({ isTaxExempt }));
+  it.each(["withTax", "withoutTax", "inherited"] as const)(
+    "sends the explicit choice %s without the legacy boolean",
+    (taxChoice) => {
+      const result = prepareSubmitData(createValidFormData({ taxChoice }));
 
-    expect(result).toHaveProperty("isTaxExempt", isTaxExempt);
+      expect(result.taxChoice).toBe(taxChoice);
+      expect(result).not.toHaveProperty("isTaxExempt");
+    }
+  );
+
+  it("omits a kept tax mode and each unchanged date independently when editing", () => {
+    const lesson = createMockLesson({
+      startTime: "2026-01-15T10:00:00.000Z",
+      endTime: "2026-01-15T11:00:00.000Z",
+      isTaxExempt: true,
+    });
+    const formData = prepareFormData(lesson);
+
+    const data = prepareSubmitData(formData, { lesson });
+    expect(data).not.toHaveProperty("taxChoice");
+    expect(data).not.toHaveProperty("isTaxExempt");
+    expect(data).not.toHaveProperty("startTime");
+    expect(data).not.toHaveProperty("endTime");
+
+    const endOnly = prepareSubmitData(
+      { ...formData, endTime: new Date("2026-01-15T12:00:00.000Z"), taxChoice: "withoutTax" },
+      { lesson, managedPayment: true }
+    );
+    expect(endOnly.endTime).toBe("2026-01-15T12:00:00.000Z");
+    expect(endOnly.taxChoice).toBe("withoutTax");
+    expect(endOnly).not.toHaveProperty("startTime");
+    expect(endOnly).not.toHaveProperty("isPaid");
+  });
+
+  it("preserves the original payment and series price when only its tax choice changes", () => {
+    const lesson = createMockLesson({
+      isRecurring: true,
+      isPaid: true,
+      price: 1500,
+      receivedAmount: null,
+      paymentDate: "2026-01-15T17:30:00.000Z",
+    });
+    const formData = prepareFormData(lesson);
+    const data = prepareSubmitData({ ...formData, taxChoice: "withoutTax" }, { lesson });
+    expect(data.taxChoice).toBe("withoutTax");
+    expect(data).not.toHaveProperty("price");
+    expect(data).not.toHaveProperty("paymentDate");
+    expect(data).not.toHaveProperty("receivedAmount");
+    expect(data).not.toHaveProperty("isPaid");
+
+    const edited = prepareSubmitData(
+      { ...formData, paymentDate: "2026-01-18", receivedAmount: "400", price: "1700" },
+      { lesson }
+    );
+    expect(edited).toMatchObject({
+      price: 1700,
+      paymentDate: "2026-01-18T00:00:00.000Z",
+      receivedAmount: 400,
+    });
   });
 });
 
@@ -750,7 +838,6 @@ describe("validateFormData (prospect mode)", () => {
     isRecurring: false,
     isPaid: false,
     isHomeworkSentByTeacher: false,
-    isTaxExempt: false,
     receivedAmount: "",
     paymentDate: undefined,
     ...overrides,
@@ -791,7 +878,6 @@ describe("canSubmitLessonForm", () => {
     isRecurring: false,
     isPaid: false,
     isHomeworkSentByTeacher: false,
-    isTaxExempt: false,
     receivedAmount: "",
     paymentDate: undefined,
   };
@@ -826,7 +912,6 @@ describe("applyWithoutStudentRules", () => {
     isRecurring: true,
     isPaid: false,
     isHomeworkSentByTeacher: false,
-    isTaxExempt: false,
     receivedAmount: "",
     paymentDate: undefined,
   };
@@ -899,7 +984,6 @@ describe("prepareSubmitData (prospect mode)", () => {
     isRecurring: false,
     isPaid: false,
     isHomeworkSentByTeacher: false,
-    isTaxExempt: false,
     receivedAmount: "",
     paymentDate: undefined,
   };

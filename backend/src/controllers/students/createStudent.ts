@@ -3,6 +3,7 @@ import type { CreateStudentDto } from "../../types";
 import type { AuthRequest } from "../../middleware/auth";
 import { prisma } from "../../lib/prisma";
 import { tryAttachCommissionToStudents } from "../../services";
+import { toTutorStudentTaxView } from "../../services/lessonTax";
 import { handlePrismaError } from "../../utils/prismaErrorHandler";
 import { normalizeCommissionAmount, validateCreateStudentDto } from "./validators";
 
@@ -39,7 +40,7 @@ export const createStudent = async (req: AuthRequest, res: Response) => {
 
     return res.status(201).json({
       message: "Ученик успешно создан",
-      student: studentWithCommission,
+      student: toTutorStudentTaxView(studentWithCommission),
     });
   } catch (error) {
     console.error("Create student error:", error);

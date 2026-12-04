@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-04
+
+### Added
+- Set a tax mode per student for new individual and recurring lessons. Confirm changes with an optional selection of past and upcoming lessons, and choose a different mode for individual lessons. Initialize eligible students' settings from recent payment history.
+
 ## 2026-12-03
 
 ### Added

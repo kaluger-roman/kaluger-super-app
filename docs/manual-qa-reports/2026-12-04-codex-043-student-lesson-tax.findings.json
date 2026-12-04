@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "branch": "codex/043-student-lesson-tax",
+  "feature_id": "043-student-lesson-tax",
+  "spec_path": "specs/043-student-lesson-tax/spec.md",
+  "base_url": "http://localhost:51658",
+  "run_at": "2026-12-04T15:38:31.880Z",
+  "revision": "4a99dcefa989d8160addf954524d709952a9139b",
+  "dirty_worktree": true,
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax.md",
+  "readiness": "yellow",
+  "context_iteration": 1,
+  "must_check_passed": [
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5"
+  ],
+  "coverage": {
+    "total": 25,
+    "passed": 25,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "M1",
+        "title": "Карточка, подсказка и сохранённый ручной режим на 1440 × 900 и 375 × 812",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "При «Не задано» пояснение открывается наведением, клавиатурой и нажатием. Выбор «Без налога» сохранён только в карточке, вопрос применения был выключен. На 1440 × 900 и 375 × 812 сохранённый режим и одна подпись доступны полностью. Меню открывается с клавиатуры, фокус возвращается, содержимое вертикально прокручивается.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/52-desktop-card-tooltip-checked.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/53-desktop-manual-mode-confirmed.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/54-phone-card-tooltip-checked.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/55-phone-saved-manual-mode-confirmed.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/56-phone-form-bottom-after-keyboard-scroll.png"
+        ]
+      },
+      {
+        "id": "M2a",
+        "title": "Список применения правила, первые десять строк и полный выбор между вкладками",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Показано 10 из 20, доступны 15 прошедших. «Все даты» отмечает и скрытые строки. Вместе с будущим уроком 16 выбранных и 16 изменяемых. В месяце тот же урок отмечен без повторного подсчёта. Смена месяца и загрузка второй порции сохраняют счётчик. Отмена сохраняет исходные данные.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/30-bulk-desktop-first-page.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/31-bulk-desktop-month-count.png"
+        ]
+      },
+      {
+        "id": "M2b",
+        "title": "Две причины недоступности и счётчик пяти уроков и двух поступлений на телефоне",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Оплаченные и ручные строки разблокируются независимо, обе причины видны. Выключение опции снимает недоступный выбор. Записаны ровно 5 изменений и 2 поступления. Нулевая оплата и смена только источника не дали дополнительных поступлений.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/14-bulk-mobile-paid-and-manual.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/15-bulk-mobile-five-lessons-two-payments.png"
+        ]
+      },
+      {
+        "id": "M3",
+        "title": "Оплата во втором Chromium-контексте и повторное подтверждение",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Смена оплаты во втором контексте вызвала 409 STUDENT_TAX_RULE_CONFLICT. До нового подтверждения правило и обе отметки не менялись. В обновлённом окне оплата видна, просроченный выбор снят, сохранение после явного выбора затронуло два урока и одно поступление.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/36-conflict-after-second-context-payment.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/38-fresh-confirmation-after-conflict.png"
+        ]
+      },
+      {
+        "id": "M4",
+        "title": "Сумма, дата, число записей и налог по долям смешанного перевода",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Две оплаты 1000 ₽ и 1500 ₽ объединены в один перевод на 2500 ₽. В окне объединения и деталях названы оба режима. При ставке 4% оба отчёта показали 40 ₽. После смены режима оба рассчитали 0 ₽. Сумма, дата, один перевод, две доли и зачёт комиссии сохранились.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/35-mixed-receipt-merge-dialog.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/37-mixed-receipt-history-tax-40.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/39-mixed-receipt-two-tax-modes.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/41-mixed-receipt-history-tax-zero.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/42-mixed-receipt-summary-tax-zero.png"
+        ]
+      },
+      {
+        "id": "M5a",
+        "title": "Смена режима существующего урока с пустой ценой и ставкой ученика",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Пустая стоимость осталась пустой после выбора и при открытии сохранённого урока. 1200 ₽ отображается как подсказка ставки. В ответе цена null, режим с налогом, источник ручной.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/24-lesson-blank-price-before-save.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/25-lesson-blank-price-reopened.png"
+        ]
+      },
+      {
+        "id": "M5b",
+        "title": "Разовый перенос регулярного урока, отмена и восстановление",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Существующий урок сменил день, сохранил регулярность и ручной режим «С налогом». Отмена и восстановление оставили тот же режим и признак регулярности. Соседняя дата осталась в прежнем слоте.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/33-series-one-off-move.png",
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/40-series-restored-after-one-off-move.png"
+        ]
+      },
+      {
+        "id": "P1-1b",
+        "title": "Новый урок по правилу, исключение совпадающее с правилом, смена правила после сохранения",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Автоматический урок и исключение, совпадающее с правилом, различаются источником. У второго ученика с правилом «С налогом» сохранено обратное ручное исключение."
+      },
+      {
+        "id": "P1-1c",
+        "title": "Старая отметка и результат предыдущего правила при сохранении других полей",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Правка заметок оставляет сохранённый режим и источник. Явный возврат к настройке применяет текущее «Без налога».",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/08-apply-current-rule-to-legacy-lesson.png"
+        ]
+      },
+      {
+        "id": "P1-1d",
+        "title": "Видимость налоговых полей в профиле и границы доступа",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "После повторного включения вернулось сохранённое правило. Ручная отметка сохранённого урока подтверждена отдельно. Второй репетитор получает 404, гость 401 и экран входа. Ученик вошёл обычным способом, его расписание без налогового поля.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/18-student-schedule-no-tax-mode.png"
+        ]
+      },
+      {
+        "id": "P1-1e",
+        "title": "Правило нового ученика и новые уроки из разных видов расписания",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Новый ученик получил «С налогом». Единая форма в режимах «Расписание» и «Понедельно» наследует правило так же, как при входе из постраничного списка.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/51-new-student-with-tax-by-default.png"
+        ]
+      },
+      {
+        "id": "P1-1f",
+        "title": "Пробный урок без ученика в обоих режимах и дальнейшая привязка",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "У неподвязанного пробного занятия доступны два фактических режима. Два сохранённых урока получили «С налогом» и «Без налога». Привязка к ученику с правилом «Без налога» не переписала режим ни одного."
+      },
+      {
+        "id": "P1-2ab",
+        "title": "Исключение на первой дате серии и сообщение при занятом слоте",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Занятая стартовая дата пропущена с флагом предупреждения. Исключение не присвоено другой дате. В новой серии при «Не задано» выбранный первый урок сохранён без налога и вручную, остальные — с налогом и автоматически.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/28-skipped-first-tax-exception.png"
+        ]
+      },
+      {
+        "id": "P1-3g",
+        "title": "Пустое применение при отсутствии уроков в периоде сохраняет только правило",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Счётчики остаются нулевыми, записано только правило. Невыбранный предстоящий урок сохранил старую отметку."
+      },
+      {
+        "id": "P1-3f",
+        "title": "Все существующие уроки, отменённый урок и сохранённая доля удалённого урока",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Репетитор выбрал оба живых урока, включая отменённый. Удалённая доля отсутствовала в выборе, в отчёте сохранился перевод 2500 ₽ со снимком доли на 1500 ₽."
+      },
+      {
+        "id": "P1-3c-save",
+        "title": "Подтверждение точного набора из 16 уроков и выбор месяца на телефоне",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Подтверждены 15 прошедших и один предстоящий, хотя первая порция показывает 10. Месяц на 375 × 812 доступен с клавиатуры, учитывается тот же набор. API вернул ровно эти 16 ID, оплаченный невыбранный урок остался с налогом.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/57-phone-period-selection-with-16-lessons.png"
+        ]
+      },
+      {
+        "id": "P1-3j",
+        "title": "Новый урок после выбора группы и повтор успешно исполненной команды",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Вторая вкладка добавила урок после показа счётчика. Правило сохранено, изменился только показанный урок. Повтор принятой команды вернул 409 и сохранил ревизию."
+      },
+      {
+        "id": "P1-3i-del",
+        "title": "Удаление выбранного урока во втором контексте",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "После удаления выбранного занятия сервер отклонил всю смену. В обновлённом окне урок исчез и счётчики обнулились."
+      },
+      {
+        "id": "P1-3i-receipt",
+        "title": "Изменение принадлежности долей после открытия окна подтверждения",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Разделение общего перевода изменило число затрагиваемых поступлений с 1 до 2. Устаревший запрос получил 409, сохранил прежнее правило и режимы двух уроков.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-04-codex-043-student-lesson-tax/screenshots/58-conflict-after-splitting-receipt.png"
+        ]
+      },
+      {
+        "id": "P1-3i-rule",
+        "title": "Устаревшее подтверждение после изменения правила в другом окне",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Старая ревизия отклонена с 409. Окно показывает уже сохранённый режим и исключает повторную запись."
+      },
+      {
+        "id": "P1-5c",
+        "title": "Снимок режима удалённого урока после редакции общей доли",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "После удаления впервые облагаемой доли использован её последний режим «Без налога». Перевод 2500 ₽ и нулевой налог сохранились."
+      },
+      {
+        "id": "P1-5e",
+        "title": "Правило исключает две облагаемые доли одного перевода одновременно",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Две доли входят в одно поступление при подтверждении правила. В обоих отчётах налог снизился со 100 до 0 ₽ при сохранённой сумме, дате и числе переводов."
+      },
+      {
+        "id": "P1-5b-single",
+        "title": "Ручная правка отдельной оплаты и сохранение невыбранных оплат",
+        "priority": "P1",
+        "status": "pass",
+        "method": "chromium",
+        "actual": "Смена правила без выбора оставила налог 0 ₽. Ручная правка одиночного урока на 1000 ₽ изменила налог до 40 ₽. Налог по другой оплате и обе суммы не менялись."
+      },
+      {
+        "id": "P1-2c-f",
+        "title": "Продление, два исходных снимка и полный перенос серии",
+        "priority": "P1",
+        "status": "pass",
+        "method": "production-backend",
+        "actual": "Запущен собранный сервис продления для одного синтетического репетитора. В каждом из шести контролируемых паттернов добавлено по 12 уроков. Ручные исключения на последних датах не определили продолжение. При «Не задано» сохранены два разных исходных режима, включая перенесённый целиком паттерн. Смена правила без применения меняет только новые даты. Разовый перенос после восстановления сохранил исходный слот."
+      },
+      {
+        "id": "P1-4",
+        "title": "Миграция существующей базы, повтор и откат второй фазы",
+        "priority": "P1",
+        "status": "pass",
+        "method": "postgresql",
+        "actual": "Два сценария прошли на отдельных временных схемах внутри QA PostgreSQL. Проверены три исхода, UTC-границы, одиночные оплаты без даты, смешанные и удалённые доли, ноль, аванс, архивный ученик, исходные снимки и повтор после сбоя и после успеха."
+      }
+    ],
+    "untested": [
+      {
+        "id": "P1-5e-commission",
+        "title": "Ненулевой зачёт комиссии при массовой смене налогового правила",
+        "priority": "P1",
+        "reason": "В браузерном прогоне зачёт был нулевым. В отдельном успешном интеграционном прогоне сохранение зачёта 1 500 ₽ подтверждено обоими отчётами при одиночной и массовой правке группового перевода.",
+        "supplemental_test": "backend/src/controllers/statistics/__tests__/incomeHistory.test.ts:850"
+      }
+    ]
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}

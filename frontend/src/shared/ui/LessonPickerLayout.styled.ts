@@ -1,6 +1,6 @@
 import { Box, Button, FormControlLabel, Tabs, Typography } from "@mui/material";
 
-import { styled } from "@shared";
+import { styled } from "../lib";
 
 export const Step = styled(Box)(({ theme }) => ({
   display: "flex",

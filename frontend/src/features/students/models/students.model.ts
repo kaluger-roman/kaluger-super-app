@@ -79,6 +79,13 @@ sample({
 });
 
 sample({
+  clock: studentModel.studentTaxRuleUpdated,
+  source: $viewingStudent,
+  fn: (student, snapshot) => student && studentModel.applyStudentTaxRule(student, snapshot),
+  target: $viewingStudent,
+});
+
+sample({
   clock: viewDialogClosed,
   fn: () => undefined,
   target: $viewingStudent,

@@ -5,6 +5,14 @@ export const isProspectLesson = (lesson: Pick<Lesson, "studentId">): boolean => 
 export const getLessonDisplayName = (lesson: Pick<Lesson, "student" | "prospectName">): string =>
   lesson.student?.name ?? lesson.prospectName ?? "";
 
+export const LESSON_PICKER_STATUS_LABELS: Record<Lesson["status"], string> = {
+  SCHEDULED: "Запланирован",
+  COMPLETED: "Проведён",
+  CANCELLED: "Отменён",
+  RESCHEDULED: "Перенесён",
+  IN_PROGRESS: "Идёт",
+};
+
 export const getStatusLabel = (status: Lesson["status"]): string => {
   switch (status) {
     case "SCHEDULED":

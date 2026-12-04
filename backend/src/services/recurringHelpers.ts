@@ -1,4 +1,5 @@
-import type { Lesson, Prisma, PrismaClient } from "@prisma/client";
+import { LessonType, Prisma, Subject } from "@prisma/client";
+import type { Lesson, PrismaClient } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import type { ShiftResult } from "../types";
 import { truncateToMinute } from "../utils/time";
@@ -21,9 +22,46 @@ export type ShiftPreview = {
   conflicts: ShiftConflict[];
 };
 
+export const getRecurringTemplateStart = (
+  lesson: Pick<Lesson, "startTime" | "recurringOriginalStartTime">
+) => new Date(lesson.recurringOriginalStartTime ?? lesson.startTime);
+
+type RecurringLessonTemplate = Pick<Lesson, "subject" | "lessonType"> & {
+  durationMs: number;
+  price: string | null;
+};
+
+export const clearRecurringOrigin = {
+  recurringOriginalStartTime: null,
+  recurringOriginalDetails: Prisma.DbNull,
+};
+
+export const getRecurringLessonTemplate = (lesson: Lesson): RecurringLessonTemplate => {
+  const saved = lesson.recurringOriginalDetails;
+  if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+    const subject = Object.values(Subject).find((value) => value === saved.subject);
+    const lessonType = Object.values(LessonType).find((value) => value === saved.lessonType);
+    const { durationMs, price } = saved;
+    if (
+      subject &&
+      lessonType &&
+      typeof durationMs === "number" &&
+      durationMs > 0 &&
+      (typeof price === "string" || price === null)
+    )
+      return { subject, lessonType, durationMs, price };
+  }
+  return {
+    subject: lesson.subject,
+    lessonType: lesson.lessonType,
+    durationMs: lesson.endTime.getTime() - lesson.startTime.getTime(),
+    price: lesson.price?.toString() ?? null,
+  };
+};
+
 // Build a stable grouping key for recurring lessons
-export const getRecurringLessonKey = (lesson: Lesson) => {
-  const t = truncateToMinute(new Date(lesson.startTime));
+export const getRecurringLessonKey = (lesson: Lesson, start = new Date(lesson.startTime)) => {
+  const t = truncateToMinute(start);
   const weekday = t.getUTCDay();
   const hour = t.getUTCHours();
   const minute = t.getUTCMinutes();
@@ -33,16 +71,20 @@ export const getRecurringLessonKey = (lesson: Lesson) => {
 
 // Group recurring lessons by a pattern: tutorId-studentId-weekday-hour-minute
 // Returns a Map where the value is the latest lesson for that pattern
-export const groupRecurringLessonsByPattern = (lessons: Array<Lesson>) => {
-  const lessonGroups = new Map<string, (typeof lessons)[0]>();
+export const groupRecurringLessonsByPattern = <T extends Lesson>(lessons: T[]) => {
+  const lessonGroups = new Map<string, T>();
 
   for (const lesson of lessons) {
-    const key = getRecurringLessonKey(lesson);
+    const key = getRecurringLessonKey(lesson, getRecurringTemplateStart(lesson));
+    const previous = lessonGroups.get(key);
+    const start = getRecurringTemplateStart(lesson).getTime();
+    const previousStart = previous ? getRecurringTemplateStart(previous).getTime() : -Infinity;
 
     // Keep the latest lesson for the group
     if (
-      !lessonGroups.has(key) ||
-      new Date(lesson.startTime) > new Date(lessonGroups.get(key)!.startTime)
+      !previous ||
+      start > previousStart ||
+      (start === previousStart && lesson.id > previous.id)
     ) {
       lessonGroups.set(key, lesson);
     }
@@ -75,6 +117,8 @@ export const previewShiftFutureRecurringLessons = async (
       tutorId: existingLesson.tutorId,
       studentId: existingLesson.studentId,
       isRecurring: true,
+      recurringOriginalStartTime: null,
+      recurringOriginalUnknown: false,
       status: "SCHEDULED",
     },
   });
@@ -136,6 +180,37 @@ export const applyShiftFutureRecurringLessons = async (
     });
   }
 
+  const { original, shiftedStart, shiftedEnd } = planned[0];
+  const previousKey = getRecurringLessonKey(original);
+  const delta = shiftedStart.getTime() - original.startTime.getTime();
+  const durationDelta = shiftedEnd.getTime() - original.endTime.getTime() - delta;
+  if (delta !== 0 || durationDelta !== 0) {
+    const movedLessons = await tx.lesson.findMany({
+      where: {
+        tutorId: original.tutorId,
+        studentId: original.studentId,
+        isRecurring: true,
+        recurringOriginalStartTime: { not: null },
+      },
+    });
+    for (const lesson of movedLessons.filter(
+      (item) => getRecurringLessonKey(item, getRecurringTemplateStart(item)) === previousKey
+    )) {
+      const newOrigin = new Date(getRecurringTemplateStart(lesson).getTime() + delta);
+      const template = getRecurringLessonTemplate(lesson);
+      await tx.lesson.update({
+        where: { id: lesson.id },
+        data: {
+          recurringOriginalStartTime: newOrigin,
+          recurringOriginalDetails: {
+            ...template,
+            durationMs: template.durationMs + durationDelta,
+          },
+        },
+      });
+    }
+  }
+
   return {
     shifted: planned.length,
     shiftedIds: planned.map((p) => p.original.id),
@@ -171,11 +246,34 @@ export const updatePriceForFutureRecurringLessons = async (
       tutorId: existingLesson.tutorId,
       studentId: existingLesson.studentId,
       isRecurring: true,
-      status: "SCHEDULED",
+      recurringOriginalUnknown: false,
+      OR: [
+        { status: "SCHEDULED" },
+        { status: "RESCHEDULED", recurringOriginalStartTime: { not: null } },
+      ],
     },
   });
 
-  const toUpdate = futureLessons.filter((l) => getRecurringLessonKey(l) === key);
+  const series = futureLessons.filter(
+    (lesson) => getRecurringLessonKey(lesson, getRecurringTemplateStart(lesson)) === key
+  );
+  const toUpdate = series.filter(
+    ({ recurringOriginalStartTime }) => recurringOriginalStartTime === null
+  );
+
+  for (const lesson of series.filter(
+    ({ recurringOriginalStartTime }) => recurringOriginalStartTime !== null
+  )) {
+    await client.lesson.update({
+      where: { id: lesson.id },
+      data: {
+        recurringOriginalDetails: {
+          ...getRecurringLessonTemplate(lesson),
+          price: newPrice === null ? null : String(newPrice),
+        },
+      },
+    });
+  }
 
   if (toUpdate.length === 0) return { updated: 0 };
 

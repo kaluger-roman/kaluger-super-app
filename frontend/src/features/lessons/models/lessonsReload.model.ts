@@ -12,6 +12,7 @@ import {
 } from "./lessonsTabs.constants";
 import * as tabsModel from "./lessonsTabs.model";
 import * as viewModeModel from "./lessonsViewMode.model";
+import * as lessonTaxSyncModel from "./lessonTaxSync.model";
 import * as paymentReceiptsModel from "./paymentReceipts.model";
 
 sample({
@@ -32,8 +33,16 @@ sample({
   target: lessonModel.loadUpcomingLessonsFx,
 });
 
+const refreshedByLessonChange = sample({
+  clock: [
+    lessonModel.lessonChanged,
+    paymentReceiptsModel.receiptMutationSucceeded,
+    lessonTaxSyncModel.lessonsAffectedByTaxRule,
+  ],
+});
+
 sample({
-  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
+  clock: refreshedByLessonChange,
   source: {
     lessonsViewMode: viewModeModel.$lessonsViewMode,
     currentWeek: viewModeModel.$currentWeek,
@@ -51,7 +60,7 @@ sample({
 });
 
 sample({
-  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
+  clock: refreshedByLessonChange,
   source: viewModeModel.$lessonsViewMode,
   filter: (lessonsViewMode) => lessonsViewMode === "schedule",
   fn: getScheduleDateRange,
@@ -59,7 +68,7 @@ sample({
 });
 
 sample({
-  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
+  clock: refreshedByLessonChange,
   source: {
     lessonsViewMode: viewModeModel.$lessonsViewMode,
     currentTab: tabsModel.$currentTab,
@@ -81,7 +90,7 @@ sample({
 });
 
 sample({
-  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
+  clock: refreshedByLessonChange,
   source: {
     lessonsViewMode: viewModeModel.$lessonsViewMode,
     currentTab: tabsModel.$currentTab,
@@ -103,7 +112,7 @@ sample({
 });
 
 sample({
-  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
+  clock: refreshedByLessonChange,
   source: {
     lessonsViewMode: viewModeModel.$lessonsViewMode,
     currentTab: tabsModel.$currentTab,
@@ -125,7 +134,7 @@ sample({
 });
 
 sample({
-  clock: [lessonModel.lessonChanged, paymentReceiptsModel.receiptMutationSucceeded],
+  clock: refreshedByLessonChange,
   source: {
     lessonsViewMode: viewModeModel.$lessonsViewMode,
     allPagination: lessonModel.$allPagination,

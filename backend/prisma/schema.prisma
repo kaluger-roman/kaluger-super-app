@@ -77,9 +77,9 @@ model TaxRatePeriod {
 }
 
 model Student {
-  id                  String         @id @default(cuid())
+  id                  String              @id @default(cuid())
   name                String
-  contactMethod       ContactMethod  @default(WHATSAPP)
+  contactMethod       ContactMethod       @default(WHATSAPP)
   parentPhone         String?
   parentName          String?
   parentContactMethod ContactMethod?
@@ -87,15 +87,17 @@ model Student {
   parentTelegramNick  String?
   phone               String?
   notes               String?
-  hourlyRate          Decimal?       @db.Decimal(10, 2)
-  commissionAmount    Decimal        @default(0) @db.Decimal(10, 2)
+  hourlyRate          Decimal?            @db.Decimal(10, 2)
+  commissionAmount    Decimal             @default(0) @db.Decimal(10, 2)
   grade               Int?
-  archived            Boolean        @default(false)
+  archived            Boolean             @default(false)
   archivedAt          DateTime?
   archiveReason       ArchiveReason?
   archiveComment      String?
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  taxRule             StudentTaxRuleMode? @default(WITH_TAX)
+  taxRuleRevision     Int                 @default(0)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
 
   tutorId String
   tutor   User   @relation(fields: [tutorId], references: [id], onDelete: Cascade)
@@ -164,25 +166,30 @@ enum StudentInvitationStatus {
 // PaymentAllocation preserves lesson details after deletion. When adding a lesson field needed
 // in payment history, update PaymentAllocation and lessonPaymentSnapshot.
 model Lesson {
-  id                      String       @id @default(cuid())
-  subject                 Subject      @default(MATHEMATICS) // Предмет (Математика, Физика)
-  lessonType              LessonType   @default(SCHOOL) // Тип урока (ЕГЭ, ОГЭ, Олимпиады, Школа)
-  description             String?
-  startTime               DateTime
-  endTime                 DateTime
-  price                   Decimal?     @db.Decimal(10, 2)
-  isPaid                  Boolean      @default(false)
-  paymentDate             DateTime? // Дата оплаты урока
-  receivedAmount          Decimal?     @db.Decimal(10, 2) // Amount actually received for the lesson; null while unpaid
-  isTaxExempt             Boolean      @default(false) // Не облагается налогом
-  isHomeworkSentByTeacher Boolean      @default(false)
-  homework                String?
-  notes                   String?
-  grade                   Int? // Оценка от 1 до 5
-  status                  LessonStatus @default(SCHEDULED)
-  isRecurring             Boolean      @default(false) // Регулярное занятие
-  createdAt               DateTime     @default(now())
-  updatedAt               DateTime     @updatedAt
+  id                         String          @id @default(cuid())
+  subject                    Subject         @default(MATHEMATICS) // Предмет (Математика, Физика)
+  lessonType                 LessonType      @default(SCHOOL) // Тип урока (ЕГЭ, ОГЭ, Олимпиады, Школа)
+  description                String?
+  startTime                  DateTime
+  endTime                    DateTime
+  price                      Decimal?        @db.Decimal(10, 2)
+  isPaid                     Boolean         @default(false)
+  paymentDate                DateTime? // Дата оплаты урока
+  receivedAmount             Decimal?        @db.Decimal(10, 2) // Amount actually received for the lesson; null while unpaid
+  isTaxExempt                Boolean         @default(false) // Не облагается налогом
+  taxSource                  LessonTaxSource @default(AUTOMATIC)
+  legacySeriesTaxExempt      Boolean?
+  isHomeworkSentByTeacher    Boolean         @default(false)
+  homework                   String?
+  notes                      String?
+  grade                      Int? // Оценка от 1 до 5
+  status                     LessonStatus    @default(SCHEDULED)
+  isRecurring                Boolean         @default(false) // Регулярное занятие
+  recurringOriginalStartTime DateTime?
+  recurringOriginalDetails   Json?
+  recurringOriginalUnknown   Boolean         @default(false)
+  createdAt                  DateTime        @default(now())
+  updatedAt                  DateTime        @updatedAt
 
   tutorId String
   tutor   User   @relation(fields: [tutorId], references: [id], onDelete: Cascade)
@@ -271,6 +278,17 @@ enum LessonStatus {
   CANCELLED
   RESCHEDULED
   IN_PROGRESS
+}
+
+enum StudentTaxRuleMode {
+  WITH_TAX
+  WITHOUT_TAX
+}
+
+enum LessonTaxSource {
+  AUTOMATIC
+  MANUAL
+  LEGACY
 }
 
 enum Subject {

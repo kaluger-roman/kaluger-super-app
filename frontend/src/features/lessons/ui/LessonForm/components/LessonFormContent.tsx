@@ -3,7 +3,6 @@ import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { ru } from "date-fns/locale";
 
-import { useIsTaxEnabled } from "@entities";
 import type { Lesson } from "@shared";
 
 import { DateTimeSelector } from "./DateTimeSelector";
@@ -16,8 +15,8 @@ import { PriceInput } from "./PriceInput";
 import { RecurringCheckbox } from "./RecurringCheckbox";
 import { SubjectTypeSelector } from "./SubjectTypeSelector";
 import { PaymentLessonDetails } from "../../PaymentLessonDetails";
-import { TaxExemptSwitch, TAX_EXEMPT_HINT } from "../../TaxExemptSwitch";
 import type { LessonFormData } from "../LessonForm.types";
+import { LessonTaxModeField, useLessonFormTax } from "../LessonTaxModeField";
 
 type LessonFormContentProps = {
   formData: LessonFormData;
@@ -40,7 +39,7 @@ export const LessonFormContent = ({
   handleDateChange,
   setFormData,
 }: LessonFormContentProps) => {
-  const isTaxEnabled = useIsTaxEnabled();
+  const { isTaxEnabled, ...taxField } = useLessonFormTax(formData, lesson);
 
   return (
     <Styled.StyledDialogContent $isMobile={isMobile}>
@@ -109,11 +108,13 @@ export const LessonFormContent = ({
 
           <LessonStatusSection lesson={lesson} formData={formData} setFormData={setFormData} />
           {isTaxEnabled && (
-            <TaxExemptSwitch
-              checked={formData.isTaxExempt}
+            <LessonTaxModeField
+              {...taxField}
+              isMobile={isMobile}
               disabled={isLoading}
-              hint={TAX_EXEMPT_HINT}
-              onChange={(isTaxExempt) => setFormData((prev) => ({ ...prev, isTaxExempt }))}
+              onChange={(choice) =>
+                setFormData((previous) => ({ ...previous, taxChoice: choice || undefined }))
+              }
             />
           )}
           {!lesson && !formData.withoutStudent && (

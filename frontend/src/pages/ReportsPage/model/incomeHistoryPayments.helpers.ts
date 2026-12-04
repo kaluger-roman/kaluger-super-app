@@ -52,6 +52,7 @@ export const createMergeDraft = (sources: IncomeHistoryMergeSource[]): PaymentDr
         date: toDateKey(lesson.lessonStartTime),
         time: formatTimeRange(lesson.lessonStartTime, lesson.lessonEndTime),
         price: lesson.price,
+        ...(lesson.tax && { taxMode: lesson.tax.kind === "EXEMPT" ? "withoutTax" : "withTax" }),
         status: !lesson.lessonId
           ? "Урок удалён"
           : lesson.lessonStatus === "COMPLETED"

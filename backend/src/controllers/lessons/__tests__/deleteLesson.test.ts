@@ -1,6 +1,7 @@
 import request from "supertest";
 import { app } from "../../../index";
 import { prisma } from "../../../lib/prisma";
+import { processRecurringLessons } from "../../../services/recurringLessons";
 import { generateToken } from "../../../utils/auth";
 import { faker } from "@faker-js/faker";
 import { uniqueEmail } from "../../../__tests__/helpers";
@@ -251,76 +252,126 @@ describe("deleteLesson controller", () => {
     await prisma.lesson.deleteMany({ where: { id: { in: [f1.id, f2.id] } } });
   });
 
-  it("when deleteAllFuture true deletes all future lessons of the same recurring series", async () => {
-    // create a series of recurring lessons with same key and one with different key
-    const baseStart = new Date();
-
-    // series A - should be deleted
-    const lessonA1 = await prisma.lesson.create({
-      data: {
-        tutorId: userId,
-        studentId,
-        subject: "PHYSICS",
-        lessonType: "EGE",
-        startTime: baseStart,
-        endTime: new Date(baseStart.getTime() + 3600000),
-        isRecurring: true,
-        status: "SCHEDULED",
-      },
-    });
-
-    const lessonA2 = await prisma.lesson.create({
-      data: {
-        tutorId: userId,
-        studentId,
-        subject: "PHYSICS",
-        lessonType: "EGE",
-        startTime: new Date(baseStart.getTime() + 7 * 24 * 3600 * 1000),
-        endTime: new Date(baseStart.getTime() + 7 * 24 * 3600 * 1000 + 3600000),
-        isRecurring: true,
-        status: "SCHEDULED",
-      },
-    });
-
-    // series B - should NOT be deleted
-    const lessonB = await prisma.lesson.create({
-      data: {
-        tutorId: userId,
-        studentId,
-        subject: "PHYSICS",
-        lessonType: "EGE",
-        // make startTime different (1 minute later) so recurring key differs
-        startTime: new Date(baseStart.getTime() + 60 * 1000),
-        endTime: new Date(baseStart.getTime() + 3600000),
-        isRecurring: true,
-        status: "SCHEDULED",
-      },
-    });
-
-    await request(app)
-      .delete(`/api/lessons/${lessonA1.id}`)
-      .set("Authorization", `Bearer ${authToken}`)
-      .send({ deleteAllFuture: true })
-      .expect(200)
-      .then((res) => {
-        expect(res.body.message).toMatch(/Будущие регулярные уроки/);
-        expect(typeof res.body.deleted).toBe("number");
+  it.each([
+    ["PHYSICS", false],
+    ["MATHEMATICS", false],
+    ["PHYSICS", true],
+  ] as const)(
+    "deletes the intended recurring dates with original subject %s and selected move %s",
+    async (originalSubject, deleteFromMove) => {
+      // create a series of recurring lessons with same key and one with different key
+      const baseStart = new Date();
+      const seriesStudent = await prisma.student.create({
+        data: { tutorId: userId, name: "Проверка удаления серии" },
       });
 
-    const foundA1 = await prisma.lesson.findUnique({
-      where: { id: lessonA1.id },
-    });
-    const foundA2 = await prisma.lesson.findUnique({
-      where: { id: lessonA2.id },
-    });
-    const foundB = await prisma.lesson.findUnique({
-      where: { id: lessonB.id },
-    });
+      // series A - should be deleted
+      const lessonA1 = await prisma.lesson.create({
+        data: {
+          tutorId: userId,
+          studentId: seriesStudent.id,
+          subject: "PHYSICS",
+          lessonType: "EGE",
+          startTime: baseStart,
+          endTime: new Date(baseStart.getTime() + 3600000),
+          isRecurring: true,
+          status: "SCHEDULED",
+        },
+      });
 
-    expect(foundA1).toBeNull();
-    expect(foundA2).toBeNull();
-    expect(foundB).not.toBeNull();
-  });
+      const lessonA2 = await prisma.lesson.create({
+        data: {
+          tutorId: userId,
+          studentId: seriesStudent.id,
+          subject: "PHYSICS",
+          lessonType: "EGE",
+          startTime: new Date(baseStart.getTime() + 7 * 24 * 3600 * 1000),
+          endTime: new Date(baseStart.getTime() + 7 * 24 * 3600 * 1000 + 3600000),
+          isRecurring: true,
+          status: "SCHEDULED",
+        },
+      });
+
+      // A one-off move remains outside the original slot when deleting repeats.
+      const lessonB = await prisma.lesson.create({
+        data: {
+          tutorId: userId,
+          studentId: seriesStudent.id,
+          subject: "MATHEMATICS",
+          lessonType: "SCHOOL",
+          // make startTime different (1 minute later) so recurring key differs
+          startTime: new Date(baseStart.getTime() + 60 * 1000),
+          endTime: new Date(baseStart.getTime() + 3600000),
+          isRecurring: true,
+          recurringOriginalStartTime: baseStart,
+          recurringOriginalDetails: {
+            subject: originalSubject,
+            lessonType: "EGE",
+            durationMs: 3600000,
+            price: null,
+          },
+          status: "RESCHEDULED",
+          isTaxExempt: true,
+        },
+      });
+      const destination = await prisma.lesson.create({
+        data: {
+          tutorId: userId,
+          studentId: seriesStudent.id,
+          subject: lessonB.subject,
+          lessonType: lessonB.lessonType,
+          startTime: new Date(lessonB.startTime.getTime() + 7 * 24 * 3600000),
+          endTime: new Date(lessonB.endTime.getTime() + 7 * 24 * 3600000),
+          isRecurring: true,
+        },
+      });
+
+      await request(app)
+        .delete(`/api/lessons/${deleteFromMove ? lessonB.id : lessonA1.id}`)
+        .set("Authorization", `Bearer ${authToken}`)
+        .send({ deleteAllFuture: true })
+        .expect(200)
+        .then((res) => {
+          expect(res.body.message).toMatch(/Будущие регулярные уроки/);
+          expect(typeof res.body.deleted).toBe("number");
+        });
+
+      const foundA1 = await prisma.lesson.findUnique({
+        where: { id: lessonA1.id },
+      });
+      const foundA2 = await prisma.lesson.findUnique({
+        where: { id: lessonA2.id },
+      });
+      const foundB = await prisma.lesson.findUnique({
+        where: { id: lessonB.id },
+      });
+
+      expect(foundA1).toBeNull();
+      expect(foundA2).toBeNull();
+      if (deleteFromMove) {
+        expect(foundB).toBeNull();
+      } else {
+        expect(foundB).toMatchObject({
+          id: lessonB.id,
+          isRecurring: false,
+          recurringOriginalStartTime: null,
+          status: "RESCHEDULED",
+          isTaxExempt: true,
+        });
+      }
+      await processRecurringLessons({ tutorIds: [userId] });
+      const remaining = await prisma.lesson.findMany({
+        where: { tutorId: userId, studentId: seriesStudent.id, isRecurring: true },
+        select: { id: true, startTime: true },
+      });
+      expect(remaining).toContainEqual({ id: destination.id, startTime: destination.startTime });
+      expect(
+        remaining.every(
+          ({ startTime }) => startTime.getUTCMinutes() === destination.startTime.getUTCMinutes()
+        )
+      ).toBe(true);
+    }
+  );
 
   it("rolls back lesson deletion when reminder cancellation fails — single delete (regression: bug-hunt 2026-05-24 #7)", async () => {
     const lesson = await prisma.lesson.create({

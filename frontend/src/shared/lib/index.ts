@@ -14,6 +14,7 @@ export {
   formatDate as formatDateLong,
   formatDateShort,
   formatDateTime as formatDateTimeFull,
+  formatPaymentLessonTime,
   formatMonth,
   formatDay,
   formatWeekRange,
@@ -30,6 +31,7 @@ export { pluralize } from "./plural.helpers";
 export { setNavigate, navigate } from "./navigation.helpers";
 export {
   getLessonDisplayName,
+  LESSON_PICKER_STATUS_LABELS,
   getStatusLabel,
   getStatusColor,
   formatLessonTime,

@@ -1,7 +1,8 @@
 import { allSettled, fork } from "effector";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { lessonsApi } from "@shared";
+import { studentModel } from "@entities";
+import { lessonsApi, notificationsModel } from "@shared";
 import type { CreatePaymentReceiptDto, Lesson } from "@shared";
 
 import {
@@ -17,6 +18,7 @@ import {
 import { $editingLesson, $formData, fieldChanged, formOpened } from "../lessonFormDraft.model";
 import * as lessonFormReceiptModel from "../lessonFormReceipt.model";
 import * as lessonsEditDialogModel from "../lessonsEditDialog.model";
+import "../lessonsNotifications.model";
 import * as paymentReceiptsModel from "../paymentReceipts.model";
 import * as paymentWizardSubmitModel from "../paymentWizardSubmit.model";
 
@@ -396,44 +398,92 @@ describe("lessonForm.model", () => {
     });
   });
 
-  describe("isTaxExempt field", () => {
-    it("should put isTaxExempt into the form data", async () => {
+  describe("tax choice", () => {
+    it("stores an explicit choice in the draft", async () => {
       const scope = fork();
 
       await allSettled(formOpened, { scope, params: { lesson: undefined, open: true } });
-      expect(scope.getState($formData).isTaxExempt).toBe(false);
+      expect(scope.getState($formData).taxChoice).toBeUndefined();
 
-      await allSettled(fieldChanged, { scope, params: { field: "isTaxExempt", value: true } });
+      await allSettled(fieldChanged, {
+        scope,
+        params: { field: "taxChoice", value: "withoutTax" },
+      });
 
-      expect(scope.getState($formData).isTaxExempt).toBe(true);
+      expect(scope.getState($formData).taxChoice).toBe("withoutTax");
     });
 
-    it("should send isTaxExempt when a new lesson is created", async () => {
+    it("sends the explicit choice when creating a lesson", async () => {
       const scope = fork();
       vi.mocked(lessonsApi.create).mockResolvedValueOnce(createMockLesson({ isTaxExempt: true }));
 
       await allSettled(formOpened, { scope, params: { lesson: undefined, open: true } });
       await allSettled(fieldChanged, { scope, params: { field: "studentId", value: "student-1" } });
-      await allSettled(fieldChanged, { scope, params: { field: "isTaxExempt", value: true } });
+      await allSettled(fieldChanged, {
+        scope,
+        params: { field: "taxChoice", value: "withoutTax" },
+      });
       await allSettled(formSubmitted, { scope });
 
       expect(lessonsApi.create).toHaveBeenCalledTimes(1);
-      expect(vi.mocked(lessonsApi.create).mock.calls[0][0].isTaxExempt).toBe(true);
+      expect(vi.mocked(lessonsApi.create).mock.calls[0][0].taxChoice).toBe("withoutTax");
     });
 
-    it("should send a cleared isTaxExempt as false when a lesson is edited", async () => {
-      const lesson = createMockLesson({ isTaxExempt: true });
-      const scope = fork();
-      vi.mocked(lessonsApi.update).mockResolvedValueOnce(createMockLesson({ isTaxExempt: false }));
+    it("sends the explicit tax mode without resending dates or applying the hourly rate", async () => {
+      const lesson = createMockLesson({ isTaxExempt: true, price: undefined });
+      const scope = fork({
+        values: [
+          [
+            studentModel.$students,
+            [
+              {
+                id: "student-1",
+                name: "Иван",
+                archived: false,
+                hourlyRate: 1500,
+                createdAt: lesson.createdAt,
+                updatedAt: lesson.updatedAt,
+              },
+            ],
+          ],
+        ],
+      });
+      vi.mocked(lessonsApi.update).mockResolvedValueOnce({ ...lesson, isTaxExempt: false });
 
       await allSettled(formOpened, { scope, params: { lesson, open: true } });
-      await allSettled(fieldChanged, { scope, params: { field: "isTaxExempt", value: false } });
+      await allSettled(fieldChanged, { scope, params: { field: "taxChoice", value: "withTax" } });
+      expect(scope.getState($formData).price).toBe("");
       await allSettled(formSubmitted, { scope });
 
       expect(lessonsApi.update).toHaveBeenCalledTimes(1);
       const [id, payload] = vi.mocked(lessonsApi.update).mock.calls[0];
       expect(id).toBe(lesson.id);
-      expect(payload).toHaveProperty("isTaxExempt", false);
+      expect(payload).toHaveProperty("taxChoice", "withTax");
+      expect(payload).not.toHaveProperty("isTaxExempt");
+      expect(payload).not.toHaveProperty("startTime");
+      expect(payload).not.toHaveProperty("endTime");
+      expect(payload).not.toHaveProperty("price");
+    });
+
+    it("warns when a conflict skips the date with the explicit exception", async () => {
+      const scope = fork();
+      vi.mocked(lessonsApi.create).mockResolvedValueOnce({
+        ...createMockLesson(),
+        firstTaxExceptionSkipped: true,
+      });
+      await allSettled(formOpened, { scope, params: { open: true } });
+      await allSettled(fieldChanged, { scope, params: { field: "studentId", value: "student-1" } });
+      await allSettled(fieldChanged, { scope, params: { field: "isRecurring", value: true } });
+      await allSettled(fieldChanged, {
+        scope,
+        params: { field: "taxChoice", value: "withoutTax" },
+      });
+      await allSettled(formSubmitted, { scope });
+
+      expect(scope.getState(notificationsModel.$notification)).toMatchObject({
+        type: "warning",
+        message: expect.stringContaining("Урок с ручным налоговым режимом не создан"),
+      });
     });
 
     it("should send nothing when the form is closed without saving", async () => {
@@ -441,13 +491,16 @@ describe("lessonForm.model", () => {
       const scope = fork();
 
       await allSettled(formOpened, { scope, params: { lesson, open: true } });
-      await allSettled(fieldChanged, { scope, params: { field: "isTaxExempt", value: true } });
+      await allSettled(fieldChanged, {
+        scope,
+        params: { field: "taxChoice", value: "withoutTax" },
+      });
       await allSettled(formOpened, { scope, params: { lesson, open: false } });
       await allSettled(formOpened, { scope, params: { lesson, open: true } });
 
       expect(lessonsApi.create).not.toHaveBeenCalled();
       expect(lessonsApi.update).not.toHaveBeenCalled();
-      expect(scope.getState($formData).isTaxExempt).toBe(false);
+      expect(scope.getState($formData).taxChoice).toBeUndefined();
     });
   });
 
@@ -566,6 +619,7 @@ describe("lesson form and receipt", () => {
       scope,
       params: { field: "description", value: "План урока" },
     });
+    await allSettled(fieldChanged, { scope, params: { field: "taxChoice", value: "withoutTax" } });
     vi.mocked(lessonsApi.updateWithReceipt).mockResolvedValue({
       message: "",
       lesson: { ...lesson, paymentReceiptId: "receipt-1" },
@@ -577,10 +631,14 @@ describe("lesson form and receipt", () => {
     expect(lessonsApi.updateWithReceipt).toHaveBeenCalledOnce();
     expect(lessonsApi.updateWithReceipt).toHaveBeenCalledWith(
       lesson.id,
-      expect.objectContaining({ description: "План урока" }),
+      expect.objectContaining({ description: "План урока", taxChoice: "withoutTax" }),
       receipt
     );
-    expect(vi.mocked(lessonsApi.updateWithReceipt).mock.calls[0][1]).not.toHaveProperty("isPaid");
+    const [, data] = vi.mocked(lessonsApi.updateWithReceipt).mock.calls[0];
+    expect(data).not.toHaveProperty("isPaid");
+    expect(data).not.toHaveProperty("startTime");
+    expect(data).not.toHaveProperty("endTime");
+    expect(data).not.toHaveProperty("isTaxExempt");
   });
 
   it("сохраняет правки формы, если урок уже вошёл в другое поступление", async () => {
@@ -605,8 +663,9 @@ describe("lesson form and receipt", () => {
     expect(lessonsApi.updateWithReceipt).toHaveBeenCalledOnce();
     expect(lessonsApi.update).toHaveBeenCalledWith(
       lesson.id,
-      expect.objectContaining({ description: "План урока", price: 1550 })
+      expect.objectContaining({ description: "План урока" })
     );
+    expect(vi.mocked(lessonsApi.update).mock.calls[0][1]).not.toHaveProperty("price");
   });
 
   it("принимает новый черновик после смены ученика в другом сеансе", async () => {

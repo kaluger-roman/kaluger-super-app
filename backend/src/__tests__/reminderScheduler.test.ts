@@ -316,6 +316,40 @@ describe("reminderScheduler service", () => {
   });
 
   describe("recalculateRemindersForUser", () => {
+    it.each([true, false])(
+      "refreshes reminders without duplicates (already scheduled: %s)",
+      async (alreadyScheduled) => {
+        await prisma.reminderSettings.create({ data: { userId, enabled: true, intervals: [30] } });
+        const startTime = new Date(Date.now() + 3 * 60 * 60 * 1000);
+        const lesson = await prisma.lesson.create({
+          data: {
+            startTime,
+            endTime: new Date(startTime.getTime() + 60 * 60 * 1000),
+            tutorId: userId,
+            studentId,
+          },
+        });
+        if (alreadyScheduled) await scheduleRemindersForLesson(lesson.id);
+        const movedStart = new Date(startTime.getTime() + 60 * 60 * 1000);
+        await prisma.lesson.update({
+          where: { id: lesson.id },
+          data: { startTime: movedStart, endTime: new Date(movedStart.getTime() + 60 * 60 * 1000) },
+        });
+        await Promise.all([
+          recalculateRemindersForUser(userId),
+          scheduleRemindersForLesson(lesson.id, { replaceExisting: alreadyScheduled }),
+        ]);
+
+        expect(
+          await prisma.scheduledReminder.findMany({
+            where: { lessonId: lesson.id, status: "PENDING" },
+          })
+        ).toMatchObject([
+          { intervalMinutes: 30, scheduledAt: new Date(movedStart.getTime() - 1800000) },
+        ]);
+      }
+    );
+
     it("should cancel PROCESSING reminders during recalculate so the partial unique index can't trip the watchdog (regression: cron-halting P2002)", async () => {
       // Regression for code-review issue on PR #45: previously
       // recalculateRemindersForUser only cancelled PENDING, leaving a

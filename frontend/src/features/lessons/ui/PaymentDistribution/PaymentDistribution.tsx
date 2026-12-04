@@ -11,6 +11,8 @@ import {
   Typography,
 } from "@mui/material";
 
+import { STUDENT_TAX_RULE_LABELS } from "@shared";
+
 import { formatPaymentLessonTime, formatPaymentMoney } from "./PaymentDistribution.helpers";
 import * as Styled from "./PaymentDistribution.styled";
 import {
@@ -68,6 +70,11 @@ export const PaymentDistribution: FC<PaymentDistributionProps> = ({
                 <Typography variant="caption" color="text.secondary">
                   {formatPaymentLessonTime(lesson)}
                 </Typography>
+                {lesson.taxMode && (
+                  <Typography display="block" variant="caption" color="text.secondary">
+                    {STUDENT_TAX_RULE_LABELS[lesson.taxMode]}
+                  </Typography>
+                )}
                 {lesson.status === "Урок удалён" && (
                   <Typography display="block" variant="caption" color="text.secondary">
                     Урок удалён

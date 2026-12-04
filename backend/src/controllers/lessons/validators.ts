@@ -1,5 +1,10 @@
 import type { CreateLessonDto } from "../../types";
-import { CONTACT_METHODS, TAX_EXEMPT_INVALID_ERROR, truncateToMinute } from "../../utils";
+import {
+  CONTACT_METHODS,
+  getLessonTaxInputError,
+  TAX_INHERITANCE_REQUIRES_STUDENT,
+  truncateToMinute,
+} from "../../utils";
 
 const validateProspectFields = (data: CreateLessonDto): string | null => {
   const { studentId, prospectName, prospectPhone, prospectContactMethod } = data;
@@ -66,8 +71,10 @@ export const validateLessonData = (data: CreateLessonDto) => {
     };
   }
 
-  if (data.isTaxExempt !== undefined && typeof data.isTaxExempt !== "boolean") {
-    return { isValid: false, error: TAX_EXEMPT_INVALID_ERROR };
+  const taxError = getLessonTaxInputError(data.isTaxExempt, data.taxChoice);
+  if (taxError) return { isValid: false, error: taxError };
+  if (data.taxChoice === "inherited" && !data.studentId) {
+    return { isValid: false, error: TAX_INHERITANCE_REQUIRES_STUDENT };
   }
 
   return { isValid: true };

@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
 
 import { test, expect } from "../fixtures";
+import { createAndLoginTutor } from "../helpers/auth";
 import { fillDatePicker, formatDdMmYyyy } from "../helpers/datepicker";
-import { createLesson, createStudentFor, getLessonsFor } from "../helpers/db";
+import { createLesson, createStudentFor, getLessonsFor, setTaxPeriodsFor } from "../helpers/db";
 
 const ONE_HOUR = 60 * 60 * 1000;
 
@@ -13,7 +14,11 @@ const daysAgo = (days: number) => {
   return date;
 };
 
-const seedTwoLessons = async (tutorId: string, name: string, isPaid = false) => {
+const seedTwoLessons = async (
+  tutorId: string,
+  name: string,
+  { isPaid = false, secondTaxExempt = false } = {}
+) => {
   const { student } = await createStudentFor(tutorId, { name });
   const first = daysAgo(3);
   const second = daysAgo(1);
@@ -39,6 +44,7 @@ const seedTwoLessons = async (tutorId: string, name: string, isPaid = false) => 
     price: 1800,
     isPaid,
     paymentDate: isPaid ? second : null,
+    isTaxExempt: secondTaxExempt,
   });
 };
 
@@ -133,12 +139,16 @@ test.describe("Одно поступление за несколько урок�
     await expect(history.getByRole("button", { name: /Пётр Соколов.*3\s000/ })).toHaveCount(1);
   });
 
-  test("репетитор объединяет две оплаты, проверяет подтверждение исключения и разделяет поступление", async ({
+  test("репетитор объединяет оплаты с разным налоговым режимом и разделяет поступление", async ({
     page,
-    tutor,
   }) => {
-    await seedTwoLessons(tutor.userId, "Анна Смирнова", true);
+    const { userId } = await createAndLoginTutor(page, { taxEnabled: true });
+    await setTaxPeriodsFor(userId, [{ startDate: daysAgo(5).toISOString(), rate: 6 }], true);
+    await seedTwoLessons(userId, "Анна Смирнова", { isPaid: true, secondTaxExempt: true });
     const history = await openHistory(page);
+    await page.getByRole("tab", { name: "Сводка" }).click();
+    await expect(page.getByText("2 поступления по дате получения денег")).toBeVisible();
+    await page.getByRole("tab", { name: "История поступлений" }).click();
     await history.getByRole("button", { name: "Объединить оплаты" }).click();
     const candidates = history.getByRole("checkbox", { name: /Выбрать.*Анна Смирнова/ });
     await expect(candidates).toHaveCount(2);
@@ -147,6 +157,8 @@ test.describe("Одно поступление за несколько урок�
     await history.getByRole("button", { name: "К объединению" }).click();
 
     const mergeDialog = page.getByRole("dialog", { name: "Объединить оплаты" });
+    await expect(mergeDialog.getByText("С налогом", { exact: true })).toBeVisible();
+    await expect(mergeDialog.getByText("Без налога", { exact: true })).toBeVisible();
     const dateSections = mergeDialog
       .getByRole("group", { name: "Дата получения" })
       .getByRole("spinbutton");
@@ -162,9 +174,20 @@ test.describe("Одно поступление за несколько урок�
     await merge.click();
     await expect(mergeDialog).toBeHidden();
 
-    await history.getByRole("button", { name: /Анна Смирнова.*3\s000/ }).click();
+    const receipt = history.getByRole("button", { name: /Анна Смирнова.*3\s000/ });
+    await expect(receipt).toHaveCount(1);
+    await expect(history.getByTestId("income-history-total")).toHaveText(/^3\s000\s₽$/);
+    await page.getByRole("tab", { name: "Сводка" }).click();
+    await expect(page.getByTestId("payments-in-range")).toHaveText(/^3\s000\s₽$/);
+    await expect(page.getByText("1 поступление по дате получения денег")).toBeVisible();
+    await expect(page.getByTestId("tax-amount")).toHaveText(/^72\s₽$/);
+    await page.getByRole("tab", { name: "История поступлений" }).click();
+
+    await receipt.click();
     await history.getByRole("button", { name: "Детали поступления" }).click();
     const details = page.getByRole("dialog", { name: "Детали поступления" });
+    await expect(details.getByText("С налогом", { exact: true })).toBeVisible();
+    await expect(details.getByText("Без налога", { exact: true })).toBeVisible();
     await details.getByRole("button", { name: "Исключить ошибочную запись" }).click();
     const incorrect = page.getByRole("dialog", { name: "Исключить ошибочное поступление" });
     await expect(incorrect.getByRole("button", { name: "Исключить поступление" })).toBeDisabled();

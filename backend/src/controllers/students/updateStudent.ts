@@ -3,6 +3,7 @@ import type { UpdateStudentDto } from "../../types";
 import type { AuthRequest } from "../../middleware/auth";
 import { prisma } from "../../lib/prisma";
 import { tryAttachCommissionToStudents } from "../../services";
+import { toTutorStudentTaxView } from "../../services/lessonTax";
 import { handlePrismaError } from "../../utils/prismaErrorHandler";
 import { validateUpdateStudentDto, prepareUpdateData } from "./validators";
 
@@ -42,7 +43,7 @@ export const updateStudent = async (req: AuthRequest, res: Response) => {
 
     return res.json({
       message: "Ученик успешно обновлен",
-      student: studentWithCommission,
+      student: toTutorStudentTaxView(studentWithCommission),
     });
   } catch (error) {
     console.error("Update student error:", error);

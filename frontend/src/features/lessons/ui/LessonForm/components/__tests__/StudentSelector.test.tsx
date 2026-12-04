@@ -41,7 +41,6 @@ const baseFormData: LessonFormData = {
   isRecurring: false,
   isPaid: false,
   isHomeworkSentByTeacher: false,
-  isTaxExempt: false,
   receivedAmount: "",
 };
 

@@ -3,6 +3,8 @@ import { createStore, createEvent, createEffect, sample, combine } from "effecto
 import type { Student, CreateStudentDto, UpdateStudentDto, ArchiveReason } from "@shared";
 import { studentsApi } from "@shared";
 
+import { keepLatestStudentTaxRule, keepLatestStudentsTaxRules } from "./studentTaxRule.helpers";
+
 // Events
 export const loadStudents = createEvent();
 export const loadStudent = createEvent<string>();
@@ -131,11 +133,15 @@ sample({
 // Update stores
 sample({
   clock: loadActiveStudentsFx.doneData,
+  source: $students,
+  fn: (known, incoming) => keepLatestStudentsTaxRules(incoming, known),
   target: $students,
 });
 
 sample({
   clock: loadArchivedStudentsFx.doneData,
+  source: $archivedStudents,
+  fn: (known, incoming) => keepLatestStudentsTaxRules(incoming, known),
   target: $archivedStudents,
 });
 
@@ -150,7 +156,9 @@ sample({
   clock: updateStudentFx.doneData,
   source: $students,
   fn: (students, updatedStudent) =>
-    students.map((student) => (student.id === updatedStudent.id ? updatedStudent : student)),
+    students.map((student) =>
+      student.id === updatedStudent.id ? keepLatestStudentTaxRule(updatedStudent, student) : student
+    ),
   target: $students,
 });
 
@@ -160,7 +168,9 @@ sample({
   clock: updateStudentFx.doneData,
   source: $archivedStudents,
   fn: (students, updatedStudent) =>
-    students.map((student) => (student.id === updatedStudent.id ? updatedStudent : student)),
+    students.map((student) =>
+      student.id === updatedStudent.id ? keepLatestStudentTaxRule(updatedStudent, student) : student
+    ),
   target: $archivedStudents,
 });
 
@@ -173,13 +183,16 @@ sample({
 
 sample({
   clock: loadStudentFx.doneData,
+  source: $currentStudent,
+  fn: (current, incoming) => keepLatestStudentTaxRule(incoming, current ?? undefined),
   target: $currentStudent,
 });
 
 sample({
   clock: updateStudentFx.doneData,
   source: $currentStudent,
-  fn: (current, updated) => (current?.id === updated.id ? updated : current),
+  fn: (current, updated) =>
+    current?.id === updated.id ? keepLatestStudentTaxRule(updated, current) : current,
   target: $currentStudent,
 });
 

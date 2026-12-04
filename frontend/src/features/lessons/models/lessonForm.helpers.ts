@@ -1,4 +1,11 @@
-import type { Lesson, CreateLessonDto, Student, UpdateLessonDto } from "@shared";
+import type {
+  Lesson,
+  CreateLessonDto,
+  LessonTaxMode,
+  LessonTaxSavedMode,
+  Student,
+  UpdateLessonDto,
+} from "@shared";
 import { toDateKey } from "@shared";
 
 import {
@@ -27,7 +34,6 @@ export const prepareFormData = (lesson?: Lesson): LessonFormData => {
       isRecurring: lesson.isRecurring || false,
       isPaid: lesson.isPaid || false,
       isHomeworkSentByTeacher: lesson.isHomeworkSentByTeacher || false,
-      isTaxExempt: lesson.isTaxExempt ?? false,
       paymentDate: lesson.paymentDate ? toDateKey(lesson.paymentDate) : undefined,
       receivedAmount: lesson.isPaid
         ? toReceivedAmountInput(lesson.receivedAmount ?? lesson.price ?? 0)
@@ -55,11 +61,26 @@ export const prepareFormData = (lesson?: Lesson): LessonFormData => {
     isRecurring: false,
     isPaid: false,
     isHomeworkSentByTeacher: false,
-    isTaxExempt: false,
     paymentDate: undefined,
     receivedAmount: "",
   };
 };
+
+export const resolveLessonInheritedTaxMode = (
+  student: Student | undefined,
+  studentId: string,
+  lesson?: Lesson
+): LessonTaxMode => {
+  const inheritedMode = lesson?.studentId === studentId ? lesson.inheritedTaxMode : undefined;
+  const rule = student?.taxRule;
+  if (!rule || rule === "unset") return inheritedMode ?? "withTax";
+  const cachedRevision = student?.taxRuleRevision ?? -1;
+  const lessonRevision = lesson?.inheritedTaxRuleRevision ?? -1;
+  return inheritedMode && cachedRevision <= lessonRevision ? inheritedMode : rule;
+};
+
+export const getSavedLessonTax = (lesson: Lesson): LessonTaxSavedMode =>
+  lesson.tax ?? { mode: lesson.isTaxExempt ? "withoutTax" : "withTax", source: "legacy" };
 
 export const getFormReceivedAmountError = (formData: LessonFormData): string | null =>
   formData.isPaid ? validateReceivedAmount(formData.receivedAmount) : null;
@@ -108,7 +129,13 @@ export const applyWithoutStudentRules = (
   if (field !== "withoutStudent") return formData;
 
   if (formData.withoutStudent) {
-    return { ...formData, studentId: "", isRecurring: false, price: "0" };
+    return {
+      ...formData,
+      studentId: "",
+      isRecurring: false,
+      price: "0",
+      taxChoice: formData.taxChoice === "inherited" ? undefined : formData.taxChoice,
+    };
   }
 
   return {
@@ -122,18 +149,41 @@ export const applyWithoutStudentRules = (
   };
 };
 
+const preparePaymentUpdate = (formData: LessonFormData, lesson?: Lesson) => {
+  const { isPaid, paymentDate } = formData;
+  const initial = lesson ? prepareFormData(lesson) : null;
+  const receivedAmount = isPaid ? parseReceivedAmount(formData.receivedAmount) : undefined;
+  const dateChanged = Boolean(paymentDate && paymentDate !== initial?.paymentDate);
+  const amountChanged =
+    isPaid && (!initial?.isPaid || receivedAmount !== parseReceivedAmount(initial.receivedAmount));
+  return {
+    ...((isPaid !== initial?.isPaid || dateChanged || amountChanged) && { isPaid }),
+    ...(paymentDate && dateChanged && { paymentDate: new Date(paymentDate).toISOString() }),
+    ...(amountChanged && { receivedAmount }),
+  };
+};
+
 export const prepareSubmitData = (
   formData: LessonFormData,
-  managedPayment = false
-): Omit<CreateLessonDto, "description" | "homework" | "notes"> & UpdateLessonDto => ({
+  { lesson, managedPayment = false }: { lesson?: Lesson; managedPayment?: boolean } = {}
+): UpdateLessonDto => ({
   subject: formData.subject as CreateLessonDto["subject"],
   lessonType: formData.lessonType as CreateLessonDto["lessonType"],
   // null, not undefined: undefined is dropped from JSON and the server keeps
   // the old value — clearing a field in the edit form would not persist.
   description: formData.description.trim() ? formData.description : null,
-  startTime: formData.startTime.toISOString(),
-  endTime: formData.endTime.toISOString(),
-  price: formData.price ? Number(formData.price) : undefined,
+  ...((!lesson || formData.startTime.getTime() !== new Date(lesson.startTime).getTime()) && {
+    startTime: formData.startTime.toISOString(),
+  }),
+  ...((!lesson || formData.endTime.getTime() !== new Date(lesson.endTime).getTime()) && {
+    endTime: formData.endTime.toISOString(),
+  }),
+  ...(formData.price &&
+    (!lesson ||
+      hasPriceChanged(lesson, formData) ||
+      (!lesson.studentId && !formData.withoutStudent && formData.studentId)) && {
+      price: Number(formData.price),
+    }),
   ...(formData.withoutStudent
     ? {
         prospectName: formData.prospectName.trim(),
@@ -144,12 +194,11 @@ export const prepareSubmitData = (
   homework: formData.homework.trim() ? formData.homework : null,
   notes: formData.notes.trim() ? formData.notes : null,
   isHomeworkSentByTeacher: formData.isHomeworkSentByTeacher,
-  isTaxExempt: formData.isTaxExempt,
-  ...(!managedPayment && {
-    isPaid: formData.isPaid,
-    paymentDate: formData.paymentDate ? new Date(formData.paymentDate).toISOString() : undefined,
-    ...(formData.isPaid ? { receivedAmount: parseReceivedAmount(formData.receivedAmount) } : {}),
-  }),
+  ...(formData.taxChoice &&
+    (formData.taxChoice !== "inherited" || (!formData.withoutStudent && formData.studentId)) && {
+      taxChoice: formData.taxChoice,
+    }),
+  ...(!managedPayment && preparePaymentUpdate(formData, lesson)),
 });
 
 export const hasTimeChanged = (lesson: Lesson, formData: LessonFormData): boolean => {
@@ -161,7 +210,7 @@ export const hasTimeChanged = (lesson: Lesson, formData: LessonFormData): boolea
 };
 
 export const hasPriceChanged = (lesson: Lesson, formData: LessonFormData): boolean => {
-  const oldPrice = lesson.price ?? null;
+  const oldPrice = lesson.price == null ? null : Number(lesson.price);
   const newPrice = formData.price ? Number(formData.price) : null;
   return oldPrice !== newPrice;
 };
@@ -173,6 +222,7 @@ export const shouldConfirmTimeChange = (state: {
   Boolean(
     state.editingLesson !== undefined &&
     state.editingLesson.isRecurring &&
+    !state.editingLesson.isShiftedRecurringOccurrence &&
     state.editingLesson.status === "SCHEDULED" &&
     hasTimeChanged(state.editingLesson, state.formData)
   );
@@ -184,6 +234,7 @@ export const shouldConfirmPriceChange = (state: {
   Boolean(
     state.editingLesson !== undefined &&
     state.editingLesson.isRecurring &&
+    !state.editingLesson.isShiftedRecurringOccurrence &&
     state.editingLesson.status === "SCHEDULED" &&
     !hasTimeChanged(state.editingLesson, state.formData) &&
     hasPriceChanged(state.editingLesson, state.formData)
@@ -195,6 +246,7 @@ export const shouldUpdateDirectly = (state: {
 }): state is { formData: LessonFormData; editingLesson: Lesson } =>
   state.editingLesson !== undefined &&
   (!state.editingLesson.isRecurring ||
+    state.editingLesson.isShiftedRecurringOccurrence ||
     state.editingLesson.status !== "SCHEDULED" ||
     (!hasTimeChanged(state.editingLesson, state.formData) &&
       !hasPriceChanged(state.editingLesson, state.formData)));

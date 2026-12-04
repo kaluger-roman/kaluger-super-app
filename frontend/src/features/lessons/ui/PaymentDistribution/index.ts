@@ -1,6 +1,6 @@
 export { PaymentDistribution } from "./PaymentDistribution";
 export { formatPaymentLessonTime, formatPaymentMoney } from "./PaymentDistribution.helpers";
-export * as PaymentDialogLayout from "./PaymentDistribution.styled";
+export { PaymentDialogLayout } from "@shared";
 export type {
   PaymentAllocation,
   PaymentDraft,

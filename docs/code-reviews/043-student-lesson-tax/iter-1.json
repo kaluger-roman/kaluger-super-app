@@ -1,0 +1,560 @@
+{
+  "schema_version": 1,
+  "branch": "codex/043-student-lesson-tax",
+  "base_ref": "origin/main",
+  "merge_base": "b2ba89c8bb190921ba025abab8cd89c1284e34b6",
+  "head": "4a99dcefa989d8160addf954524d709952a9139b",
+  "mode": "working-tree",
+  "diff_sha256": "fb345ee3142734e47532e32f9a315919762669b3be15b646780a8dd703fb2e3d",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-04T13:29:24.422960+00:00",
+  "diff_stats": {
+    "files_changed": 136,
+    "insertions": 5539,
+    "deletions": 394
+  },
+  "summary": {
+    "raw_findings": 24,
+    "after_dedup": 17,
+    "after_score_filter": 4,
+    "by_severity": {
+      "high": 2,
+      "medium": 2
+    },
+    "by_category": {
+      "bug": 2,
+      "convention": 1,
+      "logic": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": [
+      "f2",
+      "f3",
+      "f5",
+      "f6",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "f12",
+      "f13",
+      "f14",
+      "f15",
+      "f16",
+      "f17",
+      "f18",
+      "f19",
+      "f21",
+      "f22",
+      "f24"
+    ]
+  },
+  "findings": [
+    {
+      "id": "f7",
+      "agent": "deep-logic",
+      "title": "Запоздалый ответ откатывает налоговую отметку в списке",
+      "category": "bug",
+      "file": "frontend/src/entities/lesson/models/stores.helpers.ts",
+      "line_start": 65,
+      "line_end": 68,
+      "snippet": "const keepLatestLessonTax = (incoming: Lesson, known?: Lesson): Lesson => {\n  if (!known?.tax || known.updatedAt < incoming.updatedAt) return incoming;\n  return { ...incoming, tax: known.tax, isTaxExempt: known.isTaxExempt };\n};",
+      "rationale": "Если после актуальной строки с версией v3 приходят два ранее запрошенных списка с версиями v1 и v2, первый сохраняет свежий налог рядом с v1, а второй заменяет налог старым значением, поскольку v2 новее v1. Запросы списка и календаря могут завершаться в произвольном порядке. После массового применения похожий откат возможен уже на первом ответе. lessonTaxSync.model.ts обновляет факт и источник, сохраняя прежний updatedAt, поэтому промежуточный снимок до подтверждения может считаться более свежим.",
+      "fix_hint": "Связать налоговую отметку с подлинной серверной версией строки. Возвращать версии изменённых уроков после подтверждения и при слиянии старых ответов сохранять версию вместе с налоговыми полями или отбрасывать устаревшие ответы по поколению запроса.",
+      "score": 75,
+      "verification_note": "Обработчики принимают каждый ответ списка, и после ответа v1 со свежим налогом и старым updatedAt ответ v2 возвращает устаревшую отметку в интерфейс.",
+      "origins": [
+        {
+          "id": "f7",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f21",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Скринридер не сообщает о частичном выборе уроков",
+      "category": "convention",
+      "file": "frontend/src/features/lessons/ui/LessonTaxApplyList/LessonTaxApplyList.tsx",
+      "line_start": 79,
+      "line_end": 83,
+      "snippet": "                  <Checkbox\n                    checked={allSelected}\n                    indeterminate={selectedInGroup > 0 && !allSelected}\n                    disabled={disabled || available.length === 0}\n                    slotProps={{ input: { \"aria-label\": LESSON_TAX_APPLY_ALL_LABELS[mode] } }}",
+      "rationale": "frontend/AGENTS.md:7–9 требует сохранять доступность. Когда репетитор отмечает отдельный урок, общий флажок визуально становится частично отмеченным, а нативный input остаётся неотмеченным. MUI Checkbox добавляет к input только data-indeterminate, поэтому скринридер сообщает о пустом выборе даже после выбора части уроков.",
+      "fix_hint": "Передать в slotProps.input значение aria-checked=\"mixed\" при частичном выборе. Проверить состояние общего флажка после выбора одного урока.",
+      "score": 75,
+      "verification_note": "При частичном выборе общий флажок остаётся нативно неотмеченным: установленный MUI добавляет только data-indeterminate, а компонент не передаёт aria-checked=\"mixed\".",
+      "severity": "high"
+    },
+    {
+      "id": "f20",
+      "agent": "wrapper-proxy",
+      "title": "Обычное редактирование с налоговым полем пропускает расчёт статуса урока",
+      "category": "logic",
+      "file": "backend/src/services/lessonUpdate/lessonUpdate.helpers.ts",
+      "line_start": 86,
+      "line_end": 90,
+      "snippet": "  const hasTaxChoice = taxChoice !== undefined || isTaxExempt !== undefined;\n  const computedStatus =\n    hasTaxChoice && !isTimeChanging(updateData) && updateData.status === undefined\n      ? undefined\n      : computeUpdatedStatus(updateData, existingLesson, start, end, now);",
+      "rationale": "Прежняя форма присылает isTaxExempt при каждом сохранении. Если занятие закончилось после открытия формы, PUT с изменённой заметкой и прежним isTaxExempt теперь пропускает computeUpdatedStatus. Ответ и список получают устаревший SCHEDULED или IN_PROGRESS до очередного запуска планировщика статусов.",
+      "fix_hint": "Обходить computeUpdatedStatus только при запросе, содержащем одно налоговое поле. При сохранении полей урока вместе с isTaxExempt или taxChoice вызывать существующий расчёт статуса.",
+      "score": 50,
+      "verification_note": "Запрос с изменённой заметкой и налоговым полем без времени и статуса пропускает расчёт статуса до ближайшего минутного запуска планировщика, хотя прежняя форма всегда отправляла время.",
+      "origins": [
+        {
+          "id": "f15",
+          "agent": "removed-behavior"
+        },
+        {
+          "id": "f20",
+          "agent": "wrapper-proxy"
+        },
+        {
+          "id": "f23",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f4",
+      "agent": "shallow-bug",
+      "title": "Ошибка загрузки списка уроков остаётся после успешного повтора",
+      "category": "bug",
+      "file": "frontend/src/features/students/models/studentTaxRule.helpers.ts",
+      "line_start": 120,
+      "line_end": 122,
+      "snippet": "      : draft.ruleRevision !== undefined && draft.ruleRevision !== taxRuleRevision\n        ? \"Налоговый режим ученика изменился. Проверьте правило и подтвердите выбор.\"\n        : draft.error;",
+      "rationale": "Если первая загрузка списка завершилась ошибкой, а повтор вернул список с той же ревизией правила, окно продолжает показывать сообщение о сбое загрузки. Уроки при этом уже доступны для выбора и сохранения.",
+      "fix_hint": "Очищать ошибку загрузки при получении списка. Хранить уведомление о повторном подтверждении после конфликта отдельно, чтобы оно сохранялось при обновлении снимка.",
+      "score": 50,
+      "verification_note": "При успешном повторе с той же версией правила диалог сохраняет сообщение об ошибке загрузки, хотя список уже доступен и сохранение разрешено.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f2",
+      "agent": "claude-md",
+      "title": "Налоговый диалог учеников напрямую зависит от слайса уроков",
+      "category": "claude-md",
+      "file": "frontend/src/features/students/ui/StudentTaxRuleDialog/StudentTaxRuleDialog.tsx",
+      "line_start": 6,
+      "line_end": 6,
+      "snippet": "import { LessonTaxApplyList, PaymentDialogLayout } from \"@features/lessons\";",
+      "rationale": "frontend/AGENTS.md:7 и docs/conventions/frontend.md:17 разрешают импорты вниз по слоям. Новый диалог зависит от соседнего слайса и берёт у сценария распределения оплаты разметку и стили кнопок, включая правила состояния недоступной кнопки. Правка диалога оплаты теперь способна изменить окно смены налогового режима, а импорт публичного API уроков подключает и модели уроков.",
+      "fix_hint": "Вынести общие части разметки диалога в shared/UI. Скомпоновать карточку и список уроков на уровне страницы либо разместить специфичный для смены правила список в слайсе учеников с общими представлениями урока ниже слоя features.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f3",
+      "agent": "claude-md",
+      "title": "Тест подсказки для клавиатуры проверяет наведение мышью",
+      "category": "convention",
+      "file": "frontend/src/features/students/ui/StudentViewDialog/__tests__/StudentViewDialog.test.tsx",
+      "line_start": 102,
+      "line_end": 106,
+      "snippet": "    const help = screen.getByRole(\"button\", { name: \"Что означает «Не задано»\" });\n    await userEvent.hover(help);\n    expect(await screen.findByRole(\"tooltip\")).toHaveTextContent(\n      \"Новые разовые уроки и новые серии по умолчанию создаются с налогом.\"\n    );",
+      "rationale": "docs/conventions/frontend-testing.md:7 требует проверять поведение пользователя, а название этого теста обещает проверку доступа к подсказке с клавиатуры. Наведение срабатывает через отдельный pointer-обработчик. Тест останется зелёным при регрессии, из-за которой кнопку пропускает Tab или подсказка недоступна с клавиатуры.",
+      "fix_hint": "Перейти на кнопку через userEvent.tab(), проверить фокус и открытие подсказки по фокусу или клавишей Enter.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f5",
+      "agent": "shallow-bug",
+      "title": "Пробный урок без ученика показывает, что режим взят из его настройки",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/ui/LessonForm/LessonTaxModeField/LessonTaxModeField.tsx",
+      "line_start": 30,
+      "line_end": 34,
+      "snippet": "  const savedChoice = value === \"\" ? saved : undefined;\n  const savedSource =\n    savedChoice?.source === \"automatic\"\n      ? \"Сохранено по настройке ученика\"\n      : savedChoice && LESSON_TAX_SOURCE_LABELS[savedChoice.source];",
+      "rationale": "Пробный урок без ученика, созданный с обычным режимом «С налогом», получает автоматический источник. При повторном открытии формы подсказка приписывает сохранённый режим настройке ученика, хотя у урока нет такой настройки.",
+      "fix_hint": "Показывать «Сохранено автоматически», если у сохранённого урока нет ученика. Подсказку об источнике определять по сохранённой привязке урока.",
+      "score": null,
+      "verification_note": "timeout",
+      "origins": [
+        {
+          "id": "f5",
+          "agent": "shallow-bug"
+        },
+        {
+          "id": "f18",
+          "agent": "cross-file"
+        }
+      ],
+      "reason": "timeout"
+    },
+    {
+      "id": "f6",
+      "agent": "deep-logic",
+      "title": "Форма показывает устаревший результат наследования",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/lessonForm.helpers.ts",
+      "line_start": 74,
+      "line_end": 76,
+      "snippet": "  const rule = student?.taxRule;\n  if (rule && rule !== \"unset\") return rule;\n  if (lesson?.studentId === studentId) return lesson.inheritedTaxMode ?? \"withTax\";",
+      "rationale": "Смените правило с «С налогом» на «Без налога» во второй вкладке. В первой вкладке откройте редактирование урока из свежезагруженной недели или через загрузку карточки урока из истории поступлений. Ответ по уроку уже содержит inheritedTaxMode=withoutTax и актуальную ревизию вложенного ученика. Хук формы берёт ученика из ранее загруженного списка, и эта функция предпочитает его старое правило. Вариант «По настройке ученика» обещает «С налогом», а сервер сохраняет «Без налога» по текущему правилу.",
+      "fix_hint": "Для того же ученика сравнивать ревизию правила в свежем представлении урока с ревизией в списке учеников. Брать inheritedTaxMode из урока, если у списка нет более нового правила. Использовать правило из списка при выборе другого ученика.",
+      "score": null,
+      "verification_note": "timeout",
+      "origins": [
+        {
+          "id": "f6",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f12",
+          "agent": "type-safety"
+        },
+        {
+          "id": "f17",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f19",
+          "agent": "wrapper-proxy"
+        }
+      ],
+      "reason": "timeout"
+    },
+    {
+      "id": "f8",
+      "agent": "deep-logic",
+      "title": "Разовый перенос может сменить налоговый режим другой серии",
+      "category": "logic",
+      "file": "backend/src/services/lessonUpdate/lessonUpdate.helpers.ts",
+      "line_start": 74,
+      "line_end": 76,
+      "snippet": "export const leavesRecurringPattern = (updateData: UpdateLessonDto, existingLesson: Lesson) =>\n  updateData.isRecurring === false ||\n  (updateData.studentId !== undefined && updateData.studentId !== existingLesson.studentId);",
+      "rationale": "У ученика с правилом «Не задано» есть две старые серии с разными миграционными снимками. Через «Перенести» сдвиньте одно занятие первой серии на свободную дату после последней даты второй серии, на те же день недели и время. Затем отмените и восстановите перенесённый урок. Штатный перенос сохраняет isRecurring и снимок, а восстановление возвращает SCHEDULED. Генератор группирует по новому времени и берёт снимок последнего урока, поэтому продолжает вторую серию в режиме первой. FR-005 закрепляет режим за исходной серией.",
+      "fix_hint": "При разовом переносе на другое недельное время отделять занятие от выборки опорных уроков другой серии, сохраняя факт и источник налога самого занятия. При переносе расписания целиком сохранять снимок исходной серии.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f9",
+      "agent": "security",
+      "title": "Тайм-аут записи одного репетитора прерывает продление расписаний остальных",
+      "category": "security",
+      "file": "backend/src/services/recurringLessons.ts",
+      "line_start": 100,
+      "line_end": 102,
+      "snippet": "    for (const { tutorId } of tutors) {\n      createdCount += await extendTutorRecurringLessons(tutorId, now, horizon);\n    }",
+      "rationale": "Продление теперь ждёт ту же транзакционную блокировку, что и запись уроков, оплат и налогового правила репетитора. Если ожидание или транзакция одного репетитора завершается по тайм-ауту, ошибка завершает весь ночной проход, и расписания следующих репетиторов не продлеваются до следующего запуска.",
+      "fix_hint": "Обрабатывайте сбой отдельно для каждого репетитора с сохранением общей блокировки на запись. Временно занятые расписания повторите с ограничением числа попыток, продолжив обработку остальных.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f10",
+      "agent": "type-safety",
+      "title": "Сохранение налогового режима сдвигает дату отдельной оплаты",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/lessonForm.helpers.ts",
+      "line_start": 180,
+      "line_end": 184,
+      "snippet": "  ...(!managedPayment && {\n    isPaid: formData.isPaid,\n    paymentDate: formData.paymentDate ? new Date(formData.paymentDate).toISOString() : undefined,\n    ...(formData.isPaid ? { receivedAmount: parseReceivedAmount(formData.receivedAmount) } : {}),\n  }),",
+      "rationale": "При открытии оплаченного урока `prepareFormData` преобразует сохранённый ISO timestamp в локальную календарную дату. При правке только `taxChoice` форма всё равно отправляет эту дату как полночь UTC. Для урока с `paymentDate` 2026-09-01T00:00:00Z в America/New_York отправится 2026-08-31T00:00:00Z. В «Истории поступлений» оплата переместится с 31 на 30 августа, хотя пользователь сменил только налоговый режим. У старой оплаты с `receivedAmount: null` эта же ветка отправляет подставленную цену урока и может превратить отметку в положительное поступление.",
+      "fix_hint": "Для редактирования сравнивать поля оплаты с исходным представлением формы и передавать только изменённые поля. Проверить правку одного `taxChoice` у отдельно оплаченного урока с датой в часовом поясе западнее UTC и с `receivedAmount: null`.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f11",
+      "agent": "type-safety",
+      "title": "Правка налога одного урока запускает пересохранение цены серии",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/lessonForm.helpers.ts",
+      "line_start": 165,
+      "line_end": 165,
+      "snippet": "  price: formData.price ? Number(formData.price) : undefined,",
+      "rationale": "При смене только `taxChoice` у запланированного регулярного урока `hasPriceChanged` пропускает подтверждение, но форма всё равно отправляет исходную цену. `shouldPropagateRecurringPrice` проверяет наличие ключа `price`, после чего `updatePriceForFutureRecurringLessons` записывает его во все запланированные уроки того же паттерна. Уроки с другой ценой получают цену редактируемого урока. Даже при равных ценах посторонние строки получают новый `updatedAt`, из-за чего уже открытый черновик общей оплаты с прежней ревизией отклоняется.",
+      "fix_hint": "В PUT формы включать `price` только при фактической правке относительно исходного урока. Для защиты других клиентов сверять входящую и сохранённую цену перед распространением на серию.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f13",
+      "agent": "type-safety",
+      "title": "Типы запросов допускают два взаимоисключающих поля налога",
+      "category": "type",
+      "file": "frontend/src/shared/types/lesson.ts",
+      "line_start": 77,
+      "line_end": 80,
+      "snippet": "  isRecurring?: boolean;\n  isTaxExempt?: boolean;\n  taxChoice?: LessonTaxChoice;\n};",
+      "rationale": "`CreateLessonDto`, производный `UpdateLessonDto` и схема `TutorLessonTaxWriteFields` пропускают тело, где одновременно заданы `isTaxExempt` и `taxChoice`. При миграции клиента можно добавить новый режим поверх базового DTO со старым boolean и получить корректный по типу запрос, который сервер стабильно отклоняет с HTTP 400. В OpenAPI ограничение описано текстом и отсутствует в проверяемой схеме.",
+      "fix_hint": "Добавить к общей части DTO union, в котором каждая ветка исключает второе поле, и использовать его для POST и PUT. В OpenAPI запретить совместное присутствие двух полей через `not` с `required`.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f14",
+      "agent": "removed-behavior",
+      "title": "Сохранение продлённого урока без переноса больше не создаёт напоминание",
+      "category": "logic",
+      "file": "frontend/src/features/lessons/models/lessonForm.helpers.ts",
+      "line_start": 159,
+      "line_end": 163,
+      "snippet": "  ...((!lesson || formData.startTime.getTime() !== new Date(lesson.startTime).getTime()) && {\n    startTime: formData.startTime.toISOString(),\n  }),\n  ...((!lesson || formData.endTime.getTime() !== new Date(lesson.endTime).getTime()) && {\n    endTime: formData.endTime.toISOString(),",
+      "rationale": "Продление серии создаёт уроки без `ScheduledReminder`. Раньше любое сохранение формы будущего урока передавало даты и вызывало `syncAfterLessonUpdate`, который создавал недостающее напоминание. Теперь, например, после правки заметки даты отсутствуют в запросе, синхронизация пропускается и push о таком уроке не придёт.",
+      "fix_hint": "При сохранении существующего запланированного урока без изменения дат идемпотентно добавлять отсутствующие напоминания. Для реального переноса сохранить отмену и пересчёт.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f16",
+      "agent": "removed-behavior",
+      "title": "Убрана проверка скрытия режима в форме редактирования при выключенном налоге",
+      "category": "convention",
+      "file": "frontend/src/features/lessons/ui/LessonForm/components/__tests__/LessonFormContent.test.tsx",
+      "line_start": 413,
+      "line_end": 415,
+      "snippet": "    it(\"shows a picked mode with a single information line\", () => {\n      renderWithTax(true, { formData: { ...mockFormData, taxChoice: \"withoutTax\" } });\n",
+      "rationale": "На базе `renderWithTax(false, { lesson: mockLesson })` проверял скрытие налогового поля при открытии существующего урока. Теперь тесты этой формы используют включённый налог, а E2E при выключенном налоге проверяет окно просмотра и форму создания. Существующий сценарий редактирования из FR-014 остался без проверки.",
+      "fix_hint": "Вернуть проверку с существующим уроком при `taxEnabled: false` и ожидать, что в форме отсутствуют поле «Налоговый режим» и подсказка о сохранённом режиме.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f22",
+      "agent": "hacks",
+      "title": "Загрузка налогового предпросмотра отменяет обновление комиссий",
+      "category": "hack",
+      "file": "frontend/src/entities/student/studentsRefresh.model.ts",
+      "line_start": 34,
+      "line_end": 34,
+      "rationale": "Завершение GET предпросмотра посылает studentTaxRuleUpdated даже при той же ревизии правила. Это повышает поколение списков и отбрасывает уже запущенное фоновое чтение после изменения урока или оплаты. Другой результат в том же ответе, например новый прогресс погашения комиссии, теряется до очередного обновления.",
+      "fix_hint": "Убрать обновление налогового снимка из событий, инвалидирующих весь ответ списка. keepLatestStudentsTaxRules уже защищает поля налога по версии ученика при объединении ответа.",
+      "snippet": "    studentTaxRuleSyncModel.studentTaxRuleUpdated,",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f24",
+      "agent": "hacks",
+      "title": "E2E объединения проходит при устаревшем счётчике «Сводки»",
+      "category": "hack",
+      "file": "frontend/e2e/reports/group-lesson-payments.spec.ts",
+      "line_start": 177,
+      "line_end": 179,
+      "rationale": "В «Сводке» сценарий сравнивает сумму 3000 ₽ и налог 72 ₽, которые совпадают до и после объединения. Он проходит, если после объединения «Сводка» продолжает показывать два поступления, хотя критерий SC-004 требует одного в обоих отчётах.",
+      "fix_hint": "В той же проверке дождаться текста «1 поступление по дате получения денег» в «Сводке», а исходное состояние проверить числом 2 до объединения.",
+      "snippet": "    await page.getByRole(\"tab\", { name: \"Сводка\" }).click();\n    await expect(page.getByTestId(\"payments-in-range\")).toHaveText(/^3\\s000\\s₽$/);\n    await expect(page.getByTestId(\"tax-amount\")).toHaveText(/^72\\s₽$/);",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    }
+  ],
+  "coverage": {
+    "complete": false,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При частичном выборе общий флажок остаётся нативно неотмеченным: установленный MUI добавляет только data-indeterminate, а компонент не передаёт aria-checked=\"mixed\"."
+      },
+      {
+        "finding_id": "f2",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f3",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При успешном повторе с той же версией правила диалог сохраняет сообщение об ошибке загрузки, хотя список уже доступен и сохранение разрешено."
+      },
+      {
+        "finding_id": "f5",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f6",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Обработчики принимают каждый ответ списка, и после ответа v1 со свежим налогом и старым updatedAt ответ v2 возвращает устаревшую отметку в интерфейс."
+      },
+      {
+        "finding_id": "f8",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f9",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f10",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f11",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f12",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f13",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f14",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f15",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f16",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f17",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f18",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f19",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f20",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Запрос с изменённой заметкой и налоговым полем без времени и статуса пропускает расчёт статуса до ближайшего минутного запуска планировщика, хотя прежняя форма всегда отправляла время."
+      },
+      {
+        "finding_id": "f21",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f22",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f23",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Запрос API, который одновременно меняет заметку и передаёт прежнее значение isTaxExempt, оставляет истёкший урок в SCHEDULED до фонового обновления, хотя сохранение той же заметки без налогового поля сразу переводит его в COMPLETED."
+      },
+      {
+        "finding_id": "f24",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      }
+    ]
+  }
+}
