@@ -9,3 +9,5 @@ export const WS_HOLDER_GONE_CLOSE_CODE = 4004;
 // The server closes with these when the token is invalid or was revoked (password/email change).
 export const WS_REVOKED_CLOSE_CODES: ReadonlySet<number> = new Set([1008, 4001]);
 export const NO_REVOKED_CLOSE_CODES: ReadonlySet<number> = new Set();
+
+export const WS_NOTIFICATION_READY_TIMEOUT_MS = 5000;

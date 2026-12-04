@@ -1,6 +1,6 @@
-import type { Event, EventCallable, Store } from "effector";
+import type { Effect, Event, EventCallable, Store } from "effector";
 
-import type { CallRole } from "@features/videoCall";
+import type { CallRole, NotificationReconnects } from "@features/videoCall";
 
 import type { ElsewhereReason, WebSocketClose } from "./webSocket.types";
 
@@ -49,15 +49,54 @@ export type SocketControlMessage = "ready" | "waiting";
 export type SocketReconnectUnits = {
   config: SocketConnectionConfig;
   openRequested: EventCallable<boolean>;
-  reconnectRequested: Event<boolean>;
   disconnect: Event<void>;
   closed: Event<WebSocketClose>;
   tokenRenewed: EventCallable<void>;
   tokenRenewedHere: Event<void>;
   $isEnabled: Store<boolean>;
   $connection: Store<WebSocket | null>;
-  $isConnected: Store<boolean>;
+  $notificationHandshake: Store<boolean>;
   $elsewhere: Store<ElsewhereReason | null>;
   $revokedToken: Store<string | null>;
   $isVisible: Store<boolean>;
+};
+
+export type SocketNotificationUnits = Pick<
+  SocketReconnectUnits,
+  | "openRequested"
+  | "disconnect"
+  | "tokenRenewed"
+  | "tokenRenewedHere"
+  | "$isEnabled"
+  | "$connection"
+  | "$elsewhere"
+> & {
+  role: CallRole;
+  getToken: SocketConnectionConfig["getToken"];
+  openedForCall: Event<unknown>;
+  $isConnected: Store<boolean>;
+  currentClosed: Event<CurrentSocketClosed>;
+  connectFx: Effect<SocketOpenParams, WebSocket | null>;
+};
+
+export type SocketReconnectRequestState = {
+  enabled: boolean;
+  elsewhere: ElsewhereReason | null;
+  connection: WebSocket | null;
+  notificationHandshake: boolean;
+};
+
+export type StaleSocketRequestState = {
+  pending: string | null;
+  recipient: CallRole | null;
+  notificationRoles: CallRole[];
+  ambiguous: boolean;
+  reconnects: NotificationReconnects;
+  connected: boolean;
+  callRole: CallRole | null;
+};
+
+export type SocketReconnectCredentials = {
+  resume: boolean;
+  token: string | null;
 };

@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildSocketUrl,
+  canReconnectSocket,
+  planStaleSocketReconnect,
   isTakenElsewhere,
   parseSocketMessage,
   toControlMessage,
@@ -122,5 +124,39 @@ describe("app/model/socketConnection.helpers toSocketClose", () => {
       callEnded: false,
       holderGone: false,
     });
+  });
+});
+
+describe("app/model/socketConnection.helpers notification reconnect", () => {
+  it("should allow only an explicit open for an empty connection held by another tab", () => {
+    const request = {
+      enabled: true,
+      connection: null,
+      elsewhere: "tab" as const,
+      notificationHandshake: false,
+    };
+    expect(canReconnectSocket(request, false)).toBe(true);
+    expect(canReconnectSocket(request, true)).toBe(false);
+    expect(canReconnectSocket({ ...request, elsewhere: "call" }, false)).toBe(false);
+    expect(canReconnectSocket({ ...request, notificationHandshake: true }, false)).toBe(false);
+  });
+
+  it("should allow an explicit timeout retry only for the identified recipient", () => {
+    const state = {
+      pending: "c-1",
+      recipient: null,
+      notificationRoles: ["tutor" as const, "student" as const],
+      ambiguous: false,
+      reconnects: {},
+      connected: true,
+      callRole: null,
+    };
+    expect(planStaleSocketReconnect(state, "student").resume).toBe(true);
+    expect(planStaleSocketReconnect({ ...state, recipient: "student" }, "student").resume).toBe(
+      false
+    );
+    expect(
+      planStaleSocketReconnect({ ...state, notificationRoles: ["student"] }, "student").resume
+    ).toBe(false);
   });
 });

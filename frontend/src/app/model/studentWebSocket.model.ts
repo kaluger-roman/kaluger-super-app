@@ -20,7 +20,12 @@ const connection = socketConnectionModel.createSocketConnection({
   reconnectDelayMs: STUDENT_WS_RECONNECT_DELAY_MS,
   resumed: appInitModel.appResumed,
   online: appInitModel.wentOnline,
-  openedForCall: callNotificationOpenModel.notificationOpenedInApp,
+  openedForCall: sample({
+    clock: callNotificationOpenModel.notificationOpenedInApp,
+    source: callNotificationOpenModel.$hasTwoCallSessions,
+    filter: (hasBoth, { recipient }) => recipient === "student" || (recipient === null && !hasBoth),
+    fn: (_, notification) => notification,
+  }),
   logLabel: "Student WS",
 });
 

@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-incoming-call-zombie-socket",
+  "base_ref": "origin/main",
+  "threshold": 50,
+  "iteration": 3,
+  "timestamp": "2026-12-04T17:28:55+03:00",
+  "diff_stats": {
+    "files_changed": 26,
+    "insertions": 1181,
+    "deletions": 164
+  },
+  "reviewed_diff_sha256": "f9fc68eea1499026cd6afb249777ecf8403fc9410c7d5116ca003649103b536e",
+  "merge_base": "b2ba89c8bb190921ba025abab8cd89c1284e34b6",
+  "summary": {
+    "raw_findings": 21,
+    "after_dedup": 9,
+    "after_score_filter": 6,
+    "by_severity": {
+      "critical": 0,
+      "high": 1,
+      "medium": 5,
+      "low": 0
+    },
+    "by_category": {
+      "convention": 1,
+      "security": 1,
+      "logic": 2,
+      "bug": 2
+    }
+  },
+  "findings": [
+    {
+      "id": "f8",
+      "agent": "claude-md",
+      "title": "Два простых помощника используются по одному разу",
+      "category": "convention",
+      "file": "frontend/src/app/model/socketConnection.helpers.ts",
+      "line_start": 82,
+      "line_end": 86,
+      "snippet": "export const readSocketToken = (socket: WebSocket | null): string | null =>\n  socket === null ? null : new URL(socket.url).searchParams.get(\"token\");\n\nexport const readSocketNotificationCallId = (message: unknown): string | null =>\n  isRecord(message) && typeof message.callId === \"string\" ? message.callId : null;",
+      "rationale": "Конвенции проекта требуют минимум два применения для вынесения такой функции.",
+      "fix_hint": "Встроить простое чтение в места использования.",
+      "score": 75,
+      "verification_note": "Оба помощника имеют по одному вызову в снимке. Применяется docs/conventions/frontend.md:331.",
+      "severity": "high"
+    },
+    {
+      "id": "f1",
+      "agent": "security",
+      "title": "Явный повтор сверяет токен последнего сокета",
+      "category": "security",
+      "file": "frontend/src/app/model/socketConnectionNotification.model.ts",
+      "line_start": 126,
+      "line_end": 126,
+      "snippet": "    source: $lastSocketToken,",
+      "rationale": "Обычное переподключение до ответа по уведомлению успевает поменять токен, с которым сверяется явный повтор.",
+      "fix_hint": "Сохранить токен сокета в момент начала ожидания по уведомлению.",
+      "score": 50,
+      "verification_note": "Подтверждена гонка с обычным открытием на другом токене до отложенной попытки.",
+      "severity": "medium"
+    },
+    {
+      "id": "f2",
+      "agent": "security",
+      "title": "Пустой ответ второй роли не определяет адресата старого уведомления",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callSync.helpers.ts",
+      "line_start": 84,
+      "line_end": 93,
+      "snippet": "  { pending, asked, recipient = null, reconnects }: NotificationAnswerSource,\n  { role, call }: CallStateReceived\n): CallRole | null => {\n  if (pending === null || recipient !== null || call?.callId === pending) return null;\n  const remaining = withoutRole(asked, role);\n  const [candidate] = remaining;\n  return remaining.length === 1 && reconnects?.[candidate] === \"deferred\" ? candidate : null;\n};\n\n// A tab may hold two sessions: the answer of one role without the call settles nothing while the",
+      "rationale": "Запрос без URL мог относиться к ответившей роли, где звонок уже закончился. Перехват вытесненной роли может затронуть другую сессию.",
+      "fix_hint": "Привязывать перехват к известному адресату, при двух потенциальных ролях использовать обычное восстановление.",
+      "score": 50,
+      "verification_note": "Пустой снимок другой роли не подтверждает, куда изначально пришло уведомление.",
+      "severity": "medium"
+    },
+    {
+      "id": "f3",
+      "agent": "wrapper-proxy",
+      "title": "Отказ до регистрации или выход из аккаунта оставляют ожидающую роль",
+      "category": "bug",
+      "file": "frontend/src/app/model/socketConnectionNotification.model.ts",
+      "line_start": 65,
+      "line_end": 75,
+      "snippet": "    filter: isTakenElsewhere,\n    fn: (closed) => ({\n      role,\n      displaced: closed.registered,\n    }),\n    target: callSyncNotificationModel.notificationTransportUnavailable,\n  });\n  sample({\n    clock: [currentWaiting, disconnect, connectFx.fail],\n    fn: () => ({ role, displaced: false }),\n    target: callSyncNotificationModel.notificationTransportUnavailable,",
+      "rationale": "Обрыв удаляет транспорт, но в этих ветках запрос роли остаётся ожидающим без таймера и без ответа.",
+      "fix_hint": "Завершать недоступный запрос при отказе до готовности и при выходе из аккаунта.",
+      "score": 50,
+      "verification_note": "Оба отказа 4000 до ready и явный disconnect оставляют роль в списке запросов. Пустой ответ другой роли не завершает ожидание.",
+      "severity": "medium"
+    },
+    {
+      "id": "f4",
+      "agent": "shallow-bug",
+      "title": "Ожидание заканчивается до результата обычного возобновления",
+      "category": "bug",
+      "file": "frontend/src/app/model/socketConnectionNotification.model.ts",
+      "line_start": 184,
+      "line_end": 197,
+      "snippet": "    filter: ({ current, handshake }, socket) => current === socket && handshake,\n  });\n  sample({\n    clock: notificationHandshakeExpired,\n    fn: () => ({ role, displaced: false }),\n    target: callSyncNotificationModel.notificationTransportUnavailable,\n  });\n  sample({\n    clock: notificationHandshakeExpired,\n    source: { enabled: $isEnabled, elsewhere: $elsewhere },\n    filter: ({ enabled, elsewhere }) => enabled && elsewhere !== \"call\",\n    fn: () => true,\n    target: openRequested,\n  });",
+      "rationale": "Истечение регистрации очищает callId до ответа обычного подключения. Ответ о звонке на другом устройстве тоже снимает ожидание до сообщения о завершении разговора.",
+      "fix_hint": "Хранить callId до ответа обычного сокета или окончательного отказа.",
+      "score": 50,
+      "verification_note": "Подтверждены потеря уведомления о завершении после тайм-аута регистрации и потеря ответа после connection_waiting → 4003.",
+      "severity": "medium"
+    },
+    {
+      "id": "f6",
+      "agent": "deep-logic",
+      "title": "Обычное открытие опережает отложенную попытку",
+      "category": "logic",
+      "file": "frontend/src/app/model/socketConnection.helpers.ts",
+      "line_start": 74,
+      "line_end": 80,
+      "snippet": "export const canReconnectSocket = (\n  { enabled, elsewhere, connection, notificationHandshake }: SocketReconnectRequestState,\n  resume: boolean\n): boolean =>\n  enabled &&\n  !notificationHandshake &&\n  (elsewhere === null || (!resume && elsewhere === \"tab\" && connection === null));",
+      "rationale": "При двух ролях ответ второй может прийти уже во время автоматического открытия первой. Проверка отклоняет отложенную попытку, а на ранний 4000 она не запустится повторно.",
+      "fix_hint": "Не выбирать адресата по чужому пустому снимку. Для адресных уведомлений запускать повтор сразу.",
+      "score": 50,
+      "verification_note": "Подтверждён порядок appResumed → ответ второй роли → 4000 до регистрации. Снятие зависшего ожидания само по себе не возвращает вызов.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f5",
+      "agent": "hacks",
+      "title": "Старое сообщение без URL может открывать сокеты обеих ролей",
+      "category": "hack",
+      "file": "frontend/src/app/model/socketConnectionNotification.model.ts",
+      "line_start": 150,
+      "line_end": 153,
+      "snippet": "    filter: ({ enabled, connected, elsewhere, handshake }) =>\n      enabled && !connected && elsewhere !== \"call\" && !handshake,\n    fn: (_, message) => readSocketNotificationCallId(message),\n  });",
+      "rationale": "Если чужой сокет уже отключился, прямое открытие по старому событию способно занять и его.",
+      "fix_hint": "Проверять адресата прямого открытия и число сессий на старом событии.",
+      "score": 0,
+      "verification_note": "В базе сообщение без URL тоже попадало в обе модели и могло открыть выключившийся сокет явно. В рамках общего правила маршрутизации теперь учитывается присутствие двух сессий.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "f7",
+      "agent": "cross-file",
+      "title": "Повторный тап по видимому вызову не запускает синхронизацию",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callNotificationOpen.model.ts",
+      "line_start": 42,
+      "line_end": 49,
+      "snippet": "// the server's snapshots settle it (callSync asks and decides, callResume brings the call back).\nsample({\n  clock: notificationOpening,\n  source: callModel.$callId,\n  filter: (current, { callId }) => current !== callId,\n  fn: (_, notification) => notification,\n  target: notificationAwaited,\n});",
+      "rationale": "Путь без ожидания по совпавшему callId оставляет позднее закрытие старому обработчику.",
+      "fix_hint": "Подтвердить требование к повторному открытию уже показанного вызова отдельно.",
+      "score": 0,
+      "verification_note": "Базовые тесты отдельно закрепляют отсутствие call_sync при открытом входящем с тем же callId и закрытие экрана при вытеснении.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "f9",
+      "agent": "claude-md",
+      "title": "Комментарий о выборе роли больше не описывает модель",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/model/callSyncNotification.model.ts",
+      "line_start": 18,
+      "line_end": 24,
+      "snippet": "\n// A tapped notification may replace a socket once per role. Its reply is still outstanding\n// while the replacement connects, even though no call_sync can be sent on that socket yet.\nexport const $notificationReconnects = createStore<NotificationReconnects>({});\n// A transport can close before answering. It still owns a share of the notification until it\n// answers or its recovery fails, even though its old transport request has been removed.\nconst $notificationRequestedRoles = createStore<CallRole[]>([]);",
+      "rationale": "В комментарии упомянута отложенная попытка после ответа роли.",
+      "fix_hint": "Сверить комментарий с переходами модели.",
+      "score": 0,
+      "verification_note": "В проверенном снимке ещё есть переход deferred и событие отложенного повтора. Комментарий обновлён вместе с удалением этого перехода.",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждена гонка с обычным открытием на другом токене до отложенной попытки."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Пустой снимок другой роли не подтверждает, куда изначально пришло уведомление."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Оба отказа 4000 до ready и явный disconnect оставляют роль в списке запросов. Пустой ответ другой роли не завершает ожидание."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждены потеря уведомления о завершении после тайм-аута регистрации и потеря ответа после connection_waiting → 4003."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "В базе сообщение без URL тоже попадало в обе модели и могло открыть выключившийся сокет явно. В рамках общего правила маршрутизации теперь учитывается присутствие двух сессий."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждён порядок appResumed → ответ второй роли → 4000 до регистрации. Снятие зависшего ожидания само по себе не возвращает вызов."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Базовые тесты отдельно закрепляют отсутствие call_sync при открытом входящем с тем же callId и закрытие экрана при вытеснении."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Оба помощника имеют по одному вызову в снимке. Применяется docs/conventions/frontend.md:331."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "В проверенном снимке ещё есть переход deferred и событие отложенного повтора. Комментарий обновлён вместе с удалением этого перехода."
+      }
+    ]
+  }
+}

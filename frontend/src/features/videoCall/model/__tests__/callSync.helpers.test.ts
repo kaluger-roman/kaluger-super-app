@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { toNotificationOutcome, withoutRole, withRoles } from "../callSync.helpers";
+import {
+  toNotificationOutcome,
+  toNotificationSyncRoles,
+  toNotificationTransportLoss,
+  withoutRole,
+  withRoles,
+} from "../callSync.helpers";
+import type { NotificationTransportSource } from "../callSync.types";
 import type { CallSnapshot } from "../signaling.types";
 
 const RINGING: CallSnapshot = {
@@ -60,5 +67,68 @@ describe("features/videoCall/model/callSync.helpers tapped notification", () => 
     expect(
       toNotificationOutcome({ pending: null, asked: [] }, { role: "student", call: RINGING })
     ).toBe(null);
+  });
+});
+
+describe("features/videoCall/model/callSync.helpers notification recovery", () => {
+  const source: NotificationTransportSource = {
+    asked: ["tutor", "student"],
+    recipient: "student",
+    ambiguous: false,
+    reconnects: {},
+  };
+
+  it("should allow only the recipient of the notification to take over", () => {
+    expect(toNotificationTransportLoss(source, { role: "student", displaced: true })).toEqual({
+      role: "student",
+      canReconnect: true,
+      reconnectFailed: false,
+    });
+    expect(toNotificationTransportLoss(source, { role: "tutor", displaced: true })).toEqual({
+      role: "tutor",
+      canReconnect: false,
+      reconnectFailed: false,
+    });
+  });
+
+  it("should take over a leg of a legacy notification only when there is one candidate", () => {
+    const legacy = { ...source, recipient: null };
+    const displaced = { role: "student" as const, displaced: true };
+    expect(toNotificationTransportLoss(legacy, displaced).canReconnect).toBe(false);
+    expect(
+      toNotificationTransportLoss({ ...legacy, asked: ["student"] }, displaced).canReconnect
+    ).toBe(true);
+    expect(toNotificationTransportLoss(legacy, displaced).reconnectFailed).toBe(true);
+    expect(
+      toNotificationTransportLoss({ ...legacy, ambiguous: true, asked: ["student"] }, displaced)
+        .canReconnect
+    ).toBe(false);
+  });
+
+  it("should finish an unavailable retry without treating it as confirmation of an ended call", () => {
+    const retry = { ...source, reconnects: { student: "waiting" as const } };
+    expect(toNotificationTransportLoss(retry, { role: "student", displaced: false })).toEqual({
+      role: "student",
+      canReconnect: false,
+      reconnectFailed: true,
+    });
+    expect(
+      toNotificationOutcome(
+        { pending: "c-7", asked: [], reconnects: { student: "unavailable" } },
+        { role: "tutor", call: null }
+      )
+    ).toBe("unavailable");
+  });
+});
+
+describe("features/videoCall/model/callSync.helpers recipient selection", () => {
+  it("should keep the current local call under observation alongside an addressed notification", () => {
+    expect(toNotificationSyncRoles("tutor", { callId: "c-7", recipient: "student" })).toEqual([
+      "student",
+      "tutor",
+    ]);
+    expect(toNotificationSyncRoles(null, { callId: "c-7", recipient: "student" })).toEqual([
+      "student",
+    ]);
   });
 });

@@ -169,6 +169,21 @@ describe("features/videoCall/model/callSync.model — is the socket alive", () =
     expect(scope.getState(callNotificationOpenModel.$pendingNotificationCallId)).toBe("c-9");
   });
 
+  it("should cancel only the old socket's reply deadline when a replacement registers in the background", async () => {
+    const scope = page(true, "idle");
+    const stale = watchStale(scope);
+
+    await launch(() =>
+      allSettled(callNotificationOpenModel.notificationOpened, { scope, params: "c-9" })
+    );
+    await launch(() => allSettled(callPresenceModel.visibilityChanged, { scope, params: false }));
+    await launch(() => allSettled(callPresenceModel.transportReady, { scope, params: "tutor" }));
+    expect(syncs()).toEqual([SYNC, SYNC]);
+    await vi.advanceTimersByTimeAsync(CALL_STATE_REPLY_TIMEOUT_MS);
+
+    expect(stale).toEqual(["student"]);
+  });
+
   it("should reopen only the socket that did not answer about a tapped notification's call", async () => {
     const scope = page(true, "idle");
     const stale = watchStale(scope);

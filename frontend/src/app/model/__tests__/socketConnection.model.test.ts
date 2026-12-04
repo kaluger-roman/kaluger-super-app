@@ -443,8 +443,14 @@ describe("app/model/socketConnection.model — coming back (039)", () => {
   });
 
   it("should reopen a dead socket without resume while a tapped notification waits for its call", async () => {
-    const scope = fork({ values: [[callNotificationOpenModel.$pendingNotificationCallId, "c-1"]] });
+    const scope = fork();
     await connectReady(scope);
+    await launch(() =>
+      allSettled(callNotificationOpenModel.serviceWorkerMessageReceived, {
+        scope,
+        params: { type: "call_notification_opened", callId: "c-1", url: "/dashboard" },
+      })
+    );
 
     await launch(() => allSettled(callResumeModel.transportStale, { scope, params: "tutor" }));
 

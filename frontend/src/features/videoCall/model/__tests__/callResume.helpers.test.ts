@@ -389,3 +389,12 @@ describe("features/videoCall/model callRestore helpers", () => {
     ).toBe(true);
   });
 });
+
+it("should check the recipient and an existing local call on a different socket", () => {
+  const source = { role: null, notification: "c-1", recipient: "student" as const, generation: 1 };
+  expect(toReplyCheck(source, ["tutor", "student"])).toEqual({ roles: ["student"], generation: 2 });
+  expect(toReplyCheck({ ...source, role: "tutor" }, ["tutor", "student"])).toEqual({
+    roles: ["tutor", "student"],
+    generation: 2,
+  });
+});
