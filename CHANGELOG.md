@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-04
+
+### Fixed
+- Open the incoming call from its notification even when the previous connection closes after the notification tap (#135).
+
 ## 2026-12-03
 
 ### Added

@@ -25,7 +25,12 @@ const connection = socketConnectionModel.createSocketConnection({
   reconnectDelayMs: WS_RECONNECT_DELAY_MS,
   resumed: appInitModel.appResumed,
   online: appInitModel.wentOnline,
-  openedForCall: callNotificationOpenModel.notificationOpenedInApp,
+  openedForCall: sample({
+    clock: callNotificationOpenModel.notificationOpenedInApp,
+    source: callNotificationOpenModel.$hasTwoCallSessions,
+    filter: (hasBoth, { recipient }) => recipient === "tutor" || (recipient === null && !hasBoth),
+    fn: (_, notification) => notification,
+  }),
   logLabel: "WebSocket",
   revokedCloseCodes: WS_REVOKED_CLOSE_CODES,
   canResume: resumeTutorSession,

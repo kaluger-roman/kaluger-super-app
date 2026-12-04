@@ -8,14 +8,13 @@ import type { SocketReconnectUnits } from "./socketConnection.types";
 export const attachSocketReconnect = ({
   config,
   openRequested,
-  reconnectRequested,
   disconnect,
   closed,
   tokenRenewed,
   tokenRenewedHere,
   $isEnabled,
   $connection,
-  $isConnected,
+  $notificationHandshake,
   $elsewhere,
   $revokedToken,
   $isVisible,
@@ -96,8 +95,13 @@ export const attachSocketReconnect = ({
   // Coming back to the tab retries; if the holder tab was closed meanwhile, this one takes over.
   sample({
     clock: config.resumed,
-    source: { isEnabled: $isEnabled, elsewhere: $elsewhere },
-    filter: ({ isEnabled, elsewhere }) => isEnabled && elsewhere === "tab",
+    source: {
+      isEnabled: $isEnabled,
+      elsewhere: $elsewhere,
+      notificationHandshake: $notificationHandshake,
+    },
+    filter: ({ isEnabled, elsewhere, notificationHandshake }) =>
+      isEnabled && elsewhere === "tab" && !notificationHandshake,
     fn: () => true,
     target: openRequested,
   });
@@ -110,27 +114,6 @@ export const attachSocketReconnect = ({
     filter: ({ isEnabled, connection, elsewhere }) =>
       isEnabled && connection === null && elsewhere === null,
     fn: () => true,
-    target: openRequested,
-  });
-
-  // Coming back to the page reopens a dropped socket with resume=1, which another device holding
-  // the connection refuses: the tapped notification replaces that socket with an explicit one. A
-  // registered socket stays; one waiting for a call elsewhere cannot get the connection anyway.
-  sample({
-    clock: config.openedForCall,
-    source: { isEnabled: $isEnabled, isConnected: $isConnected, elsewhere: $elsewhere },
-    filter: ({ isEnabled, isConnected, elsewhere }) =>
-      isEnabled && !isConnected && elsewhere !== "call",
-    fn: () => false,
-    target: openRequested,
-  });
-
-  // The socket looks open but is dead (it did not answer after the page came back).
-  sample({
-    clock: reconnectRequested,
-    source: { isEnabled: $isEnabled, elsewhere: $elsewhere },
-    filter: ({ isEnabled, elsewhere }) => isEnabled && elsewhere === null,
-    fn: (_, resume) => resume,
     target: openRequested,
   });
 

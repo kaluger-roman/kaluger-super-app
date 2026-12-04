@@ -170,6 +170,7 @@ self.addEventListener("notificationclick", function (event) {
           (focused || client).postMessage({
             type: "call_notification_opened",
             callId: data.callId,
+            url: data.url,
           });
         });
       }
