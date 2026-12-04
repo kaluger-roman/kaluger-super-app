@@ -255,11 +255,7 @@ describe("push subscription integration tests", () => {
       }
     });
 
-    it("should not return 500 on parallel registrations of the same endpoint (regression: findUnique+create race)", async () => {
-      // Regression for bug-hunt 2026-05-09-3 #6: two concurrent POSTs with the
-      // same endpoint used to both pass the `findUnique` check and race in
-      // `create`, yielding a P2002 → 500 on the loser. With `upsert` both
-      // succeed (one inserts, the other updates).
+    it("should create one subscription and update it on parallel registrations", async () => {
       const endpoint = `https://fcm.googleapis.com/fcm/send/${faker.string.alphanumeric(20)}`;
       const body = {
         subscription: {
@@ -282,9 +278,7 @@ describe("push subscription integration tests", () => {
           .send(body),
       ]);
 
-      for (const r of responses) {
-        expect([200, 201]).toContain(r.status);
-      }
+      expect(responses.map(({ status }) => status).sort()).toEqual([200, 201]);
 
       const count = await prisma.pushSubscription.count({ where: { endpoint } });
       expect(count).toBe(1);

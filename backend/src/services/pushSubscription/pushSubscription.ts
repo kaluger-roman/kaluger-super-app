@@ -1,6 +1,11 @@
+import { Prisma } from "@prisma/client";
+import type { PushSubscription } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import type { PushSubscriptionDto } from "../../types";
-import { MAX_PUSH_SUBSCRIPTIONS_PER_OWNER } from "./pushSubscription.constants";
+import {
+  MAX_PUSH_SUBSCRIPTION_BIND_ATTEMPTS,
+  MAX_PUSH_SUBSCRIPTIONS_PER_OWNER,
+} from "./pushSubscription.constants";
 import {
   holdsSubscription,
   isOwnedBy,
@@ -30,28 +35,47 @@ export const bindPushSubscription = async (
   { subscription, deviceName }: PushSubscriptionDto
 ): Promise<BindPushSubscriptionResult> => {
   const { endpoint, keys } = subscription;
-  const existing = await prisma.pushSubscription.findUnique({ where: { endpoint } });
-  if (existing && !isOwnedBy(existing, owner) && !holdsSubscription(existing, keys)) {
-    return { outcome: "forbidden" };
-  }
-
   const data = {
     channel: "WEB_PUSH" as const,
-    endpoint,
     p256dh: keys.p256dh,
     auth: keys.auth,
     deviceName: deviceName || null,
     ...toOwnerFields(owner),
   };
-  // Upsert is race-safe: parallel registrations of the same endpoint (which is `@unique`) used to
-  // crash on P2002 with `findUnique + create`. A repeated registration moves the device to the
-  // newest, so the cap drops devices that stopped registering, not the first ones added.
-  const bound = await prisma.pushSubscription.upsert({
-    where: { endpoint },
-    update: { ...data, createdAt: new Date() },
-    create: data,
-  });
-  await dropSurplusSubscriptions(owner, bound.id);
 
-  return { outcome: existing ? "updated" : "created", subscription: bound };
+  for (let attempt = 1; ; attempt += 1) {
+    const existing = await prisma.pushSubscription.findUnique({ where: { endpoint } });
+    if (existing && !isOwnedBy(existing, owner) && !holdsSubscription(existing, keys)) {
+      return { outcome: "forbidden" };
+    }
+
+    let bound: PushSubscription;
+    try {
+      bound = existing
+        ? await prisma.pushSubscription.update({
+            // The owner and keys checked above must still match when the update runs.
+            where: {
+              id: existing.id,
+              userId: existing.userId,
+              studentUserId: existing.studentUserId,
+              p256dh: existing.p256dh,
+              auth: existing.auth,
+            },
+            data: { ...data, createdAt: new Date() },
+          })
+        : await prisma.pushSubscription.create({ data: { ...data, endpoint } });
+    } catch (error) {
+      if (
+        attempt >= MAX_PUSH_SUBSCRIPTION_BIND_ATTEMPTS ||
+        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== (existing ? "P2025" : "P2002")
+      ) {
+        throw error;
+      }
+      continue;
+    }
+
+    await dropSurplusSubscriptions(owner, bound.id);
+    return { outcome: existing ? "updated" : "created", subscription: bound };
+  }
 };
