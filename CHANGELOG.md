@@ -5,6 +5,9 @@
 ### Added
 - Set a tax mode per student for new individual and recurring lessons. Confirm changes with an optional selection of past and upcoming lessons, and choose a different mode for individual lessons. Initialize eligible students' settings from recent payment history.
 
+### Fixed
+- Open the incoming call from its notification even when the previous connection closes after the notification tap (#135).
+
 ## 2026-12-03
 
 ### Added

@@ -1,6 +1,12 @@
+import type { CallRole } from "@features/videoCall";
 import { isRecord, resolveWsUrl } from "@shared";
 
-import type { SocketClosedPayload, SocketControlMessage } from "./socketConnection.types";
+import type {
+  SocketClosedPayload,
+  SocketControlMessage,
+  SocketReconnectRequestState,
+  StaleSocketRequestState,
+} from "./socketConnection.types";
 import {
   WS_CALL_ENDED_CLOSE_CODE,
   WS_HELD_ELSEWHERE_CLOSE_CODE,
@@ -63,4 +69,36 @@ export const toSocketClose = (
   if (code === WS_HELD_ELSEWHERE_CLOSE_CODE) elsewhere = "tab";
   else if (previous === "call" && !isRevoked) elsewhere = callEnded ? "call" : "tab";
   return { revokedToken: isRevoked ? token : null, elsewhere, callEnded, holderGone };
+};
+
+export const canReconnectSocket = (
+  { enabled, elsewhere, connection, notificationHandshake }: SocketReconnectRequestState,
+  resume: boolean
+): boolean =>
+  enabled &&
+  !notificationHandshake &&
+  (elsewhere === null || (!resume && elsewhere === "tab" && connection === null));
+
+export const planStaleSocketReconnect = (
+  {
+    pending,
+    recipient,
+    notificationRoles,
+    ambiguous,
+    reconnects,
+    connected,
+    callRole,
+  }: StaleSocketRequestState,
+  role: CallRole
+) => {
+  const attempt = reconnects[role];
+  const onlyCandidate = notificationRoles.length === 1 && notificationRoles.includes(role);
+  const opensForNotification =
+    pending !== null && (recipient === role || (recipient === null && !ambiguous && onlyCandidate));
+  return {
+    reconnect: attempt === undefined || connected || callRole === role,
+    resume: !opensForNotification || attempt !== undefined,
+    startFallback: connected && attempt === "waiting",
+    fallbackExpired: connected && attempt === "resuming",
+  };
 };

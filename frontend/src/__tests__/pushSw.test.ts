@@ -178,6 +178,7 @@ describe("push-sw.js — opening notifications", () => {
     expect(appWindow.postMessage).toHaveBeenCalledWith({
       type: "call_notification_opened",
       callId: "c-1",
+      url: "/dashboard?call=c-1",
     });
     expect(appWindow.navigate).not.toHaveBeenCalled();
     expect(sw.clients.openWindow).not.toHaveBeenCalled();

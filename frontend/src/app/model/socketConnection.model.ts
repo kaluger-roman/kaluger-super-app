@@ -2,7 +2,6 @@ import { createEffect, createEvent, createStore, sample, scopeBind } from "effec
 
 import {
   callModel,
-  callNotificationOpenModel,
   callPresenceModel,
   callResumeModel,
   clearCallTransport,
@@ -23,6 +22,7 @@ import type {
   SocketConnectionConfig,
   SocketOpenParams,
 } from "./socketConnection.types";
+import * as socketConnectionNotificationModel from "./socketConnectionNotification.model";
 import * as socketReconnectModel from "./socketReconnect.model";
 import { NO_REVOKED_CLOSE_CODES } from "./webSocket.constants";
 import type { ElsewhereReason, WebSocketClose } from "./webSocket.types";
@@ -48,9 +48,6 @@ export const createSocketConnection = (config: SocketConnectionConfig) => {
   const tokenRenewedHere = createEvent();
   // true for an automatic reconnect, false for an explicit connect.
   const openRequested = createEvent<boolean>();
-  // Open the socket again although it looks connected (it stopped answering): true to resume,
-  // false for an explicit open.
-  const reconnectRequested = createEvent<boolean>();
   const socketCreated = createEvent<WebSocket>();
   const socketReady = createEvent<WebSocket>();
   const socketWaiting = createEvent<WebSocket>();
@@ -100,7 +97,6 @@ export const createSocketConnection = (config: SocketConnectionConfig) => {
 
   sample({ clock: connect, fn: () => true, target: $isEnabled });
   sample({ clock: disconnect, fn: () => false, target: $isEnabled });
-  sample({ clock: connect, fn: () => false, target: openRequested });
   sample({
     clock: openRequested,
     source: $connection,
@@ -161,14 +157,27 @@ export const createSocketConnection = (config: SocketConnectionConfig) => {
     fn: ({ registered }) => ({ role: config.role, refused: !registered }),
     target: callResumeModel.transportTakenElsewhere,
   });
-  // A tapped notification is an explicit open (R3): the dead socket is replaced without resume=1,
-  // which another device holding the connection would refuse.
+  const $notificationHandshake = socketConnectionNotificationModel.attachSocketNotification({
+    role: config.role,
+    getToken: config.getToken,
+    openedForCall: config.openedForCall,
+    openRequested,
+    disconnect,
+    tokenRenewed,
+    tokenRenewedHere,
+    currentClosed,
+    connectFx,
+    $isEnabled,
+    $connection,
+    $isConnected,
+    $elsewhere,
+  });
   sample({
-    clock: callResumeModel.transportStale,
-    source: callNotificationOpenModel.$pendingNotificationCallId,
-    filter: (_, role) => role === config.role,
-    fn: (pending) => pending === null,
-    target: reconnectRequested,
+    clock: connect,
+    source: $notificationHandshake,
+    filter: (pending) => !pending,
+    fn: () => false,
+    target: openRequested,
   });
 
   sample({ clock: ready, fn: () => true, target: $isConnected });
@@ -183,14 +192,13 @@ export const createSocketConnection = (config: SocketConnectionConfig) => {
   socketReconnectModel.attachSocketReconnect({
     config,
     openRequested,
-    reconnectRequested,
     disconnect,
     closed,
     tokenRenewed,
     tokenRenewedHere,
     $isEnabled,
     $connection,
-    $isConnected,
+    $notificationHandshake,
     $elsewhere,
     $revokedToken,
     $isVisible: callPresenceModel.$isVisible,

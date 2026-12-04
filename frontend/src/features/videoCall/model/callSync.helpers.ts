@@ -1,7 +1,11 @@
+import type { CallNotificationOpen } from "./callNotificationOpen.types";
+import { CALL_ROLES } from "./callPresence.constants";
 import type { CallStateReceived } from "./callResume.types";
 import type {
   NotificationAnswerSource,
   NotificationOutcome,
+  NotificationTransportSource,
+  NotificationTransportUnavailable,
   ReplyCheck,
   ReplyCheckSource,
   StaleAcceptSource,
@@ -13,13 +17,16 @@ import { sendToRoles, toSyncMessage } from "./transport.helpers";
 export const requestCallSync = (roles: readonly CallRole[]): CallRole[] =>
   sendToRoles(roles, toSyncMessage());
 
-// Only the socket of the page's call is checked: a dead socket of another role costs nothing. While
-// a tapped notification waits for its call, every socket asked is: the call may come on any of them.
+// Check the local call and the notification recipient. A notification from an older worker has
+// no recipient, so every socket asked needs a liveness check.
 export const toReplyCheck = (
-  { role, notification, generation }: ReplyCheckSource,
+  { role, notification, recipient = null, generation }: ReplyCheckSource,
   synced: readonly CallRole[]
 ): ReplyCheck | null => {
-  const roles = notification === null ? synced.filter((asked) => asked === role) : [...synced];
+  const roles = synced.filter(
+    (asked) =>
+      asked === role || (notification !== null && (recipient === null || recipient === asked))
+  );
   return roles.length > 0 ? { roles, generation: generation + 1 } : null;
 };
 
@@ -47,13 +54,44 @@ export const withRoles = (pending: CallRole[], added: readonly CallRole[]): Call
 export const withoutRole = (pending: CallRole[], removed: CallRole): CallRole[] =>
   pending.includes(removed) ? pending.filter((role) => role !== removed) : pending;
 
+export const toNotificationTransportLoss = (
+  { asked, recipient, ambiguous, reconnects }: NotificationTransportSource,
+  { role, displaced, sessionChanged }: NotificationTransportUnavailable
+) => {
+  const wasAsked = asked.includes(role);
+  const attempt = reconnects[role];
+  const isCandidate = displaced && wasAsked && attempt === undefined;
+  const canIdentifyRole =
+    recipient === role || (recipient === null && !ambiguous && asked.length === 1);
+  return {
+    role,
+    canReconnect: isCandidate && canIdentifyRole,
+    reconnectFailed:
+      attempt === "waiting" ||
+      attempt === "resuming" ||
+      (isCandidate && recipient === null && !canIdentifyRole) ||
+      (sessionChanged === true && (recipient === role || wasAsked)),
+  };
+};
+
+export const toNotificationSyncRoles = (
+  callRole: CallRole | null,
+  { recipient }: CallNotificationOpen
+): readonly CallRole[] => {
+  if (recipient === null) return CALL_ROLES;
+  if (callRole === null || callRole === recipient) return [recipient];
+  return [recipient, callRole];
+};
+
 // A tab may hold two sessions: the answer of one role without the call settles nothing while the
 // other role, asked too, may still bring it.
 export const toNotificationOutcome = (
-  { pending, asked }: NotificationAnswerSource,
+  { pending, asked, recipient = null, reconnects }: NotificationAnswerSource,
   { role, call }: CallStateReceived
 ): NotificationOutcome | null => {
-  if (pending === null) return null;
+  if (pending === null || (recipient !== null && recipient !== role)) return null;
   if (call?.callId === pending) return "matched";
-  return withoutRole(asked, role).length === 0 ? "stale" : null;
+  if (recipient === null && withoutRole(asked, role).length > 0) return null;
+  const roles = recipient === null ? CALL_ROLES : [recipient];
+  return roles.some((other) => reconnects?.[other] === "unavailable") ? "unavailable" : "stale";
 };

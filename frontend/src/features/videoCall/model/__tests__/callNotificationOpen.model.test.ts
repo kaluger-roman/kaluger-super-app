@@ -3,7 +3,7 @@ import type { Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as callModel from "../call.model";
-import { readOpenedCallId } from "../callNotificationOpen.helpers";
+import { readOpenedCall, readOpenedCallId } from "../callNotificationOpen.helpers";
 import * as callNotificationOpenModel from "../callNotificationOpen.model";
 import * as callResumeModel from "../callResume.model";
 import "../index";
@@ -216,3 +216,17 @@ describe("features/videoCall/model/callNotificationOpen.helpers", () => {
     expect(readOpenedCallId(null)).toBeNull();
   });
 });
+
+it.each([
+  { url: "/dashboard?call=c-1", recipient: "tutor" },
+  { url: "/student/cabinet/schedule?call=c-1", recipient: "student" },
+  { url: undefined, recipient: null },
+])(
+  "should read the push destination $url without requiring it from older workers",
+  ({ url, recipient }) => {
+    expect(readOpenedCall({ type: "call_notification_opened", callId: "c-1", url })).toEqual({
+      callId: "c-1",
+      recipient,
+    });
+  }
+);

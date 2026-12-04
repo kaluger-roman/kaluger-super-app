@@ -1,0 +1,410 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-incoming-call-zombie-socket",
+  "base_ref": "origin/main",
+  "iteration": 2,
+  "timestamp": "2026-12-04T14:08:54.076Z",
+  "threshold": 50,
+  "mode": "working-tree",
+  "merge_base": "b2ba89c8bb190921ba025abab8cd89c1284e34b6",
+  "head": "b2ba89c8bb190921ba025abab8cd89c1284e34b6",
+  "snapshot_sha256": "6b10f6106a90bc9de036c0c9a14547311e12e88b392a0916fc167b83a3e14421",
+  "diff_stats": {
+    "files_changed": 22,
+    "insertions": 799,
+    "deletions": 130
+  },
+  "summary": {
+    "raw_findings": 21,
+    "after_dedup": 13,
+    "after_score_filter": 11,
+    "by_severity": {
+      "critical": 0,
+      "high": 2,
+      "medium": 9,
+      "low": 0
+    },
+    "by_category": {
+      "convention": 2,
+      "hack": 2,
+      "logic": 1,
+      "bug": 5,
+      "security": 1
+    }
+  },
+  "findings": [
+    {
+      "id": "f10",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/app/model/socketConnection.helpers.ts",
+      "line_start": 72,
+      "line_end": 78,
+      "title": "Новые ветки хелперов не проверяются изолированно",
+      "snippet": "  (elsewhere === null || (!resume && elsewhere === \"tab\" && connection === null));",
+      "rationale": "Предикат canReconnectSocket и выбор дедлайна для адресной роли проверяются только через приложение.",
+      "fix_hint": "Добавить независимые проверки предиката и toReplyCheck с адресатом другой роли.",
+      "score": 75,
+      "source_roles": [
+        "claude-md"
+      ],
+      "verification_note": "Явное требование frontend-testing.md к чистым функциям.",
+      "severity": "high"
+    },
+    {
+      "id": "f11",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/features/videoCall/model/callSyncReply.model.ts",
+      "line_start": 42,
+      "line_end": 46,
+      "title": "Таймер старого сокета может закрыть уже зарегистрированную замену",
+      "snippet": "      filter: ({ awaiting, generation }, check) => awaiting && generation === check.generation,",
+      "rationale": "Успешное подключение в фоне может не отправлять новый call_sync и оставить действующим старый таймер.",
+      "fix_hint": "Снимать дедлайн роли при регистрации нового сокета.",
+      "score": 75,
+      "source_roles": [
+        "hacks"
+      ],
+      "verification_note": "Подтверждено по ветке toReadySync для скрытой страницы.",
+      "severity": "high"
+    },
+    {
+      "id": "f13",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/app/model/__tests__/webSocket.calls.test.ts",
+      "line_start": 488,
+      "line_end": 492,
+      "title": "Проверка изоляции ролей пропускает прямое открытие",
+      "snippet": "        session.tap(\"c-current-role\");\n        session.close(otherSocket, 4000);",
+      "rationale": "При тапе вторая роль ещё зарегистрирована. Даже отсутствие фильтра не вызовет её явное открытие через эту ветку.",
+      "fix_hint": "Проверить также 4000 перед нажатием.",
+      "score": 50,
+      "source_roles": [
+        "hacks"
+      ],
+      "verification_note": "Ветка openedForCall требует отдельного порядка событий.",
+      "severity": "medium"
+    },
+    {
+      "id": "f2",
+      "agent": "shallow-bug",
+      "category": "logic",
+      "file": "frontend/src/app/model/socketConnectionNotification.model.ts",
+      "line_start": 70,
+      "line_end": 82,
+      "title": "Тайм-аут старого пуша обходит проверку роли",
+      "snippet": "    fn: ({ opensForNotification, attempted }) => !opensForNotification || attempted,",
+      "rationale": "После появления двух независимых таймеров обе роли могут получить явный повтор для уведомления без роли и вытеснить сокет неадресата.",
+      "fix_hint": "Единый выбор адресата после закрытия и при тайм-ауте. При нескольких кандидатах только автоматическое подключение.",
+      "score": 50,
+      "source_roles": [
+        "shallow-bug",
+        "deep-logic",
+        "cross-file",
+        "hacks"
+      ],
+      "verification_note": "Новая ветка может явно перехватить соединение неадресата.",
+      "severity": "medium"
+    },
+    {
+      "id": "f9",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/app/model/socketConnectionNotification.model.ts",
+      "line_start": 70,
+      "line_end": 76,
+      "title": "В модели остался расчёт режима переподключения",
+      "snippet": "    fn: ({ pending, recipient, reconnects, connected, callRole }) => ({",
+      "rationale": "Сложный callback вычисляет условия очередных попыток из пяти полей.",
+      "fix_hint": "Вынести расчёт в именованную чистую функцию.",
+      "score": 50,
+      "source_roles": [
+        "claude-md"
+      ],
+      "verification_note": "Применима конвенция frontend.md об извлечении сложного fn.",
+      "severity": "medium"
+    },
+    {
+      "id": "f4",
+      "agent": "removed-behavior",
+      "category": "bug",
+      "file": "frontend/src/app/model/socketConnectionNotification.model.ts",
+      "line_start": 84,
+      "line_end": 88,
+      "title": "Тайм-аут ответа скрывает результат штатного переподключения",
+      "snippet": "    filter: ({ retryExpired }) => retryExpired,",
+      "rationale": "При повторной смене сокета pending исчезает до подтверждённого пустого ответа.",
+      "fix_hint": "Сохранить ожидание на одну обычную попытку восстановления.",
+      "score": 50,
+      "source_roles": [
+        "removed-behavior"
+      ],
+      "verification_note": "После успешного восстановления не показывается подтверждённое завершение звонка.",
+      "severity": "medium"
+    },
+    {
+      "id": "f7",
+      "agent": "wrapper-proxy",
+      "category": "bug",
+      "file": "frontend/src/app/model/socketConnectionNotification.model.ts",
+      "line_start": 123,
+      "line_end": 127,
+      "title": "Сокет другого вызова меняет состояние ожидающего уведомления",
+      "snippet": "    filter: (pending, resume) => pending !== null && !resume,",
+      "rationale": "Обёртка помечает попытку без проверки номера ожидаемого звонка.",
+      "fix_hint": "Проверять callId события и ограничивать исход недоступности ролью получателя.",
+      "score": 50,
+      "source_roles": [
+        "wrapper-proxy"
+      ],
+      "verification_note": "Параллельное уведомление могло изменить результат текущего ожидания.",
+      "severity": "medium"
+    },
+    {
+      "id": "f3",
+      "agent": "deep-logic",
+      "category": "bug",
+      "file": "frontend/src/app/model/socketConnectionNotification.model.ts",
+      "line_start": 145,
+      "line_end": 149,
+      "title": "Истечение регистрации оставляет застрявший сокет",
+      "snippet": "    filter: ({ current, handshake }, socket) => current === socket && handshake,",
+      "rationale": "Снятие ожидания не возвращает пропущенное событие возобновления приложения и оставляет ненулевое соединение.",
+      "fix_hint": "Запускать один обычный resume после истечения срока регистрации.",
+      "score": 50,
+      "source_roles": [
+        "deep-logic",
+        "removed-behavior"
+      ],
+      "verification_note": "В прежней версии appResumed восстанавливал транспорт при elsewhere=tab.",
+      "severity": "medium"
+    },
+    {
+      "id": "f6",
+      "agent": "security",
+      "category": "security",
+      "file": "frontend/src/app/model/socketReconnect.model.ts",
+      "line_start": 143,
+      "line_end": 146,
+      "title": "Смена токена переносит право перехвата на другую сессию",
+      "snippet": "    fn: ({ notificationHandshake }) => !notificationHandshake,",
+      "rationale": "Новый аккаунт в другой вкладке может получить право на явный перехват из ожидающего уведомления прежней сессии.",
+      "fix_hint": "Привязать автоматическую явную попытку к токену старого сокета. При смене токена оставить обычный resume.",
+      "score": 50,
+      "source_roles": [
+        "security"
+      ],
+      "verification_note": "Подтверждена гонка между общей записью токена и открытием сокета.",
+      "severity": "medium"
+    },
+    {
+      "id": "f8",
+      "agent": "cross-file",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callSync.helpers.ts",
+      "line_start": 78,
+      "line_end": 83,
+      "title": "Временный обрыв раньше ответа другой роли даёт ложный тост",
+      "snippet": "  if (recipient === null && withoutRole(asked, role).length > 0) return null;",
+      "rationale": "После 1006 настоящий адресат выпадает из списка. Новый быстрый ответ другого сокета ошибочно завершает ожидание.",
+      "fix_hint": "Хранить роли запроса по уведомлению независимо от текущих подключений.",
+      "score": 50,
+      "source_roles": [
+        "cross-file"
+      ],
+      "verification_note": "Немедленное переподключение другой роли добавляет ошибочную последовательность после 1006.",
+      "severity": "medium"
+    },
+    {
+      "id": "f5",
+      "agent": "removed-behavior",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callSync.model.ts",
+      "line_start": 120,
+      "line_end": 124,
+      "title": "Адресное уведомление перестало проверять сокет текущего разговора",
+      "snippet": "  fn: ({ recipient }) => (recipient === null ? CALL_ROLES : [recipient]),",
+      "rationale": "Сокет текущего разговора другой роли перестаёт проверяться при открытии уведомления.",
+      "fix_hint": "Проверять текущую роль вместе с получателем. Для текущей роли использовать обычное восстановление.",
+      "score": 50,
+      "source_roles": [
+        "removed-behavior"
+      ],
+      "verification_note": "В базе тот же тап проверял сокет своего действующего разговора.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f1",
+      "agent": "deep-logic",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callSync.helpers.ts",
+      "line_start": 64,
+      "line_end": 69,
+      "title": "Звонок теряется при сообщении старого service worker",
+      "snippet": "    (recipient === role ||\n      (recipient === null &&",
+      "rationale": "Закрытие адресата до ответа второй роли оставляет уведомление без кандидата. Баг существовал на базе b2ba89c и остался в согласованном сценарии.",
+      "fix_hint": "Сохранить вытесненную роль и повторить явное открытие, если другая роль ответила пустым снимком.",
+      "score": 0,
+      "source_roles": [
+        "deep-logic",
+        "type-safety",
+        "security",
+        "wrapper-proxy"
+      ],
+      "verification_note": "Эта последовательность воспроизводилась и на базе, поэтому отдельная регрессия не подтверждена.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "f12",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/app/model/__tests__/webSocket.calls.test.ts",
+      "line_start": 437,
+      "line_end": 441,
+      "title": "Успешный resume после сетевого обрыва не охватывает отказ держателя",
+      "snippet": "        session.receive(automatic, CONNECTION_READY);",
+      "rationale": "Сценарий проверяет подтверждённое завершение звонка, когда обычное подключение удалось.",
+      "fix_hint": "Не увеличивать согласованный лимит явного подключения при отказе.",
+      "score": 0,
+      "source_roles": [
+        "hacks"
+      ],
+      "verification_note": "Тест проверяет допустимый отдельный исход. Требование повторного явного захвата не подтверждено.",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Эта последовательность воспроизводилась и на базе, поэтому отдельная регрессия не подтверждена."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Новая ветка может явно перехватить соединение неадресата."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В прежней версии appResumed восстанавливал транспорт при elsewhere=tab."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "После успешного восстановления не показывается подтверждённое завершение звонка."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В базе тот же тап проверял сокет своего действующего разговора."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждена гонка между общей записью токена и открытием сокета."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Параллельное уведомление могло изменить результат текущего ожидания."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Немедленное переподключение другой роли добавляет ошибочную последовательность после 1006."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Применима конвенция frontend.md об извлечении сложного fn."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Явное требование frontend-testing.md к чистым функциям."
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждено по ветке toReadySync для скрытой страницы."
+      },
+      {
+        "finding_id": "f12",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Тест проверяет допустимый отдельный исход. Требование повторного явного захвата не подтверждено."
+      },
+      {
+        "finding_id": "f13",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Ветка openedForCall требует отдельного порядка событий."
+      }
+    ]
+  }
+}
