@@ -3,6 +3,7 @@ import request from "supertest";
 import { app } from "../../../index";
 import { prisma } from "../../../lib/prisma";
 import * as wsManager from "../../../lib/wsManager";
+import { processRecurringLessons } from "../../../services/recurringLessons";
 import { generateToken } from "../../../utils/auth";
 
 const TAX_EXEMPT_ERROR = "Некорректное значение признака «Не облагается налогом»";
@@ -29,7 +30,7 @@ describe("lesson isTaxExempt", () => {
 
   const createLessonRow = (data: {
     startTime: Date;
-    status?: "SCHEDULED" | "CANCELLED" | "COMPLETED";
+    status?: "SCHEDULED" | "CANCELLED" | "COMPLETED" | "RESCHEDULED";
     isRecurring?: boolean;
     isTaxExempt?: boolean;
     isPaid?: boolean;
@@ -58,6 +59,8 @@ describe("lesson isTaxExempt", () => {
     });
 
   const findLesson = (id: string) => prisma.lesson.findUniqueOrThrow({ where: { id } });
+  const setStudentRule = (taxRule: "WITH_TAX" | "WITHOUT_TAX" | null) =>
+    prisma.student.update({ where: { id: studentId }, data: { taxRule } });
 
   const createBody = (overrides: Record<string, unknown> = {}) => ({
     studentId,
@@ -112,6 +115,37 @@ describe("lesson isTaxExempt", () => {
       expect((await findLesson(res.body.lesson.id)).isTaxExempt).toBe(false);
     });
 
+    it.each([
+      ["WITHOUT_TAX", "withoutTax", "withTax"],
+      ["WITH_TAX", "withTax", "withoutTax"],
+      [null, "withTax", "withoutTax"],
+    ] as const)(
+      "should resolve %s and keep explicit choices independent from the student's rule",
+      async (rule, inherited, opposite) => {
+        await setStudentRule(rule);
+        const automatic = await postLesson(createBody()).expect(201);
+        const manual = await postLesson(
+          createBody({ taxChoice: opposite, startTime: at(4), endTime: at(4, 11) })
+        ).expect(201);
+        const matching = await postLesson(
+          createBody({ taxChoice: inherited, startTime: at(5), endTime: at(5, 11) })
+        ).expect(201);
+
+        expect(automatic.body.lesson).toMatchObject({
+          tax: { mode: inherited, source: "automatic" },
+          inheritedTaxMode: inherited,
+          isTaxExempt: inherited === "withoutTax",
+        });
+        expect(manual.body.lesson).toMatchObject({
+          tax: { mode: opposite, source: "manual" },
+          inheritedTaxMode: inherited,
+        });
+        expect(matching.body.lesson.tax).toEqual({ mode: inherited, source: "manual" });
+        expect(automatic.body.lesson).not.toHaveProperty("legacySeriesTaxExempt");
+        expect(automatic.body.lesson).not.toHaveProperty("taxSource");
+      }
+    );
+
     it("should save isTaxExempt for a trial lesson without a student", async () => {
       const res = await postLesson(
         createBody({ studentId: undefined, prospectName: "Пётр", isTaxExempt: true })
@@ -131,6 +165,63 @@ describe("lesson isTaxExempt", () => {
         expect(lessons.every((lesson) => lesson.isTaxExempt === isTaxExempt)).toBe(true);
       }
     );
+
+    it.each([
+      ["WITHOUT_TAX", "withTax", true],
+      ["WITH_TAX", "withoutTax", false],
+    ] as const)(
+      "should apply a new exception to the indicated slot only for a %s student",
+      async (rule, taxChoice, inheritedExemption) => {
+        await setStudentRule(rule);
+        const { body } = await postLesson(createBody({ isRecurring: true, taxChoice })).expect(201);
+        const lessons = await prisma.lesson.findMany({
+          where: { tutorId: userId },
+          orderBy: { startTime: "asc" },
+        });
+
+        expect(body).not.toHaveProperty("firstTaxExceptionSkipped");
+        expect(lessons.length).toBeGreaterThan(1);
+        expect(lessons[0]).toMatchObject({
+          id: body.lesson.id,
+          isTaxExempt: !inheritedExemption,
+          taxSource: "MANUAL",
+        });
+        expect(
+          lessons
+            .slice(1)
+            .every(
+              (lesson) =>
+                lesson.isTaxExempt === inheritedExemption && lesson.taxSource === "AUTOMATIC"
+            )
+        ).toBe(true);
+      }
+    );
+
+    it("should report a skipped first exception without applying it to the next date", async () => {
+      await setStudentRule("WITHOUT_TAX");
+      await createLessonRow({ startTime: at(3) });
+      const { body } = await postLesson(
+        createBody({ isRecurring: true, taxChoice: "withTax" })
+      ).expect(201);
+      const lessons = await prisma.lesson.findMany({
+        where: { tutorId: userId, isRecurring: true },
+      });
+
+      expect(body.firstTaxExceptionSkipped).toBe(true);
+      expect(body.lesson.startTime).toBe(at(10).toISOString());
+      expect(lessons.length).toBeGreaterThan(1);
+      expect(
+        lessons.every(({ isTaxExempt, taxSource }) => isTaxExempt && taxSource === "AUTOMATIC")
+      ).toBe(true);
+    });
+
+    it("should reject inheritance without a student and conflicting tax fields", async () => {
+      await postLesson(
+        createBody({ studentId: undefined, prospectName: "Пётр", taxChoice: "inherited" })
+      ).expect(400);
+      await postLesson(createBody({ isTaxExempt: false, taxChoice: "withoutTax" })).expect(400);
+      expect(await prisma.lesson.count({ where: { tutorId: userId } })).toBe(0);
+    });
 
     it("should return 400 and create nothing when isTaxExempt is not boolean", async () => {
       const res = await postLesson(createBody({ isRecurring: true, isTaxExempt: "true" })).expect(
@@ -162,6 +253,41 @@ describe("lesson isTaxExempt", () => {
 
       await putLesson(lesson.id, { isTaxExempt: false }).expect(200);
       expect((await findLesson(lesson.id)).isTaxExempt).toBe(false);
+    });
+
+    it("reconciles an ended lesson's status when saving payment and the tax mode", async () => {
+      const lesson = await createLessonRow({ startTime: at(-2) });
+      const response = await putLesson(lesson.id, {
+        isPaid: true,
+        receivedAmount: 1000,
+        paymentDate: at(-1),
+        taxChoice: "withoutTax",
+      }).expect(200);
+      expect(response.body.lesson).toMatchObject({
+        status: "COMPLETED",
+        isPaid: true,
+        tax: { mode: "withoutTax", source: "manual" },
+      });
+    });
+
+    it("restores a missing reminder on an ordinary save without changing the date", async () => {
+      const lesson = await createLessonRow({ startTime: at(2), isRecurring: true });
+      await prisma.reminderSettings.create({ data: { userId, enabled: true, intervals: [15] } });
+
+      await putLesson(lesson.id, { notes: "Первая запись" }).expect(200);
+      await putLesson(lesson.id, { notes: "Вторая запись" }).expect(200);
+
+      const reminders = await prisma.scheduledReminder.findMany({ where: { lessonId: lesson.id } });
+      expect(reminders).toMatchObject([{ intervalMinutes: 15, status: "PENDING" }]);
+
+      await prisma.scheduledReminder.update({
+        where: { id: reminders[0].id },
+        data: { status: "PROCESSING", claimedAt: new Date() },
+      });
+      await putLesson(lesson.id, { taxChoice: "withoutTax" }).expect(200);
+      expect(await prisma.scheduledReminder.findMany({ where: { lessonId: lesson.id } })).toEqual([
+        expect.objectContaining({ id: reminders[0].id, status: "PROCESSING" }),
+      ]);
     });
 
     it("should return 404 for another tutor's lesson", async () => {
@@ -238,6 +364,241 @@ describe("lesson isTaxExempt", () => {
       }
     });
 
+    it("should carry the frozen mode across a series move and clear it when a lesson leaves", async () => {
+      await setStudentRule(null);
+      const first = await createLessonRow({ startTime: at(2), isRecurring: true });
+      const second = await createLessonRow({ startTime: at(9), isRecurring: true });
+      await prisma.lesson.updateMany({
+        where: { id: { in: [first.id, second.id] } },
+        data: { legacySeriesTaxExempt: true, taxSource: "LEGACY" },
+      });
+
+      const moved = await putLesson(first.id, {
+        startTime: at(4),
+        endTime: at(4, 11),
+        taxChoice: "inherited",
+      }).expect(200);
+      expect(moved.body.lesson.tax).toEqual({ mode: "withoutTax", source: "automatic" });
+      expect(await findLesson(second.id)).toMatchObject({
+        startTime: at(11),
+        legacySeriesTaxExempt: true,
+      });
+
+      await processRecurringLessons({ tutorIds: [userId] });
+      const extension = await prisma.lesson.findFirst({
+        where: { tutorId: userId, studentId, startTime: at(18) },
+      });
+      expect(extension).toMatchObject({
+        legacySeriesTaxExempt: true,
+        isTaxExempt: true,
+        taxSource: "AUTOMATIC",
+      });
+
+      const other = await prisma.student.create({
+        data: { name: "Другой ученик", contactMethod: "WHATSAPP", tutorId: userId, taxRule: null },
+      });
+      await putLesson(second.id, { studentId: other.id, taxChoice: "inherited" }).expect(200);
+      expect(await findLesson(second.id)).toMatchObject({
+        studentId: other.id,
+        legacySeriesTaxExempt: null,
+        isTaxExempt: false,
+      });
+      await putLesson(first.id, { isRecurring: false, taxChoice: "inherited" }).expect(200);
+      expect(await findLesson(first.id)).toMatchObject({
+        isRecurring: false,
+        legacySeriesTaxExempt: null,
+        isTaxExempt: false,
+      });
+    });
+
+    it.each([
+      {
+        kind: "old series",
+        originalMode: true,
+        destinationMode: false,
+        status: "SCHEDULED",
+        moved: "RESCHEDULED",
+      },
+      {
+        kind: "new series",
+        originalMode: null,
+        destinationMode: true,
+        status: "SCHEDULED",
+        moved: "RESCHEDULED",
+      },
+      {
+        kind: "already moved",
+        originalMode: true,
+        destinationMode: false,
+        status: "RESCHEDULED",
+        moved: undefined,
+      },
+    ] as const)(
+      "keeps a restored one-off move out of another series ($kind)",
+      async ({ originalMode, destinationMode, status, moved }) => {
+        await setStudentRule(null);
+        const original = await createLessonRow({
+          startTime: at(2),
+          status,
+          isRecurring: true,
+          isTaxExempt: originalMode ?? false,
+        });
+        const destination = await createLessonRow({ startTime: at(3), isRecurring: true });
+        await prisma.lesson.update({
+          where: { id: original.id },
+          data: { taxSource: "LEGACY", legacySeriesTaxExempt: originalMode },
+        });
+        await prisma.lesson.update({
+          where: { id: destination.id },
+          data: { taxSource: "LEGACY", legacySeriesTaxExempt: destinationMode },
+        });
+
+        await putLesson(original.id, {
+          startTime: at(10),
+          endTime: new Date(at(10, 11).getTime() + 30 * 60 * 1000),
+          price: 1600,
+          status: moved,
+        }).expect(200);
+        await putLesson(original.id, { status: "CANCELLED" }).expect(200);
+        await putLesson(original.id, { status: "SCHEDULED" }).expect(200);
+        await processRecurringLessons({ tutorIds: [userId] });
+
+        expect(await findLesson(original.id)).toMatchObject({
+          isTaxExempt: originalMode ?? false,
+          taxSource: "LEGACY",
+          isRecurring: true,
+          legacySeriesTaxExempt: originalMode,
+          recurringOriginalStartTime: original.startTime,
+        });
+        const continued = await prisma.lesson.findFirstOrThrow({
+          where: { tutorId: userId, startTime: at(9) },
+        });
+        expect(continued).toMatchObject({
+          endTime: at(9, 11),
+          isTaxExempt: originalMode ?? false,
+          taxSource: "AUTOMATIC",
+          legacySeriesTaxExempt: originalMode,
+        });
+        expect(continued.price?.toNumber()).toBe(1000);
+        await putLesson(continued.id, { price: 1800 }).expect(200);
+        expect((await findLesson(original.id)).price?.toNumber()).toBe(1600);
+        expect(
+          await prisma.lesson.findFirst({ where: { tutorId: userId, startTime: at(17) } })
+        ).toMatchObject({
+          isTaxExempt: destinationMode,
+          taxSource: "AUTOMATIC",
+          legacySeriesTaxExempt: destinationMode,
+        });
+
+        await putLesson(original.id, {
+          startTime: at(2),
+          endTime: at(2, 11),
+          status: "RESCHEDULED",
+        }).expect(200);
+        await putLesson(original.id, { status: "SCHEDULED" }).expect(200);
+        expect((await findLesson(original.id)).recurringOriginalStartTime).toEqual(
+          original.startTime
+        );
+        await putLesson(original.id, { status: "SCHEDULED", price: 1800 }).expect(200);
+        expect(await findLesson(original.id)).toMatchObject({
+          isRecurring: true,
+          recurringOriginalStartTime: null,
+        });
+      }
+    );
+
+    it("keeps the original template if only one occurrence's end time changes", async () => {
+      await setStudentRule("WITHOUT_TAX");
+      const lesson = await createLessonRow({ startTime: at(2), isRecurring: true });
+
+      await putLesson(lesson.id, { endTime: at(2, 12), status: "RESCHEDULED" }).expect(200);
+      expect((await findLesson(lesson.id)).recurringOriginalStartTime).toEqual(lesson.startTime);
+
+      await processRecurringLessons({ tutorIds: [userId] });
+      expect(
+        await prisma.lesson.findFirst({ where: { tutorId: userId, startTime: at(9) } })
+      ).toMatchObject({ endTime: at(9, 11), isTaxExempt: true, taxSource: "AUTOMATIC" });
+    });
+
+    it("restores the original slot of a recurring lesson explicitly saved without a price", async () => {
+      const lesson = await createLessonRow({ startTime: at(2), isRecurring: true });
+      await prisma.lesson.update({ where: { id: lesson.id }, data: { price: null } });
+
+      await putLesson(lesson.id, {
+        startTime: at(3),
+        endTime: at(3, 11),
+        status: "RESCHEDULED",
+      }).expect(200);
+      await putLesson(lesson.id, {
+        startTime: at(2),
+        endTime: at(2, 11),
+        status: "SCHEDULED",
+        price: null,
+      }).expect(200);
+
+      expect(await findLesson(lesson.id)).toMatchObject({
+        isRecurring: true,
+        recurringOriginalStartTime: null,
+        price: null,
+      });
+    });
+
+    it("does not start a recurring pattern when an older move with no known origin is restored", async () => {
+      const old = await createLessonRow({
+        startTime: at(2),
+        status: "RESCHEDULED",
+        isRecurring: true,
+        isTaxExempt: true,
+      });
+      await prisma.lesson.update({
+        where: { id: old.id },
+        data: { recurringOriginalUnknown: true },
+      });
+      await putLesson(old.id, {
+        startTime: at(3),
+        endTime: at(3, 11),
+        status: "RESCHEDULED",
+      }).expect(200);
+      await putLesson(old.id, { status: "CANCELLED" }).expect(200);
+      await putLesson(old.id, { status: "SCHEDULED" }).expect(200);
+
+      await processRecurringLessons({ tutorIds: [userId] });
+      expect(await prisma.lesson.count({ where: { tutorId: userId } })).toBe(1);
+      expect(await findLesson(old.id)).toMatchObject({
+        status: "SCHEDULED",
+        recurringOriginalUnknown: true,
+        recurringOriginalStartTime: null,
+        isTaxExempt: true,
+      });
+    });
+
+    it("keeps the existing series tax snapshot when a more recent occurrence changes students", async () => {
+      await setStudentRule(null);
+      const old = await createLessonRow({ startTime: at(2), isRecurring: true });
+      await prisma.lesson.update({
+        where: { id: old.id },
+        data: { isTaxExempt: true, legacySeriesTaxExempt: true, taxSource: "LEGACY" },
+      });
+      const originalStudent = await prisma.student.create({
+        data: { name: "Другой ученик", tutorId: userId },
+      });
+      const incoming = await createLessonRow({
+        startTime: at(9),
+        isRecurring: true,
+        studentId: originalStudent.id,
+      });
+      await putLesson(incoming.id, { studentId }).expect(200);
+      await processRecurringLessons({ tutorIds: [userId] });
+
+      expect(
+        await prisma.lesson.findFirst({ where: { studentId, startTime: at(16) } })
+      ).toMatchObject({
+        isTaxExempt: true,
+        taxSource: "AUTOMATIC",
+        legacySeriesTaxExempt: true,
+      });
+    });
+
     it("should keep isTaxExempt when a student is linked to a trial lesson", async () => {
       const lesson = await createLessonRow({
         startTime: at(2),
@@ -249,6 +610,78 @@ describe("lesson isTaxExempt", () => {
       await putLesson(lesson.id, { studentId }).expect(200);
 
       expect(await findLesson(lesson.id)).toMatchObject({ studentId, isTaxExempt: true });
+    });
+
+    it("should preserve the trial's automatic mode on linking until inheritance is chosen", async () => {
+      await setStudentRule("WITHOUT_TAX");
+      const created = await postLesson(
+        createBody({ studentId: undefined, prospectName: "Пётр" })
+      ).expect(201);
+      const { id } = created.body.lesson;
+      const linked = await putLesson(id, { studentId }).expect(200);
+      expect(linked.body.lesson).toMatchObject({
+        tax: { mode: "withTax", source: "automatic" },
+        inheritedTaxMode: "withoutTax",
+      });
+
+      const changed = await putLesson(id, { taxChoice: "inherited" }).expect(200);
+      expect(changed.body.lesson.tax).toEqual({ mode: "withoutTax", source: "automatic" });
+    });
+
+    it("should keep a legacy source when a normal edit echoes the saved flag", async () => {
+      await setStudentRule("WITHOUT_TAX");
+      const lesson = await createLessonRow({ startTime: at(2) });
+      await prisma.lesson.update({ where: { id: lesson.id }, data: { taxSource: "LEGACY" } });
+
+      const { body } = await putLesson(lesson.id, {
+        notes: "Конспект",
+        isTaxExempt: false,
+      }).expect(200);
+      expect(body.lesson).toMatchObject({
+        tax: { mode: "withTax", source: "legacy" },
+        inheritedTaxMode: "withoutTax",
+        notes: "Конспект",
+      });
+      const edited = await putLesson(lesson.id, { taxChoice: "withTax" }).expect(200);
+      expect(edited.body.lesson.tax).toEqual({ mode: "withTax", source: "manual" });
+    });
+
+    it("should save tax, homework and a grouped payment together and keep that payment on later edits", async () => {
+      const anchor = await createLessonRow({ startTime: at(2) });
+      const other = await createLessonRow({ startTime: at(3) });
+      const requestId = randomUUID();
+      const date = at(0).toISOString().slice(0, 10);
+      const saved = await putLesson(anchor.id, {
+        taxChoice: "withoutTax",
+        isHomeworkSentByTeacher: true,
+        paymentReceipt: {
+          requestId,
+          studentId,
+          date,
+          amountKopecks: 200000,
+          allocations: [anchor, other].map(({ id, updatedAt }) => ({
+            lessonId: id,
+            expectedUpdatedAt: updatedAt.toISOString(),
+            amountKopecks: 100000,
+          })),
+        },
+      }).expect(200);
+      expect(saved.body.lesson).toMatchObject({
+        tax: { mode: "withoutTax", source: "manual" },
+        isHomeworkSentByTeacher: true,
+        isPaid: true,
+        paymentReceiptId: saved.body.paymentReceipt.receiptId,
+      });
+      const changed = await putLesson(anchor.id, { taxChoice: "withTax" }).expect(200);
+      expect(changed.body.lesson).toMatchObject({
+        tax: { mode: "withTax", source: "manual" },
+        isHomeworkSentByTeacher: true,
+        isPaid: true,
+        paymentDate: saved.body.lesson.paymentDate,
+        receivedAmount: saved.body.lesson.receivedAmount,
+        paymentReceiptId: saved.body.lesson.paymentReceiptId,
+      });
+      expect(await findLesson(other.id)).toMatchObject({ isPaid: true, isTaxExempt: false });
     });
 
     it("should transfer the payment of a cancelled lesson without moving the flags", async () => {
@@ -302,6 +735,8 @@ describe("lesson isTaxExempt", () => {
       expect(event.type).toBe("lesson_updated");
       expect(event.lesson.id).toBe(lesson.id);
       expect(event.lesson).not.toHaveProperty("isTaxExempt");
+      expect(event.lesson).not.toHaveProperty("tax");
+      expect(event.lesson).not.toHaveProperty("inheritedTaxMode");
     });
   });
 });

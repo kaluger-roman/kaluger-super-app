@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma";
+import * as lessonTransaction from "../../lib/lessonWriteTransaction";
 import { processRecurringLessons } from "../recurringLessons";
 import { truncateToMinute } from "../../utils/time";
 import { faker } from "@faker-js/faker";
@@ -89,6 +90,42 @@ describe("processRecurringLessons", () => {
 
     expect(await prisma.lesson.count({ where: { tutorId: inScope.tutor.id } })).toBeGreaterThan(1);
     expect(await prisma.lesson.count({ where: { tutorId: outOfScope.tutor.id } })).toBe(1);
+  });
+
+  it("extends the other tutor's series when one tutor's transaction times out", async () => {
+    const tutors = await Promise.all([
+      createTutorAndStudentTracked(),
+      createTutorAndStudentTracked(),
+    ]);
+    const lastStart = truncateToMinute(new Date(Date.now() + 24 * 60 * 60 * 1000));
+    const lastEnd = new Date(lastStart.getTime() + 60 * 60 * 1000);
+    await prisma.lesson.createMany({
+      data: tutors.map(({ tutor, student }) => ({
+        tutorId: tutor.id,
+        studentId: student.id,
+        subject: "MATHEMATICS",
+        lessonType: "SCHOOL",
+        startTime: lastStart,
+        endTime: lastEnd,
+        isRecurring: true,
+      })),
+    });
+
+    const transaction = jest
+      .spyOn(lessonTransaction, "withLessonWriteTransaction")
+      .mockRejectedValueOnce(new Error("Tutor write transaction timed out"));
+    try {
+      await expect(
+        processRecurringLessons({ tutorIds: tutors.map(({ tutor }) => tutor.id) })
+      ).rejects.toThrow("Recurring lessons failed for some tutors");
+      expect(transaction).toHaveBeenCalledTimes(2);
+      const [continuedTutorId] = transaction.mock.calls[1];
+      expect(await prisma.lesson.count({ where: { tutorId: continuedTutorId } })).toBeGreaterThan(
+        1
+      );
+    } finally {
+      transaction.mockRestore();
+    }
   });
 
   it("should create weekly lessons for the next 3 months when recurring exists", async () => {
@@ -285,25 +322,31 @@ describe("processRecurringLessons", () => {
     expect(bSlot[0].isRecurring).toBe(true);
   });
 
-  describe("isTaxExempt inheritance", () => {
+  describe("tax mode of the continued series", () => {
+    const HOUR_MS = 60 * 60 * 1000;
     const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+    const anchor = truncateToMinute(new Date());
 
     const createPatternLesson = (
       tutor: { id: string },
       student: { id: string },
       weeksAgo: number,
-      isTaxExempt: boolean
+      isTaxExempt: boolean,
+      legacySeriesTaxExempt: boolean | null = null,
+      offsetHours = 0
     ) => {
-      const start = truncateToMinute(new Date(Date.now() - weeksAgo * WEEK_MS));
+      const start = new Date(anchor.getTime() - weeksAgo * WEEK_MS + offsetHours * HOUR_MS);
       return prisma.lesson.create({
         data: {
           subject: "MATHEMATICS",
           lessonType: "SCHOOL",
           startTime: start,
-          endTime: new Date(start.getTime() + 60 * 60 * 1000),
+          endTime: new Date(start.getTime() + HOUR_MS),
           price: 1000,
           isRecurring: true,
           isTaxExempt,
+          taxSource: "MANUAL",
+          legacySeriesTaxExempt,
           tutorId: tutor.id,
           studentId: student.id,
           status: "SCHEDULED",
@@ -314,27 +357,71 @@ describe("processRecurringLessons", () => {
     const findCreatedLessons = (tutorId: string, after: Date) =>
       prisma.lesson.findMany({ where: { tutorId, startTime: { gt: after } } });
 
-    it("should copy isTaxExempt from the last lesson of the pattern", async () => {
+    it.each([
+      ["WITHOUT_TAX", true],
+      ["WITH_TAX", false],
+    ] as const)(
+      "should prefer the current %s rule over the last manual choice and snapshot",
+      async (taxRule, expected) => {
+        const { tutor, student } = await createTutorAndStudentTracked();
+        const last = await createPatternLesson(tutor, student, 1, !expected, !expected);
+        await prisma.student.update({ where: { id: student.id }, data: { taxRule } });
+
+        await processRecurringLessons({ tutorIds: [tutor.id] });
+        const created = await findCreatedLessons(tutor.id, last.startTime);
+        expect(created.length).toBeGreaterThan(0);
+        expect(
+          created.every(
+            ({ isTaxExempt, taxSource, legacySeriesTaxExempt }) =>
+              isTaxExempt === expected &&
+              taxSource === "AUTOMATIC" &&
+              legacySeriesTaxExempt === !expected
+          )
+        ).toBe(true);
+      }
+    );
+
+    it("should keep separate frozen modes for two old patterns of an unset student", async () => {
       const { tutor, student } = await createTutorAndStudentTracked();
-      const last = await createPatternLesson(tutor, student, 1, true);
+      await prisma.student.update({ where: { id: student.id }, data: { taxRule: null } });
+      const exempt = await createPatternLesson(tutor, student, 1, false, true);
+      const taxed = await createPatternLesson(tutor, student, 1, true, false, 3);
 
-      await processRecurringLessons({ tutorIds: createdTutorIds });
+      await processRecurringLessons({ tutorIds: [tutor.id] });
 
-      const created = await findCreatedLessons(tutor.id, last.startTime);
-      expect(created.length).toBeGreaterThan(0);
-      expect(created.every((lesson) => lesson.isTaxExempt)).toBe(true);
+      const created = await findCreatedLessons(tutor.id, taxed.startTime);
+      const exemptSlot = created.find(
+        ({ startTime }) => startTime.getTime() === exempt.startTime.getTime() + WEEK_MS
+      );
+      const taxedSlot = created.find(
+        ({ startTime }) => startTime.getTime() === taxed.startTime.getTime() + WEEK_MS
+      );
+      expect(exemptSlot).toMatchObject({
+        isTaxExempt: true,
+        taxSource: "AUTOMATIC",
+        legacySeriesTaxExempt: true,
+      });
+      expect(taxedSlot).toMatchObject({
+        isTaxExempt: false,
+        taxSource: "AUTOMATIC",
+        legacySeriesTaxExempt: false,
+      });
     });
 
-    it("should follow the last lesson when earlier lessons of the pattern were tax-exempt", async () => {
+    it("should use with-tax for a new pattern of an unset student after a manual exemption", async () => {
       const { tutor, student } = await createTutorAndStudentTracked();
-      await createPatternLesson(tutor, student, 2, true);
-      const last = await createPatternLesson(tutor, student, 1, false);
+      await prisma.student.update({ where: { id: student.id }, data: { taxRule: null } });
+      const last = await createPatternLesson(tutor, student, 1, true);
 
-      await processRecurringLessons({ tutorIds: createdTutorIds });
-
+      await processRecurringLessons({ tutorIds: [tutor.id] });
       const created = await findCreatedLessons(tutor.id, last.startTime);
       expect(created.length).toBeGreaterThan(0);
-      expect(created.some((lesson) => lesson.isTaxExempt)).toBe(false);
+      expect(
+        created.every(
+          ({ isTaxExempt, taxSource, legacySeriesTaxExempt }) =>
+            !isTaxExempt && taxSource === "AUTOMATIC" && legacySeriesTaxExempt === null
+        )
+      ).toBe(true);
     });
   });
 });

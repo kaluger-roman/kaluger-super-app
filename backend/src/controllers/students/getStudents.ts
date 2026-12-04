@@ -2,6 +2,15 @@ import type { Response } from "express";
 import type { AuthRequest } from "../../middleware/auth";
 import { prisma } from "../../lib/prisma";
 import { tryAttachCommissionToStudents } from "../../services";
+import { toTutorLessonTaxView, toTutorStudentTaxView } from "../../services/lessonTax";
+import type { LessonTaxReadInput, StudentTaxReadInput } from "../../services/lessonTax";
+
+const toStudentWithLessons = <T extends StudentTaxReadInput & { lessons: LessonTaxReadInput[] }>(
+  student: T
+) => ({
+  ...toTutorStudentTaxView(student),
+  lessons: student.lessons.map((lesson) => toTutorLessonTaxView(lesson, student)),
+});
 
 export const getStudents = async (req: AuthRequest, res: Response) => {
   try {
@@ -25,7 +34,8 @@ export const getStudents = async (req: AuthRequest, res: Response) => {
       orderBy: { name: "asc" },
     });
 
-    return res.json({ students: await tryAttachCommissionToStudents(userId!, students) });
+    const studentsWithCommission = await tryAttachCommissionToStudents(userId!, students);
+    return res.json({ students: studentsWithCommission.map(toStudentWithLessons) });
   } catch (error) {
     console.error("Get students error:", error);
     return res.status(500).json({ error: "Внутренняя ошибка сервера" });
@@ -56,7 +66,7 @@ export const getStudent = async (req: AuthRequest, res: Response) => {
 
     const [studentWithCommission] = await tryAttachCommissionToStudents(userId!, [student]);
 
-    return res.json({ student: studentWithCommission });
+    return res.json({ student: toStudentWithLessons(studentWithCommission) });
   } catch (error) {
     console.error("Get student error:", error);
     return res.status(500).json({ error: "Внутренняя ошибка сервера" });

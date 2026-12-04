@@ -34,33 +34,43 @@ export const LessonForm: FC = () => {
   const confirmDialog = useUnit(lessonFormModel.$confirmDialog);
   const canSubmit = useUnit(lessonFormModel.$canSubmit);
 
+  const formOpened = useUnit(lessonFormModel.formOpened);
+  const actions = useUnit({
+    fieldChanged: lessonFormModel.fieldChanged,
+    dateChanged: lessonFormModel.dateChanged,
+    formSubmitted: lessonFormModel.formSubmitted,
+    dialogClosed: lessonsModel.dialogClosed,
+    lessonCancelRequested: lessonCancellationModel.lessonCancelRequested,
+    confirmDialogClosed: lessonFormModel.confirmDialogClosed,
+  });
+
   useEffect(() => {
-    lessonFormModel.formOpened({ lesson: sourceLesson, open });
-  }, [sourceLesson, open]);
+    formOpened({ lesson: sourceLesson, open });
+  }, [sourceLesson, open, formOpened]);
 
   const handleChange = (field: string) => (e: { target?: { value: unknown } } | unknown) => {
     const value =
       e && typeof e === "object" && "target" in e
         ? (e as { target: { value: unknown } }).target.value
         : e;
-    lessonFormModel.fieldChanged({ field, value });
+    actions.fieldChanged({ field, value });
   };
 
   const handleDateChange = (field: "startTime" | "endTime") => (date: Date | null) => {
-    lessonFormModel.dateChanged({ field, value: date });
+    actions.dateChanged({ field, value: date });
   };
 
   const setFormData = (updater: (prev: typeof formData) => typeof formData) => {
     const newData = updater(formData);
     Object.keys(newData).forEach((key) => {
       if (newData[key as keyof typeof newData] !== formData[key as keyof typeof formData]) {
-        lessonFormModel.fieldChanged({ field: key, value: newData[key as keyof typeof newData] });
+        actions.fieldChanged({ field: key, value: newData[key as keyof typeof newData] });
       }
     });
   };
 
   const handleSubmit = () => {
-    lessonFormModel.formSubmitted();
+    actions.formSubmitted();
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -79,13 +89,13 @@ export const LessonForm: FC = () => {
 
   const handleClose = () => {
     if (!isLoading) {
-      lessonsModel.dialogClosed();
+      actions.dialogClosed();
     }
   };
 
   const handleCancelLesson = () => {
     if (lesson) {
-      lessonCancellationModel.lessonCancelRequested(lesson);
+      actions.lessonCancelRequested(lesson);
     }
   };
 
@@ -131,7 +141,7 @@ export const LessonForm: FC = () => {
 
       <ConfirmDialog
         open={confirmDialog.open}
-        onClose={lessonFormModel.confirmDialogClosed}
+        onClose={actions.confirmDialogClosed}
         onConfirm={confirmDialog.action}
         title={confirmDialog.title}
         message={confirmDialog.message}

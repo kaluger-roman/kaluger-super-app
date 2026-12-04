@@ -1,9 +1,11 @@
 import { ThemeProvider } from "@mui/material";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { allSettled, fork } from "effector";
 import { Provider } from "effector-react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+import { lessonModel, userModel } from "@entities";
 import type { Lesson } from "@shared";
 import { theme } from "@shared";
 
@@ -86,6 +88,45 @@ describe("LessonForm", () => {
       expect(screen.getByRole("dialog")).toBeInTheDocument();
       expect(screen.getByText("Редактировать урок")).toBeInTheDocument();
     });
+  });
+
+  it("shows the saved mode and provides the current rule as an explicit choice", async () => {
+    const lesson: Lesson = {
+      ...mockLesson,
+      isTaxExempt: false,
+      tax: { mode: "withTax", source: "manual" },
+      inheritedTaxMode: "withoutTax",
+    };
+    const scope = fork({
+      values: [
+        [
+          userModel.$user,
+          {
+            id: "tutor-1",
+            email: "tutor@example.test",
+            name: "Анна",
+            createdAt: "2026-01-01T10:00:00Z",
+            isEmailVerified: true,
+            taxEnabled: true,
+          },
+        ],
+      ],
+      handlers: [[lessonModel.updateLessonFx, async () => lesson]],
+    });
+    await allSettled(lessonsModel.$editingLesson, { scope, params: lesson });
+    await allSettled(lessonsModel.$isDialogOpen, { scope, params: true });
+    renderWithTheme(<LessonForm />, scope);
+
+    const field = screen.getByRole("combobox", { name: /Налоговый режим/ });
+    expect(field).toHaveTextContent("С налогом");
+    expect(screen.getByText("Режим урока выбран вручную")).toBeInTheDocument();
+    await userEvent.click(field);
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    await userEvent.click(
+      screen.getByRole("option", { name: "По настройке ученика · Без налога" })
+    );
+    expect(field).toHaveTextContent("По настройке ученика");
+    expect(screen.getByText("Результат по настройке · Без налога")).toBeInTheDocument();
   });
 
   describe("Form submission", () => {

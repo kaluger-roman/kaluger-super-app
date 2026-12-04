@@ -12,34 +12,38 @@ import {
 
 const now = new Date("2026-03-10T12:00:00Z");
 
-const makeLesson = (overrides: Partial<Lesson> = {}): Lesson =>
-  ({
-    id: "lesson-1",
-    tutorId: "tutor-1",
-    studentId: "student-1",
-    subject: "MATHEMATICS",
-    lessonType: "SCHOOL",
-    description: null,
-    startTime: new Date("2026-03-11T10:00:00Z"),
-    endTime: new Date("2026-03-11T11:00:00Z"),
-    price: new Prisma.Decimal(1000),
-    status: "SCHEDULED",
-    isRecurring: false,
-    isPaid: false,
-    paymentDate: null,
-    receivedAmount: null,
-    isTaxExempt: false,
-    homework: null,
-    notes: null,
-    isHomeworkSentByTeacher: false,
-    grade: null,
-    prospectName: null,
-    prospectPhone: null,
-    prospectContactMethod: null,
-    createdAt: now,
-    updatedAt: now,
-    ...overrides,
-  }) as Lesson;
+const makeLesson = (overrides: Partial<Lesson> = {}): Lesson => ({
+  id: "lesson-1",
+  tutorId: "tutor-1",
+  studentId: "student-1",
+  subject: "MATHEMATICS",
+  lessonType: "SCHOOL",
+  description: null,
+  startTime: new Date("2026-03-11T10:00:00Z"),
+  endTime: new Date("2026-03-11T11:00:00Z"),
+  price: new Prisma.Decimal(1000),
+  status: "SCHEDULED",
+  isRecurring: false,
+  recurringOriginalStartTime: null,
+  recurringOriginalDetails: null,
+  recurringOriginalUnknown: false,
+  isPaid: false,
+  paymentDate: null,
+  receivedAmount: null,
+  isTaxExempt: false,
+  taxSource: "AUTOMATIC",
+  legacySeriesTaxExempt: null,
+  homework: null,
+  notes: null,
+  isHomeworkSentByTeacher: false,
+  grade: null,
+  prospectName: null,
+  prospectPhone: null,
+  prospectContactMethod: null,
+  createdAt: now,
+  updatedAt: now,
+  ...overrides,
+});
 
 describe("resolveUpdatedTimes", () => {
   it("should fall back to the existing lesson times when none are provided", () => {
@@ -130,7 +134,7 @@ describe("computeUpdatedStatus", () => {
 });
 
 describe("buildLessonUpdateData", () => {
-  it("should pass isTaxExempt through without touching the status of a cancelled lesson", () => {
+  it("should leave tax resolution to the edit service and preserve a cancelled status", () => {
     const { dataToUpdate } = buildLessonUpdateData(
       { isTaxExempt: true },
       makeLesson({
@@ -141,7 +145,7 @@ describe("buildLessonUpdateData", () => {
       false,
       now
     );
-    expect(dataToUpdate).toEqual({ isTaxExempt: true, status: "CANCELLED" });
+    expect(dataToUpdate).toEqual({});
   });
 
   it("should pass through fields and override times with truncated dates", () => {
@@ -317,6 +321,12 @@ describe("recurring-series predicates", () => {
     expect(shouldShiftRecurringSeries({ startTime: now, status: "RESCHEDULED" }, recurring)).toBe(
       false
     );
+    expect(
+      shouldShiftRecurringSeries(
+        { startTime: now },
+        { ...recurring, recurringOriginalStartTime: now }
+      )
+    ).toBe(false);
   });
 
   it("shouldPropagateRecurringPrice should react to an explicit price key only", () => {
@@ -326,5 +336,11 @@ describe("recurring-series predicates", () => {
     expect(shouldPropagateRecurringPrice({ price: 1500 }, makeLesson({ isRecurring: false }))).toBe(
       false
     );
+    expect(
+      shouldPropagateRecurringPrice(
+        { price: 1500 },
+        { ...recurring, recurringOriginalStartTime: now }
+      )
+    ).toBe(false);
   });
 });

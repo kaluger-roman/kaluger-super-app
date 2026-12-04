@@ -61,3 +61,13 @@ export const formatWeekRange = (start: Date | string, end: Date | string): strin
 // Низкоуровневые date-примитивы (addDays/getWeekStart/getWeekEnd/groupByDay,
 // formatTime/formatDuration/formatTimeRange, toDateKey) живут в `date.helpers.ts`.
 // Этот модуль содержит только локализованные форматтеры верхнего уровня.
+
+export const formatPaymentLessonTime = (
+  { date, time }: { date: string; time: string },
+  showYear = Number(date.slice(0, 4)) !== new Date().getFullYear()
+): string =>
+  `${new Date(`${date}T00:00:00`).toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: showYear ? "numeric" : undefined,
+  })} · ${time}`;

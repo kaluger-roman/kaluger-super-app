@@ -13,6 +13,7 @@ import { theme } from "@shared";
 import type { Lesson, PaymentCandidate, Student } from "@shared";
 
 import {
+  lessonsModel,
   paymentCandidatesModel,
   paymentReceiptsModel,
   paymentStudentsModel,
@@ -195,6 +196,58 @@ describe("LessonPaymentDialog", () => {
     await allSettled(paymentWizardModel.wizardBackRequested, { scope });
     expect(scope.getState(paymentWizardModel.$step)).toBe("single");
     expect(scope.getState(paymentWizardModel.$canContinue)).toBe(false);
+  });
+
+  it("дожидается полной версии изменённого урока перед объединением оплат", async () => {
+    const extra = candidate("other-lesson", 1800);
+    const load = vi.fn(() => ({ lessons: [extra], total: 1, nextCursor: null }));
+    const taxUpdatedAt = "2026-12-03T11:00:00.000Z";
+    let completeRefresh: (lesson: Lesson) => void = () => undefined;
+    const refreshed = new Promise<Lesson>((resolve) => {
+      completeRefresh = resolve;
+    });
+    const refresh = vi.fn(() => refreshed);
+    const scope = fork({
+      handlers: [
+        [lessonsModel.refreshPaidLessonFx, refresh],
+        [paymentCandidatesModel.loadCandidatesFx, load],
+      ],
+    });
+    const opening = allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: {
+        kind: "lesson",
+        lesson: { ...anchor, isTaxExempt: true, taxUpdatedAt },
+        groupStudentId: "pupil",
+      },
+    });
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledWith(anchor.id));
+    expect(scope.getState(paymentWizardModel.$canContinue)).toBe(false);
+    scopeBind(paymentWizardModel.addLessonsRequested, { scope })();
+    expect(load).not.toHaveBeenCalled();
+    expect(scope.getState(paymentWizardModel.$step)).toBe("single");
+
+    const startTime = "2026-12-07T10:00:00.000Z";
+    completeRefresh({
+      ...anchor,
+      startTime,
+      endTime: "2026-12-07T11:00:00.000Z",
+      price: 1400,
+      isTaxExempt: true,
+      updatedAt: taxUpdatedAt,
+    });
+    await opening;
+    expect(scope.getState(paymentWizardModel.$anchor)?.updatedAt).toBe(taxUpdatedAt);
+    expect(scope.getState(paymentWizardModel.$single)).toEqual({
+      date: "2026-12-07",
+      amount: "1400",
+    });
+    await allSettled(paymentWizardModel.addLessonsRequested, { scope });
+    expect(load).toHaveBeenCalledWith(
+      expect.objectContaining({ query: expect.objectContaining({ reference: startTime }) })
+    );
+    await allSettled(paymentWizardModel.candidateToggled, { scope, params: extra });
+    expect(scope.getState(paymentWizardModel.$canContinue)).toBe(true);
   });
 
   it("после повтора первой загрузки предлагает ближайший будущий урок", async () => {

@@ -24,6 +24,7 @@ import { StudentContacts } from "./StudentContacts";
 import { StudentInfo } from "./StudentInfo";
 import { StudentMeta } from "./StudentMeta";
 import { StudentNotes } from "./StudentNotes";
+import { StudentTaxRuleField } from "./StudentTaxRuleField";
 import * as studentViewDialogModel from "./StudentViewDialog.model";
 import * as Styled from "./StudentViewDialog.styled";
 import { InvitationManager } from "../../../tutorStudentInvitation";
@@ -77,6 +78,7 @@ export const StudentViewDialog: FC<StudentViewDialogProps> = ({ open, student })
         <DialogContent dividers>
           <Box display="flex" flexDirection="column" gap={3}>
             <StudentInfo student={student} />
+            {open && <StudentTaxRuleField student={student} isMobile={isMobile} />}
 
             {hasContacts && <Divider />}
             {hasContacts && <StudentContacts student={student} />}

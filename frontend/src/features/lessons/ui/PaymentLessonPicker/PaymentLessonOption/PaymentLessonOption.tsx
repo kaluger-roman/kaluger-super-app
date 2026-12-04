@@ -2,9 +2,10 @@ import type { FC } from "react";
 
 import { Box, Checkbox, Typography } from "@mui/material";
 
+import { LessonPickerLayout as Styled } from "@shared";
+
 import { formatPaymentLessonTime, formatPaymentMoney } from "../../PaymentDistribution";
 import type { PaymentLesson } from "../../PaymentDistribution";
-import * as Styled from "../PaymentLessonPicker.styled";
 
 type PaymentLessonOptionProps = {
   lesson: PaymentLesson;

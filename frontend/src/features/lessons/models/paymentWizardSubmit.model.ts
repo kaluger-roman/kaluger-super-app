@@ -141,7 +141,7 @@ sample({
   target: paymentReceiptsModel.receiptLessonRefreshRequested,
 });
 sample({
-  clock: wizard.anchorRefreshed,
+  clock: wizardState.anchorRefreshed,
   source: $attempt,
   filter: (attempt) => attempt !== null,
   fn: (_, { groupStudentId }) =>

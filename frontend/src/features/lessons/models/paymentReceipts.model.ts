@@ -1,6 +1,6 @@
 import { createEffect, createEvent, createStore, sample } from "effector";
 
-import { userModel } from "@entities";
+import { lessonModel, studentModel, userModel } from "@entities";
 import { extractAxiosError, paymentReceiptsApi } from "@shared";
 import type {
   CreatePaymentReceiptDto,
@@ -69,6 +69,28 @@ sample({
   source: $receiptId,
   filter: Boolean,
   target: receiptDialogOpened,
+});
+
+const receiptLessonTaxUpdated = sample({
+  clock: lessonModel.updateLessonFx.done,
+  filter: ({ params }) => params.data.taxChoice !== undefined,
+  fn: ({ result }) => [result.id],
+});
+
+const studentLessonsTaxUpdated = studentModel.studentTaxRuleConfirmed.filterMap(
+  ({ changedLessonIds }) => (changedLessonIds.length ? changedLessonIds : undefined)
+);
+
+sample({
+  clock: [receiptLessonTaxUpdated, studentLessonsTaxUpdated],
+  source: { receipt: $receipt, id: $receiptId },
+  filter: ({ id, receipt }, changedIds) =>
+    id !== null &&
+    (!receipt ||
+      receipt.allocations.some(
+        ({ lessonId }) => lessonId !== null && changedIds.includes(lessonId)
+      )),
+  target: receiptReloadRequested,
 });
 
 sample({

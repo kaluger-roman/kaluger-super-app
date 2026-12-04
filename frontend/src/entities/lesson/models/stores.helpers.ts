@@ -32,6 +32,10 @@ export const updateLessonInSchedule = (
   state: Record<string, Lesson[]>,
   updatedLesson: Lesson
 ): Record<string, Lesson[]> => {
+  const known = Object.values(state)
+    .flat()
+    .find(({ id }) => id === updatedLesson.id);
+  const latest = keepLatestLessonState(updatedLesson, known);
   const newState = { ...state };
 
   Object.keys(newState).forEach((key) => {
@@ -41,9 +45,9 @@ export const updateLessonInSchedule = (
     }
   });
 
-  const dateKey = toDateKey(updatedLesson.startTime);
+  const dateKey = toDateKey(latest.startTime);
   const dayLessons = newState[dateKey] || [];
-  newState[dateKey] = [...dayLessons, updatedLesson];
+  newState[dateKey] = [...dayLessons, latest];
 
   return newState;
 };
@@ -60,4 +64,45 @@ export const removeLessonFromSchedule = (
     }
   });
   return newState;
+};
+
+export const keepLatestLessonState = (incoming: Lesson, known?: Lesson | null): Lesson => {
+  if (!known || known.id !== incoming.id) return incoming;
+  const [base, other] =
+    incoming.updatedAt < known.updatedAt ? [known, incoming] : [incoming, known];
+  const otherTaxAt = other.taxUpdatedAt ?? other.updatedAt;
+  const otherHasNewerTax = other.tax && otherTaxAt > (base.taxUpdatedAt ?? base.updatedAt);
+  const otherHasNewerRule =
+    other.studentId === base.studentId &&
+    (other.inheritedTaxRuleRevision ?? -1) > (base.inheritedTaxRuleRevision ?? -1);
+  if (!otherHasNewerTax && !otherHasNewerRule) return base;
+  return {
+    ...base,
+    ...(otherHasNewerTax && {
+      tax: other.tax,
+      isTaxExempt: other.isTaxExempt,
+      taxUpdatedAt: otherTaxAt,
+    }),
+    ...(otherHasNewerRule && {
+      inheritedTaxMode: other.inheritedTaxMode,
+      inheritedTaxRuleRevision: other.inheritedTaxRuleRevision,
+    }),
+  };
+};
+
+export const keepLatestLessonsTax = (incoming: Lesson[], known: Lesson[]): Lesson[] => {
+  const previous = new Map(known.map((lesson) => [lesson.id, lesson]));
+  return incoming.map((lesson) => keepLatestLessonState(lesson, previous.get(lesson.id)));
+};
+
+export const mergeScheduleLessons = (
+  state: Record<string, Lesson[]>,
+  loaded: Lesson[]
+): Record<string, Lesson[]> => {
+  const returnedDays = new Set(loaded.map(({ startTime }) => toDateKey(startTime)));
+  const current = keepLatestLessonsTax(loaded, Object.values(state).flat());
+  return groupLessonsByDay(
+    state,
+    current.filter(({ startTime }) => returnedDays.has(toDateKey(startTime)))
+  );
 };

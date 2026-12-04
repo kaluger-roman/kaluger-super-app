@@ -1,5 +1,6 @@
 import type { LessonStatus } from "@prisma/client";
 
+import type { LessonTaxChoice } from "./lessonTax";
 import type { ContactMethod } from "./student";
 
 export type CreateLessonDto = {
@@ -17,17 +18,19 @@ export type CreateLessonDto = {
   notes?: string;
   isRecurring?: boolean; // Регулярное занятие
   isTaxExempt?: boolean;
+  taxChoice?: LessonTaxChoice;
 };
 
 export type UpdateLessonDto = Omit<
   Partial<CreateLessonDto>,
-  "description" | "homework" | "notes"
+  "description" | "homework" | "notes" | "price"
 > & {
   // Explicit null clears the field — Prisma treats `undefined` as "no change",
   // so a note cleared in the edit form would otherwise survive the update.
   description?: string | null;
   homework?: string | null;
   notes?: string | null;
+  price?: number | null;
   isPaid?: boolean;
   // Allow explicit `null` so we can clear paymentDate on cancellation. Prisma
   // treats `undefined` as "no change", so without `null` paymentDate would

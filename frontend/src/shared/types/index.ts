@@ -15,6 +15,7 @@ export type {
 } from "./student";
 export type {
   Lesson,
+  CreatedLesson,
   LessonStatus,
   Subject,
   LessonType,
@@ -67,3 +68,18 @@ export type {
   ValidateInvitationResponse,
   StudentLessonWsEvent,
 } from "./studentCabinet";
+export type {
+  LessonTaxChoice,
+  LessonTaxMode,
+  LessonTaxSavedMode,
+  LessonTaxSource,
+  StudentTaxRule,
+} from "./lessonTax";
+export type {
+  ConfirmStudentTaxRuleDto,
+  ConfirmStudentTaxRuleResult,
+  StudentTaxRulePreview,
+  StudentTaxRuleSnapshot,
+  TaxRuleLesson,
+  TaxRulePreviewPayment,
+} from "./studentTaxRule";

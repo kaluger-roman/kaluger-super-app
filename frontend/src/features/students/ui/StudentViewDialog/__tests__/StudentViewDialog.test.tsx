@@ -6,6 +6,7 @@ import { Provider as EffectorProvider } from "effector-react";
 import { http, HttpResponse } from "msw";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+import { userModel } from "@entities";
 import { theme } from "@shared";
 import type { Student } from "@shared";
 
@@ -71,6 +72,50 @@ describe("StudentViewDialog", () => {
         HttpResponse.json({ status: "not_issued" })
       )
     );
+  });
+
+  it("shows the unset rule with keyboard-accessible help when tax accounting is enabled", async () => {
+    const scope = fork({
+      values: [
+        [
+          userModel.$user,
+          {
+            id: "tutor-1",
+            email: "tutor@example.test",
+            name: "Анна",
+            createdAt: "2026-01-01T10:00:00Z",
+            isEmailVerified: true,
+            taxEnabled: true,
+          },
+        ],
+      ],
+    });
+
+    renderWithProviders(
+      <StudentViewDialog open student={{ ...mockStudent, taxRule: "unset", taxRuleRevision: 0 }} />,
+      scope
+    );
+
+    const field = screen.getByRole("combobox", { name: /Налоговый режим/ });
+    expect(field).toHaveTextContent("Не задано");
+    const help = screen.getByRole("button", { name: "Что означает «Не задано»" });
+    field.focus();
+    await userEvent.tab();
+    expect(help).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Новые разовые уроки и новые серии по умолчанию создаются с налогом."
+    );
+  });
+
+  it("hides the saved tax rule when tax accounting is disabled", () => {
+    renderWithProviders(
+      <StudentViewDialog
+        open
+        student={{ ...mockStudent, taxRule: "withoutTax", taxRuleRevision: 1 }}
+      />
+    );
+
+    expect(screen.queryByRole("combobox", { name: /Налоговый режим/ })).not.toBeInTheDocument();
   });
 
   describe("Rendering", () => {

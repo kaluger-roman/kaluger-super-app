@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import request from "supertest";
 import { app } from "../../../index";
 import { prisma } from "../../../lib/prisma";
+import type { LessonTaxMode, TaxRulePreview } from "../../../types";
 import { generateToken } from "../../../utils/auth";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -844,6 +845,96 @@ describe("GET /api/statistics/income-history", () => {
         studentName: "Ученик удалён",
         allocations: [{ lessonId: null }, { lessonId: null }],
       });
+    });
+
+    it("reflects an individual change and bulk changes without rewriting the grouped receipt", async () => {
+      const { first, second, receiptId } = await mergeTwoPayments();
+      const ruleUrl = `/api/students/${annaId}/tax-rule`;
+      const authorization = `Bearer ${authToken}`;
+
+      const expectReports = async (taxTotal: number, taxExemptTotal: number) => {
+        const history = (await getHistory(september, timezone).expect(200)).body;
+        expect(history.summary).toEqual({
+          total: 2018,
+          count: 1,
+          taxTotal,
+          taxExemptTotal,
+          commissionTotal: 1500,
+        });
+        expect(history.days).toHaveLength(1);
+        const [day] = history.days;
+        expect(day.date).toBe("2026-09-30");
+        expect(day.entries).toHaveLength(1);
+        const [receipt] = day.entries;
+        expect(receipt).toMatchObject({ kind: "receipt", id: receiptId, receivedAmount: 2018 });
+        expect(await getStatistics(september, timezone)).toMatchObject({
+          paymentsInRangeSum: 2018,
+          paymentsInRangeCount: 1,
+          taxAmount: taxTotal,
+          taxExemptIncome: taxExemptTotal,
+          commissionWrittenOffSum: 1500,
+        });
+        return receipt;
+      };
+
+      const applyToAll = async (taxRule: LessonTaxMode, lessonIds: string[]) => {
+        const { body } = await request(app)
+          .get(`${ruleUrl}/preview`)
+          .set("Authorization", authorization)
+          .expect(200);
+        const preview: TaxRulePreview = body;
+        expect(preview.lessons.map(({ id }) => id).sort()).toEqual([...lessonIds].sort());
+
+        const result = await request(app)
+          .put(ruleUrl)
+          .set("Authorization", authorization)
+          .send({
+            taxRule,
+            expectedRuleRevision: preview.taxRuleRevision,
+            includePaid: true,
+            resetExceptions: true,
+            lessons: preview.lessons.map(({ id, revision }) => ({ id, revision })),
+            expectedChangedLessonCount: lessonIds.length,
+            expectedAffectedPaymentCount: 1,
+          })
+          .expect(200);
+        expect(result.body.affectedPaymentCount).toBe(1);
+        expect(result.body.changedLessonIds.sort()).toEqual([...lessonIds].sort());
+      };
+
+      await request(app)
+        .put(`/api/lessons/${first.id}`)
+        .set("Authorization", authorization)
+        .send({ taxChoice: "withoutTax" })
+        .expect(200);
+      await expectReports(40, 1009);
+
+      await request(app)
+        .put(`/api/lessons/${first.id}`)
+        .set("Authorization", authorization)
+        .send({ taxChoice: "withTax" })
+        .expect(200);
+      await expectReports(80, 0);
+
+      await applyToAll("withoutTax", [first.id, second.id]);
+      await expectReports(0, 2018);
+
+      await request(app)
+        .delete(`/api/lessons/${first.id}`)
+        .set("Authorization", authorization)
+        .expect(200);
+      await applyToAll("withTax", [second.id]);
+
+      const receipt = await expectReports(40, 1009);
+      expect(receipt.allocations).toMatchObject([
+        { lessonId: null, receivedAmount: 1009, commissionCredit: 1009, tax: { kind: "EXEMPT" } },
+        {
+          lessonId: second.id,
+          receivedAmount: 1009,
+          commissionCredit: 491,
+          tax: { kind: "TAXED" },
+        },
+      ]);
     });
   });
 

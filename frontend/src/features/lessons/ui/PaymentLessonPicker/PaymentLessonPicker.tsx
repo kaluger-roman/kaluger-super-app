@@ -5,11 +5,10 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { ruRU } from "@mui/x-date-pickers/locales";
 import { useUnit } from "effector-react";
 
-import { toDateKey } from "@shared";
+import { LessonPickerLayout as Styled, toDateKey } from "@shared";
 import type { PaymentCandidate, PaymentCandidateMode } from "@shared";
 
 import { PaymentLessonOption } from "./PaymentLessonOption";
-import * as Styled from "./PaymentLessonPicker.styled";
 import { paymentCandidatesModel } from "../../models";
 import { toPaymentLesson } from "../../models/paymentPresentation.helpers";
 import { formatPaymentMoney } from "../PaymentDistribution";

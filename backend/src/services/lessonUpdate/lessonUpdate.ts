@@ -1,4 +1,4 @@
-import type { Lesson, Prisma } from "@prisma/client";
+import type { Lesson, Prisma, StudentTaxRuleMode } from "@prisma/client";
 import { lockLessons, withLessonWriteTransaction } from "../../lib/lessonWriteTransaction";
 import { getWebSocketManager } from "../../lib/wsManager";
 import type { ShiftResult, UpdateLessonDto } from "../../types";
@@ -7,7 +7,9 @@ import {
   PaymentReceiptError,
   RecurringShiftConflictError,
   SchedulingConflictError,
+  isLessonTaxMode,
 } from "../../utils";
+import { automaticLessonTax, manualLessonTax } from "../lessonTax";
 import {
   applyShiftFutureRecurringLessons,
   previewShiftFutureRecurringLessons,
@@ -25,7 +27,7 @@ import {
   singlePaymentResult,
   stageReceiptCreation,
 } from "../paymentReceipts";
-import { cancelRemindersForLesson, scheduleRemindersForLesson } from "../reminderScheduler";
+import { scheduleRemindersForLesson } from "../reminderScheduler";
 import { broadcastStudentLessonUpdated } from "../studentLessonBroadcast";
 import { findNextUnpaidLesson } from "./lessonCancellation";
 import { UPDATED_LESSON_INCLUDE } from "./lessonUpdate.constants";
@@ -74,10 +76,12 @@ const assertCanUpdateLesson = async (
   if (data.studentId && data.studentId !== lesson.studentId) {
     const student = await tx.student.findFirst({
       where: { id: data.studentId, tutorId: userId },
-      select: { id: true },
+      select: { taxRule: true },
     });
     if (!student) throw new LessonUpdateError(404, "Ученик не найден");
+    return student.taxRule;
   }
+  return lesson.student?.taxRule ?? null;
 };
 
 const confirmNoSchedulingConflict = async (
@@ -105,7 +109,8 @@ const changeLesson = async (
   tx: Prisma.TransactionClient,
   userId: string,
   existingLesson: UpdatedLesson,
-  updateData: UpdateLessonDto
+  updateData: UpdateLessonDto,
+  studentTaxRule: StudentTaxRuleMode | null
 ) => {
   const { id } = existingLesson;
   const isLinkingStudent = !!updateData.studentId && !existingLesson.studentId;
@@ -114,6 +119,19 @@ const changeLesson = async (
     existingLesson,
     isLinkingStudent
   );
+
+  if (updateData.taxChoice === "inherited") {
+    const snapshot =
+      dataToUpdate.legacySeriesTaxExempt === null ? null : existingLesson.legacySeriesTaxExempt;
+    Object.assign(dataToUpdate, automaticLessonTax(studentTaxRule, snapshot));
+  } else if (isLessonTaxMode(updateData.taxChoice)) {
+    Object.assign(dataToUpdate, manualLessonTax(updateData.taxChoice === "withoutTax"));
+  } else if (
+    updateData.isTaxExempt !== undefined &&
+    updateData.isTaxExempt !== existingLesson.isTaxExempt
+  ) {
+    Object.assign(dataToUpdate, manualLessonTax(updateData.isTaxExempt));
+  }
 
   if (isTimeChanging(updateData)) await confirmNoSchedulingConflict(tx, userId, id, start, end);
 
@@ -216,14 +234,15 @@ export const applyLessonUpdate = ({
       }
     }
 
-    await assertCanUpdateLesson(tx, userId, existingLesson, edit);
+    const studentTaxRule = await assertCanUpdateLesson(tx, userId, existingLesson, edit);
     if (paymentReceipt) await stageReceiptCreation(tx, userId, paymentReceipt, id);
 
     const change = await changeLesson(
       tx,
       userId,
       existingLesson,
-      existingLesson.paymentAllocation ? withoutPaymentFields(edit) : edit
+      existingLesson.paymentAllocation ? withoutPaymentFields(edit) : edit,
+      studentTaxRule
     );
     if (!paymentReceipt || !identity) return { existingLesson, ...change };
 
@@ -254,19 +273,14 @@ export const syncAfterLessonUpdate = async (
   if (result?.shifted && result.shifted > 0) {
     console.log(`Shifted ${result.shifted} future recurring lessons`);
     for (const shiftedId of result.shiftedIds ?? []) {
-      await cancelRemindersForLesson(shiftedId);
-      await scheduleRemindersForLesson(shiftedId);
+      await scheduleRemindersForLesson(shiftedId, { replaceExisting: true });
     }
   }
 
-  const statusChanged = !!updateData.status && updateData.status !== existingLesson.status;
-  const alreadyRecalculated = result?.shiftedIds?.includes(id);
-
-  if ((isTimeChanging(updateData) || statusChanged) && !alreadyRecalculated) {
-    await cancelRemindersForLesson(id);
-    if (lesson.status === "SCHEDULED" || lesson.status === "RESCHEDULED") {
-      await scheduleRemindersForLesson(id);
-    }
+  if (result?.shiftedIds?.includes(id)) return;
+  const replaceExisting = isTimeChanging(updateData) || lesson.status !== existingLesson.status;
+  if (replaceExisting || lesson.status === "SCHEDULED" || lesson.status === "RESCHEDULED") {
+    await scheduleRemindersForLesson(id, { replaceExisting });
   }
 };
 

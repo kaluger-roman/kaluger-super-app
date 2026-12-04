@@ -1,3 +1,4 @@
+import type { LessonTaxChoice, LessonTaxMode, LessonTaxSavedMode } from "./lessonTax";
 import type { ContactMethod, Student } from "./student";
 
 export type LessonStatus = "SCHEDULED" | "COMPLETED" | "CANCELLED" | "RESCHEDULED" | "IN_PROGRESS";
@@ -27,6 +28,12 @@ export type Lesson = {
   paymentDate?: string;
   paymentReceiptId?: string | null;
   isTaxExempt?: boolean;
+  tax?: LessonTaxSavedMode;
+  // The client may know the tax change before reloading the rest of the lesson.
+  taxUpdatedAt?: string;
+  inheritedTaxMode?: LessonTaxMode;
+  inheritedTaxRuleRevision?: number | null;
+  isShiftedRecurringOccurrence?: boolean;
   isHomeworkSentByTeacher?: boolean;
   homework?: string;
   notes?: string;
@@ -56,7 +63,13 @@ export type Lesson = {
   >;
 };
 
-export type CreateLessonDto = {
+export type CreatedLesson = Lesson & { firstTaxExceptionSkipped?: true };
+
+type LessonTaxWriteFields =
+  | { taxChoice?: LessonTaxChoice; isTaxExempt?: never }
+  | { isTaxExempt?: boolean; taxChoice?: never };
+
+type LessonWriteFields = {
   subject: Subject;
   lessonType: LessonType;
   description?: string;
@@ -70,23 +83,24 @@ export type CreateLessonDto = {
   homework?: string;
   notes?: string;
   isRecurring?: boolean;
-  isTaxExempt?: boolean;
 };
 
-export type UpdateLessonDto = Omit<
-  Partial<CreateLessonDto>,
-  "description" | "homework" | "notes"
-> & {
-  // Explicit null clears a text field on the server: `undefined` is dropped
-  // during JSON serialization, and Prisma treats a missing field as "no
-  // change" — a cleared note would silently survive the update.
-  description?: string | null;
-  homework?: string | null;
-  notes?: string | null;
-  isPaid?: boolean;
-  paymentDate?: string;
-  receivedAmount?: number;
-  isHomeworkSentByTeacher?: boolean;
-  grade?: number;
-  status?: LessonStatus;
-};
+export type CreateLessonDto = LessonWriteFields & LessonTaxWriteFields;
+
+export type UpdateLessonDto = Partial<
+  Omit<LessonWriteFields, "description" | "homework" | "notes">
+> &
+  LessonTaxWriteFields & {
+    // Explicit null clears a text field on the server: `undefined` is dropped
+    // during JSON serialization, and Prisma treats a missing field as "no
+    // change" — a cleared note would silently survive the update.
+    description?: string | null;
+    homework?: string | null;
+    notes?: string | null;
+    isPaid?: boolean;
+    paymentDate?: string;
+    receivedAmount?: number;
+    isHomeworkSentByTeacher?: boolean;
+    grade?: number;
+    status?: LessonStatus;
+  };

@@ -7,7 +7,8 @@ import {
   MAX_RECEIVED_AMOUNT,
   RECEIVED_AMOUNT_INVALID_ERROR,
   RECEIVED_AMOUNT_UNPAID_ERROR,
-  TAX_EXEMPT_INVALID_ERROR,
+  getLessonTaxInputError,
+  TAX_INHERITANCE_REQUIRES_STUDENT,
 } from "../../utils";
 
 const isValidReceivedAmount = (value: unknown): boolean =>
@@ -55,8 +56,10 @@ export const validateUpdateData = (updateData: UpdateLessonDto, existingLesson: 
     return { isValid: false, error: "Оценка должна быть от 1 до 5" };
   }
 
-  if (updateData.isTaxExempt !== undefined && typeof updateData.isTaxExempt !== "boolean") {
-    return { isValid: false, error: TAX_EXEMPT_INVALID_ERROR };
+  const taxError = getLessonTaxInputError(updateData.isTaxExempt, updateData.taxChoice);
+  if (taxError) return { isValid: false, error: taxError };
+  if (updateData.taxChoice === "inherited" && !(updateData.studentId ?? existingLesson.studentId)) {
+    return { isValid: false, error: TAX_INHERITANCE_REQUIRES_STUDENT };
   }
 
   if (updateData.isPaid !== undefined && typeof updateData.isPaid !== "boolean") {

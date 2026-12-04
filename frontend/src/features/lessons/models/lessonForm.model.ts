@@ -83,12 +83,16 @@ sample({
     archivedStudents: studentModel.$archivedStudents,
     editingLesson: $editingLesson,
   },
-  fn: ({ formData, students, archivedStudents, editingLesson }, { field, value }) =>
-    applyHourlyRateAutofill(
-      applyWithoutStudentRules(updateFormField(formData, field, value), field, editingLesson),
-      students,
-      archivedStudents
-    ),
+  fn: ({ formData, students, archivedStudents, editingLesson }, { field, value }) => {
+    const updated = applyWithoutStudentRules(
+      updateFormField(formData, field, value),
+      field,
+      editingLesson
+    );
+    return field === "studentId" || field === "withoutStudent"
+      ? applyHourlyRateAutofill(updated, students, archivedStudents)
+      : updated;
+  },
   target: $formData,
 });
 

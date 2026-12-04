@@ -9,6 +9,7 @@ import * as lessonsConfirmDialogModel from "./lessonsConfirmDialog.model";
 import * as lessonsDeleteDialogModel from "./lessonsDeleteDialog.model";
 import * as lessonsEditDialogModel from "./lessonsEditDialog.model";
 import * as lessonsViewDialogModel from "./lessonsViewDialog.model";
+import * as lessonTaxSyncModel from "./lessonTaxSync.model";
 import * as paymentReceiptsModel from "./paymentReceipts.model";
 
 export const $isLoading = createStore<boolean>(false);
@@ -148,7 +149,7 @@ sample({
   clock: lessonTaxExemptChanged,
   fn: ({ lessonId, isTaxExempt }) => ({
     id: lessonId,
-    data: { isTaxExempt },
+    data: { taxChoice: isTaxExempt ? "withoutTax" : "withTax" } as const,
   }),
   target: lessonModel.updateLesson,
 });
@@ -185,7 +186,10 @@ sample({
 export const refreshPaidLessonFx = createEffect((id: string) => lessonsApi.getById(id));
 
 const affectedOpenLessons = sample({
-  clock: paymentReceiptsModel.receiptMutationSucceeded,
+  clock: [
+    paymentReceiptsModel.receiptMutationSucceeded,
+    lessonTaxSyncModel.lessonsAffectedByTaxRule,
+  ],
   source: {
     editing: lessonsEditDialogModel.$editingLesson,
     viewing: lessonsViewDialogModel.$viewingLesson,
@@ -211,7 +215,6 @@ sample({
   clock: refreshPaidLessonFx.doneData,
   target: paymentReceiptsModel.receiptLessonRefreshed,
 });
-
 sample({
   clock: refreshPaidLessonFx.doneData,
   source: lessonsViewDialogModel.$viewingLesson,

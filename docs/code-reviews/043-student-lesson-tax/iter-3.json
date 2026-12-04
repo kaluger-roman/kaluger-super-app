@@ -1,0 +1,436 @@
+{
+  "schema_version": 1,
+  "branch": "codex/043-student-lesson-tax",
+  "base_ref": "origin/main",
+  "merge_base": "b2ba89c8bb190921ba025abab8cd89c1284e34b6",
+  "head": "4a99dcefa989d8160addf954524d709952a9139b",
+  "mode": "working-tree",
+  "diff_sha256": "747c8937c1e4ca60e34383cc8dca9785cbc46eb6128e70ca11bfd39eb94eebd1",
+  "threshold": 50,
+  "iteration": 3,
+  "timestamp": "2026-12-04T14:34:10.378709+00:00",
+  "diff_stats": {
+    "files_changed": 154,
+    "insertions": 6399,
+    "deletions": 668
+  },
+  "summary": {
+    "raw_findings": 19,
+    "after_dedup": 11,
+    "after_score_filter": 0,
+    "by_severity": {},
+    "by_category": {},
+    "agents_failed": [],
+    "scorers_failed": [
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "f12",
+      "f13",
+      "f14",
+      "f15",
+      "f16",
+      "f17",
+      "f18",
+      "f19"
+    ]
+  },
+  "findings": [],
+  "filtered_out": [
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Поле «Месяц» теряет фокус при изменении значения с клавиатуры",
+      "category": "convention",
+      "file": "frontend/src/features/students/ui/LessonTaxApplyList/LessonTaxApplyList.tsx",
+      "line_start": 55,
+      "line_end": 59,
+      "rationale": "frontend/AGENTS.md:7–9 требует сохранять доступность, а T022 в specs/043-student-lesson-tax/tasks.md:54 явно требует корректного фокуса. На вкладке «По месяцу» сфокусируйте секцию месяца и измените значение стрелкой. MUI вызывает onAccept для принятого изменения в поле, обработчик меняет month, а key={month} заставляет React заново создать DatePicker. Фокус теряется после первой смены месяца, поэтому следующий шаг клавиатурой требует заново найти поле.",
+      "fix_hint": "Убрать key={month} с DatePicker. Оставить ключ списка по периоду и начальное значение поля из черновика. Проверить смену месяца двумя нажатиями стрелки подряд и сохранение фокуса.",
+      "snippet": "        {mode === \"month\" && (\n          <DatePicker\n            key={month}\n            views={[\"year\", \"month\"]}\n            openTo=\"month\"",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f2",
+      "agent": "claude-md",
+      "title": "Загрузка актуального урока перед групповой оплатой не показывает ожидание",
+      "category": "convention",
+      "file": "frontend/src/features/lessons/models/paymentWizard.model.ts",
+      "line_start": 65,
+      "line_end": 68,
+      "rationale": "docs/conventions/frontend.md:294–313 требует общий индикатор для пользовательских API-запросов. После изменения налоговой отметки открытие оплаты или «Добавить уроки» может вызвать refreshPaidLessonFx. Пока ответ с актуальной ревизией не пришёл, paymentWizardState.model.ts:53–59 запрещает продолжать выбор и распределение. В app/model/blocking.model.ts:49–79 pending этого запроса отсутствует. Если список уроков загрузился быстрее запроса исходного урока, репетитор видит недоступную кнопку «Продолжить» без признака ожидания.",
+      "fix_hint": "Подключить pending пользовательской загрузки исходного урока к существующему $isBlocking. Проверить сценарий, в котором список для оплаты уже получен, а запрос исходного урока ещё выполняется.",
+      "snippet": "sample({\n  clock: refreshableAnchor,\n  target: paymentReceiptsModel.receiptLessonRefreshRequested,\n});",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f3",
+      "agent": "shallow-bug",
+      "title": "Серия перестаёт продлеваться после разового переноса её единственного запланированного урока",
+      "category": "bug",
+      "file": "backend/src/services/recurringLessons.ts",
+      "line_start": 15,
+      "line_end": 19,
+      "snippet": "const SCHEDULED_RECURRING = {\n  isRecurring: true,\n  recurringOriginalStartTime: null,\n  status: \"SCHEDULED\",\n} as const satisfies Prisma.LessonWhereInput;",
+      "rationale": "Если у серии остался один запланированный урок, перенесите его на другой день недели и восстановите в статус «Запланирован». Урок сохраняет признак регулярности и исходный слот, но генератор исключает его по непустому recurringOriginalStartTime. Серия исчезает из выборки и новые даты в её исходном расписании больше не создаются.",
+      "fix_hint": "Если у исходного недельного шаблона отсутствует обычный запланированный урок, использовать восстановленное перенесённое занятие для продолжения по его исходному слоту. Рассчитывать следующие даты от recurringOriginalStartTime и сохранять режим исходной серии.",
+      "score": null,
+      "verification_note": "timeout",
+      "origins": [
+        {
+          "id": "f3",
+          "agent": "shallow-bug"
+        },
+        {
+          "id": "f4",
+          "agent": "deep-logic"
+        }
+      ],
+      "reason": "timeout"
+    },
+    {
+      "id": "f5",
+      "agent": "deep-logic",
+      "title": "Смена ученика в одном уроке может сбросить налоговый режим другой серии",
+      "category": "logic",
+      "file": "backend/src/services/lessonUpdate/lessonUpdate.helpers.ts",
+      "line_start": 77,
+      "line_end": 79,
+      "snippet": "const leavesRecurringPattern = (updateData: UpdateLessonDto, existingLesson: Lesson) =>\n  updateData.isRecurring === false ||\n  (updateData.studentId !== undefined && updateData.studentId !== existingLesson.studentId);",
+      "rationale": "У ученика Б с правилом «Не задано» есть старая необлагаемая серия. В более поздний понедельник в тот же час у того же репетитора стоит регулярный урок ученика А. Если в этом одном уроке заменить А на Б, код очищает исходный слот и налоговый снимок, а isRecurring остаётся true. Урок становится последним в группе Б, после чего генератор создаёт даты «С налогом» и наследует пустой снимок вместо зафиксированного режима серии Б.",
+      "fix_hint": "Отделять переназначенный урок от автоматического продления чужой серии либо сохранять снимок уже существующего шаблона назначения независимо от того, какой урок выбран последним.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f6",
+      "agent": "security",
+      "title": "Перенос урока и пересчёт напоминаний могут войти во взаимную блокировку",
+      "category": "bug",
+      "file": "backend/src/services/reminderScheduler.ts",
+      "line_start": 15,
+      "line_end": 19,
+      "snippet": "  await prisma.$transaction(async (tx) => {\n    await lockLessons(tx, owner.tutorId, [lessonId]);\n    const lesson = await tx.lesson.findUnique({ where: { id: lessonId } });\n    if (!lesson) return;\n    if (replaceExisting) await cancelRemindersForLesson(lessonId, tx);",
+      "rationale": "При переносе урока этот путь блокирует строку урока через FOR UPDATE, затем ждёт отмены его напоминаний. Если одновременно изменились интервалы напоминаний, recalculateRemindersForUser уже держит строки напоминаний, а при вставке новых записей внешний ключ ждёт блокировку урока. PostgreSQL откатит одну из транзакций пересчёта, хотя перенос или изменение настроек уже сохранены.",
+      "fix_hint": "Запускайте замену напоминаний урока и пересчёт напоминаний репетитора под одной блокировкой записи репетитора, которую оба пути берут до строк уроков и напоминаний.",
+      "score": null,
+      "verification_note": "timeout",
+      "origins": [
+        {
+          "id": "f6",
+          "agent": "security"
+        },
+        {
+          "id": "f7",
+          "agent": "type-safety"
+        },
+        {
+          "id": "f10",
+          "agent": "removed-behavior"
+        },
+        {
+          "id": "f13",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f15",
+          "agent": "wrapper-proxy"
+        },
+        {
+          "id": "f17",
+          "agent": "hacks"
+        }
+      ],
+      "reason": "timeout"
+    },
+    {
+      "id": "f8",
+      "agent": "type-safety",
+      "title": "Миграция теряет признак разового переноса у уже перенесённых уроков",
+      "category": "bug",
+      "file": "backend/prisma/migrations/20261204090200_track_individual_recurring_moves/migration.sql",
+      "line_start": 1,
+      "line_end": 1,
+      "snippet": "ALTER TABLE \"lessons\" ADD COLUMN \"recurringOriginalStartTime\" TIMESTAMP(3);",
+      "rationale": "Старые регулярные строки со статусом `RESCHEDULED` получают `NULL`, поэтому `getRecurringLessonKey` принимает их фактическое время за недельный шаблон. Первая миграция также назначает им снимок по фактическому времени. Например, урок перенесли с понедельника без налога на свободную дату вторничной серии с налогом. При правиле «Не задано» выбор «По настройке ученика» применит режим вторника. Если во вторник серии не было, отмена и восстановление такого урока могут запустить новую серию со случайного слота.",
+      "fix_hint": "Отмечать при миграции уже перенесённые регулярные строки отдельно от обычных. При неизвестном исходном слоте сохранять прежнюю налоговую отметку и исключать эти строки из наследования чужого шаблона и генератора после восстановления. Проверить перенос, записанный до первой миграции.",
+      "score": null,
+      "verification_note": "timeout",
+      "origins": [
+        {
+          "id": "f8",
+          "agent": "type-safety"
+        },
+        {
+          "id": "f18",
+          "agent": "hacks"
+        }
+      ],
+      "reason": "timeout"
+    },
+    {
+      "id": "f9",
+      "agent": "removed-behavior",
+      "title": "Удаление повторов теперь захватывает отдельно перенесённый урок",
+      "category": "bug",
+      "file": "backend/src/services/recurringHelpers.ts",
+      "line_start": 25,
+      "line_end": 27,
+      "snippet": "export const getRecurringLessonKey = (lesson: Lesson) => {\n  const t = truncateToMinute(new Date(lesson.recurringOriginalStartTime ?? lesson.startTime));\n  const weekday = t.getUTCDay();",
+      "rationale": "Если один будущий урок серии перенести с понедельника на вторник, удаление всех запланированных повторов из оставшегося понедельника раньше оставляло вторник в расписании. Теперь `deleteLessons` сравнивает исходный ключ и включает строки `RESCHEDULED`, поэтому отдельно согласованный урок тоже удаляется. После отмены и восстановления этого урока с `SCHEDULED` тот же ключ позволяет каскадной смене цены затронуть его вопреки обещанию изменить только неперенесённые уроки.",
+      "fix_hint": "Исключить разово перенесённые уроки (`recurringOriginalStartTime` задан) из каскадного удаления других повторов и смены цены, как уже сделано для переноса всей серии. Удаление явно выбранного урока должно работать и при заданном исходном слоте.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f11",
+      "agent": "cross-file",
+      "title": "Смена цены серии захватывает разово перенесённый урок после восстановления",
+      "category": "bug",
+      "file": "backend/src/services/recurringHelpers.ts",
+      "line_start": 198,
+      "line_end": 202,
+      "snippet": "    where: {\n      tutorId: existingLesson.tutorId,\n      studentId: existingLesson.studentId,\n      isRecurring: true,\n      status: \"SCHEDULED\",",
+      "rationale": "После разового переноса, отмены и восстановления урок возвращается в `SCHEDULED` с заполненным `recurringOriginalStartTime`. Новый `getRecurringLessonKey` связывает его с прежней серией, поэтому `updatePriceForFutureRecurringLessons` включает его в массовую правку цены, хотя подтверждение в `lessonForm.model.ts` обещает исключить перенесённые уроки.",
+      "fix_hint": "Отбирать только `recurringOriginalStartTime: null` при массовой правке цены, как в `previewShiftFutureRecurringLessons` при переносе всей серии.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f12",
+      "agent": "cross-file",
+      "title": "Запоздалый ответ расписания скрывает соседние уроки в день переноса",
+      "category": "bug",
+      "file": "frontend/src/entities/lesson/models/stores.model.ts",
+      "line_start": 102,
+      "line_end": 106,
+      "snippet": "sample({\n  clock: apiModel.loadScheduleLessonsFx.doneData,\n  source: apiModel.$scheduleLessons,\n  fn: (state, { lessons }) =>\n    groupLessonsByDay(state, keepLatestLessonsTax(lessons, Object.values(state).flat())),",
+      "rationale": "Если после начала загрузки диапазона X перенесли на день из другого уже загруженного диапазона, `syncLessonFx` по WebSocket успевает записать X рядом с прочими уроками нового дня. Поздний GET старого диапазона подмешивает актуальный X с новой датой в свой ответ, а `groupLessonsByDay` целиком заменяет массив нового дня на `[X]`. Остальные уроки нового дня исчезают из расписания.",
+      "fix_hint": "Исключать из группировки ответа записи, которые при слиянии версий перешли на другой день и уже присутствуют в известном состоянии. Либо сливать такие записи с группой назначения по ID.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f14",
+      "agent": "cross-file",
+      "title": "Подгрузка исходного урока оставляет старую дату по умолчанию в новом поступлении",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/paymentWizard.model.ts",
+      "line_start": 73,
+      "line_end": 77,
+      "snippet": "  fn: updatePaymentAnchor,\n});\nexport const anchorRefreshed = refreshedAnchor.filterMap((value) => value);\nsample({ clock: anchorRefreshed, target: $entry });\nsample({",
+      "rationale": "Если время урока уже изменилось на сервере, но недельный список ещё хранит старые поля, применение налогового правила может оставить в нём частично обновлённую запись. Открытие оплаты заполняет `$single.date` из старого урока, а автоподгрузка меняет только `$entry` и версию для записи. `preparePaymentDraft` берёт старую дату из `$single`, поэтому при подтверждении значений по умолчанию API сохраняет общее поступление на прежний день.",
+      "fix_hint": "После подгрузки исходного урока обновлять неизменённые пользователем дату и сумму по свежим полям. Сохранять введённые пользователем реквизиты.",
+      "score": null,
+      "verification_note": "timeout",
+      "origins": [
+        {
+          "id": "f14",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f16",
+          "agent": "wrapper-proxy"
+        }
+      ],
+      "reason": "timeout"
+    },
+    {
+      "id": "f19",
+      "agent": "hacks",
+      "title": "Тест мастера оплаты подменяет успешный ответ загрузки готовым событием",
+      "category": "hack",
+      "file": "frontend/src/features/lessons/ui/LessonPaymentDialog/__tests__/LessonPaymentDialog.test.tsx",
+      "line_start": 227,
+      "line_end": 231,
+      "snippet": "    await allSettled(paymentReceiptsModel.receiptLessonRefreshed, {\n      scope,\n      params: { ...anchor, isTaxExempt: true, updatedAt: taxUpdatedAt },\n    });\n    expect(scope.getState(paymentWizardModel.$anchor)?.updatedAt).toBe(taxUpdatedAt);",
+      "rationale": "Мок refreshPaidLessonFx всегда возвращает старый anchor, а актуальную версию тест передаёт напрямую через receiptLessonRefreshed. Тест останется зелёным при обрыве связи между завершением refreshPaidLessonFx и receiptLessonRefreshed, хотя в приложении кнопка групповой оплаты останется заблокированной после успешного запроса.",
+      "fix_hint": "Завершить отложенный мок refreshPaidLessonFx актуальным уроком после проверки блокировки. Дождаться разблокировки через действующую цепочку модели.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    }
+  ],
+  "coverage": {
+    "complete": false,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f2",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f3",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f4",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f5",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f6",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f7",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f8",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f9",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f10",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f11",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f12",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f13",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f14",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f15",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f16",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f17",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f18",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f19",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      }
+    ]
+  }
+}

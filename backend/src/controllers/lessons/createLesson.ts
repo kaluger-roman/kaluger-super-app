@@ -1,15 +1,10 @@
 import type { Response } from "express";
-import type { Student } from "@prisma/client";
 import type { CreateLessonDto } from "../../types";
 import type { AuthRequest } from "../../middleware/auth";
-import { prisma } from "../../lib/prisma";
 import { SchedulingConflictError } from "../../utils";
-import {
-  createRecurringLessons,
-  createSingleLesson,
-  notifyLessonsCreated,
-  tryAttachCommissionToLessons,
-} from "../../services";
+import { createScheduledLessons, notifyLessonsCreated } from "../../services/lessonCreation";
+import { tryAttachCommissionToLessons } from "../../services/commission";
+import { toTutorLessonView } from "../../services/lessonsQuery";
 import { validateLessonData } from "./validators";
 
 export const createLesson = async (req: AuthRequest, res: Response) => {
@@ -22,34 +17,17 @@ export const createLesson = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: validation.error });
     }
 
-    let student: Student | null = null;
-    if (data.studentId) {
-      student = await prisma.student.findFirst({
-        where: { id: data.studentId, tutorId: userId },
-      });
+    const result = await createScheduledLessons(userId, data);
+    if (!result) return res.status(404).json({ error: "Ученик не найден" });
 
-      if (!student) {
-        return res.status(404).json({ error: "Ученик не найден" });
-      }
-    }
-
-    if (data.isRecurring && student) {
-      const { created, first } = await createRecurringLessons(userId, data, student);
-      const [firstWithCommission] = first
-        ? await tryAttachCommissionToLessons(userId, [first])
-        : [first];
-      res.status(201).json({
-        lesson: firstWithCommission,
-        message: `Создано ${created.length} регулярных уроков`,
-      });
-      notifyLessonsCreated(userId, created, first);
-      return;
-    }
-
-    const lesson = await createSingleLesson(userId, data, student);
-    const [lessonWithCommission] = await tryAttachCommissionToLessons(userId, [lesson]);
-    res.status(201).json({ lesson: lessonWithCommission });
-    notifyLessonsCreated(userId, [lesson], lesson);
+    const { created, first, firstTaxExceptionSkipped } = result;
+    const [lesson] = await tryAttachCommissionToLessons(userId, [toTutorLessonView(first)]);
+    res.status(201).json({
+      lesson,
+      ...(first.isRecurring && { message: `Создано ${created.length} регулярных уроков` }),
+      ...(firstTaxExceptionSkipped && { firstTaxExceptionSkipped }),
+    });
+    notifyLessonsCreated(userId, created, first);
     return;
   } catch (error) {
     if (error instanceof SchedulingConflictError) {

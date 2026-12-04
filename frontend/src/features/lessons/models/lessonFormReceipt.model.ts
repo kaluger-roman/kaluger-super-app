@@ -123,7 +123,10 @@ sample({
   filter: ({ pendingReceipt, loading }) => pendingReceipt === null && !loading,
   fn: (_, { editingLesson, formData }) => ({
     id: editingLesson.id,
-    data: prepareSubmitData(formData, Boolean(editingLesson.paymentReceiptId)) as UpdateLessonDto,
+    data: prepareSubmitData(formData, {
+      lesson: editingLesson,
+      managedPayment: Boolean(editingLesson.paymentReceiptId),
+    }),
   }),
   target: lessonModel.updateLesson,
 });
@@ -138,7 +141,7 @@ const preparedSave = sample({
   filter: ({ pendingReceipt, loading }, { formData }) =>
     !loading && pendingReceipt !== null && pendingReceipt.studentId === formData.studentId,
   fn: ({ pendingReceipt, previous }, { editingLesson, formData }) => {
-    const data = prepareSubmitData(formData, true);
+    const data = prepareSubmitData(formData, { lesson: editingLesson, managedPayment: true });
     const { requestId, ...receipt } = pendingReceipt!;
     const sequence = previous ? previous.sequence + 1 : 0;
     const resolved = resolvePaymentAttempt(

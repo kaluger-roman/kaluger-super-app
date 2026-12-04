@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import request from "supertest";
 import { app } from "../../../index";
 import { prisma } from "../../../lib/prisma";
+import type { TaxRulePreview } from "../../../types";
 import { generateToken } from "../../../utils/auth";
 
 type Range = { startDate: string; endDate: string };
@@ -317,6 +318,55 @@ describe("GET /api/statistics with tax-exempt lessons", () => {
     expect(statsAfter.commissionWrittenOffSum).toBe(statsBefore.commissionWrittenOffSum);
     expect(statsAfter.commissionRemainingTotal).toBe(statsBefore.commissionRemainingTotal);
     expect(await fetchCredits()).toEqual(creditsBefore);
+  });
+
+  it("changes the tax for standalone payments and excludes a zero payment from the count", async () => {
+    await setTaxPeriods([{ startDate: utc(0, 1, 0), rate: 6 }]);
+    await createLesson({ startTime: utc(2, 3), price: 1000 });
+    await createLesson({ startTime: utc(2, 10), price: 0 });
+
+    expect(await getStatistics(MARCH)).toMatchObject({
+      paymentsInRangeSum: 1000,
+      paymentsInRangeCount: 1,
+      taxAmount: 60,
+      taxExemptIncome: 0,
+    });
+
+    const ruleUrl = `/api/students/${studentId}/tax-rule`;
+    const { body } = await request(app)
+      .get(`${ruleUrl}/preview`)
+      .set("Authorization", `Bearer ${authToken}`)
+      .expect(200);
+    const preview: TaxRulePreview = body;
+    expect(preview.lessons.map(({ payment }) => payment)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "single", receivedAmount: 1000 }),
+        expect.objectContaining({ kind: "single", receivedAmount: 0 }),
+      ])
+    );
+
+    const result = await request(app)
+      .put(ruleUrl)
+      .set("Authorization", `Bearer ${authToken}`)
+      .send({
+        taxRule: "withoutTax",
+        expectedRuleRevision: preview.taxRuleRevision,
+        includePaid: true,
+        resetExceptions: false,
+        lessons: preview.lessons.map(({ id, revision }) => ({ id, revision })),
+        expectedChangedLessonCount: 2,
+        expectedAffectedPaymentCount: 1,
+      })
+      .expect(200);
+    expect(result.body.changedLessonIds).toHaveLength(2);
+    expect(result.body.affectedPaymentCount).toBe(1);
+
+    expect(await getStatistics(MARCH)).toMatchObject({
+      paymentsInRangeSum: 1000,
+      paymentsInRangeCount: 1,
+      taxAmount: 0,
+      taxExemptIncome: 1000,
+    });
   });
 
   it("should tax a payment transferred from a cancelled tax-exempt lesson", async () => {

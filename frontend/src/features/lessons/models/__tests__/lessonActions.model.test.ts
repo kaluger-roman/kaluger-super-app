@@ -546,7 +546,7 @@ describe("lessonActions.model", () => {
 
   describe("lessonTaxExemptChanged", () => {
     it.each([true, false])(
-      "should call lessonModel.updateLesson with isTaxExempt %s and open no confirmation",
+      "sets the explicit tax mode when toggled to %s without opening confirmation",
       async (isTaxExempt) => {
         const updateLessonFn = vi.fn(() => Promise.resolve(createMockLesson({ isTaxExempt })));
         const scope = fork({
@@ -561,7 +561,7 @@ describe("lessonActions.model", () => {
         expect(updateLessonFn).toHaveBeenCalledTimes(1);
         expect(updateLessonFn).toHaveBeenCalledWith({
           id: "lesson-1",
-          data: { isTaxExempt },
+          data: { taxChoice: isTaxExempt ? "withoutTax" : "withTax" },
         });
         expect(scope.getState($confirmDialog).open).toBe(false);
       }

@@ -35,6 +35,7 @@ const LESSON_EDIT_FIELDS = [
   "paymentDate",
   "receivedAmount",
   "isTaxExempt",
+  "taxChoice",
   "isHomeworkSentByTeacher",
   "grade",
   "status",

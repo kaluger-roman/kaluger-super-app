@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from "vitest";
 import { lessonModel, studentModel, userModel } from "@entities";
 import { lessonsModel, paymentReceiptsModel } from "@features";
 import { notificationsModel } from "@shared";
-import type { IncomeHistory, Lesson, Statistics } from "@shared";
+import type { IncomeHistory, Lesson, PaymentReceipt, Statistics } from "@shared";
 
 import { createDeferred, makeHistory, PERIOD } from "./incomeHistory.fixtures";
 import * as incomeHistoryModel from "../incomeHistory.model";
@@ -25,6 +25,49 @@ const LESSON: Lesson = {
   createdAt: "2026-09-01T00:00:00.000Z",
   updatedAt: "2026-09-01T00:00:00.000Z",
   studentId: "student-1",
+};
+
+const UPDATED_LESSON: Lesson = {
+  ...LESSON,
+  isTaxExempt: true,
+  tax: { mode: "withoutTax", source: "automatic" },
+  updatedAt: "2026-09-20T00:00:00.000Z",
+  paymentReceiptId: "receipt-1",
+};
+
+const RECEIPT: PaymentReceipt = {
+  kind: "receipt",
+  id: "receipt-1",
+  revision: "receipt-revision",
+  studentId: "student-1",
+  student: null,
+  studentName: "Александра",
+  date: "2026-09-15",
+  receivedAmount: 2000,
+  allocations: [
+    {
+      allocationId: "alloc-1",
+      lessonId: LESSON.id,
+      subject: LESSON.subject,
+      lessonType: LESSON.lessonType,
+      lessonStartTime: LESSON.startTime,
+      lessonEndTime: LESSON.endTime,
+      lessonStatus: LESSON.status,
+      price: 2000,
+      receivedAmount: 2000,
+      tax: { kind: "TAXED", amount: 80, rate: 4 },
+      commissionCredit: null,
+    },
+  ],
+};
+
+const RULE_RESULT = {
+  studentId: "student-1",
+  taxRule: "withoutTax" as const,
+  taxRuleRevision: 1,
+  changedLessonIds: [LESSON.id],
+  changedLessonsUpdatedAt: "2026-03-02T10:00:00.000Z",
+  affectedPaymentCount: 1,
 };
 
 const HISTORY = makeHistory(["2026-09-25", "2026-09-20"], {
@@ -56,12 +99,19 @@ const createScope = async ({
   const loadStatistics = vi.fn().mockResolvedValue(null);
   const loadHistory = vi.fn().mockResolvedValue(history);
   const showError = vi.fn();
+  const refreshLesson = vi.fn().mockResolvedValue(UPDATED_LESSON);
+  const loadReceipt = vi.fn().mockResolvedValue({
+    ...RECEIPT,
+    allocations: [{ ...RECEIPT.allocations[0], tax: { kind: "EXEMPT" } }],
+  });
   const scope = fork({
     handlers: [
       [incomeHistoryReloadModel.openLessonFx, openLesson],
       [statisticsModel.loadStatisticsFx, loadStatistics],
       [incomeHistoryModel.loadIncomeHistoryFx, loadHistory],
       [lessonModel.updateLessonFx, updateLesson],
+      [lessonsModel.refreshPaidLessonFx, refreshLesson],
+      [paymentReceiptsModel.loadReceiptFx, loadReceipt],
       [lessonModel.syncLessonFx, vi.fn().mockResolvedValue(LESSON)],
       [lessonModel.removeLessonFx, vi.fn().mockResolvedValue(LESSON.id)],
       [lessonModel.loadCompletedLessonsFx, vi.fn().mockResolvedValue(EMPTY_LIST)],
@@ -87,7 +137,7 @@ const createScope = async ({
   loadStatistics.mockClear();
   loadHistory.mockClear();
 
-  return { scope, openLesson, loadStatistics, loadHistory, showError };
+  return { scope, openLesson, loadStatistics, loadHistory, showError, refreshLesson, loadReceipt };
 };
 
 describe("incomeHistoryReload.model opening a lesson", () => {
@@ -175,6 +225,45 @@ describe("incomeHistoryReload.model after a lesson change", () => {
     expect(loadStatistics).toHaveBeenCalledWith(expect.objectContaining({ range: PERIOD }));
     expect(loadHistory).toHaveBeenCalledTimes(1);
     expect(loadHistory).toHaveBeenCalledWith({ ...PERIOD, through: "2026-09-20", version: 2 });
+  });
+
+  it("refreshes both reports and the open affected receipt and lesson after a tax change", async () => {
+    const { scope, loadStatistics, loadHistory, refreshLesson, loadReceipt } = await createScope();
+    await allSettled(lessonsModel.viewDialogOpened, { scope, params: LESSON });
+    await allSettled(paymentReceiptsModel.$receiptId, { scope, params: RECEIPT.id });
+    await allSettled(paymentReceiptsModel.$receipt, { scope, params: RECEIPT });
+
+    await allSettled(studentModel.studentTaxRuleConfirmed, { scope, params: RULE_RESULT });
+
+    expect(loadStatistics).toHaveBeenCalledWith(expect.objectContaining({ range: PERIOD }));
+    expect(loadHistory).toHaveBeenCalledWith({ ...PERIOD, through: "2026-09-20", version: 2 });
+    expect(refreshLesson).toHaveBeenCalledWith(LESSON.id);
+    expect(scope.getState(lessonsModel.$isViewDialogOpen)).toBe(true);
+    expect(scope.getState(lessonsModel.$viewingLesson)).toEqual(UPDATED_LESSON);
+    expect(loadReceipt).toHaveBeenCalledWith(expect.objectContaining({ id: RECEIPT.id }));
+    expect(scope.getState(paymentReceiptsModel.$receipt)?.allocations[0].tax).toEqual({
+      kind: "EXEMPT",
+    });
+  });
+
+  it("keeps reports and receipt details quiet when only the rule for future lessons changes", async () => {
+    const { scope, loadStatistics, loadHistory, loadReceipt } = await createScope();
+    await allSettled(paymentReceiptsModel.$receiptId, { scope, params: RECEIPT.id });
+    await allSettled(paymentReceiptsModel.$receipt, { scope, params: RECEIPT });
+
+    await allSettled(studentModel.studentTaxRuleConfirmed, {
+      scope,
+      params: {
+        ...RULE_RESULT,
+        changedLessonIds: [],
+        changedLessonsUpdatedAt: null,
+        affectedPaymentCount: 0,
+      },
+    });
+
+    expect(loadStatistics).not.toHaveBeenCalled();
+    expect(loadHistory).not.toHaveBeenCalled();
+    expect(loadReceipt).not.toHaveBeenCalled();
   });
 
   it("should reload the cards and the history down to the last loaded day after an update", async () => {

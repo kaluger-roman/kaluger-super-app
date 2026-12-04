@@ -56,10 +56,10 @@ test.describe("Уроки без налога", { tag: ["@regression", "@lessons
 
     await expect(page.getByRole("img", { name: BADGE_NAME })).toHaveCount(0);
     const { lessons } = await getLessonsFor(userId);
-    expect(lessons[0]!.isTaxExempt).toBe(false);
+    expect(lessons.map(({ isTaxExempt }) => isTaxExempt)).toEqual([false]);
   });
 
-  test("учитель создаёт урок с включённым переключателем и видит значок у урока", async ({
+  test("учитель создаёт урок с ручным выбором «Без налога» и видит значок у урока", async ({
     page,
   }) => {
     const { userId } = await createAndLoginTutor(page, { taxEnabled: true });
@@ -73,10 +73,12 @@ test.describe("Уроки без налога", { tag: ["@regression", "@lessons
     await dialog.getByRole("combobox", { name: /Ученик/ }).click();
     await page.getByRole("option", { name: /Пётр Форма/ }).click();
 
-    const taxSwitch = dialog.getByRole("switch", { name: "Не облагается налогом" });
-    await expect(taxSwitch).not.toBeChecked();
-    await taxSwitch.click();
-    await expect(taxSwitch).toBeChecked();
+    const taxMode = dialog.getByRole("combobox", { name: "Налоговый режим" });
+    await expect(taxMode).toHaveText("По настройке ученика");
+    await taxMode.click();
+    await page.getByRole("option", { name: "Без налога", exact: true }).click();
+    await expect(taxMode).toHaveText("Без налога");
+    await expect(dialog.getByText(/Режим урока выбран вручную/)).toBeVisible();
 
     await dialog.getByRole("button", { name: "Создать урок" }).click();
     await expect(dialog).toBeHidden();
@@ -87,7 +89,7 @@ test.describe("Уроки без налога", { tag: ["@regression", "@lessons
     await expect(page.getByRole("img", { name: BADGE_NAME }).first()).toBeVisible();
   });
 
-  test("при выключенном учёте налога нет ни переключателя, ни значка", async ({ page }) => {
+  test("при выключенном учёте налога скрыты переключатель, режим и значок", async ({ page }) => {
     const { userId } = await createAndLoginTutor(page, { taxEnabled: false });
     const { student } = await createStudentFor(userId, { name: "Олег Безналог" });
     const start = new Date(Date.now() + 24 * HOUR_MS);
@@ -112,5 +114,9 @@ test.describe("Уроки без налога", { tag: ["@regression", "@lessons
     await page.keyboard.press("Escape");
 
     await expect(page.getByRole("img", { name: BADGE_NAME })).toHaveCount(0);
+    await page.getByRole("button", { name: "Создать урок" }).click();
+    const formDialog = page.getByRole("dialog");
+    await expect(formDialog.getByText("Создать новый урок")).toBeVisible();
+    await expect(formDialog.getByRole("combobox", { name: "Налоговый режим" })).toHaveCount(0);
   });
 });

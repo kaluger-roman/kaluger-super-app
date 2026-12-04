@@ -1,4 +1,4 @@
-import type { ContactMethod, Subject, LessonType } from "./types";
+import type { ContactMethod, Subject, LessonType, StudentTaxRule, LessonTaxSource } from "./types";
 
 export const CONTACT_METHOD_LABELS: Record<ContactMethod, string> = {
   WHATSAPP: "WhatsApp",
@@ -19,3 +19,15 @@ export const LESSON_TYPE_LABELS: Record<LessonType, string> = {
 };
 
 export const EMAIL_VERIFICATION_CODE_LENGTH = 6;
+
+export const STUDENT_TAX_RULE_LABELS: Record<StudentTaxRule, string> = {
+  withTax: "С налогом",
+  withoutTax: "Без налога",
+  unset: "Не задано",
+};
+
+export const LESSON_TAX_SOURCE_LABELS: Record<LessonTaxSource, string> = {
+  automatic: "По настройке ученика",
+  manual: "Режим урока выбран вручную",
+  legacy: "Происхождение неизвестно",
+};

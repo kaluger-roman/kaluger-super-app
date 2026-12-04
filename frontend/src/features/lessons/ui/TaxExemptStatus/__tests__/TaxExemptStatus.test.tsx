@@ -71,7 +71,7 @@ describe("TaxExemptStatus", () => {
     expect(getSwitch()).toBeEnabled();
   });
 
-  it.each([true, false])("should request isTaxExempt = %s when toggled", async (nextValue) => {
+  it.each([true, false])("requests an explicit tax mode when toggled to %s", async (nextValue) => {
     const updateLesson = vi.fn(async () => createLesson({ isTaxExempt: nextValue }));
     const scope = fork({
       values: [[userModel.$user, user(true)]],
@@ -86,7 +86,7 @@ describe("TaxExemptStatus", () => {
     expect(changed).toHaveBeenCalledWith({ lessonId: "lesson-1", isTaxExempt: nextValue });
     expect(updateLesson).toHaveBeenCalledWith({
       id: "lesson-1",
-      data: { isTaxExempt: nextValue },
+      data: { taxChoice: nextValue ? "withoutTax" : "withTax" },
     });
     unwatch();
   });

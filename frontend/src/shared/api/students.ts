@@ -1,5 +1,13 @@
 import { api } from "./base";
-import type { Student, CreateStudentDto, UpdateStudentDto, ArchiveReason } from "../types";
+import type {
+  Student,
+  CreateStudentDto,
+  UpdateStudentDto,
+  ArchiveReason,
+  ConfirmStudentTaxRuleDto,
+  ConfirmStudentTaxRuleResult,
+  StudentTaxRulePreview,
+} from "../types";
 
 export const studentsApi = {
   getAll: async (archived = false): Promise<Student[]> => {
@@ -12,6 +20,19 @@ export const studentsApi = {
   getById: async (id: string): Promise<Student> => {
     const response = await api.get(`/students/${id}`);
     return response.data.student;
+  },
+
+  getTaxRulePreview: async (id: string): Promise<StudentTaxRulePreview> => {
+    const response = await api.get<StudentTaxRulePreview>(`/students/${id}/tax-rule/preview`);
+    return response.data;
+  },
+
+  confirmTaxRule: async (
+    id: string,
+    data: ConfirmStudentTaxRuleDto
+  ): Promise<ConfirmStudentTaxRuleResult> => {
+    const response = await api.put<ConfirmStudentTaxRuleResult>(`/students/${id}/tax-rule`, data);
+    return response.data;
   },
 
   create: async (studentData: CreateStudentDto): Promise<Student> => {

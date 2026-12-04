@@ -1,2 +1,7 @@
 export * from "./ui";
-export { studentsModel, studentFormModel, studentsArchiveModel } from "./models";
+export {
+  studentsModel,
+  studentFormModel,
+  studentsArchiveModel,
+  studentTaxRuleModel,
+} from "./models";

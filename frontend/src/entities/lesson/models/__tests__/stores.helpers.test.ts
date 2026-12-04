@@ -4,6 +4,8 @@ import type { Lesson } from "@shared";
 
 import {
   groupLessonsByDay,
+  keepLatestLessonsTax,
+  mergeScheduleLessons,
   addLessonToSchedule,
   updateLessonInSchedule,
   removeLessonFromSchedule,
@@ -21,6 +23,37 @@ const createMockLesson = (overrides: Partial<Lesson> = {}): Lesson => ({
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   ...overrides,
+});
+
+describe("keepLatestLessonsTax", () => {
+  it("keeps the tax through two older lists without changing the saved payment revision", () => {
+    const automatic = { mode: "withoutTax", source: "automatic" } as const;
+    const stale = createMockLesson({
+      isTaxExempt: false,
+      tax: { mode: "withTax", source: "legacy" },
+    });
+    const saved = createMockLesson({
+      isTaxExempt: true,
+      tax: automatic,
+      taxUpdatedAt: "2026-01-03T00:00:00.000Z",
+    });
+    const first = keepLatestLessonsTax([stale], [saved]);
+    const second = keepLatestLessonsTax(
+      [{ ...stale, updatedAt: "2026-01-02T00:00:00.000Z" }],
+      first
+    );
+    expect(second[0]).toMatchObject({
+      isTaxExempt: true,
+      tax: automatic,
+      taxUpdatedAt: "2026-01-03T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:00:00.000Z",
+    });
+    const manual = createMockLesson({
+      tax: { mode: "withTax", source: "manual" },
+      updatedAt: "2026-01-04T00:00:00.000Z",
+    });
+    expect(keepLatestLessonsTax([manual], second)).toEqual([manual]);
+  });
 });
 
 describe("groupLessonsByDay", () => {
@@ -103,6 +136,28 @@ describe("addLessonToSchedule", () => {
 });
 
 describe("updateLessonInSchedule", () => {
+  it("keeps the saved schedule and student tax rule when a stale event arrives", () => {
+    const known = createMockLesson({
+      updatedAt: "2026-01-03T00:00:00.000Z",
+      inheritedTaxMode: "withoutTax",
+      inheritedTaxRuleRevision: 2,
+    });
+    const stale = createMockLesson({
+      startTime: "2026-01-11T13:00:00.000Z",
+      inheritedTaxMode: "withTax",
+      inheritedTaxRuleRevision: 1,
+    });
+    const state = { "2026-01-15": [known] };
+    expect(updateLessonInSchedule(state, stale)).toEqual(state);
+    expect(
+      updateLessonInSchedule(state, {
+        ...known,
+        inheritedTaxMode: "withTax",
+        inheritedTaxRuleRevision: 1,
+      })
+    ).toEqual(state);
+  });
+
   it("should update lesson on the same day", () => {
     const state = {
       "2026-01-15": [
@@ -180,6 +235,19 @@ describe("updateLessonInSchedule", () => {
     expect(result["2026-01-15"][0].id).toBe("1");
     expect(result["2026-01-16"]).toHaveLength(1);
   });
+});
+
+it("keeps all lessons in the new day when an older schedule response arrives", () => {
+  const stale = createMockLesson();
+  const moved = createMockLesson({
+    startTime: "2026-01-17T10:00:00.000Z",
+    updatedAt: "2026-01-03T00:00:00.000Z",
+  });
+  const neighbour = createMockLesson({ ...moved, id: "another-lesson" });
+  const state = { "2026-01-17": [moved, neighbour] };
+
+  expect(mergeScheduleLessons(state, [stale])).toEqual(state);
+  expect(mergeScheduleLessons(state, [stale, neighbour])).toEqual(state);
 });
 
 describe("removeLessonFromSchedule", () => {

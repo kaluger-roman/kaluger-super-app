@@ -1,4 +1,4 @@
-import { combine, createStore } from "effector";
+import { combine, createStore, sample } from "effector";
 
 import { getLessonDisplayName } from "@shared";
 import type { PaymentCandidate } from "@shared";
@@ -8,6 +8,12 @@ import type { PaymentDraft } from "./paymentDistribution.types";
 import { toAnchorCandidate } from "./paymentPresentation.helpers";
 import * as paymentReceiptsModel from "./paymentReceipts.model";
 import * as paymentStudentsModel from "./paymentStudents.model";
+import {
+  needsPaymentAnchorRefresh,
+  refreshDraftAnchor,
+  refreshSinglePayment,
+  updatePaymentAnchor,
+} from "./paymentWizard.helpers";
 import type { PaymentWizardEntry, PaymentWizardStep } from "./paymentWizard.types";
 import { validateReceivedAmount } from "./receivedAmount.helpers";
 
@@ -20,6 +26,38 @@ export const $studentId = createStore<string | null>(null);
 export const $selectedLessons = createStore<PaymentCandidate[]>([]);
 export const $single = createStore(emptySingle);
 export const $draft = createStore(emptyDraft);
+const refreshableAnchor = $entry.updates.filterMap((entry) =>
+  entry?.kind === "lesson" && needsPaymentAnchorRefresh(entry.lesson) ? entry.lesson.id : undefined
+);
+sample({ clock: refreshableAnchor, target: paymentReceiptsModel.receiptLessonRefreshRequested });
+
+const anchorChange = sample({
+  clock: paymentReceiptsModel.receiptLessonRefreshed,
+  source: $entry,
+  fn: (entry, lesson) => {
+    const updated = updatePaymentAnchor(entry, lesson);
+    return entry?.kind === "lesson" && updated ? { previous: entry.lesson, updated } : undefined;
+  },
+}).filterMap((change) => change);
+export const anchorRefreshed = sample({
+  clock: anchorChange,
+  fn: ({ updated }) => updated,
+});
+sample({ clock: anchorRefreshed, target: $entry });
+sample({
+  clock: anchorChange,
+  source: $single,
+  fn: (single, { previous, updated }) => refreshSinglePayment(single, previous, updated.lesson),
+  target: $single,
+});
+sample({
+  clock: anchorRefreshed,
+  source: $draft,
+  filter: (draft) => draft.allocations.length > 0,
+  fn: (draft, { lesson }) => refreshDraftAnchor(draft, lesson),
+  target: $draft,
+});
+
 export const $anchor = $entry.map((entry) =>
   entry?.kind === "lesson" ? toAnchorCandidate(entry.lesson) : null
 );
@@ -51,9 +89,9 @@ export const $canContinue = combine(
   ({ step, entry, studentId, selected, error, draft, pending }) => {
     if (
       pending ||
-      ((step === "pick" || step === "distribute") &&
-        entry?.kind === "lesson" &&
-        !entry.groupStudentId)
+      (entry?.kind === "lesson" &&
+        (needsPaymentAnchorRefresh(entry.lesson) ||
+          ((step === "pick" || step === "distribute") && !entry.groupStudentId)))
     )
       return false;
     if (step === "student") return studentId !== null;

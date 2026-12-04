@@ -3,6 +3,7 @@ import { createEffect, createEvent, createStore, sample } from "effector";
 import { studentsApi } from "@shared";
 
 import * as studentModel from "./student.model";
+import { keepLatestStudentsTaxRules } from "./studentTaxRule.helpers";
 
 export const studentsRefreshRequested = createEvent();
 
@@ -45,16 +46,16 @@ sample({
 // mutation landed after the request went out.
 sample({
   clock: refreshStudentsSilentlyFx.doneData,
-  source: $studentsGeneration,
-  filter: (generation, result) => result.generation === generation,
-  fn: (_, { active }) => active,
+  source: { generation: $studentsGeneration, students: studentModel.$students },
+  filter: ({ generation }, result) => result.generation === generation,
+  fn: ({ students }, { active }) => keepLatestStudentsTaxRules(active, students),
   target: studentModel.$students,
 });
 
 sample({
   clock: refreshStudentsSilentlyFx.doneData,
-  source: $studentsGeneration,
-  filter: (generation, result) => result.generation === generation,
-  fn: (_, { archived }) => archived,
+  source: { generation: $studentsGeneration, students: studentModel.$archivedStudents },
+  filter: ({ generation }, result) => result.generation === generation,
+  fn: ({ students }, { archived }) => keepLatestStudentsTaxRules(archived, students),
   target: studentModel.$archivedStudents,
 });

@@ -8,9 +8,9 @@ import * as paymentCandidatesModel from "./paymentCandidates.model";
 import type { PaymentDraft } from "./paymentDistribution.types";
 import * as paymentReceiptsModel from "./paymentReceipts.model";
 import {
+  defaultSinglePayment,
+  needsPaymentAnchorRefresh,
   preparePaymentDraft,
-  refreshDraftAnchor,
-  updatePaymentAnchor,
 } from "./paymentWizard.helpers";
 import type {
   LessonPaymentEntry,
@@ -57,21 +57,6 @@ const lessonEntryCreated = sample({
 const wizardOpened = sample({ clock: [lessonEntryCreated, reportEntryCreated] });
 sample({ clock: wizardOpened, target: $entry });
 
-const refreshedAnchor = sample({
-  clock: paymentReceiptsModel.receiptLessonRefreshed,
-  source: $entry,
-  fn: updatePaymentAnchor,
-});
-export const anchorRefreshed = refreshedAnchor.filterMap((value) => value);
-sample({ clock: anchorRefreshed, target: $entry });
-sample({
-  clock: anchorRefreshed,
-  source: $draft,
-  filter: (draft) => draft.allocations.length > 0,
-  fn: (draft, { lesson }) => refreshDraftAnchor(draft, lesson),
-  target: $draft,
-});
-
 sample({
   clock: wizardOpened,
   fn: (entry): PaymentWizardStep => (entry.kind === "lesson" ? "single" : "student"),
@@ -86,10 +71,7 @@ sample({
   clock: wizardOpened,
   fn: (entry) =>
     entry.kind === "lesson"
-      ? {
-          date: toDateKey(entry.lesson.paymentDate ?? entry.lesson.startTime),
-          amount: toReceivedAmountInput(entry.lesson.price),
-        }
+      ? defaultSinglePayment(entry.lesson)
       : { date: toDateKey(entry.reference), amount: "" },
   target: $single,
 });
@@ -150,6 +132,14 @@ const studentContinued = sample({
   filter: (step, clickedStep) => clickedStep === "student" && step === "student",
 });
 
+const retryAnchorRefresh = sample({ clock: addLessonsRequested, source: $entry }).filterMap(
+  (entry) =>
+    entry?.kind === "lesson" && needsPaymentAnchorRefresh(entry.lesson)
+      ? entry.lesson.id
+      : undefined
+);
+sample({ clock: retryAnchorRefresh, target: paymentReceiptsModel.receiptLessonRefreshRequested });
+
 const startPicking = sample({
   clock: [addLessonsRequested, studentContinued],
   source: { entry: $entry, step: $step, studentId: $studentId },
@@ -161,7 +151,10 @@ const startPicking = sample({
     studentId: string;
   } =>
     Boolean(
-      state.entry && state.studentId && (state.step === "single" || state.step === "student")
+      state.entry &&
+      state.studentId &&
+      (state.step === "single" || state.step === "student") &&
+      (state.entry.kind !== "lesson" || !needsPaymentAnchorRefresh(state.entry.lesson))
     ),
 });
 

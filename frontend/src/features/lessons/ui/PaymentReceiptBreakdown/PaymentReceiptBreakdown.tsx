@@ -3,7 +3,7 @@ import type { FC } from "react";
 import { Button, Box, Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
-import { CommissionBadge } from "@shared";
+import { CommissionBadge, STUDENT_TAX_RULE_LABELS } from "@shared";
 import type { PaymentReceipt } from "@shared";
 
 import * as Styled from "./PaymentReceiptBreakdown.styled";
@@ -37,14 +37,14 @@ export const PaymentReceiptBreakdown: FC<PaymentReceiptBreakdownProps> = ({
                 <Typography variant="caption" color="text.secondary">
                   {formatPaymentLessonTime(lesson)} · {lesson.status}
                 </Typography>
+                {lesson.taxMode && (
+                  <Typography display="block" variant="caption" color="text.secondary">
+                    {STUDENT_TAX_RULE_LABELS[lesson.taxMode]}
+                  </Typography>
+                )}
                 {tax?.kind === "TAXED" && (
                   <Typography display="block" variant="caption" color="text.secondary">
                     Налог {formatPaymentMoney(tax.amount)} ({tax.rate}%)
-                  </Typography>
-                )}
-                {tax?.kind === "EXEMPT" && (
-                  <Typography display="block" variant="caption">
-                    Не облагается налогом
                   </Typography>
                 )}
                 {tax?.kind === "OUTSIDE_PERIODS" && (

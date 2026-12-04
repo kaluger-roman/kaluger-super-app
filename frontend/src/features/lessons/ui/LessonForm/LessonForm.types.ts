@@ -1,4 +1,4 @@
-import type { ContactMethod, Lesson } from "@shared";
+import type { ContactMethod, Lesson, LessonTaxChoice } from "@shared";
 
 export type LessonFormData = {
   subject: string;
@@ -17,7 +17,7 @@ export type LessonFormData = {
   isRecurring: boolean;
   isPaid: boolean;
   isHomeworkSentByTeacher: boolean;
-  isTaxExempt: boolean;
+  taxChoice?: LessonTaxChoice;
   paymentDate?: string;
   receivedAmount: string;
 };

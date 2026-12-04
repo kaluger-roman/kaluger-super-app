@@ -7,6 +7,8 @@ import {
   deleteStudent,
   archiveStudent,
   unarchiveStudent,
+  confirmStudentTaxRule,
+  getStudentTaxRulePreview,
   tutorIssueInvitation,
   tutorReadInvitationStatus,
   tutorRevokeInvitation,
@@ -20,8 +22,10 @@ studentsRouter.use(authenticateToken);
 
 studentsRouter.get("/", getStudents);
 studentsRouter.get("/:id", getStudent);
+studentsRouter.get("/:id/tax-rule/preview", getStudentTaxRulePreview);
 studentsRouter.post("/", createStudent);
 studentsRouter.put("/:id", updateStudent);
+studentsRouter.put("/:id/tax-rule", confirmStudentTaxRule);
 studentsRouter.put("/:id/archive", archiveStudent);
 studentsRouter.put("/:id/unarchive", unarchiveStudent);
 studentsRouter.delete("/:id", deleteStudent);

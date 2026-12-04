@@ -1,0 +1,344 @@
+openapi: 3.0.3
+info:
+  title: Kaluger Super App – Student Lesson Tax
+  version: 1.0.0
+  description: Контракт налогового правила репетитора. Расширения действующих DTO перечислены в README.
+servers:
+  - url: /api
+security:
+  - tutorBearer: []
+paths:
+  /students/{id}/tax-rule/preview:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    get:
+      operationId: getStudentTaxRulePreview
+      summary: Получить снимок всех существующих уроков ученика для подтверждения
+      description: >
+        Один согласованный снимок правила и компактных строк. Уроки любого статуса,
+        включая оплаченные и отменённые, идут по startTime и id. asOf фиксирует
+        границу вкладок на время просмотра. Список и счётчики меняются в клиентском
+        черновике. Запрос не сохраняет выбор.
+      responses:
+        '200':
+          description: Снимок для репетитора
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxRulePreview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/StudentNotFound'
+  /students/{id}/tax-rule:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    put:
+      operationId: confirmStudentTaxRule
+      summary: Сохранить новое правило и выбранные изменения одной операцией
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmTaxRuleRequest'
+      responses:
+        '200':
+          description: Новая ревизия правила и точные изменения
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmTaxRuleResponse'
+        '400':
+          description: Некорректная форма команды
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/StudentNotFound'
+        '409':
+          description: Сохранённое правило, выбранный урок, запись оплаты или счётчик расходятся со снимком
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxRuleConflict'
+components:
+  securitySchemes:
+    tutorBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    StudentId:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        minLength: 1
+  responses:
+    Unauthorized:
+      description: Действующий JWT репетитора необходим
+    StudentNotFound:
+      description: Ученик отсутствует у этого репетитора
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    TaxRuleConflict:
+      type: object
+      required: [error, code]
+      properties:
+        code:
+          type: string
+          enum: [STUDENT_TAX_RULE_CONFLICT]
+        error:
+          type: string
+          example: Правило или выбранные уроки изменились. Обновите список и проверьте выбор.
+    LessonTaxMode:
+      type: string
+      enum: [withTax, withoutTax]
+    StudentTaxRule:
+      type: string
+      enum: [unset, withTax, withoutTax]
+    LessonTaxSource:
+      type: string
+      enum: [automatic, manual, legacy]
+    LessonTaxChoice:
+      type: string
+      enum: [inherited, withTax, withoutTax]
+    LessonTaxSavedMode:
+      type: object
+      required: [mode, source]
+      properties:
+        mode:
+          $ref: '#/components/schemas/LessonTaxMode'
+        source:
+          $ref: '#/components/schemas/LessonTaxSource'
+    RuleRevision:
+      type: integer
+      minimum: 0
+    LessonRevision:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{43}$'
+      description: Непрозрачная версия налоговой строки. Клиент возвращает её без изменения.
+    TaxRulePreview:
+      type: object
+      required: [studentId, taxRule, taxRuleRevision, asOf, lessons]
+      properties:
+        studentId:
+          type: string
+        taxRule:
+          $ref: '#/components/schemas/StudentTaxRule'
+        taxRuleRevision:
+          $ref: '#/components/schemas/RuleRevision'
+        asOf:
+          type: string
+          format: date-time
+        lessons:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaxRuleLesson'
+    TaxRuleLesson:
+      type: object
+      required: [id, revision, startTime, endTime, subject, lessonType, status, tax, payment]
+      properties:
+        id:
+          type: string
+        revision:
+          $ref: '#/components/schemas/LessonRevision'
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        subject:
+          type: string
+          enum: [MATHEMATICS, PHYSICS]
+        lessonType:
+          type: string
+          enum: [EGE, OGE, SCHOOL, OLYMPICS]
+        status:
+          type: string
+          enum: [SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED, RESCHEDULED]
+        tax:
+          $ref: '#/components/schemas/LessonTaxSavedMode'
+        payment:
+          $ref: '#/components/schemas/PreviewPayment'
+    PreviewPayment:
+      oneOf:
+        - $ref: '#/components/schemas/UnpaidPreviewPayment'
+        - $ref: '#/components/schemas/SinglePreviewPayment'
+        - $ref: '#/components/schemas/ReceiptPreviewPayment'
+      discriminator:
+        propertyName: kind
+        mapping:
+          unpaid: '#/components/schemas/UnpaidPreviewPayment'
+          single: '#/components/schemas/SinglePreviewPayment'
+          receipt: '#/components/schemas/ReceiptPreviewPayment'
+    UnpaidPreviewPayment:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [unpaid]
+    SinglePreviewPayment:
+      type: object
+      required: [kind, receivedAmount, paymentDate]
+      properties:
+        kind:
+          type: string
+          enum: [single]
+        receivedAmount:
+          type: number
+          nullable: true
+          minimum: 0
+          description: Полученная сумма в рублях. 0 и null не считаются денежным поступлением.
+        paymentDate:
+          type: string
+          format: date-time
+          nullable: true
+    ReceiptPreviewPayment:
+      type: object
+      required: [kind, receiptId, receivedAmount, paymentDate]
+      properties:
+        kind:
+          type: string
+          enum: [receipt]
+        receiptId:
+          type: string
+        receivedAmount:
+          type: number
+          minimum: 0
+          description: Зачтённая сумма доли в рублях.
+        paymentDate:
+          type: string
+          format: date-time
+          description: Дата получения общего перевода.
+    ConfirmTaxRuleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - taxRule
+        - expectedRuleRevision
+        - includePaid
+        - resetExceptions
+        - lessons
+        - expectedChangedLessonCount
+        - expectedAffectedPaymentCount
+      properties:
+        taxRule:
+          $ref: '#/components/schemas/LessonTaxMode'
+        expectedRuleRevision:
+          $ref: '#/components/schemas/RuleRevision'
+        includePaid:
+          type: boolean
+        resetExceptions:
+          type: boolean
+        lessons:
+          type: array
+          description: Уникальные IDs со снимком ревизии. Для смены только правила передаётся пустой массив.
+          items:
+            $ref: '#/components/schemas/SelectedLesson'
+        expectedChangedLessonCount:
+          type: integer
+          minimum: 0
+        expectedAffectedPaymentCount:
+          type: integer
+          minimum: 0
+      example:
+        taxRule: withoutTax
+        expectedRuleRevision: 0
+        includePaid: false
+        resetExceptions: false
+        lessons: []
+        expectedChangedLessonCount: 0
+        expectedAffectedPaymentCount: 0
+    SelectedLesson:
+      type: object
+      additionalProperties: false
+      required: [id, revision]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        revision:
+          $ref: '#/components/schemas/LessonRevision'
+    ConfirmTaxRuleResponse:
+      type: object
+      required: [studentId, taxRule, taxRuleRevision, changedLessonIds, changedLessonsUpdatedAt, affectedPaymentCount]
+      properties:
+        studentId:
+          type: string
+        taxRule:
+          $ref: '#/components/schemas/LessonTaxMode'
+        taxRuleRevision:
+          $ref: '#/components/schemas/RuleRevision'
+        changedLessonIds:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+        changedLessonsUpdatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Общая серверная отметка времени обновлённых уроков. При пустом наборе возвращается null.
+        affectedPaymentCount:
+          type: integer
+          minimum: 0
+    TutorStudentTaxReadFields:
+      type: object
+      required: [taxRule, taxRuleRevision]
+      properties:
+        taxRule:
+          $ref: '#/components/schemas/StudentTaxRule'
+        taxRuleRevision:
+          $ref: '#/components/schemas/RuleRevision'
+    TutorLessonTaxReadFields:
+      type: object
+      required: [isTaxExempt, tax, inheritedTaxMode, inheritedTaxRuleRevision]
+      properties:
+        isTaxExempt:
+          type: boolean
+        tax:
+          $ref: '#/components/schemas/LessonTaxSavedMode'
+        inheritedTaxMode:
+          $ref: '#/components/schemas/LessonTaxMode'
+        inheritedTaxRuleRevision:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Версия правила, использованная для расчёта inheritedTaxMode. У пробного урока без ученика возвращается null.
+        isShiftedRecurringOccurrence:
+          type: boolean
+          description: Отдельный урок серии перенесён на другой недельный слот.
+    TutorLessonTaxWriteFields:
+      type: object
+      description: Расширение существующего POST /lessons и PUT /lessons/{id}. Одновременно оба поля не задаются.
+      not:
+        required: [isTaxExempt, taxChoice]
+      properties:
+        taxChoice:
+          $ref: '#/components/schemas/LessonTaxChoice'
+        isTaxExempt:
+          type: boolean
+          description: Совместимость с предыдущими клиентами.
+    LessonCreateNotice:
+      type: object
+      properties:
+        firstTaxExceptionSkipped:
+          type: boolean
+          description: Указанная дата серии с новым ручным выбором пропущена из-за конфликта слота.

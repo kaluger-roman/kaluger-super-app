@@ -1,0 +1,398 @@
+{
+  "schema_version": 1,
+  "branch": "codex/043-student-lesson-tax",
+  "base_ref": "origin/main",
+  "merge_base": "b2ba89c8bb190921ba025abab8cd89c1284e34b6",
+  "head": "4a99dcefa989d8160addf954524d709952a9139b",
+  "mode": "working-tree",
+  "diff_sha256": "41bf9d86d4a3d06e73728187388a6a9be1927f88dee388007a4bac5af1d9d904",
+  "threshold": 50,
+  "iteration": 4,
+  "timestamp": "2026-12-04T14:54:35.370078+00:00",
+  "diff_stats": {
+    "files_changed": 158,
+    "insertions": 6649,
+    "deletions": 705
+  },
+  "summary": {
+    "raw_findings": 21,
+    "after_dedup": 6,
+    "after_score_filter": 1,
+    "by_severity": {
+      "high": 1
+    },
+    "by_category": {
+      "bug": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": [
+      "f2",
+      "f3",
+      "f5",
+      "f6",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "f12",
+      "f13",
+      "f14",
+      "f15",
+      "f16",
+      "f17",
+      "f18",
+      "f20",
+      "f21"
+    ]
+  },
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Разовая смена цены или длительности меняет следующие уроки серии",
+      "category": "bug",
+      "file": "backend/src/services/recurringLessons.ts",
+      "line_start": 44,
+      "line_end": 48,
+      "rationale": "AGENTS.md:49 и 59 требуют сохранять штатное поведение при изменениях. После разового переноса последнего урока с изменением его длительности либо цены этот урок теперь участвует в продлении по исходному слоту. Cron корректно берёт исходное начало, но длительность берёт из перенесённого урока, а цену копирует из него же на строке 62. Например, если последние 60 минут за 1500 ₽ разово заменили на 30 минут за 2000 ₽, такими же получатся новые регулярные даты. При прежнем отборе перенесённый урок со статусом RESCHEDULED не служил источником этих параметров. Прямая правка перенесённого урока также не распространяет цену по серии, что закреплено в lessonUpdate.helpers.ts:48–56.",
+      "fix_hint": "Использовать исходный слот перенесённого урока как границу продолжения, а цену и длительность читать из последнего обычного урока этой серии. Если в расписании могут остаться только переносы, сохранять параметры серии до разовой правки. Добавить проверку с двумя уроками и разовой сменой цены и длительности последнего.",
+      "snippet": "    for (const [pattern, lastLesson] of lessonGroups) {\n      const legacySeriesTaxExempt = legacyAnchors.get(pattern)?.legacySeriesTaxExempt ?? null;\n      const tax = automaticLessonTax(lastLesson.student?.taxRule ?? null, legacySeriesTaxExempt);\n      const anchorStart = getRecurringTemplateStart(lastLesson).getTime();\n      const duration = lastLesson.endTime.getTime() - lastLesson.startTime.getTime();",
+      "score": 75,
+      "verification_note": "В снимке раунда 4 генератор продолжает серию от исходного слота последнего перенесённого урока и применяет к новым урокам его разовую цену и длительность.",
+      "origins": [
+        {
+          "id": "f1",
+          "agent": "claude-md"
+        },
+        {
+          "id": "f4",
+          "agent": "shallow-bug"
+        },
+        {
+          "id": "f6",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f7",
+          "agent": "security"
+        },
+        {
+          "id": "f9",
+          "agent": "type-safety"
+        },
+        {
+          "id": "f12",
+          "agent": "removed-behavior"
+        },
+        {
+          "id": "f14",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f17",
+          "agent": "wrapper-proxy"
+        },
+        {
+          "id": "f19",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "high"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f2",
+      "agent": "claude-md",
+      "title": "Подбор уроков для оплаты сохраняет старую дату после обновления исходного урока",
+      "category": "logic",
+      "file": "frontend/src/features/lessons/models/paymentWizardState.model.ts",
+      "line_start": 29,
+      "line_end": 33,
+      "rationale": "T021 в specs/043-student-lesson-tax/tasks.md:53 требует защитить результаты открытых окон от старых ответов. Пока идёт обновление исходного урока, «Добавить уроки» доступна до появления общего индикатора с задержкой. paymentWizard.model.ts:131–155 открывает подбор со старым startTime. paymentCandidates.model.ts:31–45 сохраняет его как reference, и сервер использует его для вкладок «Раньше» и «Позже». Когда обновление показывает новое время урока, этот запрос не пересоздаётся, хотя «Продолжить» уже доступна. Например, при обновлении даты с 3 на 7 декабря урок от 5 декабря остаётся в «Позже».",
+      "fix_hint": "Не открывать подбор, пока needsPaymentAnchorRefresh возвращает true, и отразить ожидание в доступности «Добавить уроки». Если подбор уже открыт и дата меняется, обновить его запрос с новой датой и новой версией. В тесте на задержанный ответ проверить reference запроса кандидатов.",
+      "snippet": "const pickerOpened = $step.updates.filter({ fn: (step) => step === \"pick\" });\nconst refreshableAnchor = sample({\n  clock: [$entry.updates, pickerOpened],\n  source: $entry,\n}).filterMap((entry) =>",
+      "score": null,
+      "verification_note": "timeout",
+      "origins": [
+        {
+          "id": "f2",
+          "agent": "claude-md"
+        },
+        {
+          "id": "f15",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f20",
+          "agent": "hacks"
+        }
+      ],
+      "reason": "timeout"
+    },
+    {
+      "id": "f3",
+      "agent": "shallow-bug",
+      "title": "Автопродление восстанавливает удалённую серию по оставшемуся разовому переносу",
+      "category": "bug",
+      "file": "backend/src/services/recurringLessons.ts",
+      "line_start": 16,
+      "line_end": 20,
+      "snippet": "  isRecurring: true,\n  OR: [\n    { status: \"SCHEDULED\" },\n    { status: \"RESCHEDULED\", recurringOriginalStartTime: { not: null } },\n  ],",
+      "rationale": "Перенесите один урок серии на другой недельный слот и удалите будущие регулярные занятия из другого урока той же серии. Удаление сохраняет разово перенесённый урок, как подтверждает изменённый тест, а генератор теперь принимает его за основание для продолжения по исходному слоту. Следующий запуск снова создаёт удалённые занятия.",
+      "fix_hint": "При удалении будущих уроков отключать продолжение исходной серии у сохранённых разовых переносов в той же транзакции. Проверить результат после запуска генератора, сохранив сам перенесённый урок.",
+      "score": null,
+      "verification_note": "timeout",
+      "origins": [
+        {
+          "id": "f3",
+          "agent": "shallow-bug"
+        },
+        {
+          "id": "f5",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f11",
+          "agent": "removed-behavior"
+        },
+        {
+          "id": "f13",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f16",
+          "agent": "wrapper-proxy"
+        },
+        {
+          "id": "f18",
+          "agent": "hacks"
+        }
+      ],
+      "reason": "timeout"
+    },
+    {
+      "id": "f8",
+      "agent": "security",
+      "title": "Смена налога урока может сорвать включение напоминаний для расписания",
+      "category": "bug",
+      "file": "backend/src/services/lessonUpdate/lessonUpdate.ts",
+      "line_start": 281,
+      "line_end": 284,
+      "snippet": "  const replaceExisting = isTimeChanging(updateData) || lesson.status !== existingLesson.status;\n  if (replaceExisting || lesson.status === \"SCHEDULED\" || lesson.status === \"RESCHEDULED\") {\n    await scheduleRemindersForLesson(id, { replaceExisting });\n  }",
+      "rationale": "Быстрая правка налога теперь восстанавливает напоминание и может вставить его после начала массового пересчёта при включении уведомлений. Если эта вставка опередит createMany в recalculateRemindersForUser, индекс пары «урок и интервал» откатит весь пересчёт. Настройка уже сохранена, поэтому повторное включение того же значения не восстановит пропущенные напоминания.",
+      "fix_hint": "Возьмите общую блокировку репетитора перед проверкой и вставкой напоминаний в обоих путях. Проверьте одновременное первое включение уведомлений и сохранение налога у будущего урока без напоминания.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f10",
+      "agent": "type-safety",
+      "title": "Повторный перенос старого урока запускает лишнюю регулярную серию",
+      "category": "bug",
+      "file": "backend/src/services/lessonUpdate/lessonUpdate.helpers.ts",
+      "line_start": 88,
+      "line_end": 92,
+      "snippet": "    return undefined;\n  }\n  const original = getRecurringTemplateStart(lesson);\n  return start.getTime() === original.getTime() ? null : original;\n};",
+      "rationale": "У уроков, перенесённых до миграции, `recurringOriginalStartTime` равен `NULL`. Если такой урок ранее перенесли с понедельника на вторник, при новом переносе на среду `getRecurringTemplateStart` вернёт вторник и сохранит его как исходный слот. Генератор теперь включает `RESCHEDULED` с непустым исходным слотом и начинает создавать уроки по вторникам. Те же старые записи могут запустить серию после отмены и восстановления, поскольку `SCHEDULED` включается без проверки происхождения слота.",
+      "fix_hint": "При миграции обозначить уже перенесённые записи с неизвестным исходным слотом. Сохранять это состояние при повторном переносе и восстановлении, исключая такие записи из выбора опоры продления. Проверить сценарий с переносом, сохранённым до миграции.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    },
+    {
+      "id": "f21",
+      "agent": "hacks",
+      "title": "Обычная смена налога может заново создать напоминание после отключения",
+      "category": "hack",
+      "file": "backend/src/services/reminderScheduler.ts",
+      "line_start": 17,
+      "line_end": 21,
+      "snippet": "    if (lesson.status !== \"SCHEDULED\" && lesson.status !== \"RESCHEDULED\") return;\n    const settings = await tx.reminderSettings.findUnique({\n      where: { userId: lesson.tutorId },\n    });\n    if (!settings?.enabled || settings.intervals.length === 0) return;",
+      "rationale": "Сохранение налогового режима запланированного урока может восстанавливать напоминание. Если транзакция успела прочитать enabled=true, а другая вкладка выключила напоминания и отменила ожидающие записи до чтения active, первая транзакция вставит новое напоминание по прежним настройкам. Блокировка урока не защищает запись настроек, а отправщик выбирает ожидающие напоминания и не проверяет enabled.",
+      "fix_hint": "Согласовать чтение настроек и вставку напоминания с их изменением и отменой напоминаний. Проверить порядок, в котором отключение происходит между чтением настроек и вставкой.",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    }
+  ],
+  "coverage": {
+    "complete": false,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В снимке раунда 4 генератор продолжает серию от исходного слота последнего перенесённого урока и применяет к новым урокам его разовую цену и длительность."
+      },
+      {
+        "finding_id": "f2",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f3",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Если последний урок серии разово перенести и изменить его цену или длительность, генератор выберет его по исходной дате и перенесёт эти разовые параметры в новые занятия."
+      },
+      {
+        "finding_id": "f5",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f6",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В проверяемом снимке генератор выбирает перенесённый урок по его последнему исходному слоту и копирует разовую цену и длительность во все созданные занятия серии."
+      },
+      {
+        "finding_id": "f8",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f9",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f10",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f11",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f12",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f13",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f14",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f15",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f16",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f17",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f18",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f19",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Продление серии выбирает последний урок по исходному слоту, но копирует его фактическую длительность и цену, поэтому разовые изменения этого перенесённого урока сохраняются во всех новых занятиях."
+      },
+      {
+        "finding_id": "f20",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f21",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      }
+    ]
+  }
+}

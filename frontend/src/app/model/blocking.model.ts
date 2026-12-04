@@ -21,6 +21,7 @@ import { forgotPasswordModel } from "@features/forgotPassword";
 import {
   lessonCancellationModel,
   lessonFormReceiptModel,
+  lessonsModel,
   paymentCandidatesModel,
   paymentReceiptsModel,
   receiptLessonNavigationModel,
@@ -32,6 +33,7 @@ import {
   studentInviteModel,
   studentLoginModel,
 } from "@features/studentAuth";
+import { studentTaxRuleModel } from "@features/students";
 import { studentScheduleModel } from "@features/studentSchedule";
 import { taxRatePeriodsModalModel } from "@features/taxRatePeriods";
 import { tutorStudentInvitationModel } from "@features/tutorStudentInvitation";
@@ -59,6 +61,8 @@ export const $isBlocking = combine(
     cancellationInfo: lessonCancellationModel.getCancellationInfoFx.pending,
     loadStudents: studentModel.$isStudentsLoading,
     loadStudent: studentModel.loadStudentFx.pending,
+    loadTaxRulePreview: studentTaxRuleModel.loadTaxRulePreviewFx.pending,
+    confirmTaxRule: studentTaxRuleModel.confirmTaxRuleFx.pending,
     addStudent: studentModel.addStudentFx.pending,
     updateStudent: studentModel.updateStudentFx.pending,
     removeStudent: studentModel.removeStudentFx.pending,
@@ -67,6 +71,7 @@ export const $isBlocking = combine(
     loadIncomeHistory: incomeHistoryModel.loadIncomeHistoryFx.pending,
     openIncomeHistoryLesson: incomeHistoryReloadModel.openLessonFx.pending,
     loadPaymentCandidates: paymentCandidatesModel.loadCandidatesFx.pending,
+    refreshReceiptLesson: lessonsModel.refreshPaidLessonFx.pending,
     loadReceipt: paymentReceiptsModel.loadReceiptFx.pending,
     openReceiptLesson: receiptLessonNavigationModel.loadReceiptLessonFx.pending,
     createReceipt: paymentReceiptsModel.createReceiptFx.pending,

@@ -11,7 +11,8 @@ export type RecurringSlot = {
   isFirst: boolean;
 };
 
-export type CreatedRecurringLessons = {
+export type CreatedLessons = {
   created: Lesson[];
-  first: LessonWithStudent | null;
+  first: LessonWithStudent;
+  firstTaxExceptionSkipped: boolean;
 };

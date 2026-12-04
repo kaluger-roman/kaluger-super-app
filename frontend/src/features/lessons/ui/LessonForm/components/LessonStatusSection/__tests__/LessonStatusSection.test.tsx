@@ -27,7 +27,6 @@ const formData: LessonFormData = {
   isPaid: false,
   paymentDate: undefined,
   isHomeworkSentByTeacher: false,
-  isTaxExempt: false,
   receivedAmount: "",
   homework: "",
   notes: "",

@@ -28,6 +28,19 @@ export type {
   CommissionAllocation,
 } from "./lesson";
 export type {
+  ConfirmTaxRuleRequest,
+  ConfirmTaxRuleResponse,
+  LessonTaxChoice,
+  LessonTaxMode,
+  LessonTaxSavedMode,
+  LessonTaxSource,
+  SelectedTaxRuleLesson,
+  StudentTaxRule,
+  TaxRuleLesson,
+  TaxRulePreview,
+  TaxRulePreviewPayment,
+} from "./lessonTax";
+export type {
   TaxRatePeriodDto,
   CreateTaxRatePeriodDto,
   ReplaceTaxRatePeriodsDto,

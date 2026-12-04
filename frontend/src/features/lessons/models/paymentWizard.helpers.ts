@@ -1,9 +1,32 @@
+import { toDateKey } from "@shared";
 import type { CreatePaymentReceiptDto, Lesson, PaymentCandidate } from "@shared";
 
 import { getPaymentKopecks } from "./paymentAmounts.helpers";
 import type { PaymentDraft } from "./paymentDistribution.types";
 import { toAnchorCandidate, toPaymentLesson } from "./paymentPresentation.helpers";
 import type { LessonPaymentEntry, PaymentWizardEntry } from "./paymentWizard.types";
+import { toReceivedAmountInput } from "./receivedAmount.helpers";
+
+export const needsPaymentAnchorRefresh = (lesson: Lesson) =>
+  Boolean(lesson.taxUpdatedAt && lesson.taxUpdatedAt > lesson.updatedAt);
+
+export const defaultSinglePayment = (lesson: Lesson) => ({
+  date: toDateKey(lesson.paymentDate ?? lesson.startTime),
+  amount: toReceivedAmountInput(lesson.price),
+});
+
+export const refreshSinglePayment = (
+  single: ReturnType<typeof defaultSinglePayment>,
+  previous: Lesson,
+  updated: Lesson
+) => {
+  const before = defaultSinglePayment(previous);
+  const after = defaultSinglePayment(updated);
+  return {
+    date: single.date === before.date ? after.date : single.date,
+    amount: single.amount === before.amount ? after.amount : single.amount,
+  };
+};
 
 export const preparePaymentDraft = (
   current: PaymentDraft,
@@ -55,7 +78,8 @@ export const updatePaymentAnchor = (
   if (
     entry?.kind !== "lesson" ||
     entry.lesson.id !== lesson.id ||
-    entry.lesson.updatedAt >= lesson.updatedAt
+    entry.lesson.updatedAt >= lesson.updatedAt ||
+    (entry.lesson.taxUpdatedAt !== undefined && entry.lesson.taxUpdatedAt > lesson.updatedAt)
   )
     return undefined;
   const canGroup =

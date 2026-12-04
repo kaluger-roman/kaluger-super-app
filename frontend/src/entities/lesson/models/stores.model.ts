@@ -2,7 +2,9 @@ import { sample } from "effector";
 
 import * as apiModel from "./api.model";
 import {
-  groupLessonsByDay,
+  keepLatestLessonState,
+  keepLatestLessonsTax,
+  mergeScheduleLessons,
   addLessonToSchedule,
   updateLessonInSchedule,
   removeLessonFromSchedule,
@@ -10,7 +12,8 @@ import {
 
 sample({
   clock: apiModel.loadCompletedLessonsFx.doneData,
-  fn: ({ lessons }) => lessons,
+  source: apiModel.$completedLessons,
+  fn: (known, { lessons }) => keepLatestLessonsTax(lessons, known),
   target: apiModel.$completedLessons,
 });
 
@@ -22,7 +25,8 @@ sample({
 
 sample({
   clock: apiModel.loadCancelledLessonsFx.doneData,
-  fn: ({ lessons }) => lessons,
+  source: apiModel.$cancelledLessons,
+  fn: (known, { lessons }) => keepLatestLessonsTax(lessons, known),
   target: apiModel.$cancelledLessons,
 });
 
@@ -34,7 +38,8 @@ sample({
 
 sample({
   clock: apiModel.loadAllLessonsFx.doneData,
-  fn: ({ lessons }) => lessons,
+  source: apiModel.$allLessons,
+  fn: (known, { lessons }) => keepLatestLessonsTax(lessons, known),
   target: apiModel.$allLessons,
 });
 
@@ -52,7 +57,8 @@ sample({
 
 sample({
   clock: apiModel.loadUpcomingLessonsFx.doneData,
-  fn: ({ lessons }) => lessons,
+  source: apiModel.$upcomingLessons,
+  fn: (known, { lessons }) => keepLatestLessonsTax(lessons, known),
   target: apiModel.$upcomingLessons,
 });
 
@@ -73,7 +79,9 @@ sample({
   clock: apiModel.lessonChanged,
   source: apiModel.$upcomingLessons,
   fn: (lessons, updatedLesson) =>
-    lessons.map((lesson) => (lesson.id === updatedLesson.id ? updatedLesson : lesson)),
+    lessons.map((lesson) =>
+      lesson.id === updatedLesson.id ? keepLatestLessonState(updatedLesson, lesson) : lesson
+    ),
   target: apiModel.$upcomingLessons,
 });
 
@@ -86,14 +94,15 @@ sample({
 
 sample({
   clock: apiModel.loadWeeklyLessonsFx.doneData,
-  fn: ({ lessons }) => lessons,
+  source: apiModel.$weeklyLessons,
+  fn: (known, { lessons }) => keepLatestLessonsTax(lessons, known),
   target: apiModel.$weeklyLessons,
 });
 
 sample({
   clock: apiModel.loadScheduleLessonsFx.doneData,
   source: apiModel.$scheduleLessons,
-  fn: (state, { lessons }) => groupLessonsByDay(state, lessons),
+  fn: (state, { lessons }) => mergeScheduleLessons(state, lessons),
   target: apiModel.$scheduleLessons,
 });
 
@@ -120,13 +129,16 @@ sample({
 
 sample({
   clock: apiModel.loadLessonFx.doneData,
+  source: apiModel.$currentLesson,
+  fn: (current, updated) => keepLatestLessonState(updated, current),
   target: apiModel.$currentLesson,
 });
 
 sample({
   clock: apiModel.lessonChanged,
   source: apiModel.$currentLesson,
-  fn: (current, updated) => (current?.id === updated.id ? updated : current),
+  fn: (current, updated) =>
+    current?.id === updated.id ? keepLatestLessonState(updated, current) : current,
   target: apiModel.$currentLesson,
 });
 

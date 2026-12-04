@@ -1,0 +1,282 @@
+{
+  "schema_version": 1,
+  "branch": "codex/043-student-lesson-tax",
+  "base_ref": "origin/main",
+  "merge_base": "b2ba89c8bb190921ba025abab8cd89c1284e34b6",
+  "head": "4a99dcefa989d8160addf954524d709952a9139b",
+  "mode": "working-tree",
+  "diff_sha256": "b4966efd10eb94b8cd6c03539b1504a47db068c0ef3b4211096ee0f78d7d8dd6",
+  "threshold": 50,
+  "iteration": 5,
+  "timestamp": "2026-12-04T15:11:31.178042+00:00",
+  "diff_stats": {
+    "files_changed": 161,
+    "insertions": 6906,
+    "deletions": 724
+  },
+  "summary": {
+    "raw_findings": 14,
+    "after_dedup": 3,
+    "after_score_filter": 1,
+    "by_severity": {
+      "high": 1
+    },
+    "by_category": {
+      "bug": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": [
+      "f2",
+      "f3",
+      "f4",
+      "f6",
+      "f8",
+      "f9",
+      "f10",
+      "f12",
+      "f13",
+      "f14"
+    ]
+  },
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Удалённая серия может появиться снова после смены предмета у перенесённого урока",
+      "category": "bug",
+      "file": "backend/src/services/lessonUpdate/lessonDeletion.ts",
+      "line_start": 40,
+      "line_end": 44,
+      "snippet": "      const retainedMoves = futureLessons.filter(\n        (lesson) =>\n          lesson.recurringOriginalStartTime &&\n          !deleted.has(lesson.id) &&\n          getRecurringLessonKey(lesson, getRecurringTemplateStart(lesson)) === baseKey",
+      "rationale": "Если перенести последний урок серии на другой день, поменять у него предмет или тип, а затем из обычного урока удалить всю серию, перенесённый урок сохраняет связь с удалённым расписанием. Запрос отфильтровывает его по текущим предмету и типу до retainedMoves. При следующем продлении cron возьмёт исходные время и предмет из снимка и снова создаст уроки удалённой серии.",
+      "fix_hint": "Сохранить текущие критерии удаления обычных уроков. Для отвязки оставшихся переносов подбирать кандидатов по исходному слоту и предмету и типу из getRecurringLessonTemplate. В тесте удаления серии поменять предмет перенесённого урока и проверить отсутствие новых дат после cron.",
+      "score": 75,
+      "verification_note": "В снимке раунда 5 запрос удаления пропускает перенос с изменённым предметом или типом, поэтому cron видит сохранённую связь и может снова создать уроки по исходному расписанию.",
+      "origins": [
+        {
+          "id": "f1",
+          "agent": "claude-md"
+        },
+        {
+          "id": "f2",
+          "agent": "shallow-bug"
+        },
+        {
+          "id": "f3",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f5",
+          "agent": "security"
+        },
+        {
+          "id": "f7",
+          "agent": "removed-behavior"
+        },
+        {
+          "id": "f8",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f11",
+          "agent": "wrapper-proxy"
+        },
+        {
+          "id": "f14",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "high"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f4",
+      "agent": "deep-logic",
+      "title": "Разовое изменение длительности лишает серию активной даты для продления",
+      "category": "bug",
+      "file": "backend/src/services/lessonUpdate/lessonUpdate.helpers.ts",
+      "line_start": 97,
+      "line_end": 98,
+      "snippet": "  const original = getRecurringTemplateStart(lesson);\n  return start.getTime() === original.getTime() ? null : original;",
+      "rationale": "У последней активной даты серии в диалоге «Перенести урок» измените только окончание. Запрос сохраняет статус RESCHEDULED, а совпадение начала очищает исходный слот и длительность шаблона. Ночное продление пропускает эту дату. После отмены и восстановления запись становится обычным основанием для серии и передаёт будущим урокам разовую длительность.",
+      "fix_hint": "Сохраняйте исходный слот и параметры для разового переноса с прежним началом. При возврате на исходный слот или полном сдвиге серии сохраняйте шаблон, пока параметры разового урока отличаются или он остаётся в статусе RESCHEDULED.",
+      "score": null,
+      "verification_note": "timeout",
+      "origins": [
+        {
+          "id": "f4",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f6",
+          "agent": "type-safety"
+        },
+        {
+          "id": "f9",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f12",
+          "agent": "wrapper-proxy"
+        },
+        {
+          "id": "f13",
+          "agent": "hacks"
+        }
+      ],
+      "reason": "timeout"
+    },
+    {
+      "id": "f10",
+      "agent": "wrapper-proxy",
+      "title": "У перенесённого урока удаляются повторы другой серии",
+      "category": "bug",
+      "file": "backend/src/services/lessonUpdate/lessonDeletion.ts",
+      "line_start": 19,
+      "line_end": 23,
+      "rationale": "У ученика две серии одного предмета по понедельникам и средам. Если один понедельничный урок перенести на свободную среду и затем в его карточке удалить все повторы, адаптер использует ключ среды. Он удаляет серию по средам и отсоединяет её разовые переносы. Повторы серии выбранного урока остаются.",
+      "fix_hint": "Определять серию выбранного занятия по сохранённому исходному шаблону и слоту. Удалять запланированные повторы этой серии и отдельно учитывать выбранное занятие и оставляемые переносы.",
+      "snippet": "    const isSeries = deleteAllFuture && existingLesson.isRecurring && !!existingLesson.studentId;\n    let deletedIds = [id];\n    if (isSeries) {\n      const baseKey = getRecurringLessonKey(existingLesson);\n      const futureLessons = await tx.lesson.findMany({",
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    }
+  ],
+  "coverage": {
+    "complete": false,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В снимке раунда 5 запрос удаления пропускает перенос с изменённым предметом или типом, поэтому cron видит сохранённую связь и может снова создать уроки по исходному расписанию."
+      },
+      {
+        "finding_id": "f2",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f3",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f4",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В снимке раунда запрос на удаление серии отбирает уроки по текущим предмету и типу, поэтому перенесённый урок с изменённым предметом сохраняет исходный слот и шаблон, по которым генератор заново создаёт удалённые повторы."
+      },
+      {
+        "finding_id": "f6",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В проверяемом снимке фильтр по текущему предмету пропускает перенесённый урок, хотя генератор включает его по исходному недельному слоту и после удаления вновь создаёт повторы."
+      },
+      {
+        "finding_id": "f8",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f9",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f10",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В снимке фильтр по текущему предмету исключает перенос из отсоединения при удалении серии, поэтому генератор может заново создать повторы из сохранённого исходного шаблона."
+      },
+      {
+        "finding_id": "f12",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f13",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      },
+      {
+        "finding_id": "f14",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout"
+      }
+    ]
+  }
+}

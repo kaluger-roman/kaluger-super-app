@@ -1,3 +1,5 @@
+import type { StudentTaxRule } from "./lessonTax";
+
 export type ContactMethod = "WHATSAPP" | "TELEGRAM" | "MAX";
 
 export type ArchiveReason =
@@ -6,6 +8,8 @@ export type ArchiveReason =
 export type Student = {
   id: string;
   name: string;
+  taxRule?: StudentTaxRule;
+  taxRuleRevision?: number;
   contactMethod?: ContactMethod;
   parentPhone?: string | null;
   parentName?: string | null;

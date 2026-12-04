@@ -196,7 +196,8 @@ sample({
 sample({
   clock: lessonModel.lessonChanged,
   source: $viewingLesson,
-  filter: (viewing, updated): viewing is Lesson => Boolean(viewing && viewing.id === updated.id),
+  filter: (viewing, updated): viewing is Lesson =>
+    Boolean(viewing && viewing.id === updated.id && viewing.updatedAt <= updated.updatedAt),
   fn: (_viewing, updated) => updated,
   target: $viewingLesson,
 });

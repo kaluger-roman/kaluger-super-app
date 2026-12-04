@@ -1,3 +1,5 @@
+import type { LessonTaxMode } from "@shared";
+
 export type PaymentLesson = {
   id: string;
   subject: string;
@@ -5,6 +7,7 @@ export type PaymentLesson = {
   time: string;
   price: number;
   status: string;
+  taxMode?: LessonTaxMode;
 };
 
 export type PaymentAllocation = {
