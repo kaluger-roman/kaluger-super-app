@@ -3,7 +3,7 @@ import type { FC } from "react";
 import { Button, Box, Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
-import { CommissionBadge, STUDENT_TAX_RULE_LABELS } from "@shared";
+import { CommissionBadge, isPaymentDateMissing, STUDENT_TAX_RULE_LABELS } from "@shared";
 import type { PaymentReceipt } from "@shared";
 
 import * as Styled from "./PaymentReceiptBreakdown.styled";
@@ -21,7 +21,14 @@ export const PaymentReceiptBreakdown: FC<PaymentReceiptBreakdownProps> = ({
   return (
     <>
       <Styled.Total>
-        <Typography variant="body2">{formatReceiptDay(receipt.date)}</Typography>
+        <Box>
+          <Typography variant="body2">{formatReceiptDay(receipt.date)}</Typography>
+          {isPaymentDateMissing(receipt) && (
+            <Typography component="div" variant="caption" color="text.secondary">
+              Дата оплаты не указана
+            </Typography>
+          )}
+        </Box>
         <Styled.Amount variant="h5">{formatPaymentMoney(receipt.receivedAmount)}</Styled.Amount>
       </Styled.Total>
       <Styled.Lessons aria-label="Уроки поступления">
@@ -37,6 +44,11 @@ export const PaymentReceiptBreakdown: FC<PaymentReceiptBreakdownProps> = ({
                 <Typography variant="caption" color="text.secondary">
                   {formatPaymentLessonTime(lesson)} · {lesson.status}
                 </Typography>
+                {receipt.allocations.length > 1 && allocation.hasPaymentDate === false && (
+                  <Typography component="div" variant="caption" color="text.secondary">
+                    Дата оплаты не указана
+                  </Typography>
+                )}
                 {lesson.taxMode && (
                   <Typography display="block" variant="caption" color="text.secondary">
                     {STUDENT_TAX_RULE_LABELS[lesson.taxMode]}

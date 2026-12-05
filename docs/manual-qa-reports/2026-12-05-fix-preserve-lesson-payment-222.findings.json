@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-preserve-lesson-payment-222",
+  "feature_id": "codex/fix-preserve-lesson-payment-222",
+  "spec_path": null,
+  "base_url": "http://localhost:3150",
+  "run_at": "2026-12-05T12:22:10+00:00",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222.md",
+  "readiness": "yellow",
+  "revision": {
+    "head": "fd8c88de5200edd8d6209e5ca2f7fc630420f393",
+    "dirty": true,
+    "scope": "Рабочее дерево задачи #222 на момент первого круга QA"
+  },
+  "environment": {
+    "iteration": 1,
+    "playwright": "1.57.0",
+    "chromium": "143.0.7499.4",
+    "stack": "Изолированный dev-стенд текущего worktree в режиме --host",
+    "api_url": "http://localhost:3151",
+    "database_port": 15447,
+    "accounts": [
+      "mqa-222-r1-5ec71f89@example.test",
+      "mqa-222-r2-5ec71f89@example.test",
+      "mqa-222-r3-5ec71f89@example.test"
+    ],
+    "desktop_viewport": "1440×1000",
+    "mobile_viewport": "375×812",
+    "limitations": [
+      "Прогон на локальной dev-сборке Chromium. Размер 375×812 проверен в редакторе даты R2 и деталях перевода R3.",
+      "Охват финансовых проверок ограничен тремя сценариями контекста первого круга. За его пределами остались зачёт комиссии, сохранение изменений из редактора, объединение и разделение ранее записанных оплат, удаление ученика."
+    ]
+  },
+  "coverage": {
+    "total": 6,
+    "passed": 4,
+    "failed": 1,
+    "warned": 1,
+    "scenarios": [
+      {
+        "id": "R1",
+        "title": "Удалить отдельно оплаченный урок",
+        "priority": "P1",
+        "status": "warn",
+        "actual": "Урок 1 декабря оплачен на 1 000 ₽ с датой поступления 4 декабря и режимом «Без налога». В обоих отчётах до и после удаления один перевод на 1 000 ₽, налог 0 ₽. В деталях одна доля 1 000 ₽ с пометками «Урок удалён» и «Без налога». После повторного открытия «Прошедших» карточка исчезла.",
+        "finding_ids": [
+          1
+        ],
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/01-r1-enter-payment.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/02-r1-before-summary.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/03-r1-before-history.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/04-r1-delete-dialog.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/05-r1-after-summary.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/06-r1-after-history.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/07-r1-receipt-details.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/25-r1-lessons-after-reopen.png"
+        ]
+      },
+      {
+        "id": "R2",
+        "title": "Удалить урок со старой оплатой без даты",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "До и после удаления оба отчёта показали 2 декабря, одно поступление 1 450 ₽ и налог 87 ₽. В истории и деталях видна подсказка «Дата оплаты не указана» и пометка «Урок удалён». В редакторе показано 02.12.2026 и текст «Дата оплаты не указана. Показан день из отчёта.»",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/08-r2-before-summary.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/09-r2-before-history.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/10-r2-delete-dialog.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/11-r2-after-summary.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/12-r2-after-history.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/13-r2-receipt-details.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/14-r2-edit-date-hint.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/15-r2-edit-mobile.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/26-r2-lessons-after-reopen.png"
+        ]
+      },
+      {
+        "id": "R3",
+        "title": "Удалить один из двух уроков общего перевода",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "До и после удаления оба отчёта показали 4 декабря, одно поступление 3 000 ₽ и налог 72 ₽. В том же поступлении остались доли 1 200 ₽ и 1 800 ₽. Для математики показано «Урок удалён» и налог 72 ₽, для физики сохранены статус «Проведён» и режим «Без налога».",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/16-r3-new-receipt.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/17-r3-before-summary.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/18-r3-before-history.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/19-r3-delete-dialog.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/20-r3-after-summary.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/21-r3-after-history.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/22-r3-receipt-details.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/23-r3-details-mobile.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/27-r3-lessons-after-reopen.png"
+        ]
+      },
+      {
+        "id": "C1",
+        "title": "Удалить неоплаченный прошедший урок для контроля списка",
+        "priority": "P2",
+        "status": "fail",
+        "actual": "После успешного удаления неоплаченного завершённого урока карточка оставалась в текущем списке восемь секунд и исчезла после повторного открытия страницы.",
+        "finding_ids": [
+          1
+        ],
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/28-unpaid-delete-dialog.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/29-unpaid-card-still-visible.png",
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/30-unpaid-after-reopen.png"
+        ]
+      },
+      {
+        "id": "N1",
+        "title": "Ввести отрицательную сумму отдельной оплаты",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "При сумме −5 ₽ кнопка «Подтвердить» была недоступна. После ввода 1 000 ₽ оплата прошла.",
+        "screenshots": []
+      },
+      {
+        "id": "N2",
+        "title": "Открыть отчёты без входа",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "В чистом контексте переход на /reports открыл /login и форму входа.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/24-reports-auth-required.png"
+        ]
+      }
+    ],
+    "untested": []
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 1,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 1,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 1
+  },
+  "findings": [
+    {
+      "id": 1,
+      "title": "Остаётся карточка удалённого урока во вкладке «Прошедшие»",
+      "category": "bug",
+      "severity": "medium",
+      "scenario_id": "C1",
+      "steps": [
+        "Войти тестовым преподавателем и открыть http://localhost:3150/lessons.",
+        "Выбрать «Постранично» и вкладку «Прошедшие». Оставить фильтр по дате оплаты пустым.",
+        "У завершённого урока нажать «Меню урока», затем «Удалить» и подтвердить удаление.",
+        "Дождаться закрытия диалога и проверить список. Повторно открыть страницу «Уроки» и ту же вкладку."
+      ],
+      "file": "frontend/src/entities/lesson/models/stores.model.ts",
+      "line_hint": 89,
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/90-r2-debug-1796473353253.png",
+        "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/26-r2-lessons-after-reopen.png",
+        "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/29-unpaid-card-still-visible.png",
+        "docs/manual-qa-reports/2026-12-05-fix-preserve-lesson-payment-222/screenshots/30-unpaid-after-reopen.png"
+      ],
+      "expected": "После подтверждения и успешного ответа сервера карточка исчезает из открытого списка.",
+      "actual": "При HTTP 200 диалог закрылся, карточка оставалась видимой не менее восьми секунд. После повторного открытия страницы удалённый урок исчез. Поведение воспроизвелось для трёх оплаченных уроков и неоплаченного контроля.",
+      "unambiguous_fix": true,
+      "autofix_status": "disabled",
+      "autofix_files_modified": null,
+      "autofix_tests_added": null,
+      "autofix_note": null,
+      "console_excerpt": null,
+      "network_excerpt": "DELETE /api/lessons/:id → 200 для 4 уроков. В режиме «Постранично» у открытой вкладки «Прошедшие» без фильтра оплаты запрос списка сразу после успешного удаления отсутствовал.",
+      "fix_suggestion": "После успешного удаления обновлять текущую страницу завершённых уроков с её фильтрами и пагинацией.",
+      "related_scenarios": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "scope": "Сценарий с оплатой и контроль без оплаты воспроизводятся на рабочем дереве. Обработчики удаления и обновления списка идентичны origin/main. Поведение base отдельно в браузере не проверялось."
+    }
+  ]
+}

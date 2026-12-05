@@ -72,6 +72,7 @@ describe("IncomeHistory receipt interactions", () => {
           price: 1800,
           receivedAmount: 1800.01,
           tax: { kind: "EXEMPT" },
+          hasPaymentDate: false,
         }),
       ],
     });
@@ -100,12 +101,14 @@ describe("IncomeHistory receipt interactions", () => {
 
     const receiptRow = within(day).getByRole("button", { name: /Анна Смирнова.*2\s+урока/ });
     expect(receiptRow).toHaveAttribute("aria-expanded", "false");
+    expect(within(day).queryByText("Дата оплаты не указана")).not.toBeInTheDocument();
     await user.click(receiptRow);
 
     expect(receiptRow).toHaveAttribute("aria-expanded", "true");
     expect(within(day).getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByTestId("income-history-total")).toHaveTextContent(money(5000.01, true));
     expect(within(day).getByText("Урок удалён")).toBeInTheDocument();
+    expect(within(day).getByText("Дата оплаты не указана")).toBeVisible();
     expect(within(day).queryByRole("button", { name: /Физика/ })).toBeNull();
     expect(within(day).getByRole("img", { name: /Зачтено в счёт комиссии/ })).toBeInTheDocument();
 
@@ -116,6 +119,50 @@ describe("IncomeHistory receipt interactions", () => {
 
     await user.click(within(day).getByRole("button", { name: /Анна Смирнова.*Математика/ }));
     expect(openedLesson).toHaveBeenCalledWith("legacy-lesson");
+  });
+
+  it("marks the inferred date of a deleted trial lesson in its collapsed receipt", async () => {
+    const user = userEvent.setup();
+    const receipt = makeReceipt({
+      studentId: null,
+      studentName: "Пётр",
+      student: null,
+      allocations: [makeAllocation({ lessonId: null, hasPaymentDate: false })],
+    });
+    const history = makeHistory([makeDay("2026-09-20", [receipt])]);
+    const scope = fork({ values: [[incomeHistoryModel.$incomeHistory, history]] });
+    renderHistory(scope);
+
+    const row = screen.getByRole("button", { name: /^Пётр/ });
+    expect(within(row).getByText("Дата оплаты не указана")).toBeVisible();
+    await user.click(row);
+
+    expect(screen.getByText("Урок удалён")).toBeVisible();
+    expect(screen.getAllByText("Дата оплаты не указана")).toHaveLength(1);
+  });
+
+  it("shows a missing date for a saved payment in the merge preview", () => {
+    const legacy = makeEntry({ hasPaymentDate: false, paymentDate: null });
+    const receipt = makeReceipt({
+      allocations: [makeAllocation({ lessonId: null, hasPaymentDate: false })],
+    });
+    const history = makeHistory([makeDay("2026-09-20", [legacy, receipt])]);
+    const scope = fork({
+      values: [
+        [incomeHistoryModel.$incomeHistory, history],
+        [incomeHistoryModel.$historyRange, APPLIED_RANGE],
+      ],
+    });
+    renderHistory(scope);
+
+    fireEvent.click(screen.getByRole("button", { name: "Объединить оплаты" }));
+    const rows = screen.getAllByRole("checkbox", { name: /^Выбрать Анна Смирнова/ });
+    expect(rows).toHaveLength(2);
+    rows.forEach((row) => fireEvent.click(row));
+    fireEvent.click(screen.getByRole("button", { name: "К объединению" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Объединить оплаты" });
+    expect(within(dialog).getAllByText("Дата оплаты не указана")).toHaveLength(2);
   });
 
   it("should merge selected payments across pages and retain the same request on retry", async () => {

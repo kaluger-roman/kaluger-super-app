@@ -3,12 +3,14 @@
 ## 2026-12-06
 
 ### Fixed
+- Prevent React `act()` warnings in CallVideo tests by awaiting playback and dispatching native zoom events through React Testing Library (#117).
 - Start MSW before frontend unit tests load to intercept import-time XHRs, and isolate the Playwright runner in its configuration unit test (#115).
 
 ## 2026-12-05
 
 ### Fixed
 - Keep a single active tutor or student session when signing in or confirming registration, preventing false call-ended notices caused by two saved roles (#139).
+- Keep payments in the summary and income history when a paid lesson is deleted, including its original tax treatment and any commission credit for an existing student (#222).
 
 ## 2026-12-04
 

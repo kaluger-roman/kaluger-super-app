@@ -213,13 +213,14 @@ model Lesson {
 }
 
 model PaymentReceipt {
-  id         String   @id @default(cuid())
-  tutorId    String
-  studentId  String?
-  receivedAt DateTime
-  amount     Decimal  @db.Decimal(12, 2)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id           String   @id @default(cuid())
+  tutorId      String
+  studentId    String?
+  prospectName String?
+  receivedAt   DateTime
+  amount       Decimal  @db.Decimal(12, 2)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   tutor       User                @relation(fields: [tutorId], references: [id], onDelete: Cascade)
   student     Student?            @relation(fields: [studentId], references: [id], onDelete: SetNull)
@@ -243,6 +244,7 @@ model PaymentAllocation {
   price                   Decimal?     @db.Decimal(10, 2)
   isTaxExempt             Boolean
   sourcePaymentDate       DateTime?
+  hasPaymentDate          Boolean      @default(true)
   deletedCommissionCredit Decimal?     @db.Decimal(10, 2)
 
   receipt PaymentReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)

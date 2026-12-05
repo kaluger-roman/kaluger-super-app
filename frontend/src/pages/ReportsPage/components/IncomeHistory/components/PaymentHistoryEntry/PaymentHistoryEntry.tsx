@@ -6,7 +6,7 @@ import { Box, Checkbox, Chip, Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
 import { paymentReceiptsModel } from "@features";
-import { formatCurrency, formatDay, pluralize } from "@shared";
+import { formatCurrency, formatDay, isPaymentDateMissing, pluralize } from "@shared";
 import type { IncomeHistoryItem } from "@shared";
 
 import { PaymentHistoryAllocation } from "./PaymentHistoryAllocation";
@@ -78,8 +78,8 @@ export const PaymentHistoryEntry: FC<PaymentHistoryEntryProps> = ({ entry, date 
             <Typography variant="caption" color="text.secondary">
               {label}
             </Typography>
-            {entry.kind === "single" && !entry.hasPaymentDate && (
-              <Typography display="block" variant="caption" color="text.secondary">
+            {isPaymentDateMissing(entry) && (
+              <Typography component="div" variant="caption" color="text.secondary">
                 Дата оплаты не указана
               </Typography>
             )}
@@ -103,6 +103,7 @@ export const PaymentHistoryEntry: FC<PaymentHistoryEntryProps> = ({ entry, date 
               key={allocation.allocationId}
               allocation={allocation}
               onOpenLesson={actions.openLesson}
+              showPaymentDateHint={entry.allocations.length > 1}
             />
           ))}
           <Styled.DetailsButton onClick={() => actions.manage(entry.id)}>

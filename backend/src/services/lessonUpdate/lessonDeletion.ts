@@ -1,6 +1,6 @@
 import { withLessonWriteTransaction } from "../../lib/lessonWriteTransaction";
 import { LessonUpdateError } from "../../utils";
-import { preserveDeletedAllocations } from "../paymentReceipts";
+import { preserveDeletedPayments } from "../paymentReceipts";
 import {
   clearRecurringOrigin,
   getRecurringLessonKey,
@@ -78,7 +78,7 @@ export const deleteLessons = (userId: string, id: string, deleteAllFuture: boole
     }
 
     if (deletedIds.length > 0) {
-      await preserveDeletedAllocations(tx, userId, deletedIds);
+      await preserveDeletedPayments(tx, userId, { id: { in: deletedIds } });
       await tx.scheduledReminder.updateMany({
         where: { lessonId: { in: deletedIds }, status: { in: [...ACTIVE_REMINDER_STATUSES] } },
         data: { status: "CANCELLED", claimedAt: null },
