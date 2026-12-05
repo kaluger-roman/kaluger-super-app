@@ -67,6 +67,26 @@ const renderReceipt = async (scope: ReturnType<typeof fork>) => {
 };
 
 describe("PaymentReceiptDialog", () => {
+  it("помечает расчётную дату отдельной оплаты удалённого урока", async () => {
+    const savedPayment = {
+      ...receipt,
+      receivedAmount: 1200,
+      allocations: [{ ...receipt.allocations[0], hasPaymentDate: false }],
+    };
+    const scope = fork({
+      handlers: [[paymentReceiptsModel.loadReceiptFx, () => savedPayment]],
+    });
+    await renderReceipt(scope);
+
+    const dialog = screen.getByRole("dialog", { name: "Детали поступления" });
+    expect(within(dialog).getByText("Дата оплаты не указана")).toBeVisible();
+    expect(within(dialog).getByText(/Урок удалён/)).toBeVisible();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Изменить поступление" }));
+    const edit = screen.getByRole("dialog", { name: "Изменить поступление" });
+    expect(within(edit).getByText("Дата оплаты не указана. Показан день из отчёта.")).toBeVisible();
+  });
+
   it("оставляет ошибку в диалоге и повторяет правку с тем же ключом", async () => {
     const update = vi
       .fn()

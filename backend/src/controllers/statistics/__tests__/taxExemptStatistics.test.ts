@@ -210,7 +210,7 @@ describe("GET /api/statistics with tax-exempt lessons", () => {
     });
   });
 
-  it("should follow payment date changes, unpaying and deletion", async () => {
+  it("should follow payment changes before deletion and retain the exempt income after deletion", async () => {
     await setTaxPeriods([{ startDate: utc(0, 1, 0), rate: 6 }]);
     const lesson = await createLesson({ startTime: utc(2, 10), price: 2000, isTaxExempt: true });
 
@@ -228,7 +228,7 @@ describe("GET /api/statistics with tax-exempt lessons", () => {
       .delete(`/api/lessons/${lesson.id}`)
       .set("Authorization", `Bearer ${authToken}`)
       .expect(200);
-    expect((await getStatistics(MARCH)).taxExemptIncome).toBe(0);
+    expect((await getStatistics(MARCH)).taxExemptIncome).toBe(2000);
   });
 
   it("should not change any non-tax indicator when lessons are marked", async () => {
