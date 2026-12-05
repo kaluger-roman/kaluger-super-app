@@ -1,8 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { afterAll, afterEach, vi } from "vitest";
 
-import { server, takeUnhandledRequests } from "./mocks/server";
+import { resetNetworkGuard, server, takeUnhandledRequests } from "./mocks/server";
 
 const failOnUnhandledRequests = () => {
   const requests = takeUnhandledRequests();
@@ -13,7 +13,10 @@ const failOnUnhandledRequests = () => {
   }
 };
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+// A filtered-out suite can skip afterAll. Restart MSW before the next test module loads.
+server.close();
+resetNetworkGuard();
+server.listen({ onUnhandledRequest: "error" });
 afterAll(() => {
   server.close();
   failOnUnhandledRequests();

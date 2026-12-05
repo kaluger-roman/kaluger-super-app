@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-06
+
+### Fixed
+- Start MSW before frontend unit tests load to intercept import-time XHRs, and isolate the Playwright runner in its configuration unit test (#115).
+
 ## 2026-12-05
 
 ### Fixed
