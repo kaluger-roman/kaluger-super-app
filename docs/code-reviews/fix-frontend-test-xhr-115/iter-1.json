@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-frontend-test-xhr-115",
+  "base_ref": "origin/main",
+  "merge_base": "770a1c1",
+  "base_head": "316b812",
+  "head": "0f32c50",
+  "mode": "working-tree",
+  "threshold": 50,
+  "iteration": 1,
+  "diff_stats": {
+    "files_changed": 4,
+    "insertions": 55,
+    "deletions": 4
+  },
+  "summary": {
+    "raw_findings": 2,
+    "after_dedup": 2,
+    "after_score_filter": 2,
+    "by_severity": {
+      "critical": 0,
+      "high": 2,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "logic": 1,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f2",
+      "agent": "hacks",
+      "title": "Проверка XHR может скрыть посторонний запрос при запуске теста по имени",
+      "category": "hack",
+      "file": "frontend/src/__tests__/networkGuard.test.ts",
+      "line_start": 22,
+      "line_end": 26,
+      "snippet": "    return {\n      response,\n      connectionAttempts: socketConnect.mock.calls.length,\n      unhandledRequests: takeUnhandledRequests(),\n    };",
+      "rationale": "Модульная проверка очищает общий журнал до фильтрации тестов. Если фильтр пропускает утверждение о содержимом журнала, неожиданный запрос из того же файла исчезает из диагностики.",
+      "fix_hint": "Забирать только точную ожидаемую запись проверочного XHR. Остальные передавать общей проверке в setup.ts.",
+      "score": 75,
+      "severity": "high",
+      "verification_note": "При выборочном запуске Vitest тест проходил после постороннего GET из setup, хотя правила проекта требуют зарегистрировать запрос как ошибку."
+    },
+    {
+      "id": "f1",
+      "agent": "deep-logic",
+      "title": "Запрос пропущенного файла может уронить соседний тест",
+      "category": "logic",
+      "file": "frontend/src/__tests__/setup.ts",
+      "line_start": 16,
+      "line_end": 18,
+      "snippet": "// A filtered-out suite can skip afterAll. Restart MSW before the next test module loads.\nserver.close();\nserver.listen({ onUnhandledRequest: \"error\" });",
+      "rationale": "Vitest импортирует файл перед фильтром по имени. Если файл пропущен целиком, MSW сохраняет его запрос в общей очереди, и следующий тест получает ошибку за чужой запрос.",
+      "fix_hint": "Привязать журнал и обработчик MSW к текущему файлу, перепроверить фильтр по имени в shared.",
+      "score": 75,
+      "severity": "high",
+      "verification_note": "Воспроизведено с двумя файлами в shared. Выбранный тест получил запись GET из пропущенного файла."
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Нарушений соглашений в изменённых строках не найдено. Порядок setupFiles отдельно сверён по резолверу и раннеру Vitest 4.0.15."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "Подтверждённых дефектов при чтении diff не найдено."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Подтверждена связь раннего запуска MSW с общей очередью при фильтрации файлов."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Проверены перехват Axios и изоляция запроса Playwright."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Сигнатуры TypeScript и траектория возврата Playwright совместимы."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Проверены диагностика запроса, сброс обработчиков и исходные проверки Playwright."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Подтверждён порядок setup.ts и предзагрузки моделей."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Подмена defineConfig сохраняет проверяемые свойства. Регрессия использует XHR-адаптер Axios."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": "Подтверждена возможность скрыть лишнюю запись в модульной проверке при фильтрации тестов."
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Воспроизведено с двумя файлами в shared. Выбранный тест получил запись GET из пропущенного файла."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При выборочном запуске Vitest тест проходил после постороннего GET из setup, хотя правила проекта требуют зарегистрировать запрос как ошибку."
+      }
+    ]
+  },
+  "timestamp": "2026-12-05T22:06:01.031Z"
+}
