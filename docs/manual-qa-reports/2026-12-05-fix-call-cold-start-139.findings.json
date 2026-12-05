@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-call-cold-start-139",
+  "feature_id": "codex/fix-call-cold-start-139",
+  "spec_path": null,
+  "base_url": "http://localhost:3140",
+  "run_at": "2026-12-05T15:13:32+03:00",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139.md",
+  "revision": {
+    "head": "92d47227c9af99d5779566a5692a79cecd25b569",
+    "dirty": true,
+    "web_bundle": "/static/js/bundle.js",
+    "web_bundle_sha256": "6e93b0f158a66b62c81cab626631fb643839c9618123991630320372f92680a7"
+  },
+  "environment": {
+    "iteration": 1,
+    "browser": "Chromium через Playwright",
+    "viewports": [
+      "1280×900",
+      "375×812"
+    ],
+    "api_url": "http://localhost:3141",
+    "qa_stack": "Локальные SPA и Express в режиме E2E с изолированной тестовой PostgreSQL, почтовым ящиком и приёмником push",
+    "stack_left_running": true,
+    "limitations": [
+      "Открыт data.url фактического push из тестового приёмника.",
+      "Доставка системного push, нажатие в ОС, звук и принятие звонка с медиа остались вне проверки."
+    ]
+  },
+  "readiness": "yellow",
+  "coverage": {
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "BUG-139",
+        "title": "Повтор бага: холодный старт по URL входящего звонка после двух сохранённых ролей",
+        "steps": [
+          "Создать в изолированном E2E API ученика с преподавателем и второго преподавателя. Подписку ученика зарегистрировать на тестовый приёмник push.",
+          "В новом профиле Chromium подготовить сохранённые до обновления authToken и studentToken, как в диагнозе. Окно приложения ученика закрыто.",
+          "Позвонить с подходящей учётной записью из отдельного сокета. Открыть именно data.url входящего push из приёмника.",
+          "Проверить URL, видимый входящий вызов, отсутствие ложного сообщения и сохранённую роль. Проверить, что прежний ключ преподавателя удалён."
+        ],
+        "expected": "Открывается расписание ученика, виден входящий вызов. При активном звонке нет сообщения «Звонок уже завершён». Сохранена сессия только ученика.",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Фактический URL из push открыл расписание ученика. Показан входящий вызов с кнопками принятия и отклонения, ложный тост отсутствовал. appSession содержит student, authToken удалён, прежний studentToken совпадает с токеном активной сессии. Контроль с одним прежним токеном ученика прошёл на 375 × 812.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/01-legacy-roles-incoming.png",
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/02-student-incoming-mobile.png"
+        ],
+        "network": [
+          "GET /api/student-auth/me 200",
+          "GET /api/student-cabinet/lessons 200",
+          "/ws/student: call_state со статусом ringing",
+          "Серверный /ws отсутствовал"
+        ],
+        "console": [
+          "В двух итоговых запусках ошибок и предупреждений не зарегистрировано.",
+          "В предварительном запуске Chromium сообщил об ограничении AudioContext без пользовательского жеста."
+        ],
+        "finding_ids": []
+      },
+      {
+        "id": "AUTH-01",
+        "title": "Регистрация преподавателя после входа учеником",
+        "steps": [
+          "Войти учеником в первом окне чистого профиля браузера, дождаться расписания.",
+          "Во второй вкладке того же профиля зарегистрировать нового преподавателя и подтвердить почту кодом из тестового окружения.",
+          "Проверить переход преподавателя в его кабинет и реакцию уже открытой вкладки ученика.",
+          "Перезагрузить кабинет преподавателя и проверить, какая роль сохранена в браузере."
+        ],
+        "expected": "Кабинет преподавателя доступен и восстанавливается после перезагрузки. Вкладка ученика выходит из кабинета. Сохранена сессия только преподавателя.",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Вкладка ученика показала /login после подтверждения почты преподавателя во второй вкладке. Кабинет преподавателя остался доступен на /dashboard после перезагрузки. В appSession только tutor, прежние ключи отсутствуют.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/03-learner-before-registration.png",
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/04-teacher-verification.png",
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/05-teacher-after-reload.png",
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/06-learner-after-registration.png"
+        ],
+        "network": [
+          "POST /api/auth/register 201",
+          "POST /api/auth/verify-email 200",
+          "GET /api/auth/profile 200",
+          "До подтверждения /register восстановил действующую сессию ученика. После подтверждения /ws/student закрылся и подключился /ws."
+        ],
+        "console": [],
+        "finding_ids": []
+      },
+      {
+        "id": "AUTH-02",
+        "title": "Обычный вход меняет роль в соседних вкладках",
+        "steps": [
+          "Войти учеником, оставить открытой страницу его расписания.",
+          "Во второй вкладке войти в существующий аккаунт преподавателя через общую форму.",
+          "Наблюдать прежнюю вкладку, перезагрузить новую.",
+          "Вернуться в первую вкладку и снова войти учеником. Наблюдать старую вкладку преподавателя и активный кабинет ученика."
+        ],
+        "expected": "После каждого входа соседняя вкладка теряет прежнюю сессию. Перезагрузка текущего кабинета сохраняет новую роль. Вытесненная вкладка преподавателя показывает форму входа без подключения к кабинету ученика.",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Обе смены роли завершили прежнюю сессию в соседней вкладке. Актуальный кабинет восстановился после перезагрузки. После обратного входа активный кабинет ученика открыт, вытесненная вкладка преподавателя осталась на /login без запросов профиля ученика и без подключения к его WebSocket.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/07-tutor-switch-and-reload.png",
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/08-tutor-returned-to-login.png",
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/09-learner-return-and-reload.png"
+        ],
+        "network": [
+          "POST /api/auth/login 200",
+          "POST /api/student-auth/login 200",
+          "GET /api/auth/profile 200",
+          "GET /api/student-auth/me 200 в активной вкладке ученика",
+          "В вытесненной вкладке после обратного входа отсутствовали GET /api/student-auth/me и открытие /ws/student."
+        ],
+        "console": [
+          "WebSocket is already in CLOSING or CLOSED state. Возникло в 2 из 3 прогонов при закрытии /ws на порту 3141. Функциональный результат подтверждён в трёх прогонах."
+        ],
+        "finding_ids": [
+          1
+        ]
+      },
+      {
+        "id": "CALL-01",
+        "title": "Ссылка на уже отменённый звонок",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Зарегистрировать подписку ученика в локальном приёмнике push и начать звонок.",
+          "Отменить вызов, дождаться missed_call для того же идентификатора на приёмнике.",
+          "Открыть исходный data.url входящего push в Chromium с двумя прежними ключами сессии."
+        ],
+        "expected": "В расписании ученика появляется «Звонок уже завершён». Входящий диалог отсутствует.",
+        "actual": "Расписание ученика открылось с ожидаемым тостом. Диалога вызова не было.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/11-call-canceled-before-click.png"
+        ],
+        "network": [
+          "/ws/student: call_state с call: null",
+          "GET /api/student-auth/me 200",
+          "GET /api/student-cabinet/lessons 200"
+        ],
+        "console": [],
+        "finding_ids": []
+      },
+      {
+        "id": "AUTH-03",
+        "title": "Доступ без сессии и неверный пароль",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "В чистом контексте Chromium открыть /dashboard и /student/cabinet/schedule.",
+          "Выбрать «Ученик» и отправить форму с неверным паролем существующего синтетического ученика."
+        ],
+        "expected": "Обе страницы ведут к форме входа. Неверный пароль отклонён, сессия и WebSocket не создаются.",
+        "actual": "Обе страницы отвели на /login. После отправки формы показано «Неверный email или пароль», сессия не создана.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/10-rejected-student-login.png"
+        ],
+        "network": [
+          "POST /api/student-auth/login 401, ожидаемый ответ",
+          "Запрос профиля и серверные WebSocket отсутствовали."
+        ],
+        "console": [
+          "Сообщение Chromium о 401 соответствует ожидаемому отказу."
+        ],
+        "finding_ids": []
+      }
+    ],
+    "untested": [
+      {
+        "id": "AUTH-INVITE",
+        "title": "Вход ученика по приглашению и его подтверждение почты",
+        "priority": "P2",
+        "reason": "Смежный путь авторизации за рамками браузерного круга #139."
+      },
+      {
+        "id": "AUTH-UPDATE",
+        "title": "Смена email или пароля с обновлением активной сессии",
+        "priority": "P2",
+        "reason": "Смежный путь авторизации за рамками браузерного круга #139."
+      },
+      {
+        "id": "AUTH-LOGOUT",
+        "title": "Явный выход из кабинета через меню",
+        "priority": "P2",
+        "reason": "Смежный путь авторизации за рамками браузерного круга #139."
+      },
+      {
+        "id": "AUTH-EXPIRED",
+        "title": "Старт с сохранённым токеном с истёкшим сроком действия",
+        "priority": "P2",
+        "reason": "Смежный путь авторизации за рамками браузерного круга #139."
+      }
+    ]
+  },
+  "must_check_results": [
+    {
+      "id": "BUG-139",
+      "status": "pass",
+      "expected": "Открывается расписание ученика, виден входящий вызов. При активном звонке нет сообщения «Звонок уже завершён». Сохранена сессия только ученика.",
+      "actual": "Фактический URL из push открыл расписание ученика. Показан входящий вызов с кнопками принятия и отклонения, ложный тост отсутствовал. appSession содержит student, authToken удалён, прежний studentToken совпадает с токеном активной сессии. Контроль с одним прежним токеном ученика прошёл на 375 × 812.",
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/01-legacy-roles-incoming.png",
+        "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/02-student-incoming-mobile.png"
+      ],
+      "finding_ids": []
+    },
+    {
+      "id": "AUTH-01",
+      "status": "pass",
+      "expected": "Кабинет преподавателя доступен и восстанавливается после перезагрузки. Вкладка ученика выходит из кабинета. Сохранена сессия только преподавателя.",
+      "actual": "Вкладка ученика показала /login после подтверждения почты преподавателя во второй вкладке. Кабинет преподавателя остался доступен на /dashboard после перезагрузки. В appSession только tutor, прежние ключи отсутствуют.",
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/03-learner-before-registration.png",
+        "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/04-teacher-verification.png",
+        "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/05-teacher-after-reload.png",
+        "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/06-learner-after-registration.png"
+      ],
+      "finding_ids": []
+    },
+    {
+      "id": "AUTH-02",
+      "status": "pass",
+      "expected": "После каждого входа соседняя вкладка теряет прежнюю сессию. Перезагрузка текущего кабинета сохраняет новую роль. Вытесненная вкладка преподавателя показывает форму входа без подключения к кабинету ученика.",
+      "actual": "Обе смены роли завершили прежнюю сессию в соседней вкладке. Актуальный кабинет восстановился после перезагрузки. После обратного входа активный кабинет ученика открыт, вытесненная вкладка преподавателя осталась на /login без запросов профиля ученика и без подключения к его WebSocket.",
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/07-tutor-switch-and-reload.png",
+        "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/08-tutor-returned-to-login.png",
+        "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/09-learner-return-and-reload.png"
+      ],
+      "finding_ids": [
+        1
+      ]
+    }
+  ],
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 1,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 1
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 1,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": [
+    {
+      "id": 1,
+      "title": "Отправка в закрывающийся WebSocket при вытеснении преподавателя",
+      "category": "bug",
+      "severity": "low",
+      "scenario_id": "AUTH-02",
+      "steps": [
+        "В чистом профиле Chromium открыть кабинет ученика после входа через общую форму.",
+        "Во второй вкладке войти преподавателем и перезагрузить его кабинет. Дождаться подключения /ws на порту E2E API.",
+        "В первой вкладке снова войти учеником. Наблюдать форму входа, консоль и серверные WebSocket второй вкладки."
+      ],
+      "file": "frontend/src/app/model/socketConnection.model.ts",
+      "line_hint": 86,
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-05-fix-call-cold-start-139/screenshots/08-tutor-returned-to-login.png"
+      ],
+      "expected": "Прежняя вкладка открывает форму входа, отправка в закрывающийся сокет прекращается.",
+      "actual": "В 2 из 3 прогонов закрытие реального /ws преподавателя сопровождалось сообщением Chromium «WebSocket is already in CLOSING or CLOSED state.». Вкладка в каждом прогоне открыла форму входа. Активный кабинет ученика сохранил доступ.",
+      "unambiguous_fix": false,
+      "autofix_status": "disabled",
+      "autofix_files_modified": null,
+      "autofix_tests_added": null,
+      "autofix_note": null,
+      "console_excerpt": "WebSocket is already in CLOSING or CLOSED state. /static/js/bundle.js:128929, callback ws.send в socketConnection.model.ts:86.",
+      "network_excerpt": "Закрытие /ws на E2E API 3141 отражено в ту же миллисекунду, что и консольное событие. После обратного входа в прежней вкладке не было запросов и новых сокетов.",
+      "fix_suggestion": "Уточнить отправляемый при закрытии кадр и прекращать отправку через транспорт закрываемого сокета. Проверить доставку кадров через активное соединение после смены роли.",
+      "baseline_comparison": "Реализация общего callback и очистки транспорта по socketClosed совпала с 92d47227. Сравнение по базе было статическим, браузерный признак зарегистрирован на рабочем дереве."
+    }
+  ]
+}

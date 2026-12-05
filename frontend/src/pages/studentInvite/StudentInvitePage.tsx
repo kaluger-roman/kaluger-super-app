@@ -4,9 +4,8 @@ import { Alert, Box, Button, Typography } from "@mui/material";
 import { useGate, useUnit } from "effector-react";
 import { useParams } from "react-router-dom";
 
-import { userModel } from "@entities";
 import { StudentInviteForm, studentInviteModel } from "@features";
-import { getTutorToken } from "@shared";
+import { browserSessionModel } from "@shared";
 
 import * as Styled from "./StudentInvitePage.styled";
 
@@ -17,15 +16,13 @@ export const StudentInvitePage: FC = () => {
 
   const validationState = useUnit(studentInviteModel.$validationState);
   const isValidating = useUnit(studentInviteModel.$isValidating);
-  const tutorSession = useUnit(userModel.$user);
+  const session = useUnit(browserSessionModel.$storedSession);
+  const signOut = useUnit(browserSessionModel.signOutFx);
 
-  const tutorIsActive = tutorSession !== null || getTutorToken() !== null;
-
-  const handleLogoutTutor = () => {
-    userModel.tutorSessionCleared();
-  };
-
-  if (tutorIsActive) {
+  if (session?.role === "tutor") {
+    const handleLogoutTutor = () => {
+      void signOut(session);
+    };
     return (
       <Styled.RootBox>
         <Styled.CenteredBox>

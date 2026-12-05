@@ -36,10 +36,10 @@ describe("app/model/webSocket.helpers resumeTutorSession", () => {
     expect(localStorage.getItem("authToken")).toBe("fresh-token");
   });
 
-  it("should end the session when the current token was revoked", () => {
+  it("should end the session when the current token was revoked", async () => {
     localStorage.setItem("authToken", "old-token");
 
     expect(resumeTutorSession("old-token")).toBe(false);
-    expect(localStorage.getItem("authToken")).toBeNull();
+    await vi.waitFor(() => expect(localStorage.getItem("authToken")).toBeNull());
   });
 });

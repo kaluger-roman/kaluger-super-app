@@ -4,13 +4,11 @@ import { studentUserModel, userModel } from "@entities";
 import { sessionCleanupModel } from "@features/logoutConfirmation";
 import { callEntryModel, callModel } from "@features/videoCall";
 
-import * as webSocketModel from "./webSocket.model";
-
 // The session's socket closes next, and a closed socket only pauses a call (039): the call ends
 // over it now instead of waiting for the grace period (spec, Edge Cases).
 const callEndDue = createEvent();
 
-// Only a call on that session's socket goes with it: the other session of the tab keeps its call.
+// A delayed logout must only end a call on the session's socket.
 sample({
   clock: sessionCleanupModel.logoutStarted,
   source: callModel.$callRole,
@@ -20,14 +18,14 @@ sample({
 });
 // The session ended without a logout here (another tab logged out, this tab switched accounts).
 sample({
-  clock: [webSocketModel.tutorSessionEndedElsewhere, userModel.tutorSessionCleared],
+  clock: userModel.tutorSessionCleared,
   source: callModel.$callRole,
   filter: (role) => role === "tutor",
   fn: () => undefined,
   target: callEndDue,
 });
 sample({
-  clock: studentUserModel.studentSessionEndedElsewhere,
+  clock: studentUserModel.studentSessionCleared,
   source: callModel.$callRole,
   filter: (role) => role === "student",
   fn: () => undefined,

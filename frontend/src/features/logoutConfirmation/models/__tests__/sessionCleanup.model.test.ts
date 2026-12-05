@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { notificationsModel, studentUserModel, userModel } from "@entities";
+import { browserSessionModel, getStudentToken } from "@shared";
 
 import { server } from "../../../../__tests__/mocks/server";
 import { LOGOUT_CLEANUP_TIMEOUT_MS } from "../sessionCleanup.constants";
@@ -49,7 +50,12 @@ describe("features/logoutConfirmation/models/sessionCleanup.model", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const calls = recordUnsubscribes("push/unsubscribe");
     const { subscription, registration } = deviceWith(true);
-    const scope = fork({ values: [[notificationsModel.$serviceWorkerRegistration, registration]] });
+    const scope = fork({
+      values: [
+        [notificationsModel.$serviceWorkerRegistration, registration],
+        [browserSessionModel.$tabSession, { role: "tutor", token: "tutor-token", id: null }],
+      ],
+    });
     const loggedOut = watchUnit(userModel.logoutUser, scope);
 
     await allSettled(sessionCleanupModel.tutorLogoutConfirmed, { scope });
@@ -60,18 +66,23 @@ describe("features/logoutConfirmation/models/sessionCleanup.model", () => {
   });
 
   it("should remove the student's device subscription, then log the student out", async () => {
+    localStorage.setItem("studentToken", "student-token");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const calls = recordUnsubscribes("student-push/unsubscribe");
     const { subscription, registration } = deviceWith(true);
     const scope = fork({
-      values: [[notificationsModel.$serviceWorkerRegistration, registration]],
+      values: [
+        [notificationsModel.$serviceWorkerRegistration, registration],
+        [browserSessionModel.$tabSession, { role: "student", token: "student-token", id: null }],
+      ],
       handlers: [[studentUserModel.studentLogoutFx, () => undefined]],
     });
     const loggedOut = watchUnit(studentUserModel.studentLoggedOut, scope);
 
     await allSettled(sessionCleanupModel.studentLogoutRequested, { scope });
 
-    expect(calls.map(({ endpoint }) => endpoint)).toEqual([ENDPOINT]);
+    expect(calls).toEqual([{ endpoint: ENDPOINT, authorized: true }]);
+    expect(getStudentToken()).toBeNull();
     expect(subscription.unsubscribe).toHaveBeenCalledTimes(1);
     expect(loggedOut).toHaveBeenCalledTimes(1);
   });
@@ -137,6 +148,46 @@ describe("features/logoutConfirmation/models/sessionCleanup.model", () => {
     expect(started).toHaveBeenCalledTimes(1);
     expect(started).toHaveBeenCalledWith(role);
     expect(started.mock.invocationCallOrder[0]).toBeLessThan(loggedOut.mock.invocationCallOrder[0]);
+  });
+
+  it("ignores an old tutor logout after the student signed in during cleanup", async () => {
+    localStorage.setItem("authToken", "tutor-token");
+    const tutorSession = { role: "tutor", token: "tutor-token", id: null } as const;
+    let finishCleanup: () => void = () => undefined;
+    const cleanup = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishCleanup = resolve;
+        })
+    );
+    const scope = fork({
+      values: [[browserSessionModel.$tabSession, tutorSession]],
+      handlers: [[sessionCleanupModel.cleanupFx, cleanup]],
+    });
+    const loggedOut = watchUnit(userModel.logoutUser, scope);
+    const logout = allSettled(sessionCleanupModel.tutorLogoutConfirmed, { scope });
+    await vi.waitFor(() => expect(cleanup).toHaveBeenCalled());
+
+    await allSettled(browserSessionModel.signInFx, {
+      scope: fork({ handlers: [[notificationsModel.loadVapidKeyFx, () => "test-vapid-key"]] }),
+      params: {
+        role: "student",
+        flow: "login",
+        token: "student-token",
+        student: {
+          id: "student",
+          email: "student@example.test",
+          name: "Student",
+          isEmailVerified: true,
+          tutor: { name: "Tutor" },
+        },
+      },
+    });
+    finishCleanup();
+    await logout;
+
+    expect(loggedOut).not.toHaveBeenCalled();
+    expect(getStudentToken()).toBe("student-token");
   });
 
   it("should ignore a second logout press while the first one is cleaning up", async () => {

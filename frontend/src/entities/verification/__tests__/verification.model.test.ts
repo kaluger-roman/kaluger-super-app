@@ -1,7 +1,8 @@
 import { fork, allSettled } from "effector";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { authApi } from "@shared";
+import { authApi, browserSessionModel, getTutorToken } from "@shared";
+import type { SignIn } from "@shared";
 
 import { VERIFICATION_EMAIL_KEY } from "../verification.constants";
 import {
@@ -140,7 +141,7 @@ describe("entities/verification/verification.model", () => {
         params: { email: "test@example.com", code: "123456" },
       });
 
-      expect(localStorage.getItem("authToken")).toBe("test-token");
+      expect(getTutorToken()).toBe("test-token");
       expect(localStorage.getItem(VERIFICATION_EMAIL_KEY)).toBeNull();
     });
 
@@ -157,6 +158,45 @@ describe("entities/verification/verification.model", () => {
       });
 
       expect(scope.getState($verificationError)).toBe("Неверный код подтверждения");
+    });
+
+    it("shows a sign-in error when another tab replaced the session before activation", async () => {
+      vi.mocked(authApi.verifyEmail).mockResolvedValue({
+        token: "verified-tutor-token",
+        user: {
+          id: "tutor",
+          email: "test@example.com",
+          name: "Test User",
+          createdAt: "2024-01-01T00:00:00Z",
+          isEmailVerified: true,
+          taxEnabled: false,
+        },
+      });
+      localStorage.setItem(
+        "appSession",
+        JSON.stringify({ role: "student", token: "student-token", id: "current" })
+      );
+      const scope = fork({
+        handlers: [
+          [
+            browserSessionModel.signInFx,
+            (signIn: SignIn) => ({
+              signIn,
+              session: { role: signIn.role, token: signIn.token, id: "replaced" },
+            }),
+          ],
+        ],
+      });
+
+      await allSettled(verifyEmailFx, {
+        scope,
+        params: { email: "test@example.com", code: "123456" },
+      });
+
+      expect(scope.getState($verificationError)).toBe(
+        "Не удалось сохранить сессию. Войдите снова."
+      );
+      expect(getTutorToken()).toBeNull();
     });
 
     it("should clear verification code on success", async () => {

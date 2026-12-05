@@ -1,7 +1,7 @@
 import { fork, allSettled } from "effector";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { authApi } from "@shared";
+import { authApi, browserSessionModel } from "@shared";
 
 import { verificationModel } from "../../verification";
 import { getProfileFx, $user } from "../user.model";
@@ -22,7 +22,8 @@ vi.mock("@shared", async () => {
 describe("entities/user/user.model", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    localStorage.clear();
+    vi.mocked(authApi.getProfile).mockReset();
+    localStorage.setItem("authToken", "test-token");
   });
 
   afterEach(() => {
@@ -93,6 +94,47 @@ describe("entities/user/user.model", () => {
       await allSettled(getProfileFx, { scope });
 
       expect(scope.getState($user)).toEqual(user);
+    });
+
+    it("does not restore the tutor profile after a student signs in while it is loading", async () => {
+      const user = {
+        id: "1",
+        email: "test@example.com",
+        name: "Test User",
+        createdAt: "2024-01-01T00:00:00Z",
+        isEmailVerified: true,
+        taxEnabled: false,
+      };
+      let reply: () => void = () => undefined;
+      vi.mocked(authApi.getProfile).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            reply = () => resolve(user);
+          })
+      );
+      const scope = fork();
+      const request = allSettled(getProfileFx, { scope });
+      await vi.waitFor(() => expect(authApi.getProfile).toHaveBeenCalled());
+
+      await allSettled(browserSessionModel.signInFx, {
+        scope: fork(),
+        params: {
+          role: "student",
+          flow: "login",
+          token: "student-token",
+          student: {
+            id: "student",
+            email: "student@example.test",
+            name: "Student",
+            isEmailVerified: true,
+            tutor: { name: "Tutor" },
+          },
+        },
+      });
+      reply();
+      await request;
+
+      expect(scope.getState($user)).toBeNull();
     });
   });
 });

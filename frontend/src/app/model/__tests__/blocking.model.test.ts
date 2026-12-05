@@ -91,7 +91,7 @@ describe("app/model/blocking.model — $isBlockingVisible (300ms delayed overlay
       ],
     });
 
-    void allSettled(studentUserModel.studentLogoutFx, { scope });
+    void allSettled(studentUserModel.studentLogoutFx, { scope, params: "student-token" });
 
     return { scope, resolveRequest: () => resolveRequest() };
   };
@@ -188,7 +188,7 @@ describe("app/model/blocking.model — $isBlockingVisible (300ms delayed overlay
 
     expect(scope.getState($isBlocking)).toBe(false);
 
-    void allSettled(studentUserModel.studentLogoutFx, { scope });
+    void allSettled(studentUserModel.studentLogoutFx, { scope, params: "student-token" });
     await vi.advanceTimersByTimeAsync(0);
 
     expect(scope.getState($isBlocking)).toBe(true);

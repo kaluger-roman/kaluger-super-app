@@ -1,8 +1,8 @@
 import { fork, allSettled } from "effector";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { userModel, verificationModel } from "@entities";
-import { authApi, navigate } from "@shared";
+import { studentUserModel, userModel, verificationModel } from "@entities";
+import { authApi, browserSessionModel, getTutorToken, navigate } from "@shared";
 
 import {
   loginFx,
@@ -93,7 +93,7 @@ describe("features/auth/models/loginForm.model", () => {
         params: { email: "test@example.com", password: "password" },
       });
 
-      expect(localStorage.getItem("authToken")).toBe("test-token");
+      expect(getTutorToken()).toBe("test-token");
       expect(scope.getState(userModel.$user)).toEqual(mockResponse.user);
     });
 
@@ -112,14 +112,32 @@ describe("features/auth/models/loginForm.model", () => {
       vi.mocked(authApi.login).mockResolvedValue(mockResponse);
       localStorage.setItem("studentToken", "stale-student-token");
 
-      const scope = fork();
+      const scope = fork({
+        values: [
+          [
+            browserSessionModel.$tabSession,
+            { role: "student", token: "stale-student-token", id: null },
+          ],
+          [
+            studentUserModel.$studentSession,
+            {
+              id: "s1",
+              email: "student@example.com",
+              name: "Student",
+              isEmailVerified: true,
+              tutor: null,
+            },
+          ],
+        ],
+      });
       await allSettled(loginFx, {
         scope,
         params: { email: "tutor@example.com", password: "password" },
       });
 
-      expect(localStorage.getItem("authToken")).toBe("tutor-token");
+      expect(getTutorToken()).toBe("tutor-token");
       expect(localStorage.getItem("studentToken")).toBeNull();
+      expect(scope.getState(studentUserModel.$studentSession)).toBeNull();
     });
 
     it("should handle email not verified error", async () => {
@@ -427,7 +445,7 @@ describe("features/auth/models/loginForm.model", () => {
         params: { email: "test@example.com", password: "password" },
       });
 
-      expect(localStorage.getItem("authToken")).toBe("test-token");
+      expect(getTutorToken()).toBe("test-token");
     });
 
     it("should update auth token in store", async () => {

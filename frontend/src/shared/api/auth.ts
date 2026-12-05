@@ -10,7 +10,9 @@ import type {
 
 export const authApi = {
   login: async (credentials: AuthRequest): Promise<AuthResponse> => {
-    const response = await api.post("/auth/login", credentials);
+    const response = await api.post("/auth/login", credentials, {
+      headers: { Authorization: false },
+    });
     return response.data;
   },
 
@@ -39,12 +41,17 @@ export const authApi = {
     return response.data.user;
   },
 
-  changePassword: async (data: {
-    currentPassword: string;
-    newPassword: string;
-    confirmPassword: string;
-  }): Promise<AuthResponse> => {
-    const response = await api.post("/auth/change-password", data);
+  changePassword: async (
+    data: {
+      currentPassword: string;
+      newPassword: string;
+      confirmPassword: string;
+    },
+    token: string
+  ): Promise<AuthResponse> => {
+    const response = await api.post("/auth/change-password", data, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return response.data;
   },
 
@@ -56,8 +63,13 @@ export const authApi = {
     return response.data;
   },
 
-  verifyEmailChange: async (data: { code: string }): Promise<AuthResponse & { token: string }> => {
-    const response = await api.post("/auth/verify-email-change", data);
+  verifyEmailChange: async (
+    data: { code: string },
+    token: string
+  ): Promise<AuthResponse & { token: string }> => {
+    const response = await api.post("/auth/verify-email-change", data, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return response.data;
   },
 

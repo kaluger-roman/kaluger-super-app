@@ -1,14 +1,15 @@
-import { createStore, createEvent, createEffect, sample } from "effector";
+import { combine, createStore, createEvent, createEffect, sample } from "effector";
 import { createGate } from "effector-react";
 
-import { userModel, verificationModel } from "@entities";
+import { verificationModel } from "@entities";
 import {
   authApi,
-  clearStudentToken,
+  browserSessionModel,
   extractAxiosError,
   navigate,
   notificationsModel,
 } from "@shared";
+import type { SignIn } from "@shared";
 
 export const LoginFormGate = createGate();
 
@@ -28,14 +29,15 @@ export const submitLogin = createEvent<{ email: string; password: string }>();
 export const loginFx = createEffect(
   async ({ email, password }: { email: string; password: string }) => {
     const response = await authApi.login({ email, password });
-    if (response.token) {
-      localStorage.setItem("authToken", response.token);
-    }
     return { response, email };
   }
 );
 
-export const $isLoading = loginFx.pending;
+export const $isLoading = combine(
+  loginFx.pending,
+  browserSessionModel.signInFx.pending,
+  (login, signIn) => login || signIn
+);
 
 const navigateToVerificationFx = createEffect(() => {
   navigate("/verify-email", { replace: true });
@@ -95,26 +97,16 @@ sample({
   target: $loginError,
 });
 
-const clearStudentTokenFx = createEffect(() => {
-  clearStudentToken();
-});
-
 sample({
   clock: loginFx.doneData,
-  target: clearStudentTokenFx,
-});
-
-sample({
-  clock: loginFx.doneData,
-  fn: ({ response }) => response.user,
-  target: userModel.$user,
-});
-
-sample({
-  clock: loginFx.doneData,
-  filter: ({ response }) => response.token !== undefined,
-  fn: ({ response }) => response.token as string,
-  target: userModel.setAuthToken,
+  filter: ({ response }) => Boolean(response?.token),
+  fn: ({ response }): SignIn => ({
+    role: "tutor",
+    flow: "login",
+    token: response.token!,
+    user: response.user,
+  }),
+  target: browserSessionModel.signInFx,
 });
 
 // Handle errors
@@ -150,11 +142,17 @@ sample({
   target: navigateToVerificationFx,
 });
 
-// Navigate to home only after a successful login of an already-verified user.
-// Subscribing to userModel.$isAuthenticated would also fire on email verification
-// or profile refresh, redirecting outside this flow.
 sample({
-  clock: loginFx.doneData,
-  filter: (payload) => payload?.response?.user?.isEmailVerified === true,
+  clock: browserSessionModel.signedIn,
+  filter: (signIn) =>
+    signIn.role === "tutor" && signIn.flow === "login" && signIn.user.isEmailVerified,
+  fn: () => undefined,
   target: navigateToHomeFx,
+});
+
+sample({
+  clock: browserSessionModel.signInFailed,
+  filter: ({ role, flow }) => role === "tutor" && flow === "login",
+  fn: ({ message }) => message,
+  target: $loginError,
 });

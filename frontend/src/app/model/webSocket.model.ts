@@ -1,9 +1,8 @@
-import { createEffect, createEvent, sample } from "effector";
+import { createEvent, sample } from "effector";
 
 import { lessonModel } from "@entities/lesson";
-import { changeEmailModel, changePasswordModel } from "@features";
 import { callNotificationOpenModel } from "@features/videoCall";
-import { expireTutorSession, getTutorToken } from "@shared";
+import { browserSessionModel, getTutorToken } from "@shared";
 
 import * as appInitModel from "./appInit.model";
 import * as socketConnectionModel from "./socketConnection.model";
@@ -12,11 +11,6 @@ import { dispatchTutorMessage, resumeTutorSession } from "./webSocket.helpers";
 import type { LessonStatusUpdate } from "./webSocket.types";
 
 export const handleLessonStatusUpdate = createEvent<LessonStatusUpdate>();
-// The tutor token in localStorage was changed by another tab of this browser.
-export const tokenStorageChanged = createEvent();
-// Another tab of this browser logged the tutor out.
-export const tutorSessionEndedElsewhere = createEvent();
-
 const connection = socketConnectionModel.createSocketConnection({
   path: "/ws",
   role: "tutor",
@@ -36,9 +30,6 @@ const connection = socketConnectionModel.createSocketConnection({
   canResume: resumeTutorSession,
 });
 
-const hasTutorTokenFx = createEffect((): boolean => getTutorToken() !== null);
-export const expireSessionFx = createEffect(expireTutorSession);
-
 export const connectWebSocket = connection.connect;
 export const disconnectWebSocket = connection.disconnect;
 export const webSocketClosed = connection.closed;
@@ -50,30 +41,14 @@ export const $isWebSocketEnabled = connection.$isEnabled;
 // Another tab or device of the same tutor holds the connection; this tab waits to be taken back.
 export const $elsewhere = connection.$elsewhere;
 
-// Only a tab with a tutor session follows the tutor token (the student cabinet and public pages
-// of the same browser stay as they are).
 sample({
-  clock: tokenStorageChanged,
-  source: connection.$isEnabled,
-  filter: Boolean,
-  fn: () => undefined,
-  target: hasTutorTokenFx,
-});
-sample({
-  clock: hasTutorTokenFx.doneData,
-  filter: Boolean,
+  clock: browserSessionModel.tokenRenewedElsewhere,
+  filter: (role) => role === "tutor",
   fn: () => undefined,
   target: connection.tokenRenewed,
 });
 sample({
-  clock: hasTutorTokenFx.doneData,
-  filter: (hasToken) => !hasToken,
-  fn: () => undefined,
-  target: tutorSessionEndedElsewhere,
-});
-sample({ clock: tutorSessionEndedElsewhere, target: expireSessionFx });
-sample({
-  clock: [changePasswordModel.persistTokenFx.done, changeEmailModel.persistTokenFx.done],
+  clock: browserSessionModel.tutorTokenRenewed,
   fn: () => undefined,
   target: connection.tokenRenewedHere,
 });

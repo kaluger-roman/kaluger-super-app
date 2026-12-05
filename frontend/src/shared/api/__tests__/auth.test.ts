@@ -26,7 +26,9 @@ describe("authApi", () => {
 
       const result = await authApi.login(credentials);
 
-      expect(api.post).toHaveBeenCalledWith("/auth/login", credentials);
+      expect(api.post).toHaveBeenCalledWith("/auth/login", credentials, {
+        headers: { Authorization: false },
+      });
       expect(result).toEqual(mockResponse.data);
     });
 
