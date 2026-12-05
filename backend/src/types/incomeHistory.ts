@@ -34,6 +34,7 @@ export type IncomeHistorySingleDto = IncomeLessonFieldsDto & {
 export type IncomeHistoryAllocationDto = IncomeLessonFieldsDto & {
   allocationId: string;
   lessonId: string | null;
+  hasPaymentDate: boolean;
 };
 
 export type IncomeHistoryReceiptDto = {

@@ -18,7 +18,10 @@ export type IncomeLessonFields = {
   commissionCredit: number | null;
 };
 
-export type PaymentReceiptAllocation = IncomeLessonFields & { allocationId: string };
+export type PaymentReceiptAllocation = IncomeLessonFields & {
+  allocationId: string;
+  hasPaymentDate?: boolean;
+};
 
 export type PaymentReceipt = {
   kind: "receipt";

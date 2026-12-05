@@ -137,6 +137,7 @@ export const toReceiptEntry = (
       allocationId: allocation.id,
       lessonId: allocation.lessonId,
       receivedAmount,
+      hasPaymentDate: allocation.hasPaymentDate,
       tax: resolveEntryTax(
         lesson.isTaxExempt,
         receivedAmount,
@@ -159,7 +160,7 @@ export const toReceiptEntry = (
     revision: makePaymentReceiptRevision(receipt),
     studentId: receipt.studentId,
     student: receipt.student,
-    studentName: receipt.student?.name ?? "Ученик удалён",
+    studentName: receipt.student?.name ?? receipt.prospectName ?? "Ученик удалён",
     date: toDateKeyInTimezone(receipt.receivedAt, timezone),
     receivedAmount: receipt.amount.toNumber(),
     allocations,

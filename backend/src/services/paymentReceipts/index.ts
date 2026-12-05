@@ -15,5 +15,6 @@ export {
   stageReceiptCreation,
 } from "./paymentReceiptsWrite";
 export type { PaymentCandidateQuery } from "./paymentReceipts.types";
-export { movePaymentAllocation, preserveDeletedAllocations } from "./paymentReceiptsLifecycle";
+export { movePaymentAllocation } from "./paymentReceiptsLifecycle";
+export { preserveDeletedPayments } from "./paymentReceiptsDeletion";
 export { LINKED_PAYMENT_CONFLICT } from "./paymentReceipts.constants";

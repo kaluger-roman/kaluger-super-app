@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-preserve-lesson-payment-222",
+  "base_ref": "origin/main",
+  "threshold": 50,
+  "iteration": 3,
+  "timestamp": "2026-12-05T12:03:33.902Z",
+  "input_mode": "working-tree",
+  "diff_stats": {
+    "files_changed": 26,
+    "insertions": 795,
+    "deletions": 206
+  },
+  "snapshot": {
+    "base_commit": "98c20d9aaae711a0f54d446f9ad5a55939fcc920",
+    "head_commit": "fd8c88de5200edd8d6209e5ca2f7fc630420f393",
+    "sha256": "91e1b1f47046841587420431710f9661149ec2ee805420128de8a956c0f5e973"
+  },
+  "summary": {
+    "raw_findings": 9,
+    "after_dedup": 4,
+    "after_score_filter": 2,
+    "by_severity": {
+      "medium": 2
+    },
+    "by_category": {
+      "bug": 1,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "title": "Подсказка в форме правки может назвать датой урока другой день",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/ui/PaymentReceiptDialog/PaymentReceiptDialog.tsx",
+      "line_start": 74,
+      "line_end": 78,
+      "snippet": "            {draft.date === receipt.date && isPaymentDateMissing(receipt) && (\n              <Typography component=\"p\" variant=\"caption\" color=\"text.secondary\">\n                Дата оплаты не указана. Показан день урока.\n              </Typography>\n            )}",
+      "rationale": "Объединение и разделение по одному дню сохраняют `hasPaymentDate: false`, хотя `receiptInstant` может записать другой UTC-момент для отчётного дня. Если объединить и разделить за 30 ноября по Москве оплату урока от 29 ноября 22:17 UTC, а затем открыть форму в браузере с UTC, поле покажет 30 ноября, хотя урок отображается за 29 ноября.",
+      "fix_hint": "Указать, что в поле показана дата, по которой поступление учитывается в отчёте, либо писать «Показан день урока» только при совпадении дня поля с локальным днём урока.",
+      "id": "f3",
+      "agent": "cross-file",
+      "sources": [
+        "cross-file",
+        "deep-logic",
+        "type-safety",
+        "removed-behavior",
+        "wrapper-proxy",
+        "hacks"
+      ],
+      "score": 50,
+      "verification_note": "Подтверждён редкий сценарий: merge 30.11 в Europe/Moscow для урока 29.11 22:17Z без даты и оплаты 30.11 01:00Z выбирает receivedAt=30.11 00:00Z по paymentReceiptsDates.ts:46–62. Split с прежним днём сохраняет receivedAt и hasPaymentDate=false по paymentReceiptsWrite.ts:319–336. После смены зоны на UTC редактирование показывает 30.11 при дне урока 29.11. Подпись стоит ограничить фактом отсутствия даты или назвать показанный день отчётным.",
+      "severity": "medium"
+    },
+    {
+      "title": "Тест объединения теряет сценарий с поступлением, связанным с уроком",
+      "category": "hack",
+      "file": "frontend/src/pages/ReportsPage/components/IncomeHistory/__tests__/IncomeHistoryPayments.test.tsx",
+      "line_start": 161,
+      "line_end": 163,
+      "snippet": "      const receipt = makeReceipt({\n        allocations: [makeAllocation({ lessonId: null, hasPaymentDate: receiptHasPaymentDate })],\n      });",
+      "rationale": "Обе ветки теперь передают удалённую долю и имитируют ответ с одним affectedLessonId. До изменения браузерный компонент проверял выбор начисления с живым уроком на второй странице и одно обновление списка после ответа с двумя затронутыми уроками. Регрессия, запрещающая выбрать поступление с живым уроком, оставит обе ветки зелёными.",
+      "fix_hint": "Оставить связанную долю и оба идентификатора уроков в ветке с известной датой, а в ветке с неизвестной датой использовать сохранённую долю удалённого урока.",
+      "id": "f4",
+      "agent": "hacks",
+      "sources": [
+        "hacks"
+      ],
+      "score": 50,
+      "verification_note": "Оба варианта теста подставляют удалённый урок и один затронутый ID, поэтому сценарий объединения по страницам с поступлением, привязанным к действующему уроку, больше не покрыт этим тестом.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "title": "Условие показа даты остаётся в сложном колбэке `.map()`",
+      "category": "convention",
+      "file": "frontend/src/features/lessons/ui/PaymentReceiptBreakdown/PaymentReceiptBreakdown.tsx",
+      "line_start": 47,
+      "line_end": 51,
+      "snippet": "                {receipt.allocations.length > 1 && allocation.hasPaymentDate === false && (\n                  <Typography component=\"div\" variant=\"caption\" color=\"text.secondary\">\n                    Дата оплаты не указана\n                  </Typography>\n                )}",
+      "rationale": "`docs/conventions/frontend.md:103` требует выносить сложные колбэки `.map()` в компоненты. В `PaymentReceiptBreakdown` ветка показа даты зависит от размера поступления и от признака даты у урока. Она осталась внутри колбэка, который также строит строку урока с налогом, комиссией и навигацией.",
+      "fix_hint": "Вынести строку детализации в отдельный компонент. Передавать ему признак группового поступления, рассчитанный один раз для всего списка.",
+      "id": "f1",
+      "agent": "claude-md",
+      "sources": [
+        "claude-md"
+      ],
+      "score": 25,
+      "verification_note": "В новом снимке тот же блок из двух простых проверок и статической подписи. Преобразование данных и несколько ветвей отображения существовали до правки. Пункт frontend.md:103 про вынос сложных колбэков относится к структуре всей строки, поэтому оставляю замечание на уровне стиля.",
+      "severity": "low",
+      "reason": "below threshold"
+    },
+    {
+      "title": "Завершение другого урока может сместить фактический зачёт между периодами",
+      "category": "logic",
+      "file": "backend/src/services/paymentReceipts/paymentReceiptsDeletion.ts",
+      "line_start": 45,
+      "line_end": 48,
+      "snippet": "  const commission = await loadStudentAllocations(tutorId, studentIds, tx);\n  const allocationsByStudent = new Map(\n    commission.map(({ student, allocation }) => [student.id, allocation])\n  );",
+      "rationale": "Снимок читает все уроки ученика, а удаление удерживает блокировки удаляемых уроков и строки ученика. Допустим, комиссия 1000 ₽ зачтена завершённому уроку Б с оплатой 5 декабря. После чтения снимка фоновая задача завершает урок А с более ранней оплатой 30 ноября, поэтому А получает приоритет. Отчёт между коммитами фоновой задачи и удаления показывает зачёт за ноябрь. Затем удаление резервирует устаревшие 1000 ₽ за уроком Б и возвращает зачёт на декабрь.",
+      "fix_hint": "При чтении распределения и до завершения удаления стабилизировать статусы других оплаченных уроков ученика, которые могут изменить фактический зачёт.",
+      "id": "f2",
+      "agent": "deep-logic",
+      "sources": [
+        "deep-logic"
+      ],
+      "score": 0,
+      "verification_note": "В снимке третьего раунда зачёт сохраняется по состоянию на чтение loadStudentAllocations. Завершение другого урока после чтения допускает порядок операций «удаление → завершение». Промежуточный отчёт может показать другую разбивку по периодам. Та же точка фиксации уже применялась к общим оплатам в origin/main: preserveDeletedAllocations читала loadStudentAllocations после блокировки удаляемых уроков, а статус остальных мог меняться независимо. Требования фиксировать зачёт на момент коммита не обнаружено.",
+      "severity": "low",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "По полному diff третьей итерации явные дефекты не подтверждены."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Новая блокировка при удалении ученика согласована с порядком блокировок записи звонков. Прежняя гонка фонового завершения урока воспроизводится по тому же коду. Проверка статическая."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Удаление ученика и запись звонка берут блокировку ученика перед блокировкой урока. SQL-запросы параметризованы, выборки и запись поступлений ограничены аккаунтом преподавателя. Проверка статическая."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Сценарии объединения с известной и отсутствующей исходной датой снова покрыты. Проверены прежние ветки удаления и порядок блокировок при удалении ученика. Проверка статическая."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Проверены порядок блокировок при удалении ученика и записи звонка, вызовы удаления и отображение признака отсутствующей даты в отчётах и диалогах."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 25,
+        "verification_note": "В новом снимке тот же блок из двух простых проверок и статической подписи. Преобразование данных и несколько ветвей отображения существовали до правки. Пункт frontend.md:103 про вынос сложных колбэков относится к структуре всей строки, поэтому оставляю замечание на уровне стиля."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "В снимке третьего раунда зачёт сохраняется по состоянию на чтение loadStudentAllocations. Завершение другого урока после чтения допускает порядок операций «удаление → завершение». Промежуточный отчёт может показать другую разбивку по периодам. Та же точка фиксации уже применялась к общим оплатам в origin/main: preserveDeletedAllocations читала loadStudentAllocations после блокировки удаляемых уроков, а статус остальных мог меняться независимо. Требования фиксировать зачёт на момент коммита не обнаружено."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждён редкий сценарий: merge 30.11 в Europe/Moscow для урока 29.11 22:17Z без даты и оплаты 30.11 01:00Z выбирает receivedAt=30.11 00:00Z по paymentReceiptsDates.ts:46–62. Split с прежним днём сохраняет receivedAt и hasPaymentDate=false по paymentReceiptsWrite.ts:319–336. После смены зоны на UTC редактирование показывает 30.11 при дне урока 29.11. Подпись стоит ограничить фактом отсутствия даты или назвать показанный день отчётным."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Оба варианта теста подставляют удалённый урок и один затронутый ID, поэтому сценарий объединения по страницам с поступлением, привязанным к действующему уроку, больше не покрыт этим тестом."
+      }
+    ]
+  }
+}
