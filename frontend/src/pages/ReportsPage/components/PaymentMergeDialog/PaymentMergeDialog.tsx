@@ -4,7 +4,7 @@ import { Alert, Box, Button, Dialog, DialogTitle, Typography } from "@mui/materi
 import { useUnit } from "effector-react";
 
 import { PaymentDialogLayout, PaymentDistribution } from "@features";
-import { formatCurrency, formatDay } from "@shared";
+import { formatCurrency, formatDay, isPaymentDateMissing } from "@shared";
 
 import * as Styled from "./PaymentMergeDialog.styled";
 import {
@@ -50,7 +50,7 @@ export const PaymentMergeDialog: FC = () => {
             <Styled.SourceRow key={getIncomeHistoryItemKey(entry)}>
               <Box>
                 <Typography variant="body2">
-                  {entry.kind === "single" && !entry.hasPaymentDate
+                  {isPaymentDateMissing(entry)
                     ? "Дата оплаты не указана"
                     : formatDay(new Date(`${date}T00:00:00`))}
                 </Typography>

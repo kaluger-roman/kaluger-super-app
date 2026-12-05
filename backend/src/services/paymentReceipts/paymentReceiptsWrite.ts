@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { PaymentAllocation, Prisma } from "@prisma/client";
 import { withLessonWriteTransaction } from "../../lib/lessonWriteTransaction";
 import type {
   CreatePaymentReceipt,
@@ -8,7 +8,7 @@ import type {
   SplitPaymentReceiptResult,
   VoidPaymentReceipt,
 } from "../../types";
-import { PaymentReceiptError } from "../../utils";
+import { PaymentReceiptError, toDateKeyInTimezone } from "../../utils";
 import { PAYMENT_CONFLICT } from "./paymentReceipts.constants";
 import { requireOwnedStudent } from "./paymentReceiptsCandidates";
 import { receiptInstant, sourceDateOnUnchangedDay } from "./paymentReceiptsDates";
@@ -44,6 +44,19 @@ const createReceiptHeader = (
   receivedAt: Date,
   amount: Prisma.Decimal
 ) => tx.paymentReceipt.create({ data: { tutorId, studentId, receivedAt, amount } });
+
+const reviseAllocationDate = (
+  day: string,
+  timezone: string,
+  receiptDate: Date,
+  allocation: Pick<PaymentAllocation, "sourcePaymentDate" | "hasPaymentDate">
+) => {
+  const sameDay = toDateKeyInTimezone(receiptDate, timezone) === day;
+  return {
+    sourcePaymentDate: sameDay ? allocation.sourcePaymentDate : null,
+    hasPaymentDate: !sameDay || allocation.hasPaymentDate,
+  };
+};
 
 export const stageReceiptCreation = async (
   tx: Prisma.TransactionClient,
@@ -108,6 +121,7 @@ const mergeReceipts = async (
     lessonId: string | null;
     amount: Prisma.Decimal;
     sourcePaymentDate: Date | null;
+    hasPaymentDate: boolean;
     deletedCommissionCredit: Prisma.Decimal | null;
   }> = [];
   const studentIds = new Set<string | null>();
@@ -154,12 +168,10 @@ const mergeReceipts = async (
       id: share.id,
       lessonId: share.lessonId,
       amount,
-      sourcePaymentDate: sourceDateOnUnchangedDay(
-        command.date,
-        timezone,
-        source.receivedAt,
-        share.sourcePaymentDate ?? source.receivedAt
-      ),
+      ...reviseAllocationDate(command.date, timezone, source.receivedAt, {
+        ...share,
+        sourcePaymentDate: share.sourcePaymentDate ?? source.receivedAt,
+      }),
       deletedCommissionCredit: capDeletedCredit(share.deletedCommissionCredit, amount),
     });
   }
@@ -176,10 +188,22 @@ const mergeReceipts = async (
     receiptInstant(command.date, timezone, sourceDates),
     fromKopecks(command.amountKopecks)
   );
-  for (const { id, amount, sourcePaymentDate, deletedCommissionCredit } of storedShares) {
+  for (const {
+    id,
+    amount,
+    sourcePaymentDate,
+    hasPaymentDate,
+    deletedCommissionCredit,
+  } of storedShares) {
     await tx.paymentAllocation.update({
       where: { id },
-      data: { receiptId: receipt.id, amount, sourcePaymentDate, deletedCommissionCredit },
+      data: {
+        receiptId: receipt.id,
+        amount,
+        sourcePaymentDate,
+        hasPaymentDate,
+        deletedCommissionCredit,
+      },
     });
   }
   if (newShares.length > 0) {
@@ -254,12 +278,7 @@ const editReceipt = async (
       where: { id: item.id },
       data: {
         amount,
-        sourcePaymentDate: sourceDateOnUnchangedDay(
-          command.date,
-          timezone,
-          receipt.receivedAt,
-          item.sourcePaymentDate
-        ),
+        ...reviseAllocationDate(command.date, timezone, receipt.receivedAt, item),
         deletedCommissionCredit: capDeletedCredit(item.deletedCommissionCredit, amount),
       },
     });
@@ -311,12 +330,7 @@ const splitReceipt = async (
       where: { id: item.id },
       data: {
         receiptId: next.id,
-        sourcePaymentDate: sourceDateOnUnchangedDay(
-          day,
-          timezone,
-          receipt.receivedAt,
-          item.sourcePaymentDate
-        ),
+        ...reviseAllocationDate(day, timezone, receipt.receivedAt, item),
       },
     });
     await setProjectedPayment(tx, tutorId, item.lessonId, date, item.amount);

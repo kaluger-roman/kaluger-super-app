@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import request from "supertest";
 import { app } from "../../../index";
 import { prisma } from "../../../lib/prisma";
-import type { LessonTaxMode, TaxRulePreview } from "../../../types";
+import type { IncomeHistoryDto, LessonTaxMode, TaxRulePreview } from "../../../types";
 import { generateToken } from "../../../utils/auth";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -586,17 +586,163 @@ describe("GET /api/statistics/income-history", () => {
       expect(res.body.page).toEqual({ nextCursor: "2026-09-03", remainingCount: 1 });
     });
 
-    it("should drop a deleted lesson and answer 404 when it is opened", async () => {
-      const kept = await createPaidLesson({ startTime: "2026-09-03T10:00:00Z" });
-      const deleted = await createPaidLesson({ startTime: "2026-09-04T10:00:00Z", price: 2000 });
+    it("should preserve both financial reports when paid lessons are deleted", async () => {
+      const timezone = "Europe/Moscow";
+      const period = {
+        startDate: "2026-09-29T21:00:00.000Z",
+        endDate: "2026-09-30T20:59:59.999Z",
+      };
+      const explicitDate = "2026-09-30T10:37:00.000Z";
+      const legacyEffectiveDate = "2026-09-29T22:17:00.000Z";
+      await setTaxPeriods([
+        { startDate: SEPTEMBER.startDate, rate: 5 },
+        { startDate: "2026-09-30T00:00:00.000Z", rate: 4 },
+      ]);
+      await setCommission(annaId, 1060.25);
+      await setCommission(borisId, 300);
+      const explicit = await createPaidLesson({
+        startTime: "2026-10-03T10:00:00.000Z",
+        paymentDate: explicitDate,
+        receivedAmount: 1000,
+        isTaxExempt: true,
+      });
+      const legacy = await createPaidLesson({
+        startTime: legacyEffectiveDate,
+        paymentDate: null,
+        receivedAmount: 810.25,
+      });
+      const firstShare = await createPaidLesson({
+        startTime: "2026-09-22T10:00:00.000Z",
+        studentId: borisId,
+        isPaid: false,
+      });
+      const secondShare = await createPaidLesson({
+        startTime: "2026-09-25T10:00:00.000Z",
+        studentId: borisId,
+        isPaid: false,
+      });
+      const group = await request(app)
+        .post("/api/payment-receipts")
+        .set("Authorization", `Bearer ${authToken}`)
+        .set("X-Timezone", timezone)
+        .send({
+          requestId: randomUUID(),
+          studentId: borisId,
+          date: "2026-09-30",
+          amountKopecks: 120000,
+          allocations: [firstShare, secondShare].map((lesson, index) => ({
+            lessonId: lesson.id,
+            expectedUpdatedAt: lesson.updatedAt.toISOString(),
+            amountKopecks: [70000, 50000][index],
+          })),
+        })
+        .expect(200);
+      const groupId: string = group.body.receiptId;
 
-      await sendLessonRequest("delete", deleted.id).expect(200);
-      const res = await getHistory({ ...SEPTEMBER, through: "2026-09-03" }).expect(200);
-      const lessonRes = await sendLessonRequest("get", deleted.id).expect(404);
+      const readReports = async () => {
+        const history: IncomeHistoryDto = (await getHistory(period, timezone).expect(200)).body;
+        const statistics = await getStatistics(period, timezone);
+        return {
+          days: history.days,
+          summaries: {
+            history: history.summary,
+            statistics: {
+              total: statistics.paymentsInRangeSum,
+              count: statistics.paymentsInRangeCount,
+              taxTotal: statistics.taxAmount,
+              taxExemptTotal: statistics.taxExemptIncome,
+              commissionTotal: statistics.commissionWrittenOffSum,
+            },
+          },
+        };
+      };
 
-      expect(entriesOf(res.body.days).map((entry) => entry.lessonId)).toEqual([kept.id]);
-      expect(res.body.summary).toMatchObject({ total: 1500, count: 1 });
-      expect(lessonRes.body).toEqual({ error: "Урок не найден" });
+      const other = await createTutor();
+      try {
+        await request(app)
+          .delete(`/api/lessons/${explicit.id}`)
+          .set("Authorization", `Bearer ${other.token}`)
+          .expect(404);
+      } finally {
+        await prisma.user.delete({ where: { id: other.id } });
+      }
+
+      const before = await readReports();
+      const expected = {
+        total: 3010.25,
+        count: 3,
+        taxTotal: 89,
+        taxExemptTotal: 1000,
+        commissionTotal: 1360.25,
+      };
+      expect(before.summaries).toEqual({ history: expected, statistics: expected });
+      expect(before.days).toHaveLength(1);
+      expect(before.days[0].entries).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: explicit.id, hasPaymentDate: true }),
+          expect.objectContaining({ id: legacy.id, hasPaymentDate: false }),
+          expect.objectContaining({ id: groupId, receivedAmount: 1200 }),
+        ])
+      );
+
+      for (const lesson of [explicit, legacy, firstShare]) {
+        await sendLessonRequest("delete", lesson.id).expect(200);
+        await sendLessonRequest("get", lesson.id).expect(404, { error: "Урок не найден" });
+        await sendLessonRequest("delete", lesson.id).expect(404);
+      }
+
+      const after = await readReports();
+      expect(after.summaries).toEqual(before.summaries);
+      expect(after.days.map(({ date }) => date)).toEqual(["2026-09-30"]);
+      expect(after.days[0].entries).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: "receipt",
+            receivedAmount: 1000,
+            allocations: [
+              expect.objectContaining({
+                lessonId: null,
+                lessonStartTime: explicit.startTime.toISOString(),
+                receivedAmount: 1000,
+                hasPaymentDate: true,
+                tax: { kind: "EXEMPT" },
+                commissionCredit: 250,
+              }),
+            ],
+          }),
+          expect.objectContaining({
+            kind: "receipt",
+            receivedAmount: 810.25,
+            allocations: [
+              expect.objectContaining({
+                lessonId: null,
+                lessonStartTime: legacyEffectiveDate,
+                receivedAmount: 810.25,
+                hasPaymentDate: false,
+                tax: { kind: "TAXED", amount: 41, rate: 5 },
+                commissionCredit: 810.25,
+              }),
+            ],
+          }),
+          expect.objectContaining({
+            id: groupId,
+            receivedAmount: 1200,
+            allocations: [
+              expect.objectContaining({ lessonId: null, receivedAmount: 700 }),
+              expect.objectContaining({ lessonId: secondShare.id, receivedAmount: 500 }),
+            ],
+          }),
+        ])
+      );
+      const preserved = await prisma.paymentReceipt.findMany({
+        where: { tutorId: userId, id: { not: groupId } },
+        orderBy: { receivedAt: "asc" },
+        select: { receivedAt: true },
+      });
+      expect(preserved.map(({ receivedAt }) => receivedAt.toISOString())).toEqual([
+        legacyEffectiveDate,
+        explicitDate,
+      ]);
     });
   });
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-05
+
+### Fixed
+- Keep payments in the summary and income history when a paid lesson is deleted, including its original tax treatment and any commission credit for an existing student (#222).
+
 ## 2026-12-04
 
 ### Added

@@ -326,23 +326,26 @@ describe("student lesson tax migrations", () => {
         FROM "lessons" WHERE "isPaid") AS "standaloneAndProjected"
   `;
 
+  const schemaMigrationSql = (include: (name: string) => boolean) =>
+    readdirSync(migrationDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && include(entry.name))
+      .map(({ name }) => name)
+      .sort()
+      .map(
+        (migration) =>
+          `BEGIN;\n${readMigration(migration).replaceAll('"public".', `"${schema}".`)}\nCOMMIT;`
+      )
+      .join("\n");
+
   beforeEach(() => {
     schema = `tax_migration_${randomUUID().replaceAll("-", "")}`;
     const databaseUrl = new URL(process.env.DATABASE_URL!);
     databaseUrl.searchParams.set("schema", schema);
     url = databaseUrl.toString();
     source = new PrismaClient({ datasourceUrl: url });
-    const priorMigrations = readdirSync(migrationDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && entry.name < freezeMigration)
-      .map(({ name }) => name)
-      .sort();
-    const schemaSql = priorMigrations.map(
-      (migration) =>
-        `BEGIN;\n${readMigration(migration).replaceAll('"public".', `"${schema}".`)}\nCOMMIT;`
-    );
     // Sharing a transaction clock lets the fixtures meet both boundaries exactly.
     execute(`CREATE SCHEMA IF NOT EXISTS "${schema}";
-      ${schemaSql.join("\n")}
+      ${schemaMigrationSql((name) => name < freezeMigration)}
       BEGIN;
       ${fixtureSql()}
       ${readMigration(freezeMigration)}`);
@@ -434,6 +437,7 @@ describe("student lesson tax migrations", () => {
       taxSource: "AUTOMATIC",
       legacySeriesTaxExempt: null,
     });
+    execute(schemaMigrationSql((name) => name > recurringTemplateMigration));
     expect(
       runPrisma([
         "migrate",

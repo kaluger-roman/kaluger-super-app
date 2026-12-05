@@ -3,7 +3,7 @@ import type { FC } from "react";
 import { Alert, Button, Dialog, DialogTitle, Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
-import { pluralize } from "@shared";
+import { isPaymentDateMissing, pluralize } from "@shared";
 
 import { PaymentReceiptDetails } from "./PaymentReceiptDetails";
 import {
@@ -71,6 +71,11 @@ export const PaymentReceiptDialog: FC = () => {
         )}
         {receipt && stage === "edit" && (
           <>
+            {draft.date === receipt.date && isPaymentDateMissing(receipt) && (
+              <Typography component="p" variant="caption" color="text.secondary">
+                Дата оплаты не указана. Показан день из отчёта.
+              </Typography>
+            )}
             <PaymentDistribution draft={draft} onChange={actions.changeDraft} canRemoveLesson />
             {receipt.studentId && (
               <Button variant="outlined" onClick={actions.addAllocation}>

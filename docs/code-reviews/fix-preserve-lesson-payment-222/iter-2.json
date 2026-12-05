@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-preserve-lesson-payment-222",
+  "base_ref": "origin/main",
+  "threshold": 50,
+  "iteration": 2,
+  "timestamp": "2026-12-05T11:33:44.290Z",
+  "input_mode": "working-tree",
+  "diff_stats": {
+    "files_changed": 25,
+    "insertions": 658,
+    "deletions": 119
+  },
+  "snapshot": {
+    "base_commit": "98c20d9aaae711a0f54d446f9ad5a55939fcc920",
+    "head_commit": "fd8c88de5200edd8d6209e5ca2f7fc630420f393",
+    "sha256": "a56cc306c73d8d75894ca6921e1f6f3d2e1fc289cd73a9e27462e7d3f7345721"
+  },
+  "summary": {
+    "raw_findings": 7,
+    "after_dedup": 6,
+    "after_score_filter": 4,
+    "by_severity": {
+      "high": 2,
+      "medium": 2
+    },
+    "by_category": {
+      "hack": 1,
+      "bug": 2,
+      "convention": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "title": "Тест правки в тот же день допускает сброс исходного момента для налога",
+      "category": "hack",
+      "file": "backend/src/controllers/paymentReceipts/__tests__/paymentReceiptLifecycle.test.ts",
+      "line_start": 410,
+      "line_end": 414,
+      "snippet": "    const initial = await getReceipt(saved.id);\n    expect(initial.allocations).toMatchObject([{ hasPaymentDate: false, tax: originalTax }]);\n    await correctDate(initial, \"2026-11-30\");\n    const unchanged = await getReceipt(saved.id);\n    expect(unchanged.allocations).toMatchObject([{ hasPaymentDate: false, tax: originalTax }]);",
+      "rationale": "Правка в тот же день проверяется до объединения, пока receivedAt поступления совпадает с исходным моментом доли. Сброс sourcePaymentDate только в editReceipt оставит этот тест зелёным, потому что расчёт возьмёт ту же дату из receivedAt, а merge восстановит её как исходную. После объединения в сценарии receivedAt уже относится к следующему дню UTC, и тот же сброс изменит ставку с 4% на 6%.",
+      "fix_hint": "Проверить правку в тот же день после объединения и до разделения. Убедиться через API, что каждая из долей сохранила исходную налоговую ставку.",
+      "id": "f6",
+      "agent": "hacks",
+      "sources": [
+        "hacks"
+      ],
+      "score": 75,
+      "verification_note": "Подтверждён пробел покрытия. Если только в PATCH обнулять sourcePaymentDate для сохранённых строк, первый PATCH по-прежнему считает 4% из receivedAt=2026-11-29T22:17Z, а merge восстанавливает источник через share.sourcePaymentDate ?? source.receivedAt. После split receivedAt=2026-11-30T00:00Z при источнике от 29.11. Другие PATCH проверяют изменение дня либо суммы и связи без разных UTC-дней. PATCH на 30.11 после split с проверкой 4% ловит регрессию. Вывод сделан по коду без запуска мутанта.",
+      "severity": "high"
+    },
+    {
+      "title": "В форме правки расчётный день отображается как дата получения",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/ui/PaymentReceiptDialog/PaymentReceiptDialog.tsx",
+      "line_start": 72,
+      "line_end": 75,
+      "snippet": "        {receipt && stage === \"edit\" && (\n          <>\n            <PaymentDistribution draft={draft} onChange={actions.changeDraft} canRemoveLesson />\n            {receipt.studentId && (",
+      "rationale": "Для сохранённой оплаты удалённого урока без даты `receiptToDraft` подставляет расчётный день в поле «Дата получения», а при переходе из деталей в «Изменить поступление» пометка об отсутствии даты исчезает. При правке суммы на том же дне сервер сохраняет `hasPaymentDate: false`, поэтому форма показывает текущую расчётную дату без пояснения, необходимого для сверки с выпиской.",
+      "fix_hint": "Перенести пометку из деталей в форму рядом с полем «Дата получения», пока в черновике указан исходный расчётный день. Проверить переход из деталей сохранённой оплаты к её редактированию.",
+      "id": "f5",
+      "agent": "cross-file",
+      "sources": [
+        "cross-file"
+      ],
+      "score": 75,
+      "verification_note": "Удаление отдельной оплаты без даты создаёт сохранённое поступление с receivedAt = startTime и hasPaymentDate = false. Детали показывают «Дата оплаты не указана», но редактирование копирует receipt.date в поле «Дата получения» и убирает пояснение. Смена суммы в пределах того же дня сохраняет hasPaymentDate=false, выбор другого дня меняет его на true. Уместно показывать подсказку, пока расчётный день совпадает с исходным.",
+      "severity": "high"
+    },
+    {
+      "title": "Удаление ученика и запись звонка блокируют строки в обратном порядке",
+      "category": "bug",
+      "file": "backend/src/services/students/index.ts",
+      "line_start": 50,
+      "line_end": 51,
+      "snippet": "    await preserveDeletedPayments(tx, tutorId, { student: { id, tutorId } });\n    return tx.student.deleteMany({ where: { id, tutorId } });",
+      "rationale": "При удалении ученика с одиночной оплатой новый код блокирует урок до удаления ученика, а запись звонка держит FOR KEY SHARE ученика и ждёт урок (backend/src/services/callRecord/createCallRecord.ts:16–20), поэтому deleteMany может замкнуть взаимную блокировку. Если PostgreSQL откатывает запись звонка, история звонка теряется без повтора (backend/src/services/callSignaling/callMessaging.ts:48–52).",
+      "fix_hint": "В транзакции удаления сначала взять FOR UPDATE на строку ученика по id и tutorId, затем блокировать уроки и сохранять их поступления.",
+      "id": "f3",
+      "agent": "security",
+      "sources": [
+        "security",
+        "hacks"
+      ],
+      "score": 50,
+      "verification_note": "Подтверждена редкая регрессия для оплаченного урока без аллокации. Теперь удаление удерживает FOR UPDATE урока, запись звонка удерживает FOR KEY SHARE ученика и ждёт FOR SHARE урока, а DELETE ученика ждёт её блокировку. FOR NO KEY UPDATE внутри preserveDeletedPayments совместима с KEY SHARE. createCallRecord не берёт advisory lock, а callMessaging при ошибке завершает сохранение без повтора. Для уроков с аллокацией порядок уже существовал. FOR UPDATE ученика с проверкой владельца перед сохранением платежей устраняет инверсию.",
+      "severity": "medium"
+    },
+    {
+      "title": "Из теста объединения исчезла проверка поступления с известной датой",
+      "category": "convention",
+      "file": "frontend/src/pages/ReportsPage/components/IncomeHistory/__tests__/IncomeHistoryPayments.test.tsx",
+      "line_start": 200,
+      "line_end": 201,
+      "snippet": "    const dialog = screen.getByRole(\"dialog\", { name: \"Объединить оплаты\" });\n    expect(within(dialog).getAllByText(\"Дата оплаты не указана\")).toHaveLength(2);",
+      "rationale": "Прежний сценарий объединял старую оплату без даты с отдельным поступлением с известной датой. Проверка getByText требовала единственную подсказку. Теперь у обеих выбранных оплат исходная дата отсутствует. Ошибка, при которой новая проверка выводит подсказку для любого поступления с одной долей, пройдёт этот тест. Другие проверки истории и деталей в снимке используют либо поступления без даты, либо поступления с несколькими долями.",
+      "fix_hint": "Сохранить в проверке предпросмотра оплату с известной датой и проверить, что в её строке показана эта дата. Сохранить проверки подсказки для старой оплаты и для оплаты удалённого урока.",
+      "id": "f4",
+      "agent": "removed-behavior",
+      "sources": [
+        "removed-behavior"
+      ],
+      "score": 50,
+      "verification_note": "Подтверждена потеря проверки в диалоге: прежняя выборка включала старую оплату без даты и поступление с одной долей и датой; getByText падал при второй подсказке. Сейчас оба источника без даты, и условие для receipt `allocations.length === 1` без проверки `hasPaymentDate === false` проходит эти проверки. Тест истории с несколькими долями и E2E объединения не проверяют одиночное поступление с датой. Код сейчас корректен, пробел в регрессионном покрытии.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "title": "Условие показа даты добавлено в сложный колбэк `.map()`",
+      "category": "convention",
+      "file": "frontend/src/features/lessons/ui/PaymentReceiptBreakdown/PaymentReceiptBreakdown.tsx",
+      "line_start": 47,
+      "line_end": 51,
+      "snippet": "                {receipt.allocations.length > 1 && allocation.hasPaymentDate === false && (\n                  <Typography component=\"div\" variant=\"caption\" color=\"text.secondary\">\n                    Дата оплаты не указана\n                  </Typography>\n                )}",
+      "rationale": "`docs/conventions/frontend.md:103` требует выносить сложные колбэки `.map()` в компоненты. В `PaymentReceiptBreakdown` добавленная ветка зависит и от размера поступления, и от признака даты у отдельного урока. Она осталась внутри колбэка, который также строит строку урока с налогом, комиссией и навигацией.",
+      "fix_hint": "Вынести строку детализации в отдельный компонент. Передавать ему признак группового поступления, рассчитанный один раз для всего списка.",
+      "id": "f1",
+      "agent": "claude-md",
+      "sources": [
+        "claude-md"
+      ],
+      "score": 25,
+      "verification_note": "Diff добавляет один условный вывод статической подписи по двум простым проверкам. Преобразование данных и несколько условных блоков уже были в колбэке. Указание frontend.md:103 выносить сложные колбэки применимо к существующей структуре, новый блок сам по себе даёт только замечание о стиле.",
+      "severity": "low",
+      "reason": "below threshold"
+    },
+    {
+      "title": "Завершение другого урока может сместить фактический зачёт между периодами",
+      "category": "logic",
+      "file": "backend/src/services/paymentReceipts/paymentReceiptsDeletion.ts",
+      "line_start": 45,
+      "line_end": 48,
+      "snippet": "  const commission = await loadStudentAllocations(tutorId, studentIds, tx);\n  const allocationsByStudent = new Map(\n    commission.map(({ student, allocation }) => [student.id, allocation])\n  );",
+      "rationale": "Снимок читает все уроки ученика, а удаление удерживает блокировки только удаляемых уроков и строки ученика. updateLessonStatuses завершает другие уроки по расписанию вне этих блокировок. Например, комиссия 1000 ₽ зачтена завершённому уроку Б с оплатой 5 декабря. После чтения снимка удалением урок А с более ранней оплатой 30 ноября переходит в COMPLETED и получает приоритет. Отчёт, прочитанный после коммита cron и до коммита удаления, показывает 1000 ₽ за ноябрь. Затем удаление резервирует устаревшие 1000 ₽ за уроком Б и возвращает зачёт на декабрь.",
+      "fix_hint": "Согласовать завершение оплаченных уроков с транзакцией снимка комиссии через ту же блокировку репетитора либо стабилизировать состав уроков, от которых зависит фактический зачёт.",
+      "id": "f2",
+      "agent": "deep-logic",
+      "sources": [
+        "deep-logic"
+      ],
+      "score": 0,
+      "verification_note": "Комиссия фиксируется по состоянию на чтение loadStudentAllocations, пока удаляемый урок и комиссия ученика защищены блокировками. Завершение другого урока после этого чтения допускает последовательность «удаление → завершение». Промежуточный отчёт между коммитами может увидеть другую разбивку по периодам, но тот же порядок снятия снимка уже применялся к общим оплатам в origin/main: preserveDeletedAllocations блокировала удаляемые уроки и читала loadStudentAllocations без блокировки остальных занятий. Требования фиксировать состояние на коммит не обнаружено.",
+      "severity": "low",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Замечания первой итерации устранены. Сохранение оплат перенесено в отдельный файл, а для блочной подсказки выбран `component=\"div\"`."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "По полному diff второй итерации явные дефекты не подтверждены."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Два сценария из первой итерации закрыты. Положительная сумма повторно читается после блокировки урока, размер комиссии после блокировки ученика. Ревью статическое."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Новый SQL-запрос параметризован и ограничен строками преподавателя. Проверка статическая."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Признак отсутствующей даты используется в истории, деталях поступления и предпросмотре объединения. Миграция задаёт hasPaymentDate=true для существующих долей, а клиент поддерживает ответы прежней версии API."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Прежняя находка по подсказке в диалоге объединения устранена. Сверены условия владения, ветки удаления и архивирования, сохранение связанных долей и их налоговых дат. Проверка статическая."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Предпросмотр объединения и детали поступления применяют общий признак отсутствующей даты. Проверены точки удаления, выборка обоих отчётов, сохранение даты при правке, объединении и разделении."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Сервис удаления передаёт текущую транзакцию, владельца и идентификаторы уроков в блокировку, а текущую транзакцию и идентификаторы учеников в расчёт комиссии. Признак даты оплаты передаётся из DTO в историю, детали поступления и диалог объединения."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 25,
+        "verification_note": "Diff добавляет один условный вывод статической подписи по двум простым проверкам. Преобразование данных и несколько условных блоков уже были в колбэке. Указание frontend.md:103 выносить сложные колбэки применимо к существующей структуре, новый блок сам по себе даёт только замечание о стиле."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Комиссия фиксируется по состоянию на чтение loadStudentAllocations, пока удаляемый урок и комиссия ученика защищены блокировками. Завершение другого урока после этого чтения допускает последовательность «удаление → завершение». Промежуточный отчёт между коммитами может увидеть другую разбивку по периодам, но тот же порядок снятия снимка уже применялся к общим оплатам в origin/main: preserveDeletedAllocations блокировала удаляемые уроки и читала loadStudentAllocations без блокировки остальных занятий. Требования фиксировать состояние на коммит не обнаружено."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждена редкая регрессия для оплаченного урока без аллокации. Теперь удаление удерживает FOR UPDATE урока, запись звонка удерживает FOR KEY SHARE ученика и ждёт FOR SHARE урока, а DELETE ученика ждёт её блокировку. FOR NO KEY UPDATE внутри preserveDeletedPayments совместима с KEY SHARE. createCallRecord не берёт advisory lock, а callMessaging при ошибке завершает сохранение без повтора. Для уроков с аллокацией порядок уже существовал. FOR UPDATE ученика с проверкой владельца перед сохранением платежей устраняет инверсию."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждена потеря проверки в диалоге: прежняя выборка включала старую оплату без даты и поступление с одной долей и датой; getByText падал при второй подсказке. Сейчас оба источника без даты, и условие для receipt `allocations.length === 1` без проверки `hasPaymentDate === false` проходит эти проверки. Тест истории с несколькими долями и E2E объединения не проверяют одиночное поступление с датой. Код сейчас корректен, пробел в регрессионном покрытии."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Удаление отдельной оплаты без даты создаёт сохранённое поступление с receivedAt = startTime и hasPaymentDate = false. Детали показывают «Дата оплаты не указана», но редактирование копирует receipt.date в поле «Дата получения» и убирает пояснение. Смена суммы в пределах того же дня сохраняет hasPaymentDate=false, выбор другого дня меняет его на true. Уместно показывать подсказку, пока расчётный день совпадает с исходным."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждён пробел покрытия. Если только в PATCH обнулять sourcePaymentDate для сохранённых строк, первый PATCH по-прежнему считает 4% из receivedAt=2026-11-29T22:17Z, а merge восстанавливает источник через share.sourcePaymentDate ?? source.receivedAt. После split receivedAt=2026-11-30T00:00Z при источнике от 29.11. Другие PATCH проверяют изменение дня либо суммы и связи без разных UTC-дней. PATCH на 30.11 после split с проверкой 4% ловит регрессию. Вывод сделан по коду без запуска мутанта."
+      }
+    ]
+  }
+}

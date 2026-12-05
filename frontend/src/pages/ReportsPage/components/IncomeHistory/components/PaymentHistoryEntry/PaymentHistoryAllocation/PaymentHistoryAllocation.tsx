@@ -13,11 +13,13 @@ import { IncomeHistoryTax } from "../../IncomeHistoryTax";
 type PaymentHistoryAllocationProps = {
   allocation: IncomeHistoryAllocation;
   onOpenLesson: (lessonId: string) => void;
+  showPaymentDateHint: boolean;
 };
 
 export const PaymentHistoryAllocation: FC<PaymentHistoryAllocationProps> = ({
   allocation,
   onOpenLesson,
+  showPaymentDateHint,
 }) => {
   const { lessonId, receivedAmount, price, tax, commissionCredit } = allocation;
   const title = formatEntryLessonLine(allocation);
@@ -35,6 +37,11 @@ export const PaymentHistoryAllocation: FC<PaymentHistoryAllocationProps> = ({
         <Typography variant="caption" color="text.secondary">
           {status}
         </Typography>
+        {showPaymentDateHint && allocation.hasPaymentDate === false && (
+          <Typography component="div" variant="caption" color="text.secondary">
+            Дата оплаты не указана
+          </Typography>
+        )}
         <Styled.Meta>
           <IncomeHistoryTax tax={tax} />
           <CommissionBadge
