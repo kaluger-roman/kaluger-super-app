@@ -8,6 +8,7 @@ import {
   setWebRtcAdapter,
   stopAllSessions,
 } from "@features/videoCall/testSeams.helpers";
+import { browserSessionModel } from "@shared";
 
 import * as appInitModel from "../appInit.model";
 import "../sessionLogout.model";
@@ -18,7 +19,16 @@ import * as webSocketModel from "../webSocket.model";
 // The real tutor session expiry sends the window to /login, which would outlive the test.
 vi.mock("@shared", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared")>();
-  return { ...actual, expireTutorSession: vi.fn() };
+  const hasMigratedSession = () => localStorage.getItem("appSession") !== null;
+  return {
+    ...actual,
+    expireTutorSession: vi.fn(),
+    // These transport tests also cover legacy call states with two independent sockets.
+    getTutorToken: () =>
+      hasMigratedSession() ? actual.getTutorToken() : localStorage.getItem("authToken"),
+    getStudentToken: () =>
+      hasMigratedSession() ? actual.getStudentToken() : localStorage.getItem("studentToken"),
+  };
 });
 
 let sockets: MockWebSocket[] = [];
@@ -89,7 +99,6 @@ const callConnections = [
     tokenKey: "authToken",
     connect: webSocketModel.connectWebSocket,
     disconnect: webSocketModel.disconnectWebSocket,
-    tokenStorageChanged: webSocketModel.tokenStorageChanged,
     elsewhere: webSocketModel.$elsewhere,
   },
   {
@@ -97,14 +106,13 @@ const callConnections = [
     tokenKey: "studentToken",
     connect: studentWebSocketModel.connectStudentWebSocket,
     disconnect: studentWebSocketModel.disconnectStudentWebSocket,
-    tokenStorageChanged: studentWebSocketModel.tokenStorageChanged,
     elsewhere: studentWebSocketModel.$elsewhere,
   },
 ] as const;
 
 describe.each(callConnections)(
   "app/model $role socket call wiring",
-  ({ role, tokenKey, connect, disconnect, tokenStorageChanged, elsewhere }) => {
+  ({ role, tokenKey, connect, disconnect, elsewhere }) => {
     beforeEach(() => {
       sockets = [];
       localStorage.setItem(tokenKey, "test-token");
@@ -257,8 +265,9 @@ describe.each(callConnections)(
       vi.useRealTimers();
     });
 
+    const tabSession = { role, token: "test-token", id: "session" };
     const testSession = () => {
-      const scope = fork();
+      const scope = fork({ values: [[browserSessionModel.$tabSession, tabSession]] });
       const run = scopeBind(<Result>(action: () => Result) => action(), { scope });
       const other = role === "tutor" ? callConnections[1] : callConnections[0];
       const incomingUrl = role === "student" ? "/student/cabinet/schedule" : "/dashboard";
@@ -399,7 +408,7 @@ describe.each(callConnections)(
       }
     });
 
-    it("should use ordinary resume when credentials change during the notification handshake", () => {
+    it("should use ordinary resume when credentials change during the notification handshake", async () => {
       vi.useFakeTimers();
       const session = testSession();
       try {
@@ -408,7 +417,12 @@ describe.each(callConnections)(
         session.close(oldSocket, 4000);
         expect(sockets).toHaveLength(2);
         localStorage.setItem(tokenKey, "new-test-token");
-        session.run(tokenStorageChanged);
+        localStorage.setItem(
+          "appSession",
+          JSON.stringify({ ...tabSession, token: "new-test-token" })
+        );
+        session.run(browserSessionModel.sessionStorageChanged);
+        await vi.advanceTimersByTimeAsync(0);
         expect(sockets).toHaveLength(3);
         const params = new URL(sockets[2].url).searchParams;
         expect(params.get("resume")).toBe("1");
@@ -629,17 +643,21 @@ describe.each(callConnections)(
 
     it("should end the call over its socket when another tab logged out", async () => {
       vi.spyOn(console, "error").mockImplementation(() => undefined);
-      const socket = openSocket();
-      socket.onmessage?.({ data: incoming("c-5") });
-      localStorage.removeItem(tokenKey);
+      const session = testSession();
+      try {
+        const socket = session.open();
+        session.receive(socket, incoming("c-5"));
+        localStorage.removeItem(tokenKey);
+        session.run(browserSessionModel.sessionStorageChanged);
+        await new Promise((resolve) => setImmediate(resolve));
 
-      tokenStorageChanged();
-      await new Promise((resolve) => setImmediate(resolve));
-
-      expect(socket.send).toHaveBeenCalledWith(
-        JSON.stringify({ type: "call_reject", callId: "c-5" })
-      );
-      expect(readStore(callModel.$callPhase)).toBe("idle");
+        expect(socket.send).toHaveBeenCalledWith(
+          JSON.stringify({ type: "call_reject", callId: "c-5" })
+        );
+        expect(session.scope.getState(callModel.$callPhase)).toBe("idle");
+      } finally {
+        session.cleanup();
+      }
     });
 
     it("should report presence and ask for the call on the new socket, then drop a call the server no longer has", () => {

@@ -1,0 +1,457 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-call-cold-start-139",
+  "base_ref": "origin/main",
+  "merge_base": "98c20d9aaae711a0f54d446f9ad5a55939fcc920",
+  "mode": "working-tree",
+  "threshold": 50,
+  "iteration": 2,
+  "timestamp": "2026-12-05T12:04:51.710140+00:00",
+  "diff_stats": {
+    "files_changed": 51,
+    "insertions": 1224,
+    "deletions": 510
+  },
+  "snapshot_sha256": "29b37b3aad53fcbe5d5c777859f5c1fb63835a5123e027b02981e477629966cf",
+  "summary": {
+    "raw_findings": 31,
+    "after_dedup": 14,
+    "after_score_filter": 10,
+    "by_severity": {
+      "critical": 4,
+      "high": 2,
+      "medium": 4
+    },
+    "by_category": {
+      "bug": 5,
+      "security": 1,
+      "convention": 3,
+      "logic": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "C04",
+      "title": "Тест проверяет сокет до завершения сверки сессии",
+      "category": "bug",
+      "file": "frontend/src/app/model/__tests__/webSocket.calls.test.ts",
+      "line_start": 421,
+      "line_end": 425,
+      "snippet": "        session.run(browserSessionModel.sessionStorageChanged);\n        expect(sockets).toHaveLength(3);\n        const params = new URL(sockets[2].url).searchParams;\n        expect(params.get(\"resume\")).toBe(\"1\");\n        expect(params.get(\"token\")).toBe(\"new-test-token\");",
+      "rationale": "Тест обеих ролей проверяет третий сокет до завершения асинхронного reconcileBrowserSession.",
+      "fix_hint": "Дождаться завершения асинхронного эффекта.",
+      "agent": "shallow-bug",
+      "source_agents": [
+        "shallow-bug",
+        "deep-logic"
+      ],
+      "source_count": 2,
+      "score": 100,
+      "verification_note": "В обоих вариантах теста проверка трёх сокетов выполняется синхронно, а создание третьего сокета начинается только после разрешения Promise сверки сессии.",
+      "severity": "critical"
+    },
+    {
+      "id": "C12",
+      "title": "Неверный пароль в прежней вкладке завершает действующую сессию преподавателя",
+      "category": "bug",
+      "file": "frontend/src/shared/api/base.ts",
+      "line_start": 29,
+      "line_end": 33,
+      "snippet": "      const token =\n        typeof authorization === \"string\" && authorization.startsWith(\"Bearer \")\n          ? authorization.slice(7)\n          : null;\n      await expireTutorSession(token).catch(() => undefined);",
+      "rationale": "Подтверждение регистрации теперь отправляет старую вкладку ученика на /login. Неудачный логин в ней получает 401 с действующим JWT нового преподавателя, и перехватчик очищает его сессию.",
+      "fix_hint": "Не отправлять действующий токен в публичный запрос входа.",
+      "agent": "cross-file",
+      "source_agents": [
+        "cross-file"
+      ],
+      "source_count": 1,
+      "score": 100,
+      "verification_note": "Подтверждение почты теперь переводит вкладку ученика из кабинета на /login, где ошибочный вход в роли преподавателя отправляет действующий общий JWT и ответ 401 удаляет эту сессию.",
+      "severity": "critical"
+    },
+    {
+      "id": "C03",
+      "title": "При старте пропускается сверка устаревших ключей",
+      "category": "security",
+      "file": "frontend/src/shared/auth/tokenStorage.helpers.ts",
+      "line_start": 75,
+      "line_end": 82,
+      "snippet": "): Promise<BrowserSession | null> =>\n  withSessionLock(() => {\n    const session = readBrowserSession(preferredRole);\n    if (!session || session.id !== null) return session;\n    const migrated = { ...session, id: newSessionId() };",
+      "rationale": "Если после миграции обновлённая вкладка закрыта, запись прежнего бандла не обрабатывается. Следующее открытие возвращает appSession и оставляет второй активный legacy-ключ.",
+      "fix_hint": "Запускать сверку и при наличии мигрированной сессии.",
+      "agent": "shallow-bug",
+      "source_agents": [
+        "shallow-bug",
+        "security"
+      ],
+      "source_count": 2,
+      "score": 100,
+      "verification_note": "Если старая вкладка вошла под другой ролью после закрытия обновлённых вкладок, новый запуск восстанавливает роль из appSession и пропускает сверку, поэтому обе роли остаются авторизованными в одном профиле.",
+      "severity": "critical"
+    },
+    {
+      "id": "C02",
+      "title": "Ротация в старой вкладке теряет действующий токен",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/tokenStorage.helpers.ts",
+      "line_start": 144,
+      "line_end": 148,
+      "snippet": "      for (const role of [\"tutor\", \"student\"] as const) {\n        const key = legacyKey(role);\n        if (role !== current?.role || localStorage.getItem(key) !== current.token) {\n          localStorage.removeItem(key);\n        }",
+      "rationale": "Когда старая вкладка меняет пароль или почту, возвращённый сервером JWT инвалидирует предыдущий. Сверка удаляет новый JWT, сохраняя прежний.",
+      "fix_hint": "Принимать токен того же владельца с повышенной версией.",
+      "agent": "shallow-bug",
+      "source_agents": [
+        "shallow-bug",
+        "deep-logic",
+        "security",
+        "type-safety"
+      ],
+      "source_count": 4,
+      "score": 100,
+      "verification_note": "При открытых вкладках двух версий успешная смена пароля или почты гарантированно отзывает токен из appSession, а сверка удаляет свежий authToken, поскольку он отличается от сохранённого.",
+      "severity": "critical"
+    },
+    {
+      "id": "C05",
+      "title": "После подтверждения почты меняется localStorage внутри sample.fn",
+      "category": "convention",
+      "file": "frontend/src/entities/verification/verification.model.ts",
+      "line_start": 170,
+      "line_end": 170,
+      "snippet": "sample({ clock: verificationSignedIn, fn: () => null, target: setVerificationEmail });",
+      "rationale": "Новая цепочка переносит очистку маркера из verifyEmailFx в setVerificationEmail, обработчик которого мутирует localStorage. docs/conventions/frontend.md:171 предписывает чистый fn.",
+      "fix_hint": "Вынести работу с localStorage в эффект.",
+      "agent": "claude-md",
+      "source_agents": [
+        "claude-md"
+      ],
+      "source_count": 1,
+      "score": 75,
+      "verification_note": "Дифф переносит удаление маркера подтверждения почты из verifyEmailFx в sample.fn события setVerificationEmail, что нарушает явный запрет на побочные эффекты в docs/conventions/frontend.md:171.",
+      "severity": "high"
+    },
+    {
+      "id": "C07",
+      "title": "Тест API импортирует внутренний модуль auth",
+      "category": "convention",
+      "file": "frontend/src/shared/api/__tests__/base.test.ts",
+      "line_start": 5,
+      "line_end": 9,
+      "snippet": "import {\n  getStudentToken,\n  getTutorToken,\n  startBrowserSession,\n} from \"../../auth/tokenStorage.helpers\";",
+      "rationale": "Прямой импорт реализации из соседнего модуля обходит его публичный API. docs/conventions/frontend.md:68–69.",
+      "fix_hint": "Использовать соседнюю публичную точку входа, подготовить состояние через фикстуру.",
+      "agent": "claude-md",
+      "source_agents": [
+        "claude-md"
+      ],
+      "source_count": 1,
+      "score": 75,
+      "verification_note": "Новый тест API импортирует внутренний tokenStorage.helpers из соседнего модуля auth, обходя его публичный index.ts и нарушая запрет глубоких импортов в docs/conventions/frontend.md:69.",
+      "severity": "high"
+    },
+    {
+      "id": "C08",
+      "title": "Кнопка верификации активна до сохранения сессии",
+      "category": "convention",
+      "file": "frontend/src/entities/verification/verification.model.ts",
+      "line_start": 42,
+      "line_end": 46,
+      "snippet": "export const $verificationIsLoading = combine(\n  verifyEmailFx.pending,\n  resendVerificationFx.pending,\n  (verify, resend) => verify || resend\n);",
+      "rationale": "При ожидании Web Lock запрос уже завершён, форма снова доступна. Конвенция docs/conventions/frontend.md:294–313 требует учитывать pending.",
+      "fix_hint": "Включить pending сохранения сессии в индикаторы форм.",
+      "agent": "claude-md",
+      "source_agents": [
+        "claude-md"
+      ],
+      "source_count": 1,
+      "score": 50,
+      "verification_note": "При задержке Web Lock завершение verifyEmailFx снова включает кнопку подтверждения, поэтому до сохранения сессии пользователь может повторно отправить уже использованный код.",
+      "severity": "medium"
+    },
+    {
+      "id": "C10",
+      "title": "Конкурирующий вход оставляет форму подтверждения без результата",
+      "category": "logic",
+      "file": "frontend/src/shared/auth/browserSession.model.ts",
+      "line_start": 100,
+      "line_end": 104,
+      "snippet": "  clock: signInFx.doneData,\n  source: $tabSession,\n  filter: (_, { session }) => isCurrentSession(session),\n  fn: (previous, { session, signIn }) => ({ previous, next: session, signIn }),\n  target: activateSessionFx,",
+      "rationale": "Если соседний вход вытеснит сохранённую роль до обработки подписок, результат отфильтровывается без signedIn или signInFailed.",
+      "fix_hint": "Сообщить форме о неудачной активации и предложить повторный вход.",
+      "agent": "type-safety",
+      "source_agents": [
+        "type-safety"
+      ],
+      "source_count": 1,
+      "score": 50,
+      "verification_note": "Если другая вкладка заменит сессию между записью и проверкой активации, оба события результата пропускаются и форма остаётся открытой после того, как сервер уже подтвердил почту и удалил код.",
+      "severity": "medium"
+    },
+    {
+      "id": "C09",
+      "title": "Повторный вход после подтверждения почты меняет идентичность сессии",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/sessionToken.helpers.ts",
+      "line_start": 9,
+      "line_end": 13,
+      "snippet": "    const key = role === \"tutor\" ? \"userId\" : \"studentUserId\";\n    const candidate = claims as Record<string, unknown>;\n    const owner = candidate[key];\n    const version = candidate.tokenVersion;\n    return typeof owner === \"string\" && typeof version === \"number\" ? { owner, version } : null;",
+      "rationale": "JWT подтверждения email выпускается без tokenVersion, сервер считает версию нулём. Новый getter теряет также идентификатор владельца и принимает тот же аккаунт за другой.",
+      "fix_hint": "Учитывать отсутствующую версию как 0.",
+      "agent": "type-safety",
+      "source_agents": [
+        "type-safety",
+        "security",
+        "deep-logic",
+        "removed-behavior",
+        "hacks"
+      ],
+      "source_count": 5,
+      "score": 50,
+      "verification_note": "JWT после подтверждения почты содержит userId без tokenVersion, поэтому повторный вход через уже открытую форму в другой вкладке создаёт новый ID сессии и завершает первую вкладку, хотя аккаунт тот же.",
+      "severity": "medium"
+    },
+    {
+      "id": "C01",
+      "title": "Выход из вкладки с прежней версией сохраняет вход",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/tokenStorage.helpers.ts",
+      "line_start": 154,
+      "line_end": 159,
+      "snippet": "export const isSessionStorageEvent = (event: StorageEvent): boolean =>\n  event.storageArea === localStorage &&\n  (event.key === SESSION_STORAGE_KEY ||\n    event.key === null ||\n    (event.newValue !== null &&",
+      "rationale": "Переходный ключ удаляется старой вкладкой при выходе. Обработчик учитывает только записи, и действующая сессия сохраняется.",
+      "fix_hint": "Сверять удаление зеркала под блокировкой с активной сессией.",
+      "agent": "shallow-bug",
+      "source_agents": [
+        "shallow-bug",
+        "claude-md",
+        "deep-logic",
+        "security",
+        "type-safety",
+        "removed-behavior",
+        "cross-file",
+        "wrapper-proxy",
+        "hacks"
+      ],
+      "source_count": 9,
+      "score": 50,
+      "verification_note": "При одновременной работе двух версий старая вкладка удаляет только прежний ключ, а новая игнорирует это событие и сохраняет действующую сессию в appSession.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "C06",
+      "title": "Выход из приглашения запускается вне scope",
+      "category": "convention",
+      "file": "frontend/src/pages/studentInvite/StudentInvitePage.tsx",
+      "line_start": 19,
+      "line_end": 23,
+      "snippet": "  const session = useUnit(browserSessionModel.$storedSession);\n\n  if (session?.role === \"tutor\") {\n    const handleLogoutTutor = () => {\n      void browserSessionModel.signOutFx(session);",
+      "rationale": "Эффект напрямую вызывается из компонента, читающего данные scope. Требование useUnit в frontend/AGENTS.md:8.",
+      "fix_hint": "Привязать signOutFx через useUnit.",
+      "agent": "claude-md",
+      "source_agents": [
+        "claude-md"
+      ],
+      "source_count": 1,
+      "score": 0,
+      "verification_note": "До диффа кнопка напрямую вызывала userModel.tutorSessionCleared(), поэтому при отображении страницы под Effector Provider выход уже менял глобальное состояние, оставляя состояние страницы в её scope.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "C11",
+      "title": "Старая вкладка преподавателя перехватывает подключение ученика",
+      "category": "bug",
+      "file": "frontend/src/app/model/authBoot.model.ts",
+      "line_start": 19,
+      "line_end": 23,
+      "snippet": "const resetTutorTabFx = createEffect(() => {\n  if (![\"/login\", \"/register\", \"/admin\"].includes(window.location.pathname)) {\n    window.location.href = \"/login\";\n  }\n});",
+      "rationale": "Принудительный переход на /login при замене сессии снова поднимает глобальную сессию ученика. Сокет в прежней вкладке может вытеснить сокет в кабинете.",
+      "fix_hint": "На автоматическом переходе открывать форму входа без активации новой роли.",
+      "agent": "deep-logic",
+      "source_agents": [
+        "deep-logic"
+      ],
+      "source_count": 1,
+      "score": 0,
+      "verification_note": "На базе вход ученика уже записывал studentToken и удалял authToken, а прежняя вкладка преподавателя после перехода на /login читала studentToken и открывала такой же сокет, способный вытеснить кабинет при более поздней регистрации.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "C13",
+      "title": "Отложенный выход может удалить push-подписку нового аккаунта",
+      "category": "bug",
+      "file": "frontend/src/features/logoutConfirmation/models/sessionCleanup.model.ts",
+      "line_start": 50,
+      "line_end": 54,
+      "snippet": "    registration: notificationsModel.$serviceWorkerRegistration,\n    session: browserSessionModel.$tabSession,\n  },\n  fn: ({ registration, session }, role): CleanupParams => ({ role, registration, session }),\n  target: cleanupFx,",
+      "rationale": "Очистка подписки не использует снимок сессии из CleanupParams и после ожидания вызывает API с текущим токеном.",
+      "fix_hint": "Привязать запрос отписки к исходной сессии и сверить актуальность при очистке браузера.",
+      "agent": "wrapper-proxy",
+      "source_agents": [
+        "wrapper-proxy"
+      ],
+      "source_count": 1,
+      "score": 0,
+      "verification_note": "В базе вход другого преподавателя в соседней вкладке уже заменял общий authToken, поэтому отложенный выход мог отправить DELETE подписки с токеном нового аккаунта после ожидания getSubscription.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "C14",
+      "title": "Запоздавший вход перезаписывает обновлённый JWT отозванным",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/tokenStorage.helpers.ts",
+      "line_start": 87,
+      "line_end": 91,
+      "snippet": "    const previous = readBrowserSession();\n    const same = previous?.role === role && sameAccount(previous, token);\n    const session = { role, token, id: (same ? previous.id : null) ?? newSessionId() };\n    const keepLegacy = same && localStorage.getItem(legacyKey(role)) === previous.token;\n    writeSession(session, keepLegacy);",
+      "rationale": "Ответ входа для прежней версии токена может прийти после ротации в соседней вкладке. Идентификатор совпадёт, но сохранится уже отозванный токен.",
+      "fix_hint": "Проверять версию токена для того же владельца под блокировкой.",
+      "agent": "wrapper-proxy",
+      "source_agents": [
+        "wrapper-proxy"
+      ],
+      "source_count": 1,
+      "score": 0,
+      "verification_note": "Гонка уже была достижима на базе: заранее открытая вторая вкладка оставалась на форме входа, а её запоздавший ответ без проверки версии перезаписывал тот же authToken, куда первая вкладка сохранила новый JWT после смены пароля.",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "C01",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При одновременной работе двух версий старая вкладка удаляет только прежний ключ, а новая игнорирует это событие и сохраняет действующую сессию в appSession."
+      },
+      {
+        "finding_id": "C02",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "При открытых вкладках двух версий успешная смена пароля или почты гарантированно отзывает токен из appSession, а сверка удаляет свежий authToken, поскольку он отличается от сохранённого."
+      },
+      {
+        "finding_id": "C03",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Если старая вкладка вошла под другой ролью после закрытия обновлённых вкладок, новый запуск восстанавливает роль из appSession и пропускает сверку, поэтому обе роли остаются авторизованными в одном профиле."
+      },
+      {
+        "finding_id": "C04",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "В обоих вариантах теста проверка трёх сокетов выполняется синхронно, а создание третьего сокета начинается только после разрешения Promise сверки сессии."
+      },
+      {
+        "finding_id": "C05",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Дифф переносит удаление маркера подтверждения почты из verifyEmailFx в sample.fn события setVerificationEmail, что нарушает явный запрет на побочные эффекты в docs/conventions/frontend.md:171."
+      },
+      {
+        "finding_id": "C06",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "До диффа кнопка напрямую вызывала userModel.tutorSessionCleared(), поэтому при отображении страницы под Effector Provider выход уже менял глобальное состояние, оставляя состояние страницы в её scope."
+      },
+      {
+        "finding_id": "C07",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новый тест API импортирует внутренний tokenStorage.helpers из соседнего модуля auth, обходя его публичный index.ts и нарушая запрет глубоких импортов в docs/conventions/frontend.md:69."
+      },
+      {
+        "finding_id": "C08",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При задержке Web Lock завершение verifyEmailFx снова включает кнопку подтверждения, поэтому до сохранения сессии пользователь может повторно отправить уже использованный код."
+      },
+      {
+        "finding_id": "C09",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "JWT после подтверждения почты содержит userId без tokenVersion, поэтому повторный вход через уже открытую форму в другой вкладке создаёт новый ID сессии и завершает первую вкладку, хотя аккаунт тот же."
+      },
+      {
+        "finding_id": "C10",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Если другая вкладка заменит сессию между записью и проверкой активации, оба события результата пропускаются и форма остаётся открытой после того, как сервер уже подтвердил почту и удалил код."
+      },
+      {
+        "finding_id": "C11",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "На базе вход ученика уже записывал studentToken и удалял authToken, а прежняя вкладка преподавателя после перехода на /login читала studentToken и открывала такой же сокет, способный вытеснить кабинет при более поздней регистрации."
+      },
+      {
+        "finding_id": "C12",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Подтверждение почты теперь переводит вкладку ученика из кабинета на /login, где ошибочный вход в роли преподавателя отправляет действующий общий JWT и ответ 401 удаляет эту сессию."
+      },
+      {
+        "finding_id": "C13",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "В базе вход другого преподавателя в соседней вкладке уже заменял общий authToken, поэтому отложенный выход мог отправить DELETE подписки с токеном нового аккаунта после ожидания getSubscription."
+      },
+      {
+        "finding_id": "C14",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Гонка уже была достижима на базе: заранее открытая вторая вкладка оставалась на форме входа, а её запоздавший ответ без проверки версии перезаписывал тот же authToken, куда первая вкладка сохранила новый JWT после смены пароля."
+      }
+    ]
+  }
+}

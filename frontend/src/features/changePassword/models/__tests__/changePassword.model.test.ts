@@ -1,7 +1,7 @@
 import { fork, allSettled } from "effector";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { authApi } from "@shared";
+import { authApi, browserSessionModel } from "@shared";
 
 import * as changePasswordModel from "../changePassword.model";
 
@@ -18,7 +18,8 @@ vi.mock("@shared", async () => {
 
 describe("features/changePassword/models/changePassword.model", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    localStorage.setItem("authToken", "test-token");
   });
 
   describe("form fields", () => {
@@ -74,7 +75,11 @@ describe("features/changePassword/models/changePassword.model", () => {
       };
       vi.mocked(authApi.changePassword).mockRejectedValueOnce(axiosError);
 
-      const scope = fork();
+      const scope = fork({
+        values: [
+          [browserSessionModel.$tabSession, { role: "tutor", token: "test-token", id: null }],
+        ],
+      });
       await allSettled(changePasswordModel.changePasswordFx, {
         scope,
         params: {
@@ -108,16 +113,20 @@ describe("features/changePassword/models/changePassword.model", () => {
           [changePasswordModel.$currentPassword, "OldPass1"],
           [changePasswordModel.$newPassword, "NewPass1"],
           [changePasswordModel.$confirmPassword, "NewPass1"],
+          [browserSessionModel.$tabSession, { role: "tutor", token: "test-token", id: null }],
         ],
       });
 
       await allSettled(changePasswordModel.formSubmitted, { scope });
 
-      expect(authApi.changePassword).toHaveBeenCalledWith({
-        currentPassword: "OldPass1",
-        newPassword: "NewPass1",
-        confirmPassword: "NewPass1",
-      });
+      expect(authApi.changePassword).toHaveBeenCalledWith(
+        {
+          currentPassword: "OldPass1",
+          newPassword: "NewPass1",
+          confirmPassword: "NewPass1",
+        },
+        "test-token"
+      );
     });
 
     it("should reset form after successful change", async () => {
@@ -139,6 +148,7 @@ describe("features/changePassword/models/changePassword.model", () => {
           [changePasswordModel.$currentPassword, "OldPass1"],
           [changePasswordModel.$newPassword, "NewPass1"],
           [changePasswordModel.$confirmPassword, "NewPass1"],
+          [browserSessionModel.$tabSession, { role: "tutor", token: "test-token", id: null }],
         ],
       });
 
@@ -197,6 +207,7 @@ describe("features/changePassword/models/changePassword.model", () => {
           [changePasswordModel.$currentPassword, "OldPass1"],
           [changePasswordModel.$newPassword, "NewPass1"],
           [changePasswordModel.$confirmPassword, "NewPass1"],
+          [browserSessionModel.$tabSession, { role: "tutor", token: "test-token", id: null }],
         ],
       });
 

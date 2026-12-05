@@ -2,8 +2,11 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import { server } from "../../../__tests__/mocks/server";
+import { getStudentToken, getTutorToken } from "../../auth";
+import { authApi } from "../auth";
 import { api } from "../base";
 import { notificationsApi } from "../notifications";
+import { studentApi } from "../studentBase";
 
 const TOKEN_KEY = "authToken";
 const TEST_URL = "*/api/test";
@@ -32,6 +35,10 @@ const openPage = (pathname: string) => {
 };
 
 const requestTest = () => api.get("/test").catch((error: unknown) => error);
+
+const storeSession = (role: "tutor" | "student", token: string) => {
+  localStorage.setItem("appSession", JSON.stringify({ role, token, id: token }));
+};
 
 describe("api axios instance", () => {
   it("should create axios instance with correct baseURL", () => {
@@ -78,6 +85,26 @@ describe("api axios instance", () => {
       await requestTest();
 
       expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+    });
+
+    it("keeps the active session when credentials are rejected in another tab", async () => {
+      storeSession("tutor", "current-token");
+      const page = openPage("/login");
+      const authorization = vi.fn();
+      server.use(
+        http.post("*/api/auth/login", ({ request }) => {
+          authorization(request.headers.get("Authorization"));
+          return HttpResponse.json({ error: "Неверный email или пароль" }, { status: 401 });
+        })
+      );
+
+      await expect(
+        authApi.login({ email: "different@example.com", password: "wrong" })
+      ).rejects.toMatchObject({ response: { status: 401 } });
+
+      expect(authorization).toHaveBeenCalledExactlyOnceWith(null);
+      expect(getTutorToken()).toBe("current-token");
+      expect(page.href).toBe("http://localhost:3000/login");
     });
 
     it("keeps the current token when an older request returns 401", async () => {
@@ -200,5 +227,38 @@ describe("api axios instance", () => {
       await expect(api.get("/test")).rejects.toMatchObject({ message: "Network Error" });
       expect(localStorage.getItem(TOKEN_KEY)).toBe("test-token");
     });
+  });
+});
+
+describe.each([
+  { role: "tutor", client: api },
+  { role: "student", client: studentApi },
+] as const)("late 401 after switching from a $role session", ({ role, client }) => {
+  it("keeps the active role and does not redirect", async () => {
+    storeSession(role, "previous-token");
+    const page = openPage("/dashboard");
+    const authorization = vi.fn();
+    let reply: () => void = () => undefined;
+    const pendingResponse = new Promise<void>((resolve) => {
+      reply = resolve;
+    });
+    server.use(
+      http.get(TEST_URL, async ({ request }) => {
+        authorization(request.headers.get("Authorization"));
+        await pendingResponse;
+        return HttpResponse.json({ message: "Unauthorized" }, { status: 401 });
+      })
+    );
+
+    const pending = client.get("/test").catch((error: unknown) => error);
+    await vi.waitFor(() => expect(authorization).toHaveBeenCalledWith("Bearer previous-token"));
+    const nextRole = role === "tutor" ? "student" : "tutor";
+    storeSession(nextRole, "current-token");
+    reply();
+
+    expect(await pending).toMatchObject({ response: { status: 401 } });
+    expect(getTutorToken()).toBe(nextRole === "tutor" ? "current-token" : null);
+    expect(getStudentToken()).toBe(nextRole === "student" ? "current-token" : null);
+    expect(page.href).toBe("http://localhost:3000/dashboard");
   });
 });

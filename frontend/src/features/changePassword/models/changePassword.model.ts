@@ -1,8 +1,12 @@
-import { createStore, createEvent, createEffect, sample } from "effector";
+import { attach, createStore, createEvent, sample } from "effector";
 
-import { userModel } from "@entities";
-import { authApi, extractAxiosError, notificationsModel } from "@shared";
-import type { AuthResponse } from "@shared";
+import {
+  authApi,
+  browserSessionModel,
+  extractAxiosError,
+  notificationsModel,
+  requireTutorSession,
+} from "@shared";
 
 // Stores
 export const $isDialogOpen = createStore(false);
@@ -21,17 +25,16 @@ export const formSubmitted = createEvent();
 export const formReset = createEvent();
 
 // Effects
-export const changePasswordFx = createEffect(
-  async (data: { currentPassword: string; newPassword: string; confirmPassword: string }) => {
-    return await authApi.changePassword(data);
-  }
-);
-
-// Persist the fresh JWT returned by the backend after tokenVersion bump. Without
-// this the user is silently logged out on the next request, because the old
-// JWT no longer matches `User.tokenVersion`.
-export const persistTokenFx = createEffect((token: string) => {
-  localStorage.setItem("authToken", token);
+export const changePasswordFx = attach({
+  source: browserSessionModel.$tabSession,
+  effect: async (
+    tab,
+    data: { currentPassword: string; newPassword: string; confirmPassword: string }
+  ) => {
+    const previous = requireTutorSession(tab);
+    const response = await authApi.changePassword(data, previous.token);
+    return { previous, response };
+  },
 });
 
 // Dialog open/close
@@ -82,18 +85,9 @@ sample({
   target: notificationsModel.showSuccessEvent,
 });
 
-// On success — write the fresh JWT (revoked the old one) and update user info.
 sample({
   clock: changePasswordFx.doneData,
-  filter: (response: AuthResponse) => Boolean(response.token),
-  fn: (response: AuthResponse) => response.token!,
-  target: [userModel.setAuthToken, persistTokenFx],
-});
-
-sample({
-  clock: changePasswordFx.doneData,
-  fn: (response: AuthResponse) => response.user,
-  target: userModel.updateUser,
+  target: browserSessionModel.renewTutorSessionFx,
 });
 
 sample({

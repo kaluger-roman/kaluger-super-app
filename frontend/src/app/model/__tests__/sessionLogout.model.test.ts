@@ -9,7 +9,6 @@ import type { CallRole } from "@features/videoCall";
 
 import { BLOCKING_OVERLAY_DELAY_MS } from "../blocking.constants";
 import "../sessionLogout.model";
-import * as webSocketModel from "../webSocket.model";
 
 type Phase = "idle" | "outgoing" | "incoming" | "connecting" | "active";
 
@@ -22,9 +21,7 @@ const inCall = (phase: Phase, role: CallRole | null): Scope =>
     ],
     handlers: [
       [studentUserModel.studentLogoutFx, () => undefined],
-      [studentUserModel.clearStudentSessionFx, () => undefined],
       [userModel.redirectToLoginFx, () => undefined],
-      [webSocketModel.expireSessionFx, () => undefined],
     ],
   });
 
@@ -86,13 +83,8 @@ describe("app/model/sessionLogout.model", () => {
   });
 
   describe.each([
-    ["another tab logged the tutor out", "tutor", webSocketModel.tutorSessionEndedElsewhere],
     ["this tab dropped the tutor session", "tutor", userModel.tutorSessionCleared],
-    [
-      "another tab logged the student out",
-      "student",
-      studentUserModel.studentSessionEndedElsewhere,
-    ],
+    ["another tab logged the student out", "student", studentUserModel.studentSessionCleared],
   ] as const)("%s with a call in progress", (_case, role, sessionEnded) => {
     it.each([
       ["outgoing", callModel.cancelCall],
