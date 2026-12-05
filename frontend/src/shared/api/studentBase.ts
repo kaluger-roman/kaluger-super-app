@@ -1,6 +1,6 @@
 import axios from "axios";
 
-import { getStudentToken, clearStudentToken } from "../auth";
+import { expireStudentSession, getStudentToken } from "../auth";
 import { API_BASE_URL } from "../config";
 
 export const studentApi = axios.create({
@@ -12,7 +12,7 @@ export const studentApi = axios.create({
 
 studentApi.interceptors.request.use((config) => {
   const token = getStudentToken();
-  if (token) {
+  if (token && !config.headers.has("Authorization")) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   config.headers["X-Timezone"] = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -21,17 +21,16 @@ studentApi.interceptors.request.use((config) => {
 
 studentApi.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     if (error.response?.status === 401) {
-      clearStudentToken();
-      if (
-        window.location.pathname !== "/login" &&
-        !window.location.pathname.startsWith("/student-invite")
-      ) {
-        window.location.href = "/login";
-      }
+      const authorization = error.config?.headers?.Authorization;
+      const token =
+        typeof authorization === "string" && authorization.startsWith("Bearer ")
+          ? authorization.slice(7)
+          : null;
+      await expireStudentSession(token).catch(() => undefined);
     }
-    return Promise.reject(error);
+    throw error;
   }
 );
 

@@ -1,0 +1,609 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-call-cold-start-139",
+  "base_ref": "origin/main",
+  "merge_base": "98c20d9aaae711a0f54d446f9ad5a55939fcc920",
+  "mode": "working-tree",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-05T11:33:39.014Z",
+  "diff_stats": {
+    "files_changed": 48,
+    "insertions": 914,
+    "deletions": 459
+  },
+  "snapshot_sha256": "25b13dd99ef75f600d1adc75c1e25b562c670b544c9643072e52394f0bbfa029",
+  "summary": {
+    "raw_findings": 38,
+    "after_dedup": 20,
+    "after_score_filter": 17,
+    "by_severity": {
+      "critical": 0,
+      "high": 6,
+      "medium": 11
+    },
+    "by_category": {
+      "convention": 5,
+      "security": 1,
+      "logic": 2,
+      "hack": 1,
+      "bug": 8
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "title": "Начальная загрузка профиля запускается из useEffect",
+      "category": "convention",
+      "file": "frontend/src/app/App.tsx",
+      "line_start": 76,
+      "line_end": 77,
+      "snippet": "    window.addEventListener(\"storage\", handleStorage);\n    void browserSessionModel.restoreSessionFx();",
+      "rationale": "docs/conventions/frontend.md:172 предписывает запускать начальную загрузку через createGate и sample с Gate.open. Здесь useEffect вызывает восстановление, которое запускает запрос профиля.",
+      "fix_hint": "Запускать восстановление из AppGate.open. Сохранить регистрацию обработчика storage до первого чтения сессии.",
+      "agent": "claude-md",
+      "id": "f4",
+      "score": 75,
+      "verification_note": "Новая цепочка boot из useEffect нарушает явное правило Gate для начального fetch.",
+      "source_agents": [
+        "claude-md"
+      ],
+      "source_count": 1,
+      "severity": "high"
+    },
+    {
+      "title": "Подтверждение почты запускает инициализацию push-уведомлений",
+      "category": "convention",
+      "file": "frontend/src/app/model/appInit.model.ts",
+      "line_start": 215,
+      "line_end": 219,
+      "snippet": "sample({\n  clock: browserSessionModel.signedIn,\n  filter: (signIn) => signIn.role === \"tutor\",\n  fn: (): InitializeAppParams => ({}),\n  target: initializeApp,",
+      "rationale": "Согласованный объём #139 закреплён в AGENTS.md:55–56. Раньше этот путь запускался после входа преподавателя. Фильтр только по роли добавляет запуск после подтверждения регистрации, затем регистрирует push-воркер и загружает ключ и настройки.",
+      "fix_hint": "Для этого запуска initializeApp сохранить условие signIn.flow === \"login\".",
+      "agent": "claude-md",
+      "id": "f3",
+      "score": 75,
+      "verification_note": "Фильтр роли запускает эффекты уведомлений и при подтверждении почты. В базе этого триггера не было.",
+      "source_agents": [
+        "claude-md",
+        "hacks"
+      ],
+      "source_count": 2,
+      "severity": "high"
+    },
+    {
+      "title": "Тесты сессии импортируют внутренний файл другого слоя",
+      "category": "convention",
+      "file": "frontend/src/entities/user/__tests__/user.model.test.ts",
+      "line_start": 6,
+      "line_end": 6,
+      "snippet": "import { startBrowserSession } from \"../../../shared/auth/tokenStorage.helpers\";",
+      "rationale": "frontend/AGENTS.md:7 и docs/conventions/frontend.md:19–28 требуют публичные точки входа. Такой же импорт добавлен в тест sessionCleanup.model.test.ts.",
+      "fix_hint": "Использовать публичный интерфейс модели для создания сессии или testSeams.helpers.ts в shared/auth.",
+      "agent": "claude-md",
+      "id": "f6",
+      "score": 75,
+      "verification_note": "Тесты импортируют внутренний файл через границу FSD-слоя.",
+      "source_agents": [
+        "claude-md"
+      ],
+      "source_count": 1,
+      "severity": "high"
+    },
+    {
+      "title": "Новые одноразовые моки могут остаться в очереди между тестами",
+      "category": "convention",
+      "file": "frontend/src/entities/user/__tests__/user.model.test.ts",
+      "line_start": 109,
+      "line_end": 113,
+      "snippet": "      vi.mocked(authApi.getProfile).mockImplementationOnce(\n        () =>\n          new Promise((resolve) => {\n            reply = () => resolve(user);\n          })",
+      "rationale": "docs/conventions/frontend-testing.md:24 требует сбрасывать очередь одноразовых моков в beforeEach. Здесь beforeEach вызывает clearAllMocks. Аналогичный паттерн добавлен в studentInvite.model.test.ts.",
+      "fix_hint": "Сбрасывать эти моки через mockReset в beforeEach и задавать ответ в каждом тесте.",
+      "agent": "claude-md",
+      "id": "f7",
+      "score": 75,
+      "verification_note": "Новые очереди одноразовых моков требуют сброса mockReset по конвенциям.",
+      "source_agents": [
+        "claude-md"
+      ],
+      "source_count": 1,
+      "severity": "high"
+    },
+    {
+      "title": "Функция преобразования в sample читает localStorage",
+      "category": "convention",
+      "file": "frontend/src/shared/auth/browserSession.model.ts",
+      "line_start": 67,
+      "line_end": 70,
+      "snippet": "export const sessionRestored = sample({\n  clock: restoreSessionFx.doneData,\n  fn: () => readBrowserSession(),\n});",
+      "rationale": "docs/conventions/frontend.md:171 требует, чтобы fn в sample был чистым. Здесь чтение localStorage зависит от записи в другой вкладке.",
+      "fix_hint": "Выполнять повторное чтение сессии в эффекте и передавать его результат через doneData.",
+      "agent": "claude-md",
+      "id": "f5",
+      "score": 75,
+      "verification_note": "Функция sample перечитывает внешнее состояние вопреки требованию чистого fn.",
+      "source_agents": [
+        "claude-md"
+      ],
+      "source_count": 1,
+      "severity": "high"
+    },
+    {
+      "title": "После смены аккаунта могут отображаться данные прежнего преподавателя",
+      "category": "security",
+      "file": "frontend/src/shared/auth/browserSession.model.ts",
+      "line_start": 97,
+      "line_end": 101,
+      "snippet": "sample({\n  clock: sessionTransitioned,\n  filter: ({ previous, next }) => previous !== null && !matchesSession(previous, next),\n  fn: ({ previous }) => previous!.role,\n  target: sessionEnded,",
+      "rationale": "После входа ученика в соседней вкладке преподавательская вкладка теперь переходит на /login внутри SPA вместо полной навигации. Хранилища $students, $upcomingLessons и их незавершённые запросы остаются от прежнего аккаунта.",
+      "fix_hint": "При завершении сессии очищать её данные и принимать результаты загрузки только для сессии, в которой начался запрос.",
+      "agent": "security",
+      "id": "f11",
+      "score": 75,
+      "verification_note": "Полная навигация предыдущей версии предотвращала показ сохранённых списков прежнего преподавателя.",
+      "source_agents": [
+        "security",
+        "removed-behavior"
+      ],
+      "source_count": 2,
+      "severity": "high"
+    },
+    {
+      "title": "Запрос смены пароля использует токен отдельно от снимка сессии",
+      "category": "logic",
+      "file": "frontend/src/features/changePassword/models/changePassword.model.ts",
+      "line_start": 29,
+      "line_end": 32,
+      "snippet": "  async (data: { currentPassword: string; newPassword: string; confirmPassword: string }) => {\n    const previous = readBrowserSession();\n    const response = await authApi.changePassword(data);\n    return { previous, response };",
+      "rationale": "Если слот поменялся между чтением снимка и интерцептором, запрос с новым JWT будет привязан к старому previous. При другой учетной записи запрос может быть отправлен от её имени.",
+      "fix_hint": "Брать снимок сессии вкладки при запуске и явно передавать её токен в API.",
+      "agent": "wrapper-proxy",
+      "id": "f17",
+      "score": 50,
+      "verification_note": "Axios добавляет Authorization позже захвата previous, при смене сессии результаты относятся к разным снимкам.",
+      "source_agents": [
+        "wrapper-proxy"
+      ],
+      "source_count": 1,
+      "severity": "medium"
+    },
+    {
+      "title": "Тест выхода ученика проходит без активной сессии",
+      "category": "hack",
+      "file": "frontend/src/features/logoutConfirmation/models/sessionCleanup.model.ts",
+      "line_start": 65,
+      "line_end": 71,
+      "snippet": "clock: cleanupFx.finally,\nfilter: ({ params }) =>\n  params.role === \"student\" &&\n  (params.session ? isCurrentSession(params.session) : !readBrowserSession()),\nfn: () => undefined,",
+      "rationale": "Тест оставляет appSession и $tabSession пустыми и проверяет лишь studentLoggedOut, которое не запускает signOutFx в таком состоянии.",
+      "fix_hint": "Создать активный слот ученика, проверить авторизацию попытки очистки и удаление сессии.",
+      "agent": "hacks",
+      "id": "f19",
+      "score": 50,
+      "verification_note": "Тест не создаёт активную сессию и не достигает signOutFx.",
+      "source_agents": [
+        "hacks"
+      ],
+      "source_count": 1,
+      "severity": "medium"
+    },
+    {
+      "title": "Кнопка выхода на странице приглашения перестаёт работать после входа в соседней вкладке",
+      "category": "bug",
+      "file": "frontend/src/pages/studentInvite/StudentInvitePage.tsx",
+      "line_start": 22,
+      "line_end": 26,
+      "snippet": "  const tutorIsActive = tutorSession !== null || getTutorToken() !== null;\n\n  const handleLogoutTutor = () => {\n    userModel.tutorSignOutRequested();\n  };",
+      "rationale": "Смена ID сбрасывает $tabSession и $user в первой вкладке. getTutorToken() читает новую общую сессию, но tutorSignOutRequested берёт её только из $tabSession, поэтому нажатие игнорируется.",
+      "fix_hint": "Использовать один источник для условия предупреждения и действия выхода, передать показанную сессию в условный signOutFx.",
+      "agent": "deep-logic",
+      "id": "f8",
+      "score": 50,
+      "verification_note": "Предупреждение читает браузерный слот, а выход требует отсутствующую локальную сессию.",
+      "source_agents": [
+        "deep-logic",
+        "security",
+        "removed-behavior",
+        "cross-file",
+        "wrapper-proxy"
+      ],
+      "source_count": 5,
+      "severity": "medium"
+    },
+    {
+      "title": "Ошибка очистки сессии подменяет исходный ответ Axios",
+      "category": "bug",
+      "file": "frontend/src/shared/api/base.ts",
+      "line_start": 33,
+      "line_end": 35,
+      "snippet": "      await expireTutorSession(token);\n    }\n    throw error;",
+      "rationale": "Если асинхронный путь очистки отклонится, await выбрасывает ошибку браузера вместо AxiosError 401. Такой же путь в studentBase.",
+      "fix_hint": "Обработать сбой завершения отдельно и гарантировать отклонение исходным AxiosError.",
+      "agent": "wrapper-proxy",
+      "id": "f18",
+      "score": 50,
+      "verification_note": "Создание новой записи при исчерпанной квоте может заменить исходный AxiosError.",
+      "source_agents": [
+        "wrapper-proxy"
+      ],
+      "source_count": 1,
+      "severity": "medium"
+    },
+    {
+      "title": "Ошибка сохранения сессии оставляет экран подтверждения почты пустым",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/browserSession.model.ts",
+      "line_start": 33,
+      "line_end": 36,
+      "snippet": "export const signInFx = createEffect(async (signIn: SignIn) => ({\n  signIn,\n  session: await startBrowserSession(signIn.role, signIn.token),\n}));",
+      "rationale": "Если запись завершается ошибкой, signInFx.fail остаётся без обработчика. Адрес уже очищен, форма возвращает null, а переход на дашборд зависит от сохранения сессии.",
+      "fix_hint": "Обработать отказ сохранения после подтверждения и оставить переход на вход. Очищать состояние только после успешной активации.",
+      "agent": "type-safety",
+      "id": "f2",
+      "score": 50,
+      "verification_note": "Ошибка записи ушла из обработчика формы, подтверждённая регистрация может оставить пустой экран.",
+      "source_agents": [
+        "type-safety",
+        "shallow-bug",
+        "removed-behavior",
+        "cross-file",
+        "wrapper-proxy",
+        "hacks"
+      ],
+      "source_count": 6,
+      "severity": "medium"
+    },
+    {
+      "title": "Без Web Locks выход в одной вкладке может стереть новый вход в другой",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/tokenStorage.helpers.ts",
+      "line_start": 55,
+      "line_end": 56,
+      "snippet": "const withSessionLock = async <T>(update: () => T): Promise<T> =>\n  navigator.locks ? navigator.locks.request(SESSION_STORAGE_KEY, update) : update();",
+      "rationale": "В ветке без Web Locks проверка текущей сессии и запись выполняются отдельными операциями. Выход может прочитать прежнюю сессию, после чего другая вкладка сохранит новый вход. Завершение выхода запишет null поверх новой сессии.",
+      "fix_hint": "Сделать проверку и запись атомарными и в ветке без Web Locks либо хранить признак выхода отдельно для каждого идентификатора сессии.",
+      "agent": "shallow-bug",
+      "id": "f1",
+      "score": 50,
+      "verification_note": "Одна роль сохраняется, но без общей блокировки две операции могут затереть новый вход в узком промежутке.",
+      "source_agents": [
+        "shallow-bug",
+        "deep-logic",
+        "wrapper-proxy"
+      ],
+      "source_count": 3,
+      "severity": "medium"
+    },
+    {
+      "title": "Параллельная смена пароля и почты оставляет преподавателю отозванный токен",
+      "category": "logic",
+      "file": "frontend/src/shared/auth/tokenStorage.helpers.ts",
+      "line_start": 82,
+      "line_end": 85,
+      "snippet": "    const current = readBrowserSession();\n    if (!current || !matchesSession(previous, current) || current.token !== previous.token) {\n      return null;\n    }",
+      "rationale": "Если оба запроса авторизованы исходным JWT, сервер может выдать последовательные версии. Более новая отбрасывается после сохранения первой версии при совпадающем ID сессии, хотя сервер отозвал первую версию.",
+      "fix_hint": "Для совпадающего ID сессии сравнивать версии текущего JWT и JWT из успешного ответа. Проверку ID при смене аккаунта или роли сохранить.",
+      "agent": "deep-logic",
+      "id": "f9",
+      "score": 50,
+      "verification_note": "Оба запроса могут пройти проверку исходной версии. Более свежий ответ будет отброшен.",
+      "source_agents": [
+        "deep-logic",
+        "type-safety",
+        "removed-behavior",
+        "wrapper-proxy",
+        "hacks"
+      ],
+      "source_count": 5,
+      "severity": "medium"
+    },
+    {
+      "title": "Миграция завершает текущий звонок в открытой вкладке прежней версии",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/tokenStorage.helpers.ts",
+      "line_start": 48,
+      "line_end": 52,
+      "snippet": "const writeSession = (session: BrowserSession | null): void => {\n  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));\n  localStorage.removeItem(TUTOR_TOKEN_KEY);\n  localStorage.removeItem(STUDENT_TOKEN_KEY);\n};",
+      "rationale": "Переезд в appSession удаляет authToken. Прежняя вкладка, которая разговаривает в тот момент, воспринимает это как выход и отправляет завершение звонка того же аккаунта.",
+      "fix_hint": "Сохранить доступную старой вкладке запись выбранной роли до обновления старой вкладки или завершения этой сессии.",
+      "agent": "deep-logic",
+      "id": "f10",
+      "score": 50,
+      "verification_note": "При переносе старого ключа вкладка предыдущей версии может принять это за выход.",
+      "source_agents": [
+        "deep-logic",
+        "cross-file"
+      ],
+      "source_count": 2,
+      "severity": "medium"
+    },
+    {
+      "title": "Вкладка со старой версией приложения может открыть вторую активную роль",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/tokenStorage.helpers.ts",
+      "line_start": 108,
+      "line_end": 109,
+      "snippet": "export const isSessionStorageEvent = (event: StorageEvent): boolean =>\n  event.storageArea === localStorage && (event.key === SESSION_STORAGE_KEY || event.key === null);",
+      "rationale": "После удаления studentToken старый SPA может войти преподавателем и записать authToken. Новая вкладка ученика игнорирует legacy событие и продолжает appSession.",
+      "fix_hint": "Обработать записи в прежние ключи после миграции, оставив appSession источником активной роли.",
+      "agent": "type-safety",
+      "id": "f12",
+      "score": 50,
+      "verification_note": "Запись прежнего ключа игнорируется новой вкладкой на время обновления.",
+      "source_agents": [
+        "type-safety"
+      ],
+      "source_count": 1,
+      "severity": "medium"
+    },
+    {
+      "title": "Повторный вход того же ученика обрывает его звонок в первой вкладке",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/tokenStorage.helpers.ts",
+      "line_start": 70,
+      "line_end": 74,
+      "snippet": "export const startBrowserSession = (role: SessionRole, token: string): Promise<BrowserSession> =>\n  withSessionLock(() => {\n    const session = { role, token, id: newSessionId() };\n    writeSession(session);\n    return session;",
+      "rationale": "Повторный вход тем же аккаунтом генерирует новый ID, запускает studentSessionCleared и завершает звонок первой вкладки. В базе второй сокет ждал, а текущий звонок держался.",
+      "fix_hint": "При повторном входе тем же аккаунтом сохранить ID и обновить его токен.",
+      "agent": "removed-behavior",
+      "id": "f13",
+      "score": 50,
+      "verification_note": "Повторный вход того же ученика создаёт ID замены и отправляет завершение звонка в первой вкладке.",
+      "source_agents": [
+        "removed-behavior"
+      ],
+      "source_count": 1,
+      "severity": "medium"
+    },
+    {
+      "title": "Первый запуск из уведомления ученика сохраняет исходную ошибку при миграции",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/tokenStorage.helpers.ts",
+      "line_start": 23,
+      "line_end": 26,
+      "snippet": "  const tutorToken = localStorage.getItem(TUTOR_TOKEN_KEY);\n  if (tutorToken) return { role: \"tutor\", token: tutorToken, id: null };\n  const studentToken = localStorage.getItem(STUDENT_TOKEN_KEY);\n  return studentToken ? { role: \"student\", token: studentToken, id: null } : null;",
+      "rationale": "Если оба старых токена действуют, первая ссылка ученика после обновления выбирает преподавателя и удаляет сессию ученика. Пустой снимок преподавателя снова вызывает тост.",
+      "fix_hint": "Учитывать защищённый маршрут при выборе одной роли из двух старых ключей.",
+      "agent": "cross-file",
+      "id": "f14",
+      "score": 50,
+      "verification_note": "Вход по ссылке ученика с двумя старыми ключами всё ещё может ошибочно выбрать преподавателя.",
+      "source_agents": [
+        "cross-file"
+      ],
+      "source_count": 1,
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "title": "Ошибка входа из прежней вкладки завершает новую сессию преподавателя",
+      "category": "bug",
+      "file": "frontend/src/shared/api/auth.ts",
+      "line_start": 12,
+      "line_end": 15,
+      "snippet": "  login: async (credentials: AuthRequest): Promise<AuthResponse> => {\n    const response = await api.post(\"/auth/login\", credentials);\n    return response.data;\n  },",
+      "rationale": "После смены роли прежняя вкладка может открыть /login. Интерцептор публичного входа прикладывает действующий токен соседней вкладки. 401 от неверного пароля воспринимается как истечение общей сессии.",
+      "fix_hint": "Использовать существующий публичный axios-клиент без токена и обработчика истечения сессии.",
+      "agent": "cross-file",
+      "id": "f15",
+      "score": 0,
+      "verification_note": "Сценарий существовал в базе: общий клиент уже добавлял JWT публичному входу и очищал его по 401.",
+      "source_agents": [
+        "cross-file"
+      ],
+      "source_count": 1,
+      "reason": "below threshold"
+    },
+    {
+      "title": "Запоздавшая очистка выхода может отписать устройство новой сессии",
+      "category": "bug",
+      "file": "frontend/src/features/logoutConfirmation/models/sessionCleanup.helpers.ts",
+      "line_start": 25,
+      "line_end": 29,
+      "snippet": "  registration,\n}: CleanupParams): Promise<void> => {\n  if (!registration) return;\n  const api = role === \"tutor\" ? notificationsApi : studentPushApi;\n  await removeDevice(registration, api.unsubscribe, () => true);",
+      "rationale": "Проверка сессии выполняется после cleanupFx. Старая операция может отписать endpoint, который уже привязал следующий аккаунт. DELETE той же роли также может уйти с новым токеном.",
+      "fix_hint": "Передать исходный токен в серверную очистку и проверить исходную сессию перед браузерной отпиской.",
+      "agent": "cross-file",
+      "id": "f16",
+      "score": 0,
+      "verification_note": "Порядок отписки и выбор её токена были такими же в базе.",
+      "source_agents": [
+        "cross-file"
+      ],
+      "source_count": 1,
+      "reason": "below threshold"
+    },
+    {
+      "title": "Браузерная регрессия не проверяет, что прежняя сессия ученика не восстановится",
+      "category": "logic",
+      "file": "frontend/e2e/auth/register-and-verify.spec.ts",
+      "line_start": 59,
+      "line_end": 64,
+      "snippet": "await expect(page.getByRole(\"button\", { name: \"Войти\", exact: true })).toBeVisible();\nawait expect(page).toHaveURL(/\\/login$/);\n\nawait tutorPage.reload();\nawait expect(tutorPage).toHaveURL(/\\/(dashboard)?$/);",
+      "rationale": "Браузер проверяет закрытие кабинета ученика в памяти и восстановление преподавателя, отдельно не проверяет прежний слот после выхода.",
+      "fix_hint": "Выйти преподавателем и проверить закрытый кабинет ученика в том же профиле.",
+      "agent": "hacks",
+      "id": "f20",
+      "score": 0,
+      "verification_note": "Покрытие E2E вместе с тестом хранилища проверяет отсутствие восстановления старой роли.",
+      "source_agents": [
+        "hacks"
+      ],
+      "source_count": 1,
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Одна роль сохраняется, но без общей блокировки две операции могут затереть новый вход в узком промежутке."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Ошибка записи ушла из обработчика формы, подтверждённая регистрация может оставить пустой экран."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Фильтр роли запускает эффекты уведомлений и при подтверждении почты. В базе этого триггера не было."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новая цепочка boot из useEffect нарушает явное правило Gate для начального fetch."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Функция sample перечитывает внешнее состояние вопреки требованию чистого fn."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Тесты импортируют внутренний файл через границу FSD-слоя."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новые очереди одноразовых моков требуют сброса mockReset по конвенциям."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Предупреждение читает браузерный слот, а выход требует отсутствующую локальную сессию."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Оба запроса могут пройти проверку исходной версии. Более свежий ответ будет отброшен."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При переносе старого ключа вкладка предыдущей версии может принять это за выход."
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Полная навигация предыдущей версии предотвращала показ сохранённых списков прежнего преподавателя."
+      },
+      {
+        "finding_id": "f12",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Запись прежнего ключа игнорируется новой вкладкой на время обновления."
+      },
+      {
+        "finding_id": "f13",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Повторный вход того же ученика создаёт ID замены и отправляет завершение звонка в первой вкладке."
+      },
+      {
+        "finding_id": "f14",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Вход по ссылке ученика с двумя старыми ключами всё ещё может ошибочно выбрать преподавателя."
+      },
+      {
+        "finding_id": "f15",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Сценарий существовал в базе: общий клиент уже добавлял JWT публичному входу и очищал его по 401."
+      },
+      {
+        "finding_id": "f16",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Порядок отписки и выбор её токена были такими же в базе."
+      },
+      {
+        "finding_id": "f17",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Axios добавляет Authorization позже захвата previous, при смене сессии результаты относятся к разным снимкам."
+      },
+      {
+        "finding_id": "f18",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Создание новой записи при исчерпанной квоте может заменить исходный AxiosError."
+      },
+      {
+        "finding_id": "f19",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Тест не создаёт активную сессию и не достигает signOutFx."
+      },
+      {
+        "finding_id": "f20",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Покрытие E2E вместе с тестом хранилища проверяет отсутствие восстановления старой роли."
+      }
+    ]
+  }
+}

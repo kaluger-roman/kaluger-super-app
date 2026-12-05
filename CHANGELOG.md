@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-05
+
+### Fixed
+- Keep a single active tutor or student session when signing in or confirming registration, preventing false call-ended notices caused by two saved roles (#139).
+
 ## 2026-12-04
 
 ### Added

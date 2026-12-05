@@ -33,7 +33,9 @@ export const studentAuthApi = {
     return response.data;
   },
 
-  logout: async (): Promise<void> => {
-    await studentApi.post("/student-auth/logout");
+  logout: async (token: string): Promise<void> => {
+    await studentApi.post("/student-auth/logout", undefined, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
   },
 };

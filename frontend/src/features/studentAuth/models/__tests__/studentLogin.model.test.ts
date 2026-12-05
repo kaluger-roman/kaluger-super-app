@@ -2,7 +2,7 @@ import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { userModel } from "@entities";
-import { studentAuthApi } from "@shared";
+import { getStudentToken, getTutorToken, studentAuthApi } from "@shared";
 
 import * as model from "../studentLogin.model";
 
@@ -14,7 +14,6 @@ vi.mock("@shared", async () => {
       ...actual.studentAuthApi,
       login: vi.fn(),
     },
-    setStudentToken: vi.fn(),
     navigate: vi.fn(),
   };
 });
@@ -82,7 +81,8 @@ describe("features/studentAuth/models/studentLogin.model", () => {
       params: { email: "s@example.com", password: "GoodPass1" },
     });
 
-    expect(localStorage.getItem("authToken")).toBeNull();
+    expect(getTutorToken()).toBeNull();
+    expect(getStudentToken()).toBe("jwt");
     expect(scope.getState(userModel.$user)).toBeNull();
   });
 

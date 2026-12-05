@@ -8,10 +8,9 @@ import {
   studentUserModel,
   userModel,
 } from "@entities";
-import { loginFormModel } from "@features/auth";
 import { callNotificationsModel } from "@features/callNotifications";
 import { callNotificationOpenModel, callPresenceModel } from "@features/videoCall";
-import { isIos, isInStandaloneMode } from "@shared";
+import { browserSessionModel, isIos, isInStandaloneMode } from "@shared";
 
 import type { InitializeAppParams, BeforeInstallPromptEvent } from "./appInit.types";
 
@@ -152,7 +151,7 @@ sample({
 // Opened from an incoming call notification (`?call=`): read once the session is known, before
 // its sockets connect and the server describes the call.
 sample({
-  clock: [userModel.getProfileFx.done, studentUserModel.getCurrentStudentFx.done],
+  clock: [userModel.tutorProfileLoaded, studentUserModel.studentProfileLoaded],
   fn: () => undefined,
   target: callNotificationOpenModel.readCallIdFromUrlFx,
 });
@@ -213,11 +212,9 @@ sample({
   target: $appInitialized,
 });
 
-// After successful login, load app data. On first mount without a token we
-// skip initializeApp entirely (to avoid unauthenticated requests that 401)
-// and only mark the app as ready so the login screen can render.
 sample({
-  clock: loginFormModel.loginFx.doneData,
+  clock: browserSessionModel.signedIn,
+  filter: (signIn) => signIn.role === "tutor" && signIn.flow === "login",
   fn: (): InitializeAppParams => ({}),
   target: initializeApp,
 });
@@ -228,19 +225,17 @@ sample({
   target: $appInitialized,
 });
 
-// Boot-time orchestration. App.tsx kicks off the right session-hydration
-// effect; this model decides when to consider the app ready.
-//
-// - Tutor: profile loaded → kick off tutor data load (initializeAppFx);
-//   profile failed → skip data load, mark ready so the redirect (handled
-//   by the 401 axios interceptor) lands on /login without a stuck spinner.
-// - Student: any settle (done|fail) marks the app ready. Tutor data load
-//   is NOT triggered — student JWT would 401 the tutor endpoints and the
-//   interceptor would force-redirect, breaking the student cabinet.
 sample({
-  clock: userModel.getProfileFx.done,
+  clock: userModel.tutorProfileLoaded,
   fn: (): InitializeAppParams => ({}),
   target: initializeApp,
+});
+
+sample({
+  clock: userModel.getProfileFx.doneData,
+  filter: (user) => user === null,
+  fn: () => true,
+  target: $appInitialized,
 });
 
 sample({

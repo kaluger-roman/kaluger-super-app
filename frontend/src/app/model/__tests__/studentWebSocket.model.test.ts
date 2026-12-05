@@ -2,6 +2,7 @@ import { fork, allSettled, createWatch } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { studentUserModel } from "@entities";
+import { browserSessionModel } from "@shared";
 
 import { STUDENT_WS_RECONNECT_DELAY_MS } from "../studentWebSocket.constants";
 import {
@@ -10,7 +11,6 @@ import {
   $studentWebSocketConnection,
   connectStudentWebSocket,
   disconnectStudentWebSocket,
-  tokenStorageChanged,
 } from "../studentWebSocket.model";
 
 // The generic reconnect flow is covered in socketConnection.model.test.ts; these tests pin
@@ -102,17 +102,24 @@ describe("app/model/studentWebSocket.model", () => {
   });
 
   it("logs out together with the holder tab when another tab removed the student token", async () => {
-    const scope = fork();
+    const scope = fork({
+      values: [
+        [
+          browserSessionModel.$tabSession,
+          { role: "student", token: "test-student-token", id: null },
+        ],
+      ],
+    });
     await allSettled(connectStudentWebSocket, { scope });
     const ended: unknown[] = [];
     createWatch({
-      unit: studentUserModel.studentSessionEndedElsewhere,
+      unit: studentUserModel.studentSessionCleared,
       fn: () => ended.push(1),
       scope,
     });
     localStorage.removeItem(STUDENT_TOKEN_KEY);
 
-    await allSettled(tokenStorageChanged, { scope });
+    await allSettled(browserSessionModel.sessionStorageChanged, { scope });
 
     expect(ended).toHaveLength(1);
   });
@@ -121,13 +128,13 @@ describe("app/model/studentWebSocket.model", () => {
     const scope = fork();
     const ended: unknown[] = [];
     createWatch({
-      unit: studentUserModel.studentSessionEndedElsewhere,
+      unit: studentUserModel.studentSessionCleared,
       fn: () => ended.push(1),
       scope,
     });
     localStorage.removeItem(STUDENT_TOKEN_KEY);
 
-    await allSettled(tokenStorageChanged, { scope });
+    await allSettled(browserSessionModel.sessionStorageChanged, { scope });
 
     expect(ended).toHaveLength(0);
   });

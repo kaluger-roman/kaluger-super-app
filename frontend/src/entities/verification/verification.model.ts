@@ -2,7 +2,8 @@ import { createStore, createEvent, createEffect, sample, combine } from "effecto
 import { createGate } from "effector-react";
 import { interval } from "patronum";
 
-import { authApi, EMAIL_VERIFICATION_CODE_LENGTH } from "@shared";
+import { authApi, browserSessionModel, EMAIL_VERIFICATION_CODE_LENGTH } from "@shared";
+import type { SignIn } from "@shared";
 
 import { RESEND_TIMER_SECONDS, VERIFICATION_EMAIL_KEY } from "./verification.constants";
 
@@ -22,10 +23,6 @@ const stopResendTimer = createEvent();
 export const verifyEmailFx = createEffect(
   async ({ email, code }: { email: string; code: string }) => {
     const response = await authApi.verifyEmail({ email, code });
-    if (response.token) {
-      localStorage.setItem("authToken", response.token);
-    }
-    localStorage.removeItem(VERIFICATION_EMAIL_KEY);
     return response;
   }
 );
@@ -45,7 +42,8 @@ export const $resendTimer = createStore(0);
 export const $verificationIsLoading = combine(
   verifyEmailFx.pending,
   resendVerificationFx.pending,
-  (verify, resend) => verify || resend
+  browserSessionModel.signInFx.pending,
+  (verify, resend, signIn) => verify || resend || signIn
 );
 
 export const $verificationError = createStore<string | null>(null);
@@ -54,6 +52,14 @@ const { tick: timerTick } = interval({
   timeout: 1000,
   start: startResendTimer,
   stop: stopResendTimer,
+});
+
+const persistVerificationEmailFx = createEffect((email: string | null) => {
+  if (email) {
+    localStorage.setItem(VERIFICATION_EMAIL_KEY, email);
+  } else {
+    localStorage.removeItem(VERIFICATION_EMAIL_KEY);
+  }
 });
 
 sample({
@@ -143,15 +149,7 @@ sample({
 
 sample({
   clock: setVerificationEmail,
-  fn: (email) => {
-    if (email) {
-      localStorage.setItem(VERIFICATION_EMAIL_KEY, email);
-    } else {
-      localStorage.removeItem(VERIFICATION_EMAIL_KEY);
-    }
-    return email;
-  },
-  target: $verificationEmail,
+  target: [$verificationEmail, persistVerificationEmailFx],
 });
 
 sample({
@@ -160,13 +158,34 @@ sample({
 });
 
 sample({
-  clock: [VerificationGate.close, verifyEmailFx.done],
+  clock: VerificationGate.close,
   fn: () => "",
   target: $verificationCode,
 });
 
+const verificationSignedIn = sample({
+  clock: browserSessionModel.signedIn,
+  filter: ({ role, flow }) => role === "tutor" && flow === "verification",
+});
+
+sample({ clock: verificationSignedIn, fn: () => null, target: setVerificationEmail });
+sample({ clock: verificationSignedIn, fn: () => "", target: $verificationCode });
+
 sample({
-  clock: verifyEmailFx.done,
-  fn: () => null,
-  target: $verificationEmail,
+  clock: verifyEmailFx.doneData,
+  filter: ({ token }) => Boolean(token),
+  fn: ({ user, token }): SignIn => ({
+    role: "tutor",
+    flow: "verification",
+    token: token!,
+    user,
+  }),
+  target: browserSessionModel.signInFx,
+});
+
+sample({
+  clock: browserSessionModel.signInFailed,
+  filter: ({ role, flow }) => role === "tutor" && flow === "verification",
+  fn: ({ message }) => message,
+  target: $verificationError,
 });
