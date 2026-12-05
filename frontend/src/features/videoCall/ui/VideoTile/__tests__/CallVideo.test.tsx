@@ -30,7 +30,7 @@ const LOST_PEER = {
 
 let media: MediaPlaybackStub;
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const waitForPlayback = () => Promise.allSettled(media.play.mock.results.map(({ value }) => value));
 
 beforeEach(() => {
   media = stubMediaPlayback();
@@ -91,26 +91,28 @@ describe("resumePlayback", () => {
 
     media.blockNextPlay();
     resumePlayback(element, onBlocked);
-    await flush();
+    await waitForPlayback();
     expect(onBlocked).toHaveBeenLastCalledWith(true);
 
     onBlocked.mockClear();
     media.blockNextPlay("AbortError");
     resumePlayback(element, onBlocked);
-    await flush();
+    await waitForPlayback();
     expect(onBlocked).not.toHaveBeenCalled();
   });
 });
 
 describe("CallVideo playback (regression: iOS Safari pause button over a frozen call video)", () => {
-  it("should start playing as soon as the stream is attached", () => {
+  it("should start playing as soon as the stream is attached", async () => {
     renderVideo(fakeStream());
 
     expect(media.play).toHaveBeenCalledTimes(1);
+    await act(waitForPlayback);
   });
 
-  it("should resume when the browser pauses the video", () => {
+  it("should resume when the browser pauses the video", async () => {
     const { container } = renderVideo(fakeStream());
+    await act(waitForPlayback);
     const video = container.querySelector("video") as HTMLVideoElement;
     media.play.mockClear();
     media.setPaused(true);
@@ -118,29 +120,36 @@ describe("CallVideo playback (regression: iOS Safari pause button over a frozen 
     fireEvent.pause(video);
 
     expect(media.play).toHaveBeenCalledTimes(1);
+    await act(waitForPlayback);
   });
 
-  it("should resume when the user comes back to the tab", () => {
+  it("should resume when the user comes back to the tab", async () => {
     renderVideo(fakeStream());
+    await act(waitForPlayback);
     media.play.mockClear();
     media.setPaused(true);
 
-    document.dispatchEvent(new Event("visibilitychange"));
+    fireEvent(document, new Event("visibilitychange"));
 
     expect(media.play).toHaveBeenCalledTimes(1);
+    await act(waitForPlayback);
   });
 
   it("should ask for a tap when the browser refuses to resume, and resume on it", async () => {
+    const consoleError = vi.spyOn(console, "error");
     media.blockNextPlay();
     renderVideo(fakeStream());
-    await flush();
+    await act(waitForPlayback);
 
-    const overlay = await screen.findByRole("button", { name: RESUME_LABEL });
+    const overlay = screen.getByRole("button", { name: RESUME_LABEL });
     fireEvent.click(overlay);
-    await flush();
+    await act(waitForPlayback);
 
     expect(media.play).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("button", { name: RESUME_LABEL })).not.toBeInTheDocument();
+    expect(consoleError.mock.calls.map(([message]) => message)).not.toContainEqual(
+      expect.stringContaining("inside a test was not wrapped in act")
+    );
   });
 
   it("should keep a press on the resume button from reaching the call screen", async () => {
@@ -160,8 +169,8 @@ describe("CallVideo playback (regression: iOS Safari pause button over a frozen 
         </div>
       </ThemeProvider>
     );
-    await flush();
-    const overlay = await screen.findByRole("button", { name: RESUME_LABEL });
+    await act(waitForPlayback);
+    const overlay = screen.getByRole("button", { name: RESUME_LABEL });
 
     fireEvent.pointerDown(overlay, { pointerType: "touch" });
     fireEvent.doubleClick(overlay);
@@ -169,14 +178,14 @@ describe("CallVideo playback (regression: iOS Safari pause button over a frozen 
     expect(onDoubleClick).not.toHaveBeenCalled();
 
     fireEvent.click(overlay);
-    await flush();
+    await act(waitForPlayback);
     expect(media.play).toHaveBeenCalledTimes(2);
   });
 
   it("should not ask for a tap over the placeholder of an interrupted peer", async () => {
     media.blockNextPlay();
     renderVideo(fakeStream(), { isPeer: true, hidden: true, scope: interruptedPeer() });
-    await flush();
+    await act(waitForPlayback);
 
     expect(screen.queryByRole("button", { name: RESUME_LABEL })).not.toBeInTheDocument();
   });
@@ -184,19 +193,21 @@ describe("CallVideo playback (regression: iOS Safari pause button over a frozen 
   it("should ask for a tap over the peer's own placeholder when only its camera is off", async () => {
     media.blockNextPlay();
     renderVideo(fakeStream(), { isPeer: true, hidden: true });
-    await flush();
+    await act(waitForPlayback);
 
     expect(screen.getByRole("button", { name: RESUME_LABEL })).toBeInTheDocument();
   });
 
-  it("should never play sound from the video: the peer is heard through its own audio", () => {
+  it("should never play sound from the video: the peer is heard through its own audio", async () => {
     const { container } = renderVideo(fakeStream(), { isPeer: true });
+    await act(waitForPlayback);
 
     expect((container.querySelector("video") as HTMLVideoElement).muted).toBe(true);
   });
 
-  it("should not offer picture-in-picture", () => {
+  it("should not offer picture-in-picture", async () => {
     const { container } = renderVideo(fakeStream());
+    await act(waitForPlayback);
 
     expect(container.querySelector("video")).toHaveAttribute("disablepictureinpicture");
   });
@@ -215,12 +226,12 @@ describe("CallVideo with the peer's sound blocked", () => {
     });
     media.blockNextPlay();
     renderVideo(fakeStream(), { isPeer: true, hidden: true, scope });
-    await flush();
+    await act(waitForPlayback);
 
-    const [overlay, ...others] = await screen.findAllByRole("button", { name: RESUME_LABEL });
+    const [overlay, ...others] = screen.getAllByRole("button", { name: RESUME_LABEL });
     expect(others).toHaveLength(0);
     fireEvent.click(overlay);
-    await flush();
+    await act(waitForPlayback);
     unwatch();
 
     expect(media.play).toHaveBeenCalledTimes(2);
@@ -230,7 +241,7 @@ describe("CallVideo with the peer's sound blocked", () => {
 
   it("should leave the own preview alone", async () => {
     renderVideo(fakeStream(), { scope: blockedSound() });
-    await flush();
+    await act(waitForPlayback);
 
     expect(screen.queryByRole("button", { name: RESUME_LABEL })).not.toBeInTheDocument();
   });
@@ -295,7 +306,7 @@ describe("CallVideo zoom", () => {
       ],
     });
 
-  const renderZoomable = (scope: Scope) => {
+  const renderZoomable = async (scope: Scope) => {
     const utils = render(
       <EffectorProvider value={scope}>
         <ThemeProvider theme={theme}>
@@ -317,12 +328,14 @@ describe("CallVideo zoom", () => {
       configurable: true,
       value: video.parentElement,
     });
+    await act(waitForPlayback);
     return { ...utils, video };
   };
 
   // happy-dom's WheelEvent has no ctrlKey / clientX / clientY, so wheels are built by hand.
   const wheelAt = (target: Element, deltaY: number, clientX = 720, clientY = 405) =>
-    target.dispatchEvent(
+    fireEvent(
+      target,
       Object.assign(new Event("wheel", { cancelable: true }), {
         deltaY,
         deltaMode: 0,
@@ -332,8 +345,11 @@ describe("CallVideo zoom", () => {
       })
     );
 
-  const gesture = (type: string, init: { scale: number; clientX: number; clientY: number }) =>
-    Object.assign(new Event(type, { cancelable: true }), init);
+  const fireGesture = (
+    target: Element,
+    type: string,
+    init: { scale: number; clientX: number; clientY: number }
+  ) => fireEvent(target, Object.assign(new Event(type, { cancelable: true }), init));
 
   const run = (scope: Scope, unit: EventCallable<void>) =>
     act(async () => {
@@ -344,7 +360,7 @@ describe("CallVideo zoom", () => {
 
   it("should draw the zoom through CSS variables on the video", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
 
     await run(scope, callZoomModel.zoomInClicked);
     await run(scope, callZoomModel.zoomInClicked);
@@ -360,7 +376,7 @@ describe("CallVideo zoom", () => {
 
   it("should drop the CSS variables once the video is no longer zoomable", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
     await run(scope, callZoomModel.zoomInClicked);
     expect(video.style.getPropertyValue("--call-zoom-scale")).toBe("1.5");
 
@@ -371,9 +387,9 @@ describe("CallVideo zoom", () => {
     expect(video).toHaveAttribute("data-zoomed", "false");
   });
 
-  it("should not touch a video that is not zoomable", () => {
+  it("should not touch a video that is not zoomable", async () => {
     const scope = fork({ values: [[callZoomModel.$zoom, { scale: 2, offsetX: 5, offsetY: 5 }]] });
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
 
     expect(video.style.getPropertyValue("--call-zoom-scale")).toBe("");
     expect(video).toHaveAttribute("data-zoomed", "false");
@@ -382,7 +398,7 @@ describe("CallVideo zoom", () => {
 
   it("should offer the grab cursor on a zoomed screen only while the cursor is shown", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
     expect(video).toHaveAttribute("data-grabbable", "false");
 
     await run(scope, callZoomModel.zoomInClicked);
@@ -394,9 +410,9 @@ describe("CallVideo zoom", () => {
     expect(video).toHaveAttribute("data-grabbable", "false");
   });
 
-  it("should zoom in on the wheel and keep the page from zooming", () => {
+  it("should zoom in on the wheel and keep the page from zooming", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
 
     const notPrevented = wheelAt(video, -100);
 
@@ -404,9 +420,9 @@ describe("CallVideo zoom", () => {
     expect(zoomOf(scope)).toEqual({ scale: Math.exp(0.2), offsetX: 0, offsetY: 0 });
   });
 
-  it("should zoom in when two fingers spread", () => {
+  it("should zoom in when two fingers spread", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
 
     fireEvent.pointerDown(video, {
       pointerType: "touch",
@@ -432,7 +448,7 @@ describe("CallVideo zoom", () => {
 
   it("should move the zoomed screen with one pointer", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
     await run(scope, callZoomModel.zoomInClicked);
     await run(scope, callZoomModel.zoomInClicked);
 
@@ -459,9 +475,9 @@ describe("CallVideo zoom", () => {
     expect(zoomOf(scope)).toEqual({ scale: 2, offsetX: 50, offsetY: 30 });
   });
 
-  it("should not move the screen at 100%", () => {
+  it("should not move the screen at 100%", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
 
     fireEvent.pointerDown(video, {
       pointerType: "touch",
@@ -479,9 +495,9 @@ describe("CallVideo zoom", () => {
     expect(zoomOf(scope)).toEqual(ZOOM_RESET);
   });
 
-  it("should report the box and the picture size, and again on resize", () => {
+  it("should report the box and the picture size, and again on resize", async () => {
     const scope = createScope();
-    renderZoomable(scope);
+    await renderZoomable(scope);
     expect(scope.getState(callZoomModel.$stageGeometry)).toEqual({
       boxWidth: 1440,
       boxHeight: 810,
@@ -502,7 +518,7 @@ describe("CallVideo zoom", () => {
 
   it("should zoom around the untransformed centre of a moved screen (regression)", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
     await run(scope, callZoomModel.zoomInClicked);
     await run(scope, callZoomModel.zoomInClicked);
     await act(async () => {
@@ -521,22 +537,22 @@ describe("CallVideo zoom", () => {
     expect(zoomOf(scope).offsetX).toBeCloseTo(100 * Math.exp(0.2), 1);
   });
 
-  it("should zoom on a desktop Safari trackpad pinch around the pointer", () => {
+  it("should zoom on a desktop Safari trackpad pinch around the pointer", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
 
-    expect(
-      video.dispatchEvent(gesture("gesturestart", { scale: 1, clientX: 720, clientY: 405 }))
-    ).toBe(false);
-    video.dispatchEvent(gesture("gesturechange", { scale: 1.5, clientX: 720, clientY: 405 }));
-    video.dispatchEvent(gesture("gesturechange", { scale: 2, clientX: 720, clientY: 405 }));
+    expect(fireGesture(video, "gesturestart", { scale: 1, clientX: 720, clientY: 405 })).toBe(
+      false
+    );
+    fireGesture(video, "gesturechange", { scale: 1.5, clientX: 720, clientY: 405 });
+    fireGesture(video, "gesturechange", { scale: 2, clientX: 720, clientY: 405 });
 
     expect(zoomOf(scope).scale).toBeCloseTo(2);
   });
 
-  it("should leave an iOS pinch to the touch pointers, not count it twice", () => {
+  it("should leave an iOS pinch to the touch pointers, not count it twice", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
 
     fireEvent.pointerDown(video, {
       pointerType: "touch",
@@ -550,15 +566,15 @@ describe("CallVideo zoom", () => {
       clientX: 800,
       clientY: 400,
     });
-    video.dispatchEvent(gesture("gesturestart", { scale: 1, clientX: 700, clientY: 400 }));
-    video.dispatchEvent(gesture("gesturechange", { scale: 3, clientX: 700, clientY: 400 }));
+    fireGesture(video, "gesturestart", { scale: 1, clientX: 700, clientY: 400 });
+    fireGesture(video, "gesturechange", { scale: 3, clientX: 700, clientY: 400 });
 
     expect(zoomOf(scope)).toEqual(ZOOM_RESET);
   });
 
-  it("should not zoom a video that is not laid out", () => {
+  it("should not zoom a video that is not laid out", async () => {
     const scope = createScope();
-    const { video } = renderZoomable(scope);
+    const { video } = await renderZoomable(scope);
     Object.defineProperty(video, "offsetParent", { configurable: true, value: null });
 
     wheelAt(video, -100);
@@ -566,13 +582,13 @@ describe("CallVideo zoom", () => {
     expect(zoomOf(scope)).toEqual(ZOOM_RESET);
   });
 
-  it("should forget the geometry and stop listening once unmounted", () => {
+  it("should forget the geometry and stop listening once unmounted", async () => {
     const scope = createScope();
-    const { video, unmount } = renderZoomable(scope);
+    const { video, unmount } = await renderZoomable(scope);
 
     unmount();
     fireEvent.wheel(video, { deltaY: -100 });
-    video.dispatchEvent(gesture("gesturechange", { scale: 2, clientX: 720, clientY: 405 }));
+    fireGesture(video, "gesturechange", { scale: 2, clientX: 720, clientY: 405 });
 
     expect(disconnect).toHaveBeenCalled();
     expect(scope.getState(callZoomModel.$stageGeometry)).toBeNull();

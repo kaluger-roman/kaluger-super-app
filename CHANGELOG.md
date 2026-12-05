@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-06
+
+### Fixed
+- Prevent React `act()` warnings in CallVideo tests by awaiting playback and dispatching native zoom events through React Testing Library (#117).
+
 ## 2026-12-05
 
 ### Fixed
