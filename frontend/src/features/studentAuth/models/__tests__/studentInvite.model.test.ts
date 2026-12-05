@@ -2,7 +2,7 @@ import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { studentUserModel } from "@entities";
-import { navigate, setStudentToken, studentAuthApi, studentInvitationsApi } from "@shared";
+import { getStudentToken, navigate, studentAuthApi, studentInvitationsApi } from "@shared";
 
 import * as model from "../studentInvite.model";
 
@@ -18,7 +18,6 @@ vi.mock("@shared", async () => {
       ...actual.studentAuthApi,
       registerByInvite: vi.fn(),
     },
-    setStudentToken: vi.fn(),
     navigate: vi.fn(),
   };
 });
@@ -26,6 +25,8 @@ vi.mock("@shared", async () => {
 describe("features/studentAuth/models/studentInvite.model", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(studentInvitationsApi.validateToken).mockReset();
+    vi.mocked(studentAuthApi.registerByInvite).mockReset();
   });
 
   it("validates invitation token when tokenSet is fired", async () => {
@@ -125,6 +126,11 @@ describe("features/studentAuth/models/studentInvite.model", () => {
   });
 
   it("submits when all fields are valid and clears error on success", async () => {
+    vi.mocked(studentInvitationsApi.validateToken).mockResolvedValueOnce({
+      valid: true,
+      studentName: "Иван",
+      tutorName: "Анна",
+    });
     vi.mocked(studentAuthApi.registerByInvite).mockResolvedValueOnce({
       token: "jwt",
       student: {
@@ -146,6 +152,7 @@ describe("features/studentAuth/models/studentInvite.model", () => {
       ],
     });
 
+    await allSettled(model.StudentInviteGate.open, { scope, params: { token: "raw" } });
     await allSettled(model.formSubmitted, { scope, params: undefined });
 
     expect(studentAuthApi.registerByInvite).toHaveBeenCalledWith({
@@ -155,7 +162,7 @@ describe("features/studentAuth/models/studentInvite.model", () => {
       password: "GoodPass1",
       passwordConfirmation: "GoodPass1",
     });
-    expect(setStudentToken).toHaveBeenCalledWith("jwt");
+    expect(getStudentToken()).toBe("jwt");
     expect(navigate).toHaveBeenCalledWith("/student/cabinet", {
       replace: true,
     });

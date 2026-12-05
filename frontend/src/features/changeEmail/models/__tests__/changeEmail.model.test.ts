@@ -1,7 +1,7 @@
 import { fork, allSettled } from "effector";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import { authApi } from "@shared";
+import { authApi, browserSessionModel, getTutorToken } from "@shared";
 
 import * as changeEmailModel from "../changeEmail.model";
 
@@ -20,8 +20,8 @@ vi.mock("@shared", async () => {
 
 describe("features/changeEmail/models/changeEmail.model", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    localStorage.clear();
+    vi.resetAllMocks();
+    localStorage.setItem("authToken", "test-token");
   });
 
   describe("form fields", () => {
@@ -141,12 +141,15 @@ describe("features/changeEmail/models/changeEmail.model", () => {
       });
 
       const scope = fork({
-        values: [[changeEmailModel.$code, "123456"]],
+        values: [
+          [changeEmailModel.$code, "123456"],
+          [browserSessionModel.$tabSession, { role: "tutor", token: "test-token", id: null }],
+        ],
       });
 
       await allSettled(changeEmailModel.verifySubmitted, { scope });
 
-      expect(authApi.verifyEmailChange).toHaveBeenCalledWith({ code: "123456" });
+      expect(authApi.verifyEmailChange).toHaveBeenCalledWith({ code: "123456" }, "test-token");
     });
 
     it("should save token to localStorage on success", async () => {
@@ -164,12 +167,15 @@ describe("features/changeEmail/models/changeEmail.model", () => {
       });
 
       const scope = fork({
-        values: [[changeEmailModel.$code, "123456"]],
+        values: [
+          [changeEmailModel.$code, "123456"],
+          [browserSessionModel.$tabSession, { role: "tutor", token: "test-token", id: null }],
+        ],
       });
 
       await allSettled(changeEmailModel.verifySubmitted, { scope });
 
-      expect(localStorage.getItem("authToken")).toBe("new-jwt-token");
+      expect(getTutorToken()).toBe("new-jwt-token");
     });
 
     it("should set error on failure", async () => {
@@ -180,7 +186,10 @@ describe("features/changeEmail/models/changeEmail.model", () => {
       vi.mocked(authApi.verifyEmailChange).mockRejectedValueOnce(axiosError);
 
       const scope = fork({
-        values: [[changeEmailModel.$code, "000000"]],
+        values: [
+          [changeEmailModel.$code, "000000"],
+          [browserSessionModel.$tabSession, { role: "tutor", token: "test-token", id: null }],
+        ],
       });
 
       await allSettled(changeEmailModel.verifySubmitted, { scope });
@@ -233,6 +242,7 @@ describe("features/changeEmail/models/changeEmail.model", () => {
         values: [
           [changeEmailModel.$isDialogOpen, true],
           [changeEmailModel.$code, "123456"],
+          [browserSessionModel.$tabSession, { role: "tutor", token: "test-token", id: null }],
         ],
       });
 

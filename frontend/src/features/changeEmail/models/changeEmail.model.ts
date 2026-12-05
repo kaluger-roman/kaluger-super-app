@@ -1,9 +1,13 @@
-import { createStore, createEvent, createEffect, sample } from "effector";
+import { attach, createStore, createEvent, createEffect, sample } from "effector";
 import { interval, reset } from "patronum";
 
-import { userModel } from "@entities";
-import { authApi, extractAxiosError, notificationsModel } from "@shared";
-import type { AuthResponse } from "@shared";
+import {
+  authApi,
+  browserSessionModel,
+  extractAxiosError,
+  notificationsModel,
+  requireTutorSession,
+} from "@shared";
 
 import { RESEND_TIMER_SECONDS } from "./changeEmail.constants";
 
@@ -36,16 +40,17 @@ export const changeEmailFx = createEffect(async (data: { newEmail: string; passw
   return await authApi.changeEmail(data);
 });
 
-export const verifyEmailChangeFx = createEffect(async (data: { code: string }) => {
-  return await authApi.verifyEmailChange(data);
+export const verifyEmailChangeFx = attach({
+  source: browserSessionModel.$tabSession,
+  effect: async (tab, data: { code: string }) => {
+    const previous = requireTutorSession(tab);
+    const response = await authApi.verifyEmailChange(data, previous.token);
+    return { previous, response };
+  },
 });
 
 export const resendEmailChangeCodeFx = createEffect(async () => {
   return await authApi.resendEmailChangeCode();
-});
-
-export const persistTokenFx = createEffect((token: string) => {
-  localStorage.setItem("authToken", token);
 });
 
 // Timer
@@ -99,18 +104,9 @@ sample({
   target: verifyEmailChangeFx,
 });
 
-// On verify success — update user, token, and close dialog
 sample({
   clock: verifyEmailChangeFx.doneData,
-  fn: (response: AuthResponse & { token: string }) => response.user,
-  target: userModel.updateUser,
-});
-
-sample({
-  clock: verifyEmailChangeFx.doneData,
-  filter: (response: AuthResponse & { token: string }) => !!response.token,
-  fn: (response: AuthResponse & { token: string }) => response.token,
-  target: [userModel.setAuthToken, persistTokenFx],
+  target: browserSessionModel.renewTutorSessionFx,
 });
 
 sample({

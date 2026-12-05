@@ -1,15 +1,20 @@
 import type { FC } from "react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import { CircularProgress } from "@mui/material";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { ru } from "date-fns/locale";
-import { useUnit } from "effector-react";
+import { useGate, useUnit } from "effector-react";
 import { BrowserRouter as Router, useNavigate } from "react-router-dom";
 
 import { studentUserModel, userModel } from "@entities";
-import { getStudentToken, NotificationProvider, setNavigate } from "@shared";
+import {
+  browserSessionModel,
+  isSessionStorageEvent,
+  NotificationProvider,
+  setNavigate,
+} from "@shared";
 
 import * as Styled from "./App.styled";
 import {
@@ -21,7 +26,13 @@ import {
   PullToRefresh,
   SessionElsewhereBanner,
 } from "./components";
-import { appInitModel, blockingModel, studentWebSocketModel, webSocketModel } from "./model";
+import {
+  appInitModel,
+  authBootModel,
+  blockingModel,
+  studentWebSocketModel,
+  webSocketModel,
+} from "./model";
 import type { BeforeInstallPromptEvent } from "./model/appInit.types";
 
 const AppRouter: FC = () => {
@@ -42,22 +53,20 @@ const App: FC = () => {
   const isBlockingVisible = useUnit(blockingModel.$isBlockingVisible);
   const isAuthenticated = useUnit(userModel.$isAuthenticated);
   const isStudentAuthenticated = useUnit(studentUserModel.$isStudentAuthenticated);
+  const tutorSessionId = useUnit(browserSessionModel.$tutorSessionId);
+  const studentSessionId = useUnit(browserSessionModel.$studentSessionId);
+
+  useLayoutEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (isSessionStorageEvent(event)) browserSessionModel.sessionStorageChanged();
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  useGate(authBootModel.AppGate);
 
   useEffect(() => {
-    const token = localStorage.getItem("authToken");
-    if (token) {
-      userModel.setAuthToken(token);
-      userModel.getProfileFx();
-    } else if (getStudentToken()) {
-      studentUserModel.getCurrentStudentFx();
-    } else {
-      appInitModel.appBootedUnauthenticated();
-    }
-
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === "authToken") webSocketModel.tokenStorageChanged();
-      if (event.key === "studentToken") studentWebSocketModel.tokenStorageChanged();
-    };
     const handleOnline = () => appInitModel.onlineStatusChanged(true);
     const handleOffline = () => appInitModel.onlineStatusChanged(false);
 
@@ -77,7 +86,6 @@ const App: FC = () => {
     const handleServiceWorkerMessage = (event: MessageEvent) =>
       appInitModel.serviceWorkerMessaged(event.data);
 
-    window.addEventListener("storage", handleStorage);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     window.addEventListener("beforeinstallprompt", handleInstallPrompt);
@@ -86,7 +94,6 @@ const App: FC = () => {
     navigator.serviceWorker?.addEventListener("message", handleServiceWorkerMessage);
 
     return () => {
-      window.removeEventListener("storage", handleStorage);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
@@ -106,7 +113,7 @@ const App: FC = () => {
     return () => {
       webSocketModel.disconnectWebSocket();
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, tutorSessionId]);
 
   // Session-scoped student WS — one connection for the whole cabinet, so
   // future features (calls, push fallbacks, …) just subscribe to events.
@@ -120,7 +127,7 @@ const App: FC = () => {
     return () => {
       studentWebSocketModel.disconnectStudentWebSocket();
     };
-  }, [isStudentAuthenticated]);
+  }, [isStudentAuthenticated, studentSessionId]);
 
   return (
     <AppFrame>

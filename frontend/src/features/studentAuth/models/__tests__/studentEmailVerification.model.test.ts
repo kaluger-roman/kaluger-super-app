@@ -20,6 +20,7 @@ vi.mock("@shared", async () => {
 describe("features/studentAuth/models/studentEmailVerification.model", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.setItem("studentToken", "test-token");
   });
 
   it("rejects submission of code that is not exactly 6 digits", async () => {

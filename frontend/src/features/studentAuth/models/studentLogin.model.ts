@@ -1,9 +1,8 @@
-import { createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, sample } from "effector";
 
-import { studentUserModel, userModel } from "@entities";
 import { loginFormModel } from "@features/auth/models";
-import type { StudentAuthResponse, StudentLoginRequest } from "@shared";
-import { navigate, setStudentToken, studentAuthApi } from "@shared";
+import type { SignIn, StudentAuthResponse, StudentLoginRequest } from "@shared";
+import { browserSessionModel, navigate, studentAuthApi } from "@shared";
 
 import { extractAxiosError } from "./studentAuth.helpers";
 
@@ -15,15 +14,15 @@ export const studentLoginFx = createEffect(
   async (dto: StudentLoginRequest): Promise<StudentAuthResponse> => studentAuthApi.login(dto)
 );
 
-const persistStudentTokenFx = createEffect((data: StudentAuthResponse) => {
-  setStudentToken(data.token);
-});
-
 const navigateToStudentCabinetFx = createEffect(() => {
   navigate("/student/cabinet", { replace: true });
 });
 
-export const $isLoggingIn = studentLoginFx.pending;
+export const $isLoggingIn = combine(
+  studentLoginFx.pending,
+  browserSessionModel.signInFx.pending,
+  (login, signIn) => login || signIn
+);
 
 sample({ clock: studentLoginRequested, target: studentLoginFx });
 
@@ -35,22 +34,14 @@ sample({
 
 sample({
   clock: studentLoginFx.doneData,
-  target: persistStudentTokenFx,
+  fn: (data): SignIn => ({ ...data, role: "student", flow: "login" }),
+  target: browserSessionModel.signInFx,
 });
 
 sample({
-  clock: studentLoginFx.doneData,
-  target: userModel.tutorSessionCleared,
-});
-
-sample({
-  clock: studentLoginFx.doneData,
-  fn: (data) => data.student,
-  target: studentUserModel.studentSessionUpdated,
-});
-
-sample({
-  clock: studentLoginFx.done,
+  clock: browserSessionModel.signedIn,
+  filter: (signIn) => signIn.role === "student" && signIn.flow === "login",
+  fn: () => undefined,
   target: navigateToStudentCabinetFx,
 });
 
@@ -63,5 +54,12 @@ sample({
 sample({
   clock: loginFormModel.loginRoleToggled,
   fn: () => null,
+  target: $studentLoginError,
+});
+
+sample({
+  clock: browserSessionModel.signInFailed,
+  filter: ({ role, flow }) => role === "student" && flow === "login",
+  fn: ({ message }) => message,
   target: $studentLoginError,
 });

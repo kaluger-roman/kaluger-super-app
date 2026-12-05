@@ -26,6 +26,6 @@ export const dispatchTutorMessage = (
 // otherwise the session is over.
 export const resumeTutorSession = (revokedToken: string | null): boolean => {
   if (revokedToken === null || getTutorToken() !== revokedToken) return true;
-  expireTutorSession();
+  void expireTutorSession(revokedToken);
   return false;
 };

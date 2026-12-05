@@ -23,12 +23,15 @@ api.interceptors.request.use((config) => {
 // Handle auth errors
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     if (error.response?.status === 401) {
-      const token = getTutorToken();
-      const authorization = token ? `Bearer ${token}` : undefined;
-      if (error.config?.headers?.Authorization === authorization) expireTutorSession();
+      const authorization = error.config?.headers?.Authorization;
+      const token =
+        typeof authorization === "string" && authorization.startsWith("Bearer ")
+          ? authorization.slice(7)
+          : null;
+      await expireTutorSession(token).catch(() => undefined);
     }
-    return Promise.reject(error);
+    throw error;
   }
 );

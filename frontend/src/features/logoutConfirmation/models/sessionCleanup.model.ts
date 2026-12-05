@@ -1,10 +1,12 @@
 import { createEffect, createEvent, sample } from "effector";
 
 import { notificationsModel, studentUserModel, userModel } from "@entities";
+import { browserSessionModel, isCurrentSession, readBrowserSession } from "@shared";
+import type { SessionRole } from "@shared";
 
 import { LOGOUT_CLEANUP_TIMEOUT_MS } from "./sessionCleanup.constants";
 import { removeDeviceSubscription, withTimeout } from "./sessionCleanup.helpers";
-import type { CleanupParams, SessionRole } from "./sessionCleanup.types";
+import type { CleanupParams } from "./sessionCleanup.types";
 
 export const tutorLogoutConfirmed = createEvent();
 export const studentLogoutRequested = createEvent();
@@ -44,20 +46,27 @@ sample({
 
 sample({
   clock: logoutStarted,
-  source: notificationsModel.$serviceWorkerRegistration,
-  fn: (registration, role): CleanupParams => ({ role, registration }),
+  source: {
+    registration: notificationsModel.$serviceWorkerRegistration,
+    session: browserSessionModel.$tabSession,
+  },
+  fn: ({ registration, session }, role): CleanupParams => ({ role, registration, session }),
   target: cleanupFx,
 });
 
 sample({
   clock: cleanupFx.finally,
-  filter: ({ params }) => params.role === "tutor",
+  filter: ({ params }) =>
+    params.role === "tutor" &&
+    (params.session ? isCurrentSession(params.session) : !readBrowserSession()),
   fn: () => undefined,
   target: userModel.logoutUser,
 });
 sample({
   clock: cleanupFx.finally,
-  filter: ({ params }) => params.role === "student",
+  filter: ({ params }) =>
+    params.role === "student" &&
+    (params.session ? isCurrentSession(params.session) : !readBrowserSession()),
   fn: () => undefined,
   target: studentUserModel.studentLoggedOut,
 });

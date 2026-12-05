@@ -3,7 +3,7 @@ import { interval } from "patronum";
 
 import { studentUserModel } from "@entities";
 import type { StudentSession } from "@shared";
-import { studentAuthApi } from "@shared";
+import { isCurrentSession, readBrowserSession, studentAuthApi } from "@shared";
 
 import { extractAxiosError } from "./studentAuth.helpers";
 
@@ -18,9 +18,12 @@ export const cooldownTick = createEvent();
 export const cooldownStarted = createEvent();
 export const cooldownEnded = createEvent();
 
-export const verifyEmailFx = createEffect(async (code: string): Promise<StudentSession> =>
-  studentAuthApi.verifyEmail(code)
-);
+export const verifyEmailFx = createEffect(async (code: string) => {
+  const started = readBrowserSession();
+  if (started?.role !== "student") return null;
+  const student = await studentAuthApi.verifyEmail(code);
+  return isCurrentSession(started) ? student : null;
+});
 
 export const resendVerificationFx = createEffect(async () => studentAuthApi.resendVerification());
 
@@ -47,6 +50,7 @@ sample({
 
 sample({
   clock: verifyEmailFx.doneData,
+  filter: (student): student is StudentSession => student !== null,
   target: studentUserModel.studentSessionUpdated,
 });
 

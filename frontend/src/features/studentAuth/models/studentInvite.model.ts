@@ -1,13 +1,14 @@
-import { createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { createGate } from "effector-react";
 
 import { studentUserModel } from "@entities";
 import type {
+  SignIn,
   StudentAuthResponse,
   StudentRegisterByInviteRequest,
   ValidateInvitationResponse,
 } from "@shared";
-import { navigate, setStudentToken, studentAuthApi, studentInvitationsApi } from "@shared";
+import { browserSessionModel, navigate, studentAuthApi, studentInvitationsApi } from "@shared";
 
 import {
   extractAxiosError,
@@ -51,16 +52,16 @@ export const registerStudentByInviteFx = createEffect(
     studentAuthApi.registerByInvite(dto)
 );
 
-const persistStudentTokenFx = createEffect((data: StudentAuthResponse) => {
-  setStudentToken(data.token);
-});
-
 const navigateToStudentCabinetFx = createEffect(() => {
   navigate("/student/cabinet", { replace: true });
 });
 
 export const $isValidating = validateInvitationTokenFx.pending;
-export const $isRegistering = registerStudentByInviteFx.pending;
+export const $isRegistering = combine(
+  registerStudentByInviteFx.pending,
+  browserSessionModel.signInFx.pending,
+  (register, signIn) => register || signIn
+);
 
 sample({ clock: tokenSet, target: $token });
 
@@ -143,18 +144,8 @@ sample({
 
 sample({
   clock: registerStudentByInviteFx.doneData,
-  target: persistStudentTokenFx,
-});
-
-sample({
-  clock: registerStudentByInviteFx.doneData,
-  fn: (data) => data.student,
-  target: studentUserModel.studentSessionUpdated,
-});
-
-sample({
-  clock: registerStudentByInviteFx.done,
-  target: navigateToStudentCabinetFx,
+  fn: (data): SignIn => ({ ...data, role: "student", flow: "invitation" }),
+  target: browserSessionModel.signInFx,
 });
 
 sample({
@@ -193,4 +184,11 @@ sample({
   clock: formReset,
   fn: () => null,
   target: $validationState,
+});
+
+sample({
+  clock: browserSessionModel.signInFailed,
+  filter: ({ role, flow }) => role === "student" && flow === "invitation",
+  fn: ({ message }) => [message],
+  target: $formErrors,
 });

@@ -177,6 +177,7 @@ describe("app/model/appInit.model", () => {
 
   describe("boot orchestration", () => {
     it("tutor boot — getProfileFx.done triggers initializeApp (loads tutor data)", async () => {
+      localStorage.setItem("authToken", "test-token");
       vi.mocked(authApi.getProfile).mockResolvedValue({
         id: "u1",
         email: "tutor@test.com",
@@ -201,6 +202,7 @@ describe("app/model/appInit.model", () => {
     });
 
     it("tutor boot — getProfileFx.fail marks app initialized but does NOT load tutor data", async () => {
+      localStorage.setItem("authToken", "test-token");
       vi.mocked(authApi.getProfile).mockRejectedValue({
         response: { status: 401 },
       });
@@ -215,6 +217,7 @@ describe("app/model/appInit.model", () => {
     });
 
     it("student boot — getCurrentStudentFx.done marks app initialized; tutor APIs are NOT called", async () => {
+      localStorage.setItem("studentToken", "test-token");
       vi.mocked(studentAuthApi.getProfile).mockResolvedValue({
         id: "s1",
         email: "student@test.com",
@@ -233,6 +236,7 @@ describe("app/model/appInit.model", () => {
     });
 
     it("student boot — getCurrentStudentFx.fail still marks app initialized (interceptor handles redirect)", async () => {
+      localStorage.setItem("studentToken", "test-token");
       vi.mocked(studentAuthApi.getProfile).mockRejectedValue({
         response: { status: 401 },
       });
@@ -318,6 +322,7 @@ describe("app/model/appInit.model", () => {
     });
 
     it("should take the call from the address once the student session is known", async () => {
+      localStorage.setItem("studentToken", "test-token");
       vi.mocked(studentAuthApi.getProfile).mockResolvedValue({
         id: "s1",
         email: "student@test.com",
