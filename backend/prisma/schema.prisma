@@ -483,13 +483,25 @@ enum CallerKind {
   STUDENT
 }
 
+enum CallMediaRoute {
+  DIRECT
+  RELAY
+}
+
 model CallRecord {
-  id              String     @id @default(cuid())
-  callerKind      CallerKind
-  status          CallStatus
-  startedAt       DateTime   @default(now())
-  endedAt         DateTime?
-  durationSeconds Int?
+  id                  String          @id @default(cuid())
+  callerKind          CallerKind
+  status              CallStatus
+  startedAt           DateTime        @default(now())
+  endedAt             DateTime?
+  durationSeconds     Int?
+  mediaRoute          CallMediaRoute?
+  relayProtocols      Int?
+  relayMeasuredMs     BigInt?
+  relayBytesSent      BigInt?
+  relayBytesReceived  BigInt?
+  relayPeakSendBps    Int?
+  relayPeakReceiveBps Int?
 
   tutorId String
   tutor   User   @relation(fields: [tutorId], references: [id], onDelete: Cascade)
@@ -505,5 +517,6 @@ model CallRecord {
   @@index([tutorId, startedAt])
   @@index([studentId, startedAt])
   @@index([lessonId, startedAt])
+  @@index([status, endedAt])
   @@map("call_records")
 }

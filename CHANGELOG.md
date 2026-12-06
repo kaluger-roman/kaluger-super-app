@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-07
+
+### Fixed
+- Show seven-day TURN relay usage, protocols and directional bitrate in the admin overview, with optional coturn capacity and allocation-rejection alerts (#203).
+
 ## 2026-12-06
 
 ### Fixed

@@ -38,7 +38,11 @@ const settingsScope = (
       [$alertEmailEnabled, values.enabled ?? true],
     ],
     handlers: [
-      [getOverviewFx, () => Promise.resolve(null)],
+      [
+        getOverviewFx,
+        () =>
+          Promise.resolve({ usersCount: 0, studentsCount: 0, lessonsCount: 0, serverUptime: 0 }),
+      ],
       [getBackupSettingsFx, () => Promise.resolve(BACKUP_SETTINGS)],
       [getAlertsFx, () => Promise.resolve({ alerts: [], readRequests: 0 })],
     ],

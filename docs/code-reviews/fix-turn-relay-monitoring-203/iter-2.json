@@ -1,0 +1,485 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-turn-relay-monitoring-203",
+  "base_ref": "origin/main",
+  "base_sha": "f162354b2292318e37aee62b015a319f2f85b04b",
+  "merge_base": "d796f69c8cc7db65ef13f510565d44f57bbb0dcd",
+  "patch_sha256": "ec21f6e52f62a3b100297d9b5017c8b038203c3645e3e3d49bcb64ad2bb5ccab",
+  "diff_mode": "working-tree",
+  "threshold": 50,
+  "iteration": 2,
+  "timestamp": "2026-12-06T21:55:14.528Z",
+  "diff_stats": {
+    "files_changed": 56,
+    "insertions": 2183,
+    "deletions": 51
+  },
+  "summary": {
+    "raw_findings": 24,
+    "after_dedup": 9,
+    "after_score_filter": 9,
+    "by_severity": {
+      "critical": 0,
+      "high": 4,
+      "medium": 5,
+      "low": 0
+    },
+    "by_category": {
+      "convention": 2,
+      "bug": 3,
+      "logic": 2,
+      "security": 1,
+      "type": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f9",
+      "agent": "security",
+      "title": "Сборщик от root пишет через каталог, которым управляет backend",
+      "category": "security",
+      "file": "docs/ops/asus-production.md",
+      "line_start": 312,
+      "line_end": 315,
+      "snippet": "python3 /usr/local/lib/super-app/collect-turn-status.py \\\n  --config .production/turn/turnserver.conf \\\n  --log-file \"$snapshot\" \\\n  --output .production/backups/.turn-monitoring/status.json",
+      "rationale": "Docker Compose монтирует родительский каталог .production/backups в backend с правом записи (docker-compose.production.yml:39–40). Запись нужна приложению для штатных бэкапов (backend/src/services/backup/backup.ts:102–119). Режим 2750 защищает содержимое .turn-monitoring. Имя этого каталога находится в доступном на запись родителе, поэтому при подмене записи каталога backend может подделать источник алертов, а cron от root будет создавать и заменять файлы через изменённый путь. Повторные источники — wrapper-proxy, hacks.",
+      "fix_hint": "Держать снимки под отдельным каталогом хоста с родительскими каталогами под контролем root. Предоставить backend монтирование только для чтения и предусмотреть его сохранение при пересоздании контейнера.",
+      "score": 75,
+      "verification_note": "Backend пишет в штатный том /app/backups, поэтому в описанной конфигурации может заменить запись дочернего каталога, через которую cron от root каждый раз разрешает путь публикации.",
+      "sources": [
+        {
+          "id": "f9",
+          "agent": "security"
+        },
+        {
+          "id": "f21",
+          "agent": "wrapper-proxy"
+        },
+        {
+          "id": "f22",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f2",
+      "agent": "claude-md",
+      "title": "Разовый ответ мока сохраняется при сбое теста обновления",
+      "category": "convention",
+      "file": "frontend/src/features/admin/models/__tests__/adminData.model.test.ts",
+      "line_start": 135,
+      "line_end": 137,
+      "snippet": "      vi.mocked(adminApiMethods.getOverview)\n        .mockResolvedValueOnce(mockTurnOverview)\n        .mockResolvedValue({ ...mockTurnOverview, turnStatus: null });",
+      "rationale": "docs/conventions/frontend-testing.md:24 требует сбрасывать реализацию моков в beforeEach при использовании mockResolvedValueOnce. Текущий vi.clearAllMocks() на строке 79 сохраняет отложенный первый ответ, который переживёт падение сценария до вызова getOverview.",
+      "fix_hint": "Вызывать vi.mocked(adminApiMethods.getOverview).mockReset() в beforeEach этого файла или заменить vi.clearAllMocks() на vi.resetAllMocks().",
+      "score": 75,
+      "verification_note": "Новый тест добавляет mockResolvedValueOnce при сохранённом vi.clearAllMocks в beforeEach, что напрямую нарушает frontend-testing.md:24 и оставляет неиспользованный ответ в очереди при раннем выходе из теста.",
+      "sources": [
+        {
+          "id": "f2",
+          "agent": "claude-md"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Таймер обзора включает полноэкранную блокировку",
+      "category": "convention",
+      "file": "frontend/src/features/admin/models/adminData.model.ts",
+      "line_start": 83,
+      "line_end": 87,
+      "snippet": "  clock: overviewRefreshTick,\n  source: $canLoadOverview,\n  filter: Boolean,\n  fn: () => \"refresh\" as const,\n  target: getOverviewFx,",
+      "rationale": "docs/conventions/frontend.md:308–313 описывает отдельный эффект для тихого обновления уже показанных данных. Периодический запрос использует getOverviewFx, чей pending включает глобальную блокировку в frontend/src/app/model/blocking.model.ts:95, поэтому при ответе дольше 300 мс фоновый тик блокирует работу в админке. Повторные источники — deep-logic, type-safety, removed-behavior, cross-file, wrapper-proxy.",
+      "fix_hint": "Запускать таймер через отдельный refreshOverviewFx с тем же вызовом API. Оставить в блокировке только первичную загрузку и сохранить защиту от перекрывающихся запросов.",
+      "score": 75,
+      "verification_note": "Фоновый тик вызывает getOverviewFx, а его pending входит в глобальный $isBlocking через blocking.model.ts:95, поэтому запрос дольше 300 мс перекрывает уже открытый обзор.",
+      "sources": [
+        {
+          "id": "f1",
+          "agent": "claude-md"
+        },
+        {
+          "id": "f5",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f12",
+          "agent": "type-safety"
+        },
+        {
+          "id": "f13",
+          "agent": "removed-behavior"
+        },
+        {
+          "id": "f15",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f19",
+          "agent": "wrapper-proxy"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f3",
+      "agent": "shallow-bug",
+      "title": "Ошибка первой загрузки может оставить «Обзор» пустым без сообщения",
+      "category": "bug",
+      "file": "frontend/src/features/admin/models/adminData.model.ts",
+      "line_start": 172,
+      "line_end": 176,
+      "snippet": "sample({\n  clock: getOverviewFx.fail,\n  filter: ({ params }) => params !== \"refresh\",\n  fn: () => \"Ошибка загрузки обзора системы\",\n  target: notificationsModel.showErrorEvent,",
+      "rationale": "Первый тик таймера с `leading: true` сразу после открытия вкладки начинает запрос с параметром `refresh`. Если этот запрос начался первым, `$canLoadOverview` блокирует параллельную обычную загрузку. При ошибке и пустом `$overview` раздел возвращает `null`, а фильтр подавляет уведомление до следующей попытки. Повторные источники — deep-logic, removed-behavior, cross-file, wrapper-proxy, hacks.",
+      "fix_hint": "Подавлять ошибки фонового обновления только при наличии ранее успешно загруженного обзора либо выделить открытие вкладки в обычную загрузку. Проверить ошибку первого запроса при пустом `$overview`.",
+      "score": 75,
+      "verification_note": "При открытии админки с сохранённой сессией layout-эффект дочернего OverviewSection запускает ведущий тик первым, поэтому pending отсекает начальный запрос, а фильтр ошибок скрывает сбой при пустом обзоре.",
+      "sources": [
+        {
+          "id": "f3",
+          "agent": "shallow-bug"
+        },
+        {
+          "id": "f6",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f14",
+          "agent": "removed-behavior"
+        },
+        {
+          "id": "f16",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f20",
+          "agent": "wrapper-proxy"
+        },
+        {
+          "id": "f23",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f4",
+      "agent": "shallow-bug",
+      "title": "Проверка перекрытия отбрасывает корректный замер битрейта",
+      "category": "logic",
+      "file": "backend/src/services/callSignaling/callTransport.ts",
+      "line_start": 35,
+      "line_end": 35,
+      "snippet": "    (last && durationMs > sample.sampledAt - last.at + TRANSPORT_SAMPLE_TIMING_TOLERANCE_MS) ||",
+      "rationale": "Фронтенд снимает `sampledAt` до асинхронного `getStats()`, а `durationMs` считает по меткам ICE-пары из полученных отчётов. Если вызовы начались с разницей 5 секунд, а второй отчёт измерен на 1,2 секунды позже начала вызова, сервер отбрасывает правильный интервал 6,2 секунды как превышающий порог 6 секунд. Повторные источники — deep-logic, cross-file.",
+      "fix_hint": "Для порядка замеров и расчёта длительности использовать метку одного и того же снимка статистики. Добавить проверку с разным временем получения двух отчётов.",
+      "score": 50,
+      "verification_note": "Длительность берётся по меткам ICE-снимков, а сервер сравнивает её с метками начала getStats, поэтому при сдвиге момента второго снимка на 1,2 с легитимное окно 6,2 с отклоняется при пороге 5 с + 1 с.",
+      "sources": [
+        {
+          "id": "f4",
+          "agent": "shallow-bug"
+        },
+        {
+          "id": "f8",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f17",
+          "agent": "cross-file"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f18",
+      "agent": "cross-file",
+      "title": "Команда установки сборщика ищет его в корне стека",
+      "category": "bug",
+      "file": "docs/ops/asus-production.md",
+      "line_start": 291,
+      "line_end": 294,
+      "snippet": "```bash\nsudo install -d -o root -g 1000 -m 2750 .production/backups/.turn-monitoring\nsudo install -D -o root -g root -m 0755 scripts/production/collect-turn-status.py /usr/local/lib/super-app/collect-turn-status.py\n```",
+      "rationale": "Блок предлагается выполнить из каталога стека. При штатном деплое `scripts/production/deploy-release.sh:89–98,147` распаковывает новую версию в `.production/deploy/releases` и меняет ссылку `.production/deploy/active`. Поэтому в каталоге стека после первого релиза с мониторингом скрипт может отсутствовать, хотя доступен внутри активного релиза.",
+      "fix_hint": "Указать путь `.production/deploy/active/scripts/production/collect-turn-status.py` в команде, выполняемой из каталога стека.",
+      "score": 50,
+      "verification_note": "Из указанного в инструкции корня стека относительный путь к новому скрипту отсутствует после штатной выкладки, которая размещает исходники релиза под `.production/deploy/active`.",
+      "sources": [
+        {
+          "id": "f18",
+          "agent": "cross-file"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f7",
+      "agent": "deep-logic",
+      "title": "Снимок TURN остаётся видимым после заданного срока свежести",
+      "category": "logic",
+      "file": "frontend/src/pages/AdminPage/components/OverviewSection/OverviewSection.tsx",
+      "line_start": 125,
+      "line_end": 129,
+      "snippet": "      <Styled.StyledMonitoring aria-labelledby=\"admin-turn-status-heading\">\n        <Styled.StyledHeading id=\"admin-turn-status-heading\">\n          Состояние TURN-сервера\n        </Styled.StyledHeading>\n        {turnStatus ? (",
+      "rationale": "Снимок, полученный в возрасте 2 минут 59 секунд, остаётся видимым ещё до минуты после истечения трёхминутного срока. Если браузер отложил таймер или следующий запрос не завершился, вкладка продолжит показывать старые цифры, потому что нигде не сверяется collectedAt.",
+      "fix_hint": "Учитывать срок годности TURN-снимка в модели и переводить его в «Нет данных» по таймеру или при возврате вкладки независимо от ответа фонового запроса.",
+      "score": 50,
+      "verification_note": "Backend проверяет три минуты только при чтении, а интерфейс сохраняет полученный снимок до ответа очередного минутного опроса, поэтому при остановке сборщика статус может отображаться просроченным ещё примерно минуту.",
+      "sources": [
+        {
+          "id": "f7",
+          "agent": "deep-logic"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f11",
+      "agent": "type-safety",
+      "title": "Сборщик считает действующую квоту coturn отключённой при разделителе из пробелов",
+      "category": "type",
+      "file": "scripts/production/collect-turn-status.py",
+      "line_start": 101,
+      "line_end": 105,
+      "snippet": "                for line in lines:\n                    key, _, value = line.partition(\"#\")[0].partition(\"=\")\n                    key = key.strip()\n                    if key == \"verbose\" or key in CONFIG_FIELDS:\n                        settings[key] = value.strip()",
+      "rationale": "Coturn допускает пробел или табуляцию между именем и значением. При `total-quota 16` сборщик не распознаёт ключ и подставляет новый дефолт `0`. «Обзор» показывает «Без ограничения», а при 12 из 16 аллокаций алерт по общей квоте пропускается даже при свежем снимке. Парсер coturn также снимает внешние двойные кавычки со значения. [Разбор строки конфигурации coturn](https://sources.debian.org/src/coturn/4.6.1-1/src/apps/relay/mainrelay.c/#L5031)",
+      "fix_hint": "Разделять имя и значение так же, как coturn, по `=`, пробелам или табуляции, с поддержкой внешних двойных кавычек. Проверить чтение `total-quota 16` и `max-bps = \"1048576\"` перед подстановкой дефолтов.",
+      "score": 50,
+      "verification_note": "Сборщик трактует квоту через пробел как нулевую, хотя coturn принимает этот синтаксис, а штатный шаблон с разделителем `=` остаётся рабочим. [Парсер coturn 4.19.2](https://github.com/coturn/coturn/blob/4.19.2/src/apps/relay/mainrelay.c#L2767-L2791)",
+      "sources": [
+        {
+          "id": "f11",
+          "agent": "type-safety"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f10",
+      "agent": "security",
+      "title": "Старые строки до включения verbose подтверждают ноль отказов",
+      "category": "bug",
+      "file": "scripts/production/collect-turn-status.py",
+      "line_start": 185,
+      "line_end": 189,
+      "snippet": "    # A fresh snapshot can cover a silent window if its bounded tail still shows an older entry.\n    snapshot_age = now - datetime.fromtimestamp(captured_at, tz=timezone.utc)\n    if verbose and complete and covers_start and timedelta(0) <= snapshot_age <= MAX_LOG_SNAPSHOT_AGE:\n        return 0\n    return None",
+      "rationale": "Инструкция включает verbose и перезапускает coturn. При обычном перезапуске контейнер сохраняет старый журнал. Команда чтения хвоста берёт записи до перезапуска. Старая строка до начала окна устанавливает covers_start, свежий временный файл подтверждает возраст снимка, а verbose проверяется только по текущему конфигу. Поэтому первые 20 минут после включения сборщик может показать ноль, хотя за часть окна coturn мог отклонять аллокации без записи результата. Повторные источники — hacks.",
+      "fix_hint": "При подтверждении нуля учитывать, с какого времени журнал действительно покрывает отказы. После запуска с новым verbose считать ноль неизвестным до полного окна и продолжать показывать подтверждённые 486 из доступных записей.",
+      "score": 50,
+      "verification_note": "После включения verbose и перезапуска того же контейнера свежая копия журнала с более ранней строкой удовлетворяет covers_start и даёт 0 за первые 20 минут, хотя часть окна прошла без записи результатов ALLOCATE.",
+      "sources": [
+        {
+          "id": "f10",
+          "agent": "security"
+        },
+        {
+          "id": "f24",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Фоновый тик вызывает getOverviewFx, а его pending входит в глобальный $isBlocking через blocking.model.ts:95, поэтому запрос дольше 300 мс перекрывает уже открытый обзор."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новый тест добавляет mockResolvedValueOnce при сохранённом vi.clearAllMocks в beforeEach, что напрямую нарушает frontend-testing.md:24 и оставляет неиспользованный ответ в очереди при раннем выходе из теста."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При открытии админки с сохранённой сессией layout-эффект дочернего OverviewSection запускает ведущий тик первым, поэтому pending отсекает начальный запрос, а фильтр ошибок скрывает сбой при пустом обзоре."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Длительность берётся по меткам ICE-снимков, а сервер сравнивает её с метками начала getStats, поэтому при сдвиге момента второго снимка на 1,2 с легитимное окно 6,2 с отклоняется при пороге 5 с + 1 с."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Тик раз в минуту запускает getOverviewFx, его pending входит в глобальный $isBlocking, поэтому при запросе дольше 300 мс ModalBackdrop прерывает работу с админкой."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При восстановленной сессии дочерний OverviewSection монтирует gate раньше AdminPage, его ведущий тик запускает getOverviewFx с параметром refresh, и при сбое экран остаётся пустым без уведомления, поскольку pending отсекает первый обычный запрос."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Backend проверяет три минуты только при чтении, а интерфейс сохраняет полученный снимок до ответа очередного минутного опроса, поэтому при остановке сборщика статус может отображаться просроченным ещё примерно минуту."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При интервале 5 с между запусками getStats и 6,2 с между фактическими снимками корректное окно отбрасывается строкой 35, поскольку допустимая разница составляет 1 с."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Backend пишет в штатный том /app/backups, поэтому в описанной конфигурации может заменить запись дочернего каталога, через которую cron от root каждый раз разрешает путь публикации."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "После включения verbose и перезапуска того же контейнера свежая копия журнала с более ранней строкой удовлетворяет covers_start и даёт 0 за первые 20 минут, хотя часть окна прошла без записи результатов ALLOCATE."
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Сборщик трактует квоту через пробел как нулевую, хотя coturn принимает этот синтаксис, а штатный шаблон с разделителем `=` остаётся рабочим. [Парсер coturn 4.19.2](https://github.com/coturn/coturn/blob/4.19.2/src/apps/relay/mainrelay.c#L2767-L2791)"
+      },
+      {
+        "finding_id": "f12",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Фоновый тик раз в минуту запускает getOverviewFx, и его pending открывает глобальный блокирующий ModalBackdrop, если запрос длится дольше 300 мс."
+      },
+      {
+        "finding_id": "f13",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Таймер запускает getOverviewFx, его pending включает глобальный Backdrop через blocking.model.ts:95, и любое фоновое обновление дольше 300 мс блокирует взаимодействие с уже открытым обзором."
+      },
+      {
+        "finding_id": "f14",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В браузере useGate дочернего OverviewSection срабатывает до AdminPageGate, поэтому при восстановленном токене ведущий тик занимает pending и ошибка этого первого запроса остаётся без уведомления."
+      },
+      {
+        "finding_id": "f15",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Фоновый тик раз в минуту запускает getOverviewFx, и его pending открывает глобальный блокирующий ModalBackdrop, если запрос длится дольше 300 мс."
+      },
+      {
+        "finding_id": "f16",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При восстановленном токене дочерний gate первым запускает ведущий тик с причиной refresh, проверка pending отсекает обычный запуск, а отказ фонового запроса оставляет пустой обзор без сообщения об ошибке."
+      },
+      {
+        "finding_id": "f17",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Условие на строке 35 отбрасывает корректное семисекундное окно, если фактические снимки разошлись сильнее запросов getStats и предел по времени начала составил 5 с плюс допуск 1 с."
+      },
+      {
+        "finding_id": "f18",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Из указанного в инструкции корня стека относительный путь к новому скрипту отсутствует после штатной выкладки, которая размещает исходники релиза под `.production/deploy/active`."
+      },
+      {
+        "finding_id": "f19",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Фоновый тик раз в минуту запускает getOverviewFx, и его pending открывает глобальный блокирующий ModalBackdrop, если запрос длится дольше 300 мс."
+      },
+      {
+        "finding_id": "f20",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "У дочернего OverviewSection ведущий тик срабатывает раньше AdminPageGate, и при сохранённой сессии проверка pending заменяет первую загрузку фоновым запросом, чей сбой скрывается при пустом обзоре."
+      },
+      {
+        "finding_id": "f21",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Владелец тома бэкапов управляет записью `.turn-monitoring` в родительском каталоге, а cron с правами root заново разрешает этот путь при каждой атомарной публикации."
+      },
+      {
+        "finding_id": "f22",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждён узкий переход границы прав: backend управляет записями в монтируемом каталоге бэкапов, поэтому владелец и режим дочернего каталога сами по себе не защищают путь, по которому root обновляет файл с фиксированным именем status.json."
+      },
+      {
+        "finding_id": "f23",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При сохранённой сессии дочерний gate первым запускает ведущий тик с причиной refresh, после чего pending пропускает обычную загрузку и новый фильтр оставляет пустой обзор без сообщения об ошибке."
+      },
+      {
+        "finding_id": "f24",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При сохранении предыдущих логов после перезапуска одна старая строка подтверждает начало окна, хотя свежесть файла и текущее значение verbose не подтверждают запись отказов до включения verbose."
+      }
+    ]
+  }
+}

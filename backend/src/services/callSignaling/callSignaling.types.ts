@@ -1,4 +1,4 @@
-import type { CallStatus } from "@prisma/client";
+import type { CallMediaRoute, CallStatus } from "@prisma/client";
 import type { CallLesson } from "../callRecord";
 import type { CallerKindValue, PresenceState } from "../../types";
 
@@ -36,6 +36,7 @@ export type LiveCall = {
   // connection the request was written to (null: it had none) until a signal over that connection
   // proves it delivered; a call_resume over another connection gets the request again.
   pendingPeerRestart: Partial<Record<CallerKindValue, object | null>>;
+  transport?: LiveCallTransport;
   // The callee was told about the call by a push notification (it needs a closing one).
   pushNotified: boolean;
   // How many of the callee's devices took that notification; set once it is sent.
@@ -43,6 +44,19 @@ export type LiveCall = {
   // The push endpoint of the callee's device that answered or declined: it gets no closing push,
   // which on iOS would stay there saying the call was taken on another device.
   answeringEndpoint?: string;
+};
+
+export type LiveCallTransport = {
+  route: CallMediaRoute;
+  protocolFlags: number;
+  lastSample: Partial<Record<CallerKindValue, { at: number; connection: object | undefined }>>;
+  bitrate?: {
+    measuredMsByRole: Partial<Record<CallerKindValue, number>>;
+    bytesSent: bigint;
+    bytesReceived: bigint;
+    peakSendBps: number;
+    peakReceiveBps: number;
+  };
 };
 
 export type CallParticipant = {

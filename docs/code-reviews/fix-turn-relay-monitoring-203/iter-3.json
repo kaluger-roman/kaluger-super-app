@@ -1,0 +1,442 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-turn-relay-monitoring-203",
+  "base_ref": "origin/main",
+  "base_sha": "f162354b2292318e37aee62b015a319f2f85b04b",
+  "merge_base": "d796f69c8cc7db65ef13f510565d44f57bbb0dcd",
+  "patch_sha256": "3547474db52e4716e7f59191cebe4f4c7ba42d8c1df8d751f44b252ad3ad2098",
+  "diff_mode": "working-tree",
+  "threshold": 50,
+  "iteration": 3,
+  "timestamp": "2026-12-06T22:13:46.191Z",
+  "diff_stats": {
+    "files_changed": 56,
+    "insertions": 2381,
+    "deletions": 51
+  },
+  "summary": {
+    "raw_findings": 18,
+    "after_dedup": 10,
+    "after_score_filter": 10,
+    "by_severity": {
+      "critical": 0,
+      "high": 1,
+      "medium": 9,
+      "low": 0
+    },
+    "by_category": {
+      "convention": 2,
+      "logic": 4,
+      "bug": 2,
+      "claude-md": 1,
+      "type": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f3",
+      "agent": "claude-md",
+      "title": "Ошибки валидации аргументов сборщика выводятся по-английски",
+      "category": "claude-md",
+      "file": "scripts/production/collect-turn-status.py",
+      "line_start": 153,
+      "line_end": 157,
+      "snippet": "def parse_started_at(value: str) -> datetime:\n    parsed = parse_log_timestamp(value + \" \")\n    if not parsed:\n        raise argparse.ArgumentTypeError(\"expected an RFC 3339 timestamp\")\n    return parsed[0]",
+      "rationale": "AGENTS.md:5–6 требует сообщений об ошибках на русском. При неверном --verbose-started-at или порте вне диапазона сборщик выводит явно заданные английские сообщения на строках 156 и 227.",
+      "fix_hint": "Перевести собственные сообщения об ошибках формата времени и диапазона порта, сохранив имена параметров и обозначение RFC 3339.",
+      "score": 75,
+      "verification_note": "Обе английские строки видны оператору при ошибке параметра CLI и прямо нарушают требование русского языка сообщений об ошибках в AGENTS.md:5–6.",
+      "sources": [
+        {
+          "id": "f3",
+          "agent": "claude-md"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f4",
+      "agent": "shallow-bug",
+      "title": "Правка конфига может ошибочно подтвердить ноль отказов до перезапуска TURN",
+      "category": "logic",
+      "file": "docs/ops/asus-production.md",
+      "line_start": 331,
+      "line_end": 331,
+      "snippet": "  log_start_args=(--verbose-started-at \"$started_at\")",
+      "rationale": "Обёртка передаёт время старта контейнера как начало режима `verbose`, а сборщик проверяет флаг по текущему файлу. Если `verbose` включили в файле после запуска и coturn ещё ждёт перезапуска, старое время старта и запись до начала окна позволяют выдать 0 отказов без подтверждённого журналирования за всё окно. По такому снимку проверка может закрыть открытый алерт. Повторные источники — deep-logic, type-safety, cross-file.",
+      "fix_hint": "Подтверждать непрерывную работу с `verbose` по действующей конфигурации. Как минимум передавать время старта только если файл конфигурации старше запуска контейнера.",
+      "score": 50,
+      "verification_note": "При работающем сборщике правка verbose до рестарта даёт старый StartedAt и новый текст конфига, поэтому свежий хвост с записью старше 20 минут может пройти условие подтверждения нуля для процесса без verbose.",
+      "sources": [
+        {
+          "id": "f4",
+          "agent": "shallow-bug"
+        },
+        {
+          "id": "f8",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f9",
+          "agent": "type-safety"
+        },
+        {
+          "id": "f14",
+          "agent": "cross-file"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f2",
+      "agent": "claude-md",
+      "title": "Тест тихого обновления пропускает полноэкранную блокировку",
+      "category": "convention",
+      "file": "frontend/src/features/admin/models/__tests__/adminData.model.test.ts",
+      "line_start": 180,
+      "line_end": 182,
+      "snippet": "        await vi.advanceTimersByTimeAsync(TURN_STATUS_VALID_MS - 1);\n        expect(adminApiMethods.getOverview).toHaveBeenCalledTimes(2);\n        expect(scope.getState(getOverviewFx.pending)).toBe(false);",
+      "rationale": "docs/conventions/frontend-testing.md:7 требует проверять наблюдаемое поведение. Проверка getOverviewFx.pending останется зелёной, если refreshOverviewFx подключить к глобальной блокировке, хотя именно отсутствие блокировки при медленном обновлении заявлено в тесте.",
+      "fix_hint": "В тесте модели обзора проверять срок годности снимка. Поведение блокировки проверить в app/model/__tests__/blocking.model.test.ts через $isBlockingVisible при незавершённом фоновом запросе дольше 300 мс.",
+      "score": 50,
+      "verification_note": "Тест проверяет pending первичной загрузки, поэтому останется зелёным при подключении отдельного фонового эффекта к глобальному Backdrop.",
+      "sources": [
+        {
+          "id": "f2",
+          "agent": "claude-md"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f5",
+      "agent": "shallow-bug",
+      "title": "Срок годности снимка TURN сокращается на время обработки запроса дважды",
+      "category": "logic",
+      "file": "frontend/src/features/admin/models/adminData.model.ts",
+      "line_start": 46,
+      "line_end": 47,
+      "snippet": "  const validForMs = turnStatus.validForMs - (performance.now() - startedAt);\n  return { ...overview, turnStatus: validForMs > 0 ? { ...turnStatus, validForMs } : null };",
+      "rationale": "`getOverviewData` вычисляет остаток срока после завершения запросов к БД. Фронтенд вычитает из этого остатка всю длительность HTTP-запроса, включая уже учтённое время обработки. Если в начале запроса оставалось 60 секунд, а API обрабатывал его 40 секунд, ответ с ещё действующими 20 секундами сразу превращается в «Нет данных».",
+      "fix_hint": "Считать передаваемый остаток от начала серверной обработки либо вычитать время обработки из измеренной на клиенте длительности перед корректировкой TTL. Проверить сценарий с медленным запросом и ещё действующим снимком.",
+      "score": 50,
+      "verification_note": "Сервер рассчитывает остаток после запросов к БД, а браузер вычитает время от отправки запроса целиком, поэтому медленная обработка может скрыть ещё действующий снимок около границы TTL.",
+      "sources": [
+        {
+          "id": "f5",
+          "agent": "shallow-bug"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f6",
+      "agent": "deep-logic",
+      "title": "Один зависший опрос останавливает обновление «Обзора»",
+      "category": "logic",
+      "file": "frontend/src/features/admin/models/adminData.model.ts",
+      "line_start": 70,
+      "line_end": 74,
+      "snippet": "const $canLoadOverview = combine(\n  adminAuthModel.$isAdminAuthenticated,\n  getOverviewFx.pending,\n  refreshOverviewFx.pending,\n  (authenticated, loading, refreshing) => authenticated && !loading && !refreshing",
+      "rationale": "Фоновый GET использует Axios без таймаута, а единственный незавершившийся refresh оставляет общий guard закрытым. Показания истекают, но и при возврате на вкладку, и при повторном входе следующий запрос пропускается, пока предыдущий HTTP-запрос не завершится. Повторные источники — cross-file, hacks.",
+      "fix_hint": "Задать срок для HTTP-запроса обзора или отменять зависший запрос, чтобы освободить guard и дать следующей проверке восстановить данные.",
+      "score": 50,
+      "verification_note": "Если фоновый GET остаётся незавершённым, Axios с timeout 0 не прерывает его, а refreshOverviewFx.pending закрывает общий guard и откладывает таймерные, ручные и стартовые запросы до завершения зависшего вызова.",
+      "sources": [
+        {
+          "id": "f6",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f15",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f18",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f12",
+      "agent": "removed-behavior",
+      "title": "Незавершённое автообновление подавляет загрузку при повторном входе",
+      "category": "bug",
+      "file": "frontend/src/features/admin/models/adminData.model.ts",
+      "line_start": 70,
+      "line_end": 74,
+      "snippet": "const $canLoadOverview = combine(\n  adminAuthModel.$isAdminAuthenticated,\n  getOverviewFx.pending,\n  refreshOverviewFx.pending,\n  (authenticated, loading, refreshing) => authenticated && !loading && !refreshing",
+      "rationale": "Если администратор выйдет во время медленного автообновления и снова войдёт до завершения запроса, refreshOverviewFx.pending подавит явную загрузку на loginFx.done. Ведущий тик после повторного открытия «Обзора» проходит тот же фильтр. Запрос с новым токеном откладывается до следующего тика после завершения старого запроса, а на экране остаются прежние показатели или результат старого запроса. До изменения вход всегда запрашивал актуальный обзор.",
+      "fix_hint": "Привязать актуальность запроса и его результата к админ-сессии и сохранить явную загрузку при входе.",
+      "score": 50,
+      "verification_note": "Если старый refresh ещё выполняется при повторном входе, общий guard отбрасывает loginFx.done и ведущий тик, а результат запроса со старым токеном записывается в $overview без проверки текущей сессии.",
+      "sources": [
+        {
+          "id": "f12",
+          "agent": "removed-behavior"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f11",
+      "agent": "removed-behavior",
+      "title": "После ошибки первой загрузки таймер снова блокирует админку",
+      "category": "bug",
+      "file": "frontend/src/features/admin/models/adminData.model.ts",
+      "line_start": 93,
+      "line_end": 97,
+      "snippet": "  clock: overviewRefreshTick,\n  source: { canLoad: $canLoadOverview, hasOverview: $hasOverview },\n  filter: ({ canLoad, hasOverview }) => canLoad && !hasOverview,\n  fn: () => undefined,\n  target: getOverviewFx,",
+      "rationale": "Ошибка первой загрузки оставляет $overview равным null. Пока вкладка «Обзор» открыта, каждый следующий минутный тик запускает getOverviewFx. Запрос дольше 300 мс включает глобальную блокирующую подложку, а очередная ошибка снова показывает «Ошибка загрузки обзора системы». Раньше это сопровождало явную загрузку по входу или открытию админки. Повторные источники — wrapper-proxy.",
+      "fix_hint": "Отделить явную загрузку при входе и открытии админки от периодических попыток. Направлять таймер в фоновый эффект независимо от наличия данных.",
+      "score": 50,
+      "verification_note": "После сбоя первой загрузки $overview остаётся пустым, поэтому при продолжающемся отказе каждый минутный тик запускает getOverviewFx, снова показывает уведомление и при запросе дольше 300 мс перекрывает страницу.",
+      "sources": [
+        {
+          "id": "f11",
+          "agent": "removed-behavior"
+        },
+        {
+          "id": "f16",
+          "agent": "wrapper-proxy"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f7",
+      "agent": "deep-logic",
+      "title": "Запоздалая ошибка фонового опроса завершает уже новую админ-сессию",
+      "category": "logic",
+      "file": "frontend/src/features/admin/models/adminData.model.ts",
+      "line_start": 101,
+      "line_end": 105,
+      "snippet": "  clock: overviewRefreshTick,\n  source: { canLoad: $canLoadOverview, hasOverview: $hasOverview },\n  filter: ({ canLoad, hasOverview }) => canLoad && hasOverview,\n  fn: () => undefined,\n  target: refreshOverviewFx,",
+      "rationale": "Пользователь теперь может выйти и войти, пока фоновый GET с прежним токеном ждёт ответа. Закрытие вкладки останавливает таймер, а при позднем 401 или 403 перехватчик shared/api/admin.ts удаляет текущий токен, включая только что полученный. Повторные источники — wrapper-proxy.",
+      "fix_hint": "Привязать инвалидирование к токену отправленного запроса либо отменять старые GET при завершении админ-сессии, чтобы их ответы обходили обработчик ошибок авторизации.",
+      "score": 50,
+      "verification_note": "Подтверждена гонка при повторном входе: фоновый запрос сохраняет старый Authorization, а его поздний 401 или 403 удаляет текущий токен из localStorage и сбрасывает $adminToken, даже если новый вход уже завершён.",
+      "sources": [
+        {
+          "id": "f7",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f17",
+          "agent": "wrapper-proxy"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Новая обработка обзора выбрасывает TypeError в тестах алертов и настроек",
+      "category": "convention",
+      "file": "frontend/src/features/admin/models/adminData.model.ts",
+      "line_start": 114,
+      "line_end": 118,
+      "snippet": "const turnStatusLoaded = overviewLoaded\n  .map(({ turnStatus }) => turnStatus)\n  .filter({\n    fn: (status): status is NonNullable<typeof status> => status != null,\n  });",
+      "rationale": "docs/conventions/frontend-testing.md:39 требует отвечать на запросы всех моделей, реагирующих на тестовое событие. Обработчики getOverviewFx в adminAlerts.model.test.ts:59,105 и adminSettings.model.test.ts:41 возвращают null, поэтому после открытия админки или входа новый map деструктурирует null и Effector пишет TypeError. Повторные источники — removed-behavior.",
+      "fix_hint": "В этих обработчиках fork вернуть минимальный корректный AdminOverviewResponse с turnStatus: null.",
+      "score": 50,
+      "verification_note": "При успешном логине тестовый getOverviewFx возвращает null, который новый map деструктурирует до фильтра и вызывает TypeError, а штатный сервис возвращает объект обзора.",
+      "sources": [
+        {
+          "id": "f1",
+          "agent": "claude-md"
+        },
+        {
+          "id": "f13",
+          "agent": "removed-behavior"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f10",
+      "agent": "type-safety",
+      "title": "Сборщик игнорирует штатный режим подробного журнала `Verbose`",
+      "category": "type",
+      "file": "scripts/production/collect-turn-status.py",
+      "line_start": 102,
+      "line_end": 105,
+      "snippet": "                    key, *values = re.split(r\"[ \\t=]+\", line.partition(\"#\")[0].strip(), maxsplit=1)\n                    if key == \"verbose\" or key in CONFIG_FIELDS:\n                        value = values[0] if values else \"\"\n                        settings[key] = value[1:].removesuffix('\"') if value.startswith('\"') else value",
+      "rationale": "Coturn поддерживает `Verbose` как отдельный режим расширенного журнала. После переключения с `verbose` на `Verbose` в конфигурации сборщик продолжит находить положительные счётчики, но будет возвращать `null` вместо нуля после окончания окна, даже при полном свежем журнале и доказанном времени запуска. Открытый алерт об отказах сохраняется. [Режимы ведения журнала coturn](https://manpages.debian.org/unstable/coturn/coturn.1.en.html#-V,)",
+      "fix_hint": "Учитывать оба ключа с их семантикой coturn при определении доступности журнала. Добавить проверку нуля отказов для активного режима `Verbose`.",
+      "score": 50,
+      "verification_note": "В coturn `Verbose` включает режим, в котором результат ALLOCATE записывается, но сборщик оставляет ноль отказов неизвестным при таком варианте настройки. [Настройка `Verbose`](https://github.com/coturn/coturn/blob/4.19.2/src/apps/relay/mainrelay.c#L2347-L2359) · [Запись `ALLOCATE`](https://github.com/coturn/coturn/blob/4.19.2/src/server/ns_turn_server.c#L3950-L3958)",
+      "sources": [
+        {
+          "id": "f10",
+          "agent": "type-safety"
+        }
+      ],
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При успешном логине тестовый getOverviewFx возвращает null, который новый map деструктурирует до фильтра и вызывает TypeError, а штатный сервис возвращает объект обзора."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Тест проверяет pending первичной загрузки, поэтому останется зелёным при подключении отдельного фонового эффекта к глобальному Backdrop."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Обе английские строки видны оператору при ошибке параметра CLI и прямо нарушают требование русского языка сообщений об ошибках в AGENTS.md:5–6."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При работающем сборщике правка verbose до рестарта даёт старый StartedAt и новый текст конфига, поэтому свежий хвост с записью старше 20 минут может пройти условие подтверждения нуля для процесса без verbose."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Сервер рассчитывает остаток после запросов к БД, а браузер вычитает время от отправки запроса целиком, поэтому медленная обработка может скрыть ещё действующий снимок около границы TTL."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Если фоновый GET остаётся незавершённым, Axios с timeout 0 не прерывает его, а refreshOverviewFx.pending закрывает общий guard и откладывает таймерные, ручные и стартовые запросы до завершения зависшего вызова."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждена гонка при повторном входе: фоновый запрос сохраняет старый Authorization, а его поздний 401 или 403 удаляет текущий токен из localStorage и сбрасывает $adminToken, даже если новый вход уже завершён."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В тик между правкой turnserver.conf и рестартом сборщик объединяет выделения и StartedAt текущего процесса с лимитами и verbose из новой версии файла, поэтому в таком снимке алерт может сравнить загрузку с ещё не действующей квотой."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При уже работающем сборщике правка verbose до рестарта даёт новое значение из файла со старым временем запуска, и свежий хвост с записью старше 20 минут может ошибочно подтвердить ноль отказов в этом промежутке."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В coturn `Verbose` включает режим, в котором результат ALLOCATE записывается, но сборщик оставляет ноль отказов неизвестным при таком варианте настройки. [Настройка `Verbose`](https://github.com/coturn/coturn/blob/4.19.2/src/apps/relay/mainrelay.c#L2347-L2359) · [Запись `ALLOCATE`](https://github.com/coturn/coturn/blob/4.19.2/src/server/ns_turn_server.c#L3950-L3958)"
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "После сбоя первой загрузки $overview остаётся пустым, поэтому при продолжающемся отказе каждый минутный тик запускает getOverviewFx, снова показывает уведомление и при запросе дольше 300 мс перекрывает страницу."
+      },
+      {
+        "finding_id": "f12",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Если старый refresh ещё выполняется при повторном входе, общий guard отбрасывает loginFx.done и ведущий тик, а результат запроса со старым токеном записывается в $overview без проверки текущей сессии."
+      },
+      {
+        "finding_id": "f13",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подмены getOverviewFx в тестах алертов и настроек действительно передают null в новую деструктуризацию до проверки, поэтому сетап этих тестов порождает TypeError."
+      },
+      {
+        "finding_id": "f14",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Уже настроенный cron может прочитать verbose из изменённого файла до перезапуска coturn и передать время запуска старого процесса, поэтому при наличии хвоста за всё окно сборщик ошибочно засчитает ноль отказов."
+      },
+      {
+        "finding_id": "f15",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Общий guard ждёт сброса refreshOverviewFx.pending, а GET обзора использует Axios с timeout 0, поэтому при незавершившемся запросе ни таймер, ни вход в обзор не запускают новую загрузку."
+      },
+      {
+        "finding_id": "f16",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "После ошибки без загруженного обзора следующие минутные тики запускают первичную загрузку, которая повторяет уведомление при отказе и включает общий оверлей при задержке свыше 300 мс."
+      },
+      {
+        "finding_id": "f17",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Это та же гонка, что в f7: поздний 401 или 403 фонового запроса со старым Authorization безусловно удаляет токен повторного входа и сбрасывает $adminToken."
+      },
+      {
+        "finding_id": "f18",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Тест подтверждает истечение отображённого снимка, а общий guard остаётся закрытым, пока зависший GET без таймаута Axios удерживает refreshOverviewFx.pending, поэтому новые запросы обзора не отправляются."
+      }
+    ]
+  }
+}

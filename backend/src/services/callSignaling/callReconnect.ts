@@ -22,6 +22,7 @@ import {
   resolvePairForTutor,
 } from "./callSignaling.helpers";
 import type { CallParticipant, LiveCall } from "./callSignaling.types";
+import { resetTransportSampleOrder } from "./callTransport";
 import { clearPresence } from "./presenceRegistry";
 
 const expireGrace = async (call: LiveCall, gone: CallParticipant): Promise<void> => {
@@ -151,6 +152,7 @@ export const handleResume = async (
   // connection (a returning phone displacing a tab let in by 4004): that page resumes for itself.
   if (!resumedOver || connectionOf(sender) !== resumedOver) return;
   const wasDisconnected = callRegistry.markReconnected(call.callId, sender.kind);
+  if (data.sessionRestart) resetTransportSampleOrder(call, sender.kind, resumedOver);
   // A participant that restarts its own session has nothing to rebuild for the peer's restart: the
   // peer rebuilds for the new connection instead.
   const missedPeerRestart =

@@ -1,10 +1,13 @@
-import { fork, allSettled } from "effector";
+import { fork, allSettled, scopeBind } from "effector";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { adminApiMethods, notificationsModel } from "@shared";
-import type { BackupSettingsFullResponse } from "@shared";
+import type { AdminOverviewResponse, BackupSettingsFullResponse } from "@shared";
 
+import { $adminToken, loginFx } from "../adminAuth.model";
+import { OVERVIEW_REFRESH_INTERVAL_MS } from "../adminData.constants";
 import {
+  AdminOverviewGate,
   getOverviewFx,
   getBackupSettingsFx,
   updateBackupSettingsFx,
@@ -55,9 +58,29 @@ const mockBackupSettingsResponse: BackupSettingsFullResponse = {
   offsite: { lastSyncAt: null, restoreCheck: null },
 };
 
+const TURN_STATUS_VALID_MS = OVERVIEW_REFRESH_INTERVAL_MS + 5_000;
+
+const mockTurnOverview: AdminOverviewResponse = {
+  usersCount: 5,
+  studentsCount: 10,
+  lessonsCount: 100,
+  serverUptime: 3600,
+  turnStatus: {
+    collectedAt: "2026-12-06T12:00:00Z",
+    validForMs: TURN_STATUS_VALID_MS,
+    activeAllocations: 2,
+    totalQuota: 16,
+    maxBps: 1_048_576,
+    bpsCapacity: 8_388_608,
+    reservedAllocationCapacity: 8,
+    rejectedAllocations486: 1,
+  },
+};
+
 describe("features/admin/models/adminData.model", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(adminApiMethods.getOverview).mockReset();
   });
 
   describe("tabChanged", () => {
@@ -96,6 +119,147 @@ describe("features/admin/models/adminData.model", () => {
         message: "Ошибка загрузки обзора системы",
         type: "error",
       });
+    });
+
+    it("should discard a displayed TURN snapshot after a failed background refresh", async () => {
+      vi.useFakeTimers();
+      vi.mocked(adminApiMethods.getOverview).mockRejectedValue(new Error("offline"));
+
+      const scope = fork({
+        values: [
+          [$adminToken, "test-admin-session"],
+          [$overview, mockTurnOverview],
+        ],
+      });
+      const open = scopeBind(AdminOverviewGate.open, { scope });
+      const close = scopeBind(AdminOverviewGate.close, { scope });
+
+      try {
+        open({});
+        await vi.advanceTimersByTimeAsync(0);
+        expect(scope.getState($overview)).toEqual({ ...mockTurnOverview, turnStatus: null });
+        expect(scope.getState(notificationsModel.$notification)).toBeNull();
+      } finally {
+        close({});
+        vi.useRealTimers();
+      }
+    });
+
+    it("should show an initial failure once and then recover with background requests", async () => {
+      vi.useFakeTimers();
+      vi.mocked(adminApiMethods.getOverview)
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockRejectedValueOnce(new Error("request timed out"))
+        .mockResolvedValue(mockTurnOverview);
+      const scope = fork({ values: [[$adminToken, "test-admin-session"]] });
+      const open = scopeBind(AdminOverviewGate.open, { scope });
+      const close = scopeBind(AdminOverviewGate.close, { scope });
+
+      try {
+        open({});
+        await vi.advanceTimersByTimeAsync(0);
+        expect(scope.getState($overview)).toBeNull();
+        expect(scope.getState(notificationsModel.$notification)).toMatchObject({
+          message: "Ошибка загрузки обзора системы",
+          type: "error",
+        });
+        const notification = scope.getState(notificationsModel.$notification);
+        await vi.advanceTimersByTimeAsync(OVERVIEW_REFRESH_INTERVAL_MS);
+        expect(scope.getState(notificationsModel.$notification)).toBe(notification);
+        await vi.advanceTimersByTimeAsync(OVERVIEW_REFRESH_INTERVAL_MS);
+        expect(scope.getState($overview)).toEqual(mockTurnOverview);
+      } finally {
+        close({});
+        vi.useRealTimers();
+      }
+    });
+
+    it("should expire a TURN snapshot even while a refresh is still pending", async () => {
+      vi.useFakeTimers();
+      vi.mocked(adminApiMethods.getOverview)
+        .mockResolvedValueOnce(mockTurnOverview)
+        .mockImplementation(() => new Promise<AdminOverviewResponse>(() => undefined));
+      const scope = fork({ values: [[$adminToken, "test-admin-session"]] });
+      const open = scopeBind(AdminOverviewGate.open, { scope });
+      const close = scopeBind(AdminOverviewGate.close, { scope });
+
+      try {
+        open({});
+        await vi.advanceTimersByTimeAsync(TURN_STATUS_VALID_MS - 1);
+        expect(adminApiMethods.getOverview).toHaveBeenCalledTimes(2);
+        expect(scope.getState($overview)?.turnStatus).toEqual(mockTurnOverview.turnStatus);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(scope.getState($overview)).toEqual({ ...mockTurnOverview, turnStatus: null });
+      } finally {
+        close({});
+        vi.useRealTimers();
+      }
+    });
+
+    it("should load the new session's overview and ignore the old session's pending refresh", async () => {
+      vi.useFakeTimers();
+      const newOverview = { ...mockTurnOverview, usersCount: 12, turnStatus: null };
+      let finishOldRefresh: (value: AdminOverviewResponse) => void = () => undefined;
+      vi.mocked(adminApiMethods.getOverview)
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finishOldRefresh = resolve;
+            })
+        )
+        .mockResolvedValue(newOverview);
+      vi.mocked(adminApiMethods.getBackupSettings).mockResolvedValue(mockBackupSettingsResponse);
+      const scope = fork({
+        values: [
+          [$adminToken, "old-session"],
+          [$overview, mockTurnOverview],
+        ],
+        handlers: [[loginFx, async () => "new-session"]],
+      });
+      const open = scopeBind(AdminOverviewGate.open, { scope });
+      const close = scopeBind(AdminOverviewGate.close, { scope });
+      const signIn = scopeBind(loginFx, { scope });
+
+      try {
+        open({});
+        await vi.advanceTimersByTimeAsync(0);
+        expect(adminApiMethods.getOverview).toHaveBeenCalledTimes(1);
+        void signIn({ email: "admin@example.test", password: "example" });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(scope.getState($overview)).toEqual(newOverview);
+        finishOldRefresh(mockTurnOverview);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(scope.getState($overview)).toEqual(newOverview);
+      } finally {
+        close({});
+        vi.useRealTimers();
+      }
+    });
+
+    it("should refresh the overview on entry and while it stays open", async () => {
+      vi.useFakeTimers();
+      const scope = fork({ values: [[$adminToken, "test-admin-session"]] });
+      const open = scopeBind(AdminOverviewGate.open, { scope });
+      const close = scopeBind(AdminOverviewGate.close, { scope });
+      vi.mocked(adminApiMethods.getOverview)
+        .mockResolvedValueOnce(mockTurnOverview)
+        .mockResolvedValue({ ...mockTurnOverview, turnStatus: null });
+
+      try {
+        open({});
+        await vi.advanceTimersByTimeAsync(0);
+        expect(scope.getState($overview)?.turnStatus).toEqual(mockTurnOverview.turnStatus);
+        await vi.advanceTimersByTimeAsync(OVERVIEW_REFRESH_INTERVAL_MS);
+        expect(scope.getState($overview)?.turnStatus).toBeNull();
+        expect(adminApiMethods.getOverview).toHaveBeenCalledTimes(2);
+
+        close({});
+        await vi.advanceTimersByTimeAsync(OVERVIEW_REFRESH_INTERVAL_MS);
+        expect(adminApiMethods.getOverview).toHaveBeenCalledTimes(2);
+      } finally {
+        close({});
+        vi.useRealTimers();
+      }
     });
   });
 

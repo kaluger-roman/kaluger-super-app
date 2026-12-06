@@ -4,3 +4,5 @@ export const ADMIN_TAB = {
   alerts: 2,
   settings: 3,
 } as const;
+
+export const OVERVIEW_REFRESH_INTERVAL_MS = 60_000;

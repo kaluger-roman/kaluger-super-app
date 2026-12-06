@@ -3,6 +3,7 @@ import "./resumeSignalRouting.model";
 import "./resumeSend.model";
 import "./callEnding.model";
 import "./callTransport.model";
+import "./callTransportStats.model";
 import "./callSignals.model";
 import "./negotiation.model";
 import "./mediaControls.model";

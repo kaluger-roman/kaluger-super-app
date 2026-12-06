@@ -1,15 +1,20 @@
 import type {
   CallSignalingInbound,
+  CallTransportSample,
   IceCandidatePayload,
   PresenceState,
   SessionDescriptionPayload,
 } from "../../types";
 import {
   CALL_SIGNAL_TYPES,
+  CALL_ID_MAX_LENGTH,
   ICE_CANDIDATE_MAX_LENGTH,
   ICE_FIELD_MAX_LENGTH,
   INVITE_ID_MAX_LENGTH,
   LESSON_ID_MAX_LENGTH,
+  MAX_TRANSPORT_BITRATE_BPS,
+  MAX_TRANSPORT_WINDOW_MS,
+  MIN_TRANSPORT_WINDOW_MS,
   OFFER_ID_MAX_LENGTH,
   PRESENCE_STATES,
   PUSH_ENDPOINT_MAX_LENGTH,
@@ -102,6 +107,48 @@ const toPresenceUpdate = (data: Record<string, unknown>): CallSignalingInbound |
   return { type: "presence_update", presence, audioSuspended, videoSuspended };
 };
 
+const isIntegerBetween = (value: unknown, min: number, max: number): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+
+const toTransportWindow = (value: unknown) => {
+  if (!isRecord(value)) return undefined;
+  const { durationMs, bytesSent, bytesReceived } = value;
+  if (!isIntegerBetween(durationMs, MIN_TRANSPORT_WINDOW_MS, MAX_TRANSPORT_WINDOW_MS)) {
+    return undefined;
+  }
+  const maxBytes = (MAX_TRANSPORT_BITRATE_BPS * durationMs) / 8_000;
+  if (!isIntegerBetween(bytesSent, 0, maxBytes) || !isIntegerBetween(bytesReceived, 0, maxBytes)) {
+    return undefined;
+  }
+  return { durationMs, bytesSent, bytesReceived };
+};
+
+const toTransportSample = (
+  callId: string,
+  data: Record<string, unknown>
+): CallTransportSample | null => {
+  const { route, sampledAt, relayProtocol } = data;
+  if (
+    callId.length > CALL_ID_MAX_LENGTH ||
+    !isIntegerBetween(sampledAt, 1, Number.MAX_SAFE_INTEGER)
+  ) {
+    return null;
+  }
+  if (route === "direct") return { type: "call_transport_sample", callId, sampledAt, route };
+  if (route !== "relay") return null;
+  const window = toTransportWindow(data.window);
+  return {
+    type: "call_transport_sample",
+    callId,
+    sampledAt,
+    route,
+    ...(relayProtocol === "udp" || relayProtocol === "tcp" || relayProtocol === "tls"
+      ? { relayProtocol }
+      : {}),
+    ...(window === undefined ? {} : { window }),
+  };
+};
+
 export const parseCallSignal = (data: unknown): CallSignalingInbound | null => {
   if (!isCallSignalMessage(data)) return null;
 
@@ -113,6 +160,8 @@ export const parseCallSignal = (data: unknown): CallSignalingInbound | null => {
   const { callId } = data;
 
   switch (data.type) {
+    case "call_transport_sample":
+      return toTransportSample(callId, data);
     case "webrtc_offer":
     case "webrtc_answer": {
       const sdp = toSessionDescription(data.sdp);

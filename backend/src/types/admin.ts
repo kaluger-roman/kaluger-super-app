@@ -1,4 +1,5 @@
 import type { Request } from "express";
+import type { TurnRelayProtocol } from "./call";
 
 export type AdminJwtPayload = {
   email: string;
@@ -14,9 +15,37 @@ export type AdminLoginDto = {
   password: string;
 };
 
+export type AdminCallTransportOverview = {
+  completedCalls: number;
+  knownRouteCalls: number;
+  relayCalls: number;
+  routeCoverage: number | null;
+  relayShare: number | null;
+  relayProtocolCalls: Record<TurnRelayProtocol, number>;
+  relayBitrate: {
+    measuredCalls: number;
+    averageSendBps: number | null;
+    averageReceiveBps: number | null;
+    peakSendBps: number | null;
+    peakReceiveBps: number | null;
+  };
+};
+
+export type TurnStatus = {
+  collectedAt: string;
+  activeAllocations: number | null;
+  totalQuota: number | null;
+  maxBps: number | null;
+  bpsCapacity: number | null;
+  reservedAllocationCapacity: number | null;
+  rejectedAllocations486: number | null;
+};
+
 export type AdminOverviewResponse = {
   usersCount: number;
   studentsCount: number;
   lessonsCount: number;
   serverUptime: number;
+  callTransport: AdminCallTransportOverview;
+  turnStatus: (TurnStatus & { validForMs: number }) | null;
 };

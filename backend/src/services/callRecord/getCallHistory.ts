@@ -12,7 +12,7 @@ const queryRecords = async (
   const take = clampLimit(query.limit);
   return prisma.callRecord.findMany({
     where,
-    include: CALL_RECORD_WITH_PEER.include,
+    select: CALL_RECORD_WITH_PEER.select,
     orderBy: [{ startedAt: "desc" }, { id: "desc" }],
     take,
   });

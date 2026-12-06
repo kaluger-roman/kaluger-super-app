@@ -6,6 +6,9 @@ import type { CallLesson, CallRecordWithPeer, FinalizedTimes } from "./callRecor
 export const toPrismaCallerKind = (kind: CallerKindValue): CallerKind =>
   kind === "tutor" ? "TUTOR" : "STUDENT";
 
+export const toBitrate = (bytes: number | bigint, durationMs: number | bigint): number =>
+  Math.round((Number(bytes) * 8_000) / Number(durationMs));
+
 export const toCallLessonSummary = (lesson: CallLesson | null): CallLessonSummary | null =>
   lesson && {
     id: lesson.id,

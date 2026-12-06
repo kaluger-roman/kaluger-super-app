@@ -11,6 +11,7 @@ import {
   toDropPeerMessage,
 } from "./callSignaling.helpers";
 import type { CallParticipant, LiveCall, ResolvedPair } from "./callSignaling.types";
+import { summarizeCallTransport } from "./callTransport";
 
 export const send = (to: CallParticipant, message: CallSignalingOutbound): void => {
   getWebSocketManager()?.sendToParticipant(to.kind, to.id, message);
@@ -66,6 +67,7 @@ export const finishCall = (call: LiveCall, status: CallStatus, endedAt?: Date): 
       connectedAt: call.connectedAt,
       endedAt,
       lessonId: call.lesson?.id ?? null,
+      transport: status === "COMPLETED" ? summarizeCallTransport(call.transport) : undefined,
     },
     call
   );

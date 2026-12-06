@@ -4,6 +4,8 @@ import type { ParticipantPresence } from "./callSignaling.types";
 export const RING_TIMEOUT_MS = 40000;
 // A participant who lost the connection keeps the call this long before it ends without them.
 export const CALL_RECONNECT_GRACE_MS = 180_000;
+// Browser snapshots and the server's receipt of their reports can be slightly out of phase.
+export const TRANSPORT_SAMPLE_TIMING_TOLERANCE_MS = 1_000;
 
 export const DEFAULT_STUN_URL = "stun:stun.l.google.com:19302";
 // Long enough for a lesson-length call: coturn re-checks credentials on allocation refresh.

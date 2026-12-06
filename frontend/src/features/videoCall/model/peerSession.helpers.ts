@@ -1,5 +1,6 @@
 import type { LocalMediaParams } from "./call.types";
 import * as callTransportModel from "./callTransport.model";
+import { resetTransportSample } from "./callTransportStats.helpers";
 import { buildRtcConfiguration } from "./iceConfig.helpers";
 import * as peerStateModel from "./peerState.model";
 import type { CallRole } from "./signaling.types";
@@ -34,9 +35,13 @@ export const wirePeerConnection =
       }
     };
     pc.onconnectionstatechange = () => {
+      if (pc.connectionState !== "connected") resetTransportSample(pc);
       peerStateModel.connectionStateChanged({ callId, state: pc.connectionState });
     };
     pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState !== "connected" && pc.iceConnectionState !== "completed") {
+        resetTransportSample(pc);
+      }
       peerStateModel.iceStateChanged({ callId, state: pc.iceConnectionState });
     };
   };

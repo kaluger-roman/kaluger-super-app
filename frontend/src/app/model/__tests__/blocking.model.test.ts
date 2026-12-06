@@ -1,10 +1,12 @@
-import { fork, allSettled } from "effector";
+import { fork, allSettled, scopeBind } from "effector";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import { notificationsModel } from "@entities/notifications";
 import { studentUserModel } from "@entities/studentUser";
 import { userModel } from "@entities/user";
+import { adminAuthModel, adminDataModel } from "@features/admin";
 import { incomeHistoryModel, incomeHistoryReloadModel } from "@pages/ReportsPage";
+import { adminApiMethods } from "@shared";
 
 import { BLOCKING_OVERLAY_DELAY_MS } from "../blocking.constants";
 import { $isBlocking, $isBlockingVisible, RouteChunkGate } from "../blocking.model";
@@ -75,6 +77,31 @@ describe("app/model/blocking.model — $isBlockingVisible (300ms delayed overlay
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("keeps the admin page usable during a delayed overview refresh", async () => {
+    const overview = { usersCount: 5, studentsCount: 10, lessonsCount: 100, serverUptime: 3600 };
+    const refresh = vi
+      .spyOn(adminApiMethods, "getOverview")
+      .mockImplementation(() => new Promise(() => undefined));
+    const scope = fork({
+      values: [
+        [adminAuthModel.$adminToken, "test-admin-session"],
+        [adminDataModel.$overview, overview],
+      ],
+    });
+    const open = scopeBind(adminDataModel.AdminOverviewGate.open, { scope });
+    const close = scopeBind(adminDataModel.AdminOverviewGate.close, { scope });
+
+    try {
+      open({});
+      await vi.advanceTimersByTimeAsync(BLOCKING_OVERLAY_DELAY_MS + 1);
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(scope.getState($isBlockingVisible)).toBe(false);
+    } finally {
+      close({});
+      refresh.mockRestore();
+    }
   });
 
   const forkBlockingScope = () => {

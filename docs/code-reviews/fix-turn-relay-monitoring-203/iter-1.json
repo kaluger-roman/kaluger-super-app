@@ -1,0 +1,551 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-turn-relay-monitoring-203",
+  "base_ref": "origin/main",
+  "base_sha": "f162354b2292318e37aee62b015a319f2f85b04b",
+  "merge_base": "d796f69c8cc7db65ef13f510565d44f57bbb0dcd",
+  "patch_sha256": "7927e924fb2b7878be14a0d47df5c758c8876f4acf837cf2a0255e57db825bdb",
+  "diff_mode": "working-tree",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-06T21:30:20.870Z",
+  "diff_stats": {
+    "files_changed": 48,
+    "insertions": 1916,
+    "deletions": 25
+  },
+  "summary": {
+    "raw_findings": 22,
+    "after_dedup": 14,
+    "after_score_filter": 14,
+    "by_severity": {
+      "critical": 1,
+      "high": 9,
+      "medium": 4,
+      "low": 0
+    },
+    "by_category": {
+      "bug": 2,
+      "convention": 4,
+      "logic": 3,
+      "security": 2,
+      "hack": 2,
+      "type": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f7",
+      "agent": "deep-logic",
+      "title": "Штатная выкладка отключает чтение состояния coturn",
+      "category": "bug",
+      "file": "docs/ops/asus-production.md",
+      "line_start": 324,
+      "line_end": 327,
+      "snippet": "Итоговый файл атомарно заменяется и доступен группе backend (`1000` в\nproduction-образе) для чтения. Добавьте в локальный Compose override\nмонтирование **каталога** для `backend` и задайте\n`TURN_STATUS_FILE=/run/turn-monitoring/status.json` в `backend.env`.",
+      "rationale": "Каталог со снимком монтируется только через локальный Compose override. scripts/production/deploy-release.sh передаёт Docker Compose только основной файл релиза и пересоздаёт backend при следующей выкладке, поэтому TURN_STATUS_FILE останется задан, а файла в контейнере больше не будет. Повторные источники — security, type-safety, cross-file, wrapper-proxy, hacks.",
+      "fix_hint": "Предусмотреть постоянное подключение этого read-only монтирования во всех штатных запусках backend, включая автоматическое обновление и откат, и описать используемый способ в runbook.",
+      "score": 100,
+      "verification_note": "При штатной выкладке и откате deploy-release запускает backend с единственным файлом docker-compose.production.yml, поэтому монтирование из описанного локального override отсутствует.",
+      "sources": [
+        {
+          "id": "f7",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f12",
+          "agent": "security"
+        },
+        {
+          "id": "f13",
+          "agent": "type-safety"
+        },
+        {
+          "id": "f16",
+          "agent": "cross-file"
+        },
+        {
+          "id": "f18",
+          "agent": "wrapper-proxy"
+        },
+        {
+          "id": "f19",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "f2",
+      "agent": "claude-md",
+      "title": "Новый код обзора расширяет плоский сервис admin.ts",
+      "category": "convention",
+      "file": "backend/src/services/admin.ts",
+      "line_start": 6,
+      "line_end": 8,
+      "snippet": "export const getOverviewData = async (): Promise<AdminOverviewResponse> => {\n  const now = new Date(Date.now());\n  const [usersCount, studentsCount, lessonsCount, callTransport, turnStatus] = await Promise.all([",
+      "rationale": "docs/conventions/backend.md:43–47 прямо называет admin.ts среди плоских сервисов, которые при очередном изменении нужно перенести в подкаталог. Здесь функция обзора получает ещё два источника данных в прежнем плоском сервисе.",
+      "fix_hint": "Перенести getOverviewData в backend/src/services/admin/getOverviewData.ts и экспортировать через admin/index.ts. Путь импорта для контроллера и общего barrel сохранится.",
+      "score": 75,
+      "verification_note": "Правила backend прямо требуют переносить admin.ts в подкаталог при очередном изменении, а diff расширяет getOverviewData в прежнем плоском файле.",
+      "sources": [
+        {
+          "id": "f2",
+          "agent": "claude-md"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f15",
+      "agent": "type-safety",
+      "title": "Алерт срабатывает на ровно 70% при ёмкости 90",
+      "category": "logic",
+      "file": "backend/src/services/callAlerts/definitions.ts",
+      "line_start": 38,
+      "line_end": 39,
+      "snippet": "    if (activeAllocations !== null) {\n      if (totalQuota && activeAllocations > totalQuota * 0.7) {",
+      "rationale": "При 63 действующих аллокациях из 90 доля равна ровно 70%, но IEEE 754 даёт `90 * 0.7 === 62.99999999999999`, поэтому открывается алерт с текстом «более 70%». Сравнение на строках 44–46 имеет такую же погрешность для расчётной ёмкости. Повторные источники — shallow-bug, hacks.",
+      "fix_hint": "Для обоих порогов сравнить целые `активные * 10 > ёмкость * 7` с `bigint` и добавить проверку 63 из 90 для каждого лимита.",
+      "score": 75,
+      "verification_note": "При 63 аллокациях из 90 оба сравнения возвращают true, поскольку 90 × 0,7 вычисляется как 62,99999999999999, хотя документация требует превышения 70%.",
+      "sources": [
+        {
+          "id": "f5",
+          "agent": "shallow-bug"
+        },
+        {
+          "id": "f15",
+          "agent": "type-safety"
+        },
+        {
+          "id": "f20",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f3",
+      "agent": "claude-md",
+      "title": "Тип маршрута в LiveCallTransport дублирует Prisma",
+      "category": "convention",
+      "file": "backend/src/services/callSignaling/callSignaling.types.ts",
+      "line_start": 49,
+      "line_end": 50,
+      "snippet": "export type LiveCallTransport = {\n  route: \"DIRECT\" | \"RELAY\";",
+      "rationale": "docs/conventions/backend.md:86–91 требует использовать сгенерированные типы Prisma. Поле route повторяет варианты CallMediaRoute из backend/prisma/schema.prisma:486–489 и напрямую присваивается mediaRoute в summarizeCallTransport.",
+      "fix_hint": "Импортировать тип CallMediaRoute из @prisma/client рядом с CallStatus и использовать его для LiveCallTransport.route.",
+      "score": 75,
+      "verification_note": "Новый LiveCallTransport.route дублирует enum Prisma CallMediaRoute и напрямую передаётся в mediaRoute, хотя правила backend явно требуют использовать сгенерированный тип.",
+      "sources": [
+        {
+          "id": "f3",
+          "agent": "claude-md"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f10",
+      "agent": "security",
+      "title": "Окна одного звонка могут исказить средний битрейт за неделю",
+      "category": "security",
+      "file": "backend/src/services/callSignaling/callTransport.ts",
+      "line_start": 37,
+      "line_end": 41,
+      "snippet": "  totals.measuredMs += BigInt(durationMs);\n  totals.bytesSent += BigInt(bytesSent);\n  totals.bytesReceived += BigInt(bytesReceived);\n  totals.peakSendBps = Math.max(totals.peakSendBps, toBitrate(bytesSent, durationMs));\n  totals.peakReceiveBps = Math.max(totals.peakReceiveBps, toBitrate(bytesReceived, durationMs));",
+      "rationale": "Участник активного звонка может прислать перекрывающиеся окна с возрастающими клиентскими метками sampledAt. Проверка на строках 19–21 сверяет только порядок меток. Каждое окно целиком увеличивает вес звонка в среднем за неделю, которое callTransportOverview.ts вычисляет из суммарных байтов и длительности. Поэтому один короткий звонок может получить вес больше реального времени наблюдения и исказить общий средний битрейт.",
+      "fix_hint": "Ограничить принятый объём замеров отдельно для каждого участника по серверному времени звонка, учитывая допуск на задержку измерения и доставки. Отбрасывать перекрывающиеся окна и сохранять уже учтённую длительность при переподключении.",
+      "score": 75,
+      "verification_note": "Сервер суммирует длительность всех принятых окон без проверки перекрытий и лимита по времени звонка, поэтому перекрывающиеся замеры завышают вес звонка в недельном среднем битрейте.",
+      "sources": [
+        {
+          "id": "f10",
+          "agent": "security"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f11",
+      "agent": "security",
+      "title": "Для обёртки, запускаемой из root cron, указан режим без владельца",
+      "category": "security",
+      "file": "docs/ops/asus-production.md",
+      "line_start": 295,
+      "line_end": 297,
+      "snippet": "Сохраните запуск одной итерации в\n`/usr/local/sbin/collect-super-app-turn-status` и установите права `0755`.\nУкажите абсолютный путь к каталогу стека.",
+      "rationale": "Расписание на строке 321 запускает эту обёртку от root. Если установщик подготовит файл обычным пользователем и перенесёт его на указанное место, перенос может сохранить исходного владельца. Режим 0755 оставляет владельцу право перезаписывать файл. Защита самого каталога /usr/local/sbin эту возможность не убирает.",
+      "fix_hint": "Дать явную команду установки обёртки через sudo install с владельцем root:root и режимом 0755. Указать те же параметры владельца при установке Python-скрипта.",
+      "score": 75,
+      "verification_note": "Обёртка запускается из cron от root, а инструкция задаёт лишь режим 0755, который сохраняет право записи за текущим владельцем файла.",
+      "sources": [
+        {
+          "id": "f11",
+          "agent": "security"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f4",
+      "agent": "claude-md",
+      "title": "Константы обзора объявлены в файле хелперов",
+      "category": "convention",
+      "file": "frontend/src/pages/AdminPage/components/OverviewSection/OverviewSection.helpers.ts",
+      "line_start": 14,
+      "line_end": 18,
+      "snippet": "const noData = \"Нет данных\";\nconst percentFormat = new Intl.NumberFormat(\"ru-RU\", {\n  style: \"percent\",\n  maximumFractionDigits: 1,\n});",
+      "rationale": "docs/conventions/frontend.md:65–71 требует держать константы и вспомогательные функции в отдельных файлах. Текст для отсутствующего значения и настройки формирования чисел добавлены в файл преобразований.",
+      "fix_hint": "Вынести общую надпись и настройки форматирования в OverviewSection.constants.ts и использовать их из хелперов.",
+      "score": 75,
+      "verification_note": "Добавленные константы объявлены на уровне модуля в OverviewSection.helpers.ts, хотя docs/conventions/frontend.md:70 явно требует размещать их отдельно от функций.",
+      "sources": [
+        {
+          "id": "f4",
+          "agent": "claude-md"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Новый сценарий мониторинга в админке не покрыт E2E",
+      "category": "convention",
+      "file": "frontend/src/pages/AdminPage/components/OverviewSection/OverviewSection.tsx",
+      "line_start": 45,
+      "line_end": 49,
+      "snippet": "      <Styled.StyledMonitoring aria-labelledby=\"admin-call-transport-heading\">\n        <Styled.StyledHeading id=\"admin-call-transport-heading\">\n          Маршруты звонков за последние 7 дней\n        </Styled.StyledHeading>\n        {callTransport ? (",
+      "rationale": "docs/conventions/e2e-testing.md:133–142 требует E2E для нового наблюдаемого сценария. Проверки отдельно охватывают обработку WebRTC-статистики и ответ API, а существующий frontend/e2e/admin/admin-alerts.spec.ts:30–32 проверяет в «Обзоре» только баннер алертов, поэтому путь от завершённого звонка до показанных метрик остаётся непроверенным.",
+      "fix_hint": "Добавить сценарий с тегами @regression и @admin, в котором после тестового звонка администратор открывает «Обзор» и видит изменение охвата измерениями.",
+      "score": 75,
+      "verification_note": "Правила E2E требуют покрыть новое наблюдаемое поведение, а существующий тест вкладки «Обзор» проверяет только алерты и не проверяет метрики звонков.",
+      "sources": [
+        {
+          "id": "f1",
+          "agent": "claude-md"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f9",
+      "agent": "deep-logic",
+      "title": "Открытый «Обзор» продолжает показывать просроченный снимок TURN",
+      "category": "logic",
+      "file": "frontend/src/pages/AdminPage/components/OverviewSection/OverviewSection.tsx",
+      "line_start": 19,
+      "line_end": 22,
+      "snippet": "  const overview = useUnit(adminDataModel.$overview);\n\n  if (!overview) return null;\n  const { callTransport, turnStatus } = overview;",
+      "rationale": "adminData.model.ts загружает обзор при входе и открытии админ-страницы. Если сборщик остановится после успешной загрузки, вкладка «Обзор» и возврат в неё из «Бэкапов» продолжают показывать старое число аллокаций и отказов даже после трёх минут, потому что TURN-снимок нигде не обновляется и не истекает на клиенте. Повторные источники — cross-file.",
+      "fix_hint": "Обновлять TURN-снимок при возврате на вкладку и во время просмотра либо переводить его в «Нет данных» по достижении TTL без свежего ответа. Использовать время снимка, чтобы устаревшие числа не выдавались за актуальные.",
+      "score": 75,
+      "verification_note": "Открытый «Обзор» и возврат из «Бэкапов» сохраняют прежний снимок, поскольку трёхминутный срок проверяется только при запросе API, а экран не обновляет данные и не учитывает collectedAt.",
+      "sources": [
+        {
+          "id": "f9",
+          "agent": "deep-logic"
+        },
+        {
+          "id": "f17",
+          "agent": "cross-file"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f8",
+      "agent": "deep-logic",
+      "title": "Простой coturn не даёт закрыть алерт после 486",
+      "category": "logic",
+      "file": "scripts/production/collect-turn-status.py",
+      "line_start": 172,
+      "line_end": 175,
+      "snippet": "    if rejected > 0:\n        return rejected\n    # A quiet, truncated or rotated log can omit part of the window.\n    return 0 if verbose and complete and covers_start and has_recent_line else None",
+      "rationale": "После одиночного всплеска и 20 минут тишины свежий успешный опрос с нулём аллокаций даёт null по отказам, поскольку в окне нет ни одной строки. Проверка алерта трактует это как потерю источника, оставляя предупреждение открытым всё время простоя, а новый всплеск обновит ту же запись вместо открытия нового эпизода.",
+      "fix_hint": "Подтверждать покрытие окна независимо от событий coturn, например сохранять проверенный курсор сбора или метки доступности источника. Возвращать 0 при подтверждённом тихом окне, сохраняя null при потере журнала или обрезанном интервале.",
+      "score": 75,
+      "verification_note": "При исправном сборщике окно без записей даёт null, поэтому после одиночного 486 предупреждение может остаться открытым на весь простой и следующий отказ обновит тот же эпизод.",
+      "sources": [
+        {
+          "id": "f8",
+          "agent": "deep-logic"
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f21",
+      "agent": "hacks",
+      "title": "Тест отбрасывает чужой замер даже без проверки участника",
+      "category": "hack",
+      "file": "backend/src/services/callSignaling/__tests__/callLifecycle.test.ts",
+      "line_start": 127,
+      "line_end": 130,
+      "snippet": "    await handleCallSignal(\"student\", \"another-student\", {\n      ...relaySample,\n      relayProtocol: \"tls\",\n    });",
+      "rationale": "Чужой замер наследует время `firstSampleAt + 2_000`, а законный замер ученика с `firstSampleAt + 4_000` уже обработан. Отсечение устаревших замеров по роли сохраняет тот же результат даже при удалении `isParticipant` из ветки телеметрии.",
+      "fix_hint": "Дать чужому замеру время новее последнего принятого замера и сохранить проверку неизменности протоколов и счётчиков.",
+      "score": 50,
+      "verification_note": "Телеметрия в тесте отбрасывается по времени последнего замера ученика даже при удалении проверки участия в звонке.",
+      "sources": [
+        {
+          "id": "f21",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f22",
+      "agent": "hacks",
+      "title": "Тест не замечает сброс порядка замеров при обычном переподключении",
+      "category": "hack",
+      "file": "backend/src/services/callSignaling/__tests__/callLifecycle.test.ts",
+      "line_start": 173,
+      "line_end": 174,
+      "snippet": "    const earlierSample = { ...sample, sampledAt: 10_000, relayProtocol: \"tls\" };\n    await handleCallSignal(\"student\", studentUserId, earlierSample);",
+      "rationale": "Одинаковый `earlierSample` отправляется после `sessionRestart: false` и после `sessionRestart: true`. При ошибочном безусловном сбросе порядка первый из них принимается на новом соединении, а второй отбрасывается как повтор. Итоговые протоколы и числа остаются прежними, поэтому тест проходит.",
+      "fix_hint": "Использовать разные протоколы, время и счётчики для замеров до и после `sessionRestart: true`. Проверить, что в запись попал только замер после переинициализации.",
+      "score": 50,
+      "verification_note": "При безусловном сбросе порядка первый earlierSample засчитывается, повтор после sessionRestart на том же сокете отбрасывается, и проверяемые итоги совпадают.",
+      "sources": [
+        {
+          "id": "f22",
+          "agent": "hacks"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f6",
+      "agent": "shallow-bug",
+      "title": "Сборщик пропускает полный отказ 486 на границе чтения журнала",
+      "category": "bug",
+      "file": "scripts/production/collect-turn-status.py",
+      "line_start": 122,
+      "line_end": 122,
+      "snippet": "        return payload.partition(b\"\\n\")[2] if offset > 0 else payload",
+      "rationale": "При ненулевом смещении сборщик всегда удаляет первую строку хвоста. Если лимит 2 МиБ совпадает с началом строки с единственным отказом 486 за последние 20 минут, строка уже прочитана полностью, но отказ теряется и алерт по нему пропускается.",
+      "fix_hint": "При ненулевом смещении проверить предыдущий байт и отбросить первую строку только при чтении с середины строки.",
+      "score": 50,
+      "verification_note": "При ненулевом смещении в начало строки partition удаляет целую первую строку хвоста, поэтому единственный свежий отказ 486 на этой границе пропускается.",
+      "sources": [
+        {
+          "id": "f6",
+          "agent": "shallow-bug"
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f14",
+      "agent": "type-safety",
+      "title": "Штатная квота coturn по умолчанию блокирует закрытие алерта",
+      "category": "type",
+      "file": "scripts/production/collect-turn-status.py",
+      "line_start": 106,
+      "line_end": 106,
+      "snippet": "    limits = {field: parse_count(settings.get(key, \"\")) for key, field in CONFIG_FIELDS.items()}",
+      "rationale": "У coturn отсутствие `total-quota` в читаемой конфигурации означает `0` и отключает общую квоту. Сборщик публикует `null`, «Обзор» показывает «Нет данных», а условие `totalQuota !== null` в `backend/src/services/callAlerts/definitions.ts:61` сохраняет старый алерт даже при свежем счётчике, загрузке ниже порога по полосе и нуле отказов. [Штатный конфиг coturn](https://sources.debian.org/src/coturn/4.5.2-3/examples/etc/turnserver.conf#L1147)",
+      "fix_hint": "При успешном разборе активного файла подставлять штатное значение отсутствующей квоты. Сохранять `null` для недоступной конфигурации и явно некорректного значения.",
+      "score": 50,
+      "verification_note": "В конфигурации без total-quota сборщик передаёт null при штатном значении coturn 0, поэтому правило оставляет активный алерт открытым после нормализации, хотя в поставляемом шаблоне квота задана явно. [Штатный конфиг coturn](https://sources.debian.org/src/coturn/4.5.2-3/examples/etc/turnserver.conf#L1147)",
+      "sources": [
+        {
+          "id": "f14",
+          "agent": "type-safety"
+        }
+      ],
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Правила E2E требуют покрыть новое наблюдаемое поведение, а существующий тест вкладки «Обзор» проверяет только алерты и не проверяет метрики звонков."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Правила backend прямо требуют переносить admin.ts в подкаталог при очередном изменении, а diff расширяет getOverviewData в прежнем плоском файле."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новый LiveCallTransport.route дублирует enum Prisma CallMediaRoute и напрямую передаётся в mediaRoute, хотя правила backend явно требуют использовать сгенерированный тип."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Добавленные константы объявлены на уровне модуля в OverviewSection.helpers.ts, хотя docs/conventions/frontend.md:70 явно требует размещать их отдельно от функций."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При 63 из 90 JavaScript вычисляет порог как 62.99999999999999, поэтому обе проверки дают ложный алерт на самой границе."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При ненулевом смещении в начало строки partition удаляет целую первую строку хвоста, поэтому единственный свежий отказ 486 на этой границе пропускается."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "При штатной выкладке и откате deploy-release запускает backend с единственным файлом docker-compose.production.yml, поэтому монтирование из описанного локального override отсутствует."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При исправном сборщике окно без записей даёт null, поэтому после одиночного 486 предупреждение может остаться открытым на весь простой и следующий отказ обновит тот же эпизод."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Открытый «Обзор» и возврат из «Бэкапов» сохраняют прежний снимок, поскольку трёхминутный срок проверяется только при запросе API, а экран не обновляет данные и не учитывает collectedAt."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Сервер суммирует длительность всех принятых окон без проверки перекрытий и лимита по времени звонка, поэтому перекрывающиеся замеры завышают вес звонка в недельном среднем битрейте."
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Обёртка запускается из cron от root, а инструкция задаёт лишь режим 0755, который сохраняет право записи за текущим владельцем файла."
+      },
+      {
+        "finding_id": "f12",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Подтверждено: deploy-release.sh запускает backend с одним явно заданным Compose-файлом релиза, поэтому пересозданный контейнер теряет монтирование из локального override и алерт TURN остаётся без данных."
+      },
+      {
+        "finding_id": "f13",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Штатный deploy пересоздаёт backend из единственного Compose-файла нового релиза, поэтому сохраняет TURN_STATUS_FILE из общего backend.env, но теряет описанное монтирование и данные мониторинга до ручного восстановления."
+      },
+      {
+        "finding_id": "f14",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В конфигурации без total-quota сборщик передаёт null при штатном значении coturn 0, поэтому правило оставляет активный алерт открытым после нормализации, хотя в поставляемом шаблоне квота задана явно. [Штатный конфиг coturn](https://sources.debian.org/src/coturn/4.5.2-3/examples/etc/turnserver.conf#L1147)"
+      },
+      {
+        "finding_id": "f15",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При 63 аллокациях из 90 оба сравнения возвращают true, поскольку 90 × 0,7 вычисляется как 62,99999999999999, хотя документация требует превышения 70%."
+      },
+      {
+        "finding_id": "f16",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Штатная выкладка пересоздаёт backend из единственного Compose-файла релиза без монтирования /run/turn-monitoring, поэтому при указанном TURN_STATUS_FILE чтение снимка возвращает null."
+      },
+      {
+        "finding_id": "f17",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "API отклоняет снимок старше трёх минут при запросе, а открытый «Обзор» сохраняет прежние показатели TURN без времени замера и обновления даже после остановки сборщика."
+      },
+      {
+        "finding_id": "f18",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Штатная выкладка пересоздаёт backend с единственным Compose-файлом релиза, где отсутствует монтирование /run/turn-monitoring, а TURN_STATUS_FILE сохраняется через общий backend.env."
+      },
+      {
+        "finding_id": "f19",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Штатный deploy-release.sh пересоздаёт backend с единственным Compose-файлом релиза, поэтому ручное монтирование пропадает, а постоянный backend.env продолжает указывать на недоступный снимок TURN."
+      },
+      {
+        "finding_id": "f20",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При 63 аллокациях из 90 оба сравнения открывают ложное предупреждение из-за округления, а тест на 7 из 10 этот случай не покрывает."
+      },
+      {
+        "finding_id": "f21",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Телеметрия в тесте отбрасывается по времени последнего замера ученика даже при удалении проверки участия в звонке."
+      },
+      {
+        "finding_id": "f22",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При безусловном сбросе порядка первый earlierSample засчитывается, повтор после sessionRestart на том же сокете отбрасывается, и проверяемые итоги совпадают."
+      }
+    ]
+  }
+}
