@@ -1,4 +1,5 @@
 import { api } from "./base";
+import { publicApi } from "./client";
 import type {
   AuthRequest,
   RegisterRequest,
@@ -10,24 +11,22 @@ import type {
 
 export const authApi = {
   login: async (credentials: AuthRequest): Promise<AuthResponse> => {
-    const response = await api.post("/auth/login", credentials, {
-      headers: { Authorization: false },
-    });
+    const response = await publicApi.post("/auth/login", credentials);
     return response.data;
   },
 
   register: async (userData: RegisterRequest): Promise<AuthResponse> => {
-    const response = await api.post("/auth/register", userData);
+    const response = await publicApi.post("/auth/register", userData);
     return response.data;
   },
 
   verifyEmail: async (data: VerifyEmailRequest): Promise<AuthResponse> => {
-    const response = await api.post("/auth/verify-email", data);
+    const response = await publicApi.post("/auth/verify-email", data);
     return response.data;
   },
 
   resendVerification: async (data: ResendVerificationRequest): Promise<{ message: string }> => {
-    const response = await api.post("/auth/resend-verification", data);
+    const response = await publicApi.post("/auth/resend-verification", data);
     return response.data;
   },
 
@@ -79,12 +78,12 @@ export const authApi = {
   },
 
   forgotPassword: async (data: { email: string }): Promise<{ message: string }> => {
-    const response = await api.post("/auth/forgot-password", data);
+    const response = await publicApi.post("/auth/forgot-password", data);
     return response.data;
   },
 
   verifyResetToken: async (data: { token: string }): Promise<{ valid: true }> => {
-    const response = await api.post("/auth/reset-password/verify", data);
+    const response = await publicApi.post("/auth/reset-password/verify", data);
     return response.data;
   },
 
@@ -93,7 +92,7 @@ export const authApi = {
     newPassword: string;
     confirmPassword: string;
   }): Promise<{ message: string }> => {
-    const response = await api.post("/auth/reset-password", data);
+    const response = await publicApi.post("/auth/reset-password", data);
     return response.data;
   },
 };

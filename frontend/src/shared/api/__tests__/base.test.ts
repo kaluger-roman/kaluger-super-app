@@ -2,7 +2,8 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import { server } from "../../../__tests__/mocks/server";
-import { getStudentToken, getTutorToken } from "../../auth";
+import { getStudentToken, getTutorToken, readTabSessionId } from "../../auth";
+import { setTabRequestSession } from "../../auth/testSeams.helpers";
 import { authApi } from "../auth";
 import { api } from "../base";
 import { notificationsApi } from "../notifications";
@@ -30,14 +31,26 @@ const recordAuthorization = () => {
 // A 401 sends the tab to the login page through window.location.
 const openPage = (pathname: string) => {
   const page = { pathname, href: `http://localhost:3000${pathname}` };
-  vi.stubGlobal("location", page);
+  vi.stubGlobal("location", {
+    ...page,
+    replace: (target: string) => {
+      page.href = target;
+    },
+  });
   return page;
 };
 
 const requestTest = () => api.get("/test").catch((error: unknown) => error);
 
-const storeSession = (role: "tutor" | "student", token: string) => {
-  localStorage.setItem("appSession", JSON.stringify({ role, token, id: token }));
+const storeSession = (role: "tutor" | "student", token: string, id = token) => {
+  const session = { role, token, id };
+  localStorage.setItem("appSession", JSON.stringify(session));
+  return session;
+};
+
+const acceptLegacyTutorSession = (token: string) => {
+  localStorage.setItem(TOKEN_KEY, token);
+  setTabRequestSession({ role: "tutor", token, id: null });
 };
 
 describe("api axios instance", () => {
@@ -51,7 +64,7 @@ describe("api axios instance", () => {
 
   describe("request interceptor", () => {
     it("should add Authorization header when token is present", async () => {
-      localStorage.setItem(TOKEN_KEY, "test-token-123");
+      acceptLegacyTutorSession("test-token-123");
       const seen = recordAuthorization();
 
       await api.get("/test");
@@ -78,13 +91,14 @@ describe("api axios instance", () => {
     });
 
     it("should remove authToken from localStorage on 401 error", async () => {
-      localStorage.setItem(TOKEN_KEY, "test-token");
+      acceptLegacyTutorSession("test-token");
       openPage("/students");
       answerWith(401, { message: "Unauthorized" });
 
       await requestTest();
 
       expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+      expect(readTabSessionId()).toBe("");
     });
 
     it("keeps the active session when credentials are rejected in another tab", async () => {
@@ -109,7 +123,7 @@ describe("api axios instance", () => {
 
     it("keeps the current token when an older request returns 401", async () => {
       const page = openPage("/students");
-      localStorage.setItem(TOKEN_KEY, "old-token");
+      acceptLegacyTutorSession("old-token");
       let finishResponse: () => void = () => undefined;
       const pendingResponse = new Promise<void>((resolve) => {
         finishResponse = resolve;
@@ -128,38 +142,49 @@ describe("api axios instance", () => {
       localStorage.setItem(TOKEN_KEY, "new-token");
       finishResponse();
 
-      expect(await pending).toMatchObject({ response: { status: 401 } });
+      expect(await pending).toMatchObject({ code: "ERR_CANCELED" });
       expect(localStorage.getItem(TOKEN_KEY)).toBe("new-token");
       expect(page.href).toBe("http://localhost:3000/students");
     });
 
-    it.each(["current-token", "background-token"])(
-      "rejects a background push 401 for %s without clearing the current session",
-      async (token) => {
+    it.each([false, true])(
+      "returns a background push 401 without clearing the current session (renewed = %s)",
+      async (renewed) => {
         const page = openPage("/students");
-        localStorage.setItem(TOKEN_KEY, "current-token");
+        const token = "current-token";
+        const session = storeSession("tutor", token);
+        setTabRequestSession(session);
         const authorization = vi.fn();
+        let reply: () => void = () => undefined;
+        const pending = new Promise<void>((resolve) => {
+          reply = resolve;
+        });
         server.use(
-          http.post("*/api/push/subscribe", ({ request }) => {
+          http.post("*/api/push/subscribe", async ({ request }) => {
             authorization(request.headers.get("Authorization"));
+            await pending;
             return HttpResponse.json({ message: "Unauthorized" }, { status: 401 });
           })
         );
 
-        await expect(
-          notificationsApi.subscribe(
-            {
-              subscription: {
-                endpoint: "https://push.example.com/device",
-                keys: { p256dh: "p", auth: "a" },
-              },
+        const subscription = notificationsApi.subscribe(
+          {
+            subscription: {
+              endpoint: "https://push.example.com/device",
+              keys: { p256dh: "p", auth: "a" },
             },
-            { signal: new AbortController().signal, token }
-          )
-        ).rejects.toMatchObject({ response: { status: 401 } });
+          },
+          { signal: new AbortController().signal, token }
+        );
 
-        expect(authorization).toHaveBeenCalledExactlyOnceWith(`Bearer ${token}`);
-        expect(localStorage.getItem(TOKEN_KEY)).toBe("current-token");
+        await vi.waitFor(() =>
+          expect(authorization).toHaveBeenCalledExactlyOnceWith(`Bearer ${token}`)
+        );
+        if (renewed) setTabRequestSession(storeSession("tutor", "renewed-token", session.id));
+        reply();
+        await expect(subscription).rejects.toMatchObject({ response: { status: 401 } });
+
+        expect(getTutorToken()).toBe(renewed ? "renewed-token" : token);
         expect(page.href).toBe("http://localhost:3000/students");
       }
     );
@@ -203,7 +228,7 @@ describe("api axios instance", () => {
     });
 
     it("should not remove token on non-401 errors", async () => {
-      localStorage.setItem(TOKEN_KEY, "test-token");
+      acceptLegacyTutorSession("test-token");
       answerWith(500, { message: "Internal Server Error" });
 
       await requestTest();
@@ -221,7 +246,7 @@ describe("api axios instance", () => {
     });
 
     it("should handle errors without response object", async () => {
-      localStorage.setItem(TOKEN_KEY, "test-token");
+      acceptLegacyTutorSession("test-token");
       server.use(http.get(TEST_URL, () => HttpResponse.error()));
 
       await expect(api.get("/test")).rejects.toMatchObject({ message: "Network Error" });
@@ -235,7 +260,7 @@ describe.each([
   { role: "student", client: studentApi },
 ] as const)("late 401 after switching from a $role session", ({ role, client }) => {
   it("keeps the active role and does not redirect", async () => {
-    storeSession(role, "previous-token");
+    setTabRequestSession(storeSession(role, "previous-token"));
     const page = openPage("/dashboard");
     const authorization = vi.fn();
     let reply: () => void = () => undefined;
@@ -256,7 +281,7 @@ describe.each([
     storeSession(nextRole, "current-token");
     reply();
 
-    expect(await pending).toMatchObject({ response: { status: 401 } });
+    expect(await pending).toMatchObject({ code: "ERR_CANCELED" });
     expect(getTutorToken()).toBe(nextRole === "tutor" ? "current-token" : null);
     expect(getStudentToken()).toBe(nextRole === "student" ? "current-token" : null);
     expect(page.href).toBe("http://localhost:3000/dashboard");

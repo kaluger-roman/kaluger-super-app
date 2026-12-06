@@ -1,7 +1,7 @@
 import { sample } from "effector";
 
 import { callNotificationOpenModel } from "@features/videoCall";
-import { browserSessionModel, getStudentToken } from "@shared";
+import { browserSessionModel } from "@shared";
 
 import * as appInitModel from "./appInit.model";
 import * as socketConnectionModel from "./socketConnection.model";
@@ -14,7 +14,7 @@ import { dispatchStudentMessage } from "./studentWebSocket.helpers";
 const connection = socketConnectionModel.createSocketConnection({
   path: "/ws/student",
   role: "student",
-  getToken: getStudentToken,
+  getToken: () => browserSessionModel.getTabSessionToken("student"),
   dispatch: dispatchStudentMessage,
   reconnectDelayMs: STUDENT_WS_RECONNECT_DELAY_MS,
   resumed: appInitModel.appResumed,

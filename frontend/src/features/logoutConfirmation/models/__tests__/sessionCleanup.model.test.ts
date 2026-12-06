@@ -51,10 +51,12 @@ describe("features/logoutConfirmation/models/sessionCleanup.model", () => {
     const calls = recordUnsubscribes("push/unsubscribe");
     const { subscription, registration } = deviceWith(true);
     const scope = fork({
-      values: [
-        [notificationsModel.$serviceWorkerRegistration, registration],
-        [browserSessionModel.$tabSession, { role: "tutor", token: "tutor-token", id: null }],
-      ],
+      values: [[notificationsModel.$serviceWorkerRegistration, registration]],
+      handlers: [[userModel.getProfileFx, () => null]],
+    });
+    await allSettled(browserSessionModel.restoreSessionFx, {
+      scope,
+      params: { role: "tutor", activate: true },
     });
     const loggedOut = watchUnit(userModel.logoutUser, scope);
 
@@ -71,11 +73,15 @@ describe("features/logoutConfirmation/models/sessionCleanup.model", () => {
     const calls = recordUnsubscribes("student-push/unsubscribe");
     const { subscription, registration } = deviceWith(true);
     const scope = fork({
-      values: [
-        [notificationsModel.$serviceWorkerRegistration, registration],
-        [browserSessionModel.$tabSession, { role: "student", token: "student-token", id: null }],
+      values: [[notificationsModel.$serviceWorkerRegistration, registration]],
+      handlers: [
+        [studentUserModel.getCurrentStudentFx, () => null],
+        [studentUserModel.studentLogoutFx, () => undefined],
       ],
-      handlers: [[studentUserModel.studentLogoutFx, () => undefined]],
+    });
+    await allSettled(browserSessionModel.restoreSessionFx, {
+      scope,
+      params: { role: "student", activate: true },
     });
     const loggedOut = watchUnit(studentUserModel.studentLoggedOut, scope);
 
@@ -115,6 +121,70 @@ describe("features/logoutConfirmation/models/sessionCleanup.model", () => {
     expect(loggedOut).toHaveBeenCalledTimes(1);
   });
 
+  it("drops the browser subscription while the server is still processing the logout cleanup", async () => {
+    const { subscription, registration } = deviceWith(true);
+    const requestReceived = vi.fn();
+    let reply: () => void = () => undefined;
+    const responsePending = new Promise<void>((resolve) => {
+      reply = resolve;
+    });
+    server.use(
+      http.delete("*/api/push/unsubscribe", async () => {
+        requestReceived();
+        await responsePending;
+        return HttpResponse.json({ message: "Подписка удалена" });
+      })
+    );
+    const scope = fork({ values: [[notificationsModel.$serviceWorkerRegistration, registration]] });
+    const loggedOut = watchUnit(userModel.logoutUser, scope);
+
+    const logout = allSettled(sessionCleanupModel.tutorLogoutConfirmed, { scope });
+    try {
+      await vi.waitFor(() => expect(requestReceived).toHaveBeenCalledOnce());
+      expect(subscription.unsubscribe).toHaveBeenCalledOnce();
+      expect(loggedOut).not.toHaveBeenCalled();
+    } finally {
+      reply();
+      await logout;
+    }
+    expect(loggedOut).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the active account's device subscription when the logout session is replaced", async () => {
+    localStorage.setItem("authToken", "tutor-token");
+    const calls = recordUnsubscribes("push/unsubscribe");
+    const { subscription, registration } = deviceWith(true);
+    let finishLookup: (value: PushSubscription) => void = () => undefined;
+    const lookup = new Promise<PushSubscription>((resolve) => {
+      finishLookup = resolve;
+    });
+    const getSubscription = vi
+      .spyOn(registration.pushManager, "getSubscription")
+      .mockReturnValue(lookup);
+    const scope = fork({
+      values: [[notificationsModel.$serviceWorkerRegistration, registration]],
+      handlers: [[userModel.getProfileFx, () => null]],
+    });
+    await allSettled(browserSessionModel.restoreSessionFx, {
+      scope,
+      params: { role: "tutor", activate: true },
+    });
+    const loggedOut = watchUnit(userModel.logoutUser, scope);
+
+    const logout = allSettled(sessionCleanupModel.tutorLogoutConfirmed, { scope });
+    await vi.waitFor(() => expect(getSubscription).toHaveBeenCalledOnce());
+    localStorage.setItem(
+      "appSession",
+      JSON.stringify({ role: "student", token: "next-token", id: "next-id" })
+    );
+    finishLookup(subscription as unknown as PushSubscription);
+    await logout;
+
+    expect(calls).toEqual([]);
+    expect(subscription.unsubscribe).not.toHaveBeenCalled();
+    expect(loggedOut).not.toHaveBeenCalled();
+  });
+
   it("should not wait for a hanging cleanup longer than the limit", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -130,6 +200,38 @@ describe("features/logoutConfirmation/models/sessionCleanup.model", () => {
     await vi.advanceTimersByTimeAsync(1);
 
     expect(loggedOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("can finish local cleanup after logout when the browser returns a subscription late", async () => {
+    localStorage.setItem("authToken", "tutor-token");
+    const calls = recordUnsubscribes("push/unsubscribe");
+    const { subscription, registration } = deviceWith(true);
+    let finishLookup: (value: PushSubscription) => void = () => undefined;
+    const lookup = new Promise<PushSubscription>((resolve) => {
+      finishLookup = resolve;
+    });
+    vi.spyOn(registration.pushManager, "getSubscription").mockReturnValue(lookup);
+    const scope = fork({
+      values: [[notificationsModel.$serviceWorkerRegistration, registration]],
+      handlers: [[userModel.getProfileFx, () => null]],
+    });
+    await allSettled(browserSessionModel.restoreSessionFx, {
+      scope,
+      params: { role: "tutor", activate: true },
+    });
+    vi.useFakeTimers();
+
+    void allSettled(sessionCleanupModel.tutorLogoutConfirmed, { scope });
+    await vi.advanceTimersByTimeAsync(LOGOUT_CLEANUP_TIMEOUT_MS);
+
+    await vi.waitFor(() => expect(scope.getState(browserSessionModel.$tabSession)).toBeNull());
+    expect(subscription.unsubscribe).not.toHaveBeenCalled();
+
+    finishLookup(subscription as unknown as PushSubscription);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(subscription.unsubscribe).toHaveBeenCalledOnce();
+    expect(calls).toEqual([]);
   });
 
   it.each([

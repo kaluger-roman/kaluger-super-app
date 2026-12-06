@@ -1,36 +1,48 @@
 import * as browserSessionModel from "./browserSession.model";
-import { AUTH_PAGES } from "./session.constants";
+import { isPublicAuthPage } from "./session.constants";
 import type { BrowserSession, SessionRole } from "./session.types";
+import { readTabSessionId, rememberTabSessionId } from "./tabSessionStorage.helpers";
 import { clearBrowserSession, matchesSession, readBrowserSession } from "./tokenStorage.helpers";
 
 const expireSession = async (
   role: SessionRole,
   token: string | null,
-  canRedirect: (pathname: string) => boolean
-): Promise<void> => {
+  expectedSession?: BrowserSession | null
+): Promise<BrowserSession | null> => {
   const current = readBrowserSession();
-  if (current) {
-    if (current.role !== role || current.token !== token) return;
-    const cleared = await clearBrowserSession(current, true);
+  if (
+    (expectedSession === null && current !== null) ||
+    (expectedSession && !matchesSession(expectedSession, current))
+  ) {
+    return null;
+  }
+  if (current ? current.role !== role || current.token !== token : token !== null) return null;
+
+  const cleared = current && (await clearBrowserSession(current, true));
+  if (cleared) {
+    browserSessionModel.sessionExpired(cleared);
+  } else if (current) {
     browserSessionModel.sessionStorageChanged();
-    if (!cleared) return;
-  } else if (token) {
-    return;
+    return null;
   }
-  if (!readBrowserSession() && canRedirect(window.location.pathname)) {
-    window.location.href = "/login";
+  const expectedId = readTabSessionId();
+  const shouldRedirect = cleared ? !expectedId || expectedId === cleared.id : !readBrowserSession();
+  if (shouldRedirect && !isPublicAuthPage(window.location.pathname)) {
+    if (cleared) rememberTabSessionId(null);
+    window.location.replace("/login");
   }
+  return cleared;
 };
 
-export const expireTutorSession = (token: string | null): Promise<void> =>
-  expireSession("tutor", token, (pathname) => !AUTH_PAGES.includes(pathname));
+export const expireTutorSession = (
+  token: string | null,
+  expectedSession?: BrowserSession | null
+): Promise<BrowserSession | null> => expireSession("tutor", token, expectedSession);
 
-export const expireStudentSession = (token: string | null): Promise<void> =>
-  expireSession(
-    "student",
-    token,
-    (pathname) => pathname !== "/login" && !pathname.startsWith("/student-invite")
-  );
+export const expireStudentSession = (
+  token: string | null,
+  expectedSession?: BrowserSession | null
+): Promise<BrowserSession | null> => expireSession("student", token, expectedSession);
 
 export const requireTutorSession = (tab: BrowserSession | null): BrowserSession => {
   const active = readBrowserSession();

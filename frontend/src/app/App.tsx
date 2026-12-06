@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect } from "react";
 
 import { CircularProgress } from "@mui/material";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
@@ -9,13 +9,9 @@ import { useGate, useUnit } from "effector-react";
 import { BrowserRouter as Router, useNavigate } from "react-router-dom";
 
 import { studentUserModel, userModel } from "@entities";
-import {
-  browserSessionModel,
-  isSessionStorageEvent,
-  NotificationProvider,
-  setNavigate,
-} from "@shared";
+import { browserSessionModel, NotificationProvider, setNavigate } from "@shared";
 
+import { useAppSessionLifecycle } from "./App.hooks";
 import * as Styled from "./App.styled";
 import {
   AppContent,
@@ -56,14 +52,7 @@ const App: FC = () => {
   const tutorSessionId = useUnit(browserSessionModel.$tutorSessionId);
   const studentSessionId = useUnit(browserSessionModel.$studentSessionId);
 
-  useLayoutEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (isSessionStorageEvent(event)) browserSessionModel.sessionStorageChanged();
-    };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
-
+  useAppSessionLifecycle();
   useGate(authBootModel.AppGate);
 
   useEffect(() => {
@@ -75,30 +64,18 @@ const App: FC = () => {
       appInitModel.installPromptCaptured(e as BeforeInstallPromptEvent);
     };
 
-    const handleVisibilityChange = () => {
-      const isVisible = document.visibilityState === "visible";
-      appInitModel.appVisibilityChanged(isVisible);
-      if (isVisible) {
-        appInitModel.appResumed();
-      }
-    };
-    const handlePageHide = () => appInitModel.appVisibilityChanged(false);
     const handleServiceWorkerMessage = (event: MessageEvent) =>
       appInitModel.serviceWorkerMessaged(event.data);
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     window.addEventListener("beforeinstallprompt", handleInstallPrompt);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("pagehide", handlePageHide);
     navigator.serviceWorker?.addEventListener("message", handleServiceWorkerMessage);
 
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("pagehide", handlePageHide);
       navigator.serviceWorker?.removeEventListener("message", handleServiceWorkerMessage);
     };
   }, []);

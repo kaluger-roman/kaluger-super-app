@@ -1,0 +1,405 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-account-session-215",
+  "base_ref": "origin/main",
+  "base_sha": "9b2210d",
+  "merge_base": "316b812",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-05T23:32:05.525Z",
+  "diff_stats": {
+    "files_changed": 32,
+    "insertions": 1110,
+    "deletions": 218
+  },
+  "summary": {
+    "raw_findings": 25,
+    "after_dedup": 14,
+    "after_score_filter": 10,
+    "by_severity": {
+      "critical": 0,
+      "high": 3,
+      "medium": 7,
+      "low": 0
+    },
+    "by_category": {
+      "bug": 2,
+      "security": 2,
+      "logic": 1,
+      "convention": 2,
+      "claude-md": 1,
+      "hack": 2
+    }
+  },
+  "findings": [
+    {
+      "id": "f7",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/app/__tests__/AppSessionLifecycle.test.tsx",
+      "line_start": 54,
+      "line_end": 55,
+      "title": "Тест возобновления наблюдает событие без scope",
+      "snippet": "const resumed = vi.fn(() => scope.getState(browserSessionModel.$tabSession));\nstopObserving.push(createWatch({ unit: appInitModel.appResumed, fn: resumed }));",
+      "rationale": "Наблюдатель принимает глобальный вызов, а затем проверяет состояние локального fork. Это может скрыть нарушение привязки эффекта к этому приложению.",
+      "fix_hint": "Ограничить наблюдателя тем же scope.",
+      "score": 75,
+      "verification_note": "Наблюдатель без scope засчитывает внешнее событие, читая при этом состояние замкнутого fork. Проект требует scope.",
+      "severity": "high"
+    },
+    {
+      "id": "f6",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/shared/api/sessionClient.ts",
+      "line_start": 10,
+      "line_end": 12,
+      "title": "Клиент импортирует внутренние файлы соседнего auth-модуля",
+      "snippet": "} from \"../auth/requestSession.helpers\";\nimport type { BrowserSession, SessionRole } from \"../auth/session.types\";\nimport { matchesSession } from \"../auth/tokenStorage.helpers\";",
+      "rationale": "Корневой AGENTS.md и frontend.md требуют публичные точки входа для межмодульных импортов.",
+      "fix_hint": "Импортировать через публичный auth barrel и вынести наружу только необходимые операции чтения.",
+      "score": 75,
+      "verification_note": "Прямые импорты обходят публичный auth barrel, требуемый проектом.",
+      "severity": "high"
+    },
+    {
+      "id": "f8",
+      "agent": "claude-md",
+      "category": "claude-md",
+      "file": "frontend/src/shared/auth/requestSession.helpers.ts",
+      "line_start": 5,
+      "line_end": 8,
+      "title": "Контекст браузерной сессии дублирует данные модели",
+      "snippet": "let tabSession: BrowserSession | null = null;\nlet controller = new AbortController();",
+      "rationale": "Контекст общий для документа и для всех fork теста. Проверить, нарушает ли это контракт модели и правило владения состоянием.",
+      "fix_hint": "Использовать данные из $tabSession как источник контекста транспорта.",
+      "score": 75,
+      "verification_note": "Копия BrowserSession живёт глобально и не изолируется Effector fork. Нативному транспорту достаточно идентификатора сессии и сигнала, без копии приложения.",
+      "severity": "high"
+    },
+    {
+      "id": "f5",
+      "agent": "deep-logic",
+      "category": "logic",
+      "file": "frontend/src/app/model/authBoot.model.ts",
+      "line_start": 59,
+      "line_end": 66,
+      "title": "Гостевая вкладка сохраняет старое состояние общей сессии",
+      "snippet": "filter: ({ session, pending }) => session !== null && !pending,",
+      "rationale": "На форме приглашения предупреждение зависит от общей сессии. Возврат без собственной сессии не обновляет значение до события storage.",
+      "fix_hint": "Сверять общую запись и для гостевой вкладки, сохраняя её анонимной.",
+      "score": 50,
+      "verification_note": "Предупреждение на форме приглашения зависит от $storedSession и до storage может использовать прежнее значение.",
+      "severity": "medium"
+    },
+    {
+      "id": "f3",
+      "agent": "security",
+      "category": "security",
+      "file": "frontend/src/app/model/socketConnection.model.ts",
+      "line_start": 65,
+      "line_end": 86,
+      "title": "Открытый сокет продолжает обслуживать завершённую сессию",
+      "snippet": "ws.onmessage = (event) => {\n  const data = parseSocketMessage(event.data, config.logLabel);",
+      "rationale": "Привязка проверяется при открытии. До обработки конца сессии уже открытый канал способен доставить данные и отправить сигналы предыдущей сессии.",
+      "fix_hint": "Проверять исходную сессию и перед приёмом событий, и перед отправкой сигналов.",
+      "score": 50,
+      "verification_note": "Открытое соединение не проходит повторную проверку до закрытия из React. Это пробел изменённой защиты.",
+      "contributors": [
+        "deep-logic"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f4",
+      "agent": "cross-file",
+      "category": "bug",
+      "file": "frontend/src/features/logoutConfirmation/models/sessionCleanup.helpers.ts",
+      "line_start": 23,
+      "line_end": 29,
+      "title": "Отмена устаревшей отписки всё равно снимает общую push-подписку",
+      "snippet": "await removeDevice(registration, api.unsubscribe, () => true);",
+      "rationale": "Новый клиент отменяет устаревший запрос. Очистка интерпретирует отмену как обычную ошибку, после чего удаляет подписку браузера.",
+      "fix_hint": "Проверять захваченную сессию до серверной и локальной отписки, сохраняя разрешённую обработку сетевых ошибок.",
+      "score": 50,
+      "verification_note": "После отмены HTTP removeDevice всё равно снимает общую подписку. Проверка актуальности выхода происходит позже.",
+      "contributors": [
+        "deep-logic"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f1",
+      "agent": "cross-file",
+      "category": "bug",
+      "file": "frontend/src/shared/api/sessionClient.ts",
+      "line_start": 70,
+      "line_end": 74,
+      "title": "Запрос уходит с прежним токеном той же сессии",
+      "snippet": "const tabAuthorization = `Bearer ${session.token}`;\nif (!request.headers.has(\"Authorization\")) {\n  request.headers.set(\"Authorization\", tabAuthorization);",
+      "rationale": "Клиент разрешает запрос при совпавшем идентификаторе сессии. Пока вкладка обрабатывает обновление хранилища, запрос использует уже отозванный токен.",
+      "fix_hint": "Брать токен из проверенной общей сессии для автоматического заголовка.",
+      "score": 50,
+      "verification_note": "Совпадающий ID допускает запрос, а токен до обработки storage уже мог быть отозван.",
+      "contributors": [
+        "deep-logic",
+        "security",
+        "shallow-bug",
+        "type-safety",
+        "removed-behavior",
+        "wrapper-proxy",
+        "hacks"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f12",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/shared/api/sessionClient.ts",
+      "line_start": 91,
+      "line_end": 96,
+      "title": "Составная операция может начать запрос в новом аккаунте после ожидания браузера",
+      "snippet": "session: getTabRequestSession(),\nsignal: getTabRequestSignal(),",
+      "rationale": "Сессия захватывается при HTTP-вызове. Фоновая работа с подписками начинает операцию раньше и может пережить локальный выход с входом в другой аккаунт в том же документе.",
+      "fix_hint": "Изолировать жизненный цикл документа при выходе и сохранить контекст для составных действий, выполняющих браузерный побочный эффект.",
+      "score": 50,
+      "verification_note": "Браузерный шаг может пережить локальный выход и вызвать API уже при новом входе.",
+      "severity": "medium"
+    },
+    {
+      "id": "f2",
+      "agent": "security",
+      "category": "security",
+      "file": "frontend/src/shared/auth/browserSession.model.ts",
+      "line_start": 66,
+      "line_end": 71,
+      "title": "Вытесненная вкладка ждёт Web Lock до очистки кабинета",
+      "snippet": "await reconcileBrowserSession();\nreturn forResume ? checked : null;",
+      "rationale": "После возвращения в видимую вкладку прежний кабинет остаётся открыт, пока проверка ждёт блокировку.",
+      "fix_hint": "Сначала проверять, совпадает ли идентификатор сессии с общим слотом. При расхождении сразу очистить данные вкладки.",
+      "score": 50,
+      "verification_note": "Отмена при несовпадении может происходить по role/id сразу. Текущая асинхронная блокировка оставляет старый экран видимым на время ожидания.",
+      "contributors": [
+        "deep-logic"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f13",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/shared/auth/session.helpers.ts",
+      "line_start": 23,
+      "line_end": 28,
+      "title": "401 перенаправляет до очистки и параллельно с общим перенаправлением",
+      "snippet": "browserSessionModel.sessionStorageChanged();\nwindow.location.href = \"/login\";",
+      "rationale": "Локальный 401 запускает путь внешнего завершения, который также делает replace. Он обходит специальное правило canRedirect для форм авторизации.",
+      "fix_hint": "Провести локальное завершение через модель с явной причиной и выполнять переход один раз после очистки.",
+      "score": 50,
+      "verification_note": "Локальный 401 на /register соблюдает canRedirect, но запущенная им сверка выполняет отдельный replace('/login').",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f9",
+      "agent": "type-safety",
+      "category": "logic",
+      "file": "frontend/src/shared/api/sessionClient.ts",
+      "line_start": 114,
+      "line_end": 118,
+      "title": "Отмена после 401 во время блокировки может завершить сессию",
+      "snippet": "const cleared = await expire(token, context.session).catch(() => null);",
+      "rationale": "Запрос успел получить 401, затем вызывающий отменяет его во время ожидания блокировки очистки. Уточнить допустимость эффекта при неизменном отправленном токене.",
+      "fix_hint": "Учитывать сигнал отмены при очистке и после ожидания, если это нарушает контракт.",
+      "score": 0,
+      "verification_note": "Достоверный 401 пришёл до отмены. Под блокировкой повторно проверяются идентификатор и точный токен.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "f10",
+      "agent": "wrapper-proxy",
+      "category": "bug",
+      "file": "frontend/src/shared/api/sessionClient.ts",
+      "line_start": 54,
+      "line_end": 58,
+      "title": "Перехватчик теряет контекст при копировании конфигурации",
+      "snippet": "const requests = new WeakMap<InternalAxiosRequestConfig, RequestSession>();\nconst requireRequestContext = (config: InternalAxiosRequestConfig) => {",
+      "rationale": "Снимок связан с идентичностью исходного объекта. При допустимом возвращении копии другим interceptor клиент отменяет действующий запрос.",
+      "fix_hint": "Сохранить привязку при стандартном копировании конфигурации.",
+      "score": 25,
+      "verification_note": "Копия config нарушает поиск WeakMap, но текущие middleware и браузерные адаптеры сохраняют объект.",
+      "contributors": [
+        "type-safety"
+      ],
+      "reason": "below threshold"
+    },
+    {
+      "id": "f11",
+      "agent": "wrapper-proxy",
+      "category": "bug",
+      "file": "frontend/src/shared/api/sessionClient.ts",
+      "line_start": 38,
+      "line_end": 48,
+      "title": "Повтор запроса наследует адаптер и сигнал завершённой попытки",
+      "snippet": "config.signal = controller.signal;\ntry {\n  return await adapter(config);",
+      "rationale": "В возвращённой конфигурации находятся обёрнутый адаптер и составной сигнал. При повторном использовании они сохраняют контекст предыдущего запроса. Проверить текущих вызывающих.",
+      "fix_hint": "Вернуть пользовательский адаптер и сигнал после обработки запроса для поддержанной цепочки повтора.",
+      "score": 25,
+      "verification_note": "В текущем приложении нет повторов из response.config. Повтор push создаёт новую конфигурацию.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "f14",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/app/model/__tests__/webSocket.calls.test.ts",
+      "line_start": 26,
+      "line_end": 30,
+      "title": "Мок сокета разрешает старый токен и в сценариях с одной ролью",
+      "snippet": "// These transport tests also cover legacy call states with two independent sockets.\nbrowserSessionModel: {",
+      "rationale": "Большинство тестов звонков используют старый формат записи и переходят в заглушку, которая не проверяет новую привязку. Проверить, есть ли отдельный тест настоящей привязки.",
+      "fix_hint": "Для проверок одной роли восстановить сессию штатно. Оставить заглушку для транспортных тестов двух ролей.",
+      "score": 0,
+      "verification_note": "Тесты сигнализации изолированы. Действительная привязка для обеих ролей проверена отдельно.",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "Подтверждённый correctness нормализован в bug."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Совпадающий ID допускает запрос, а токен до обработки storage уже мог быть отозван."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Отмена при несовпадении может происходить по role/id сразу. Текущая асинхронная блокировка оставляет старый экран видимым на время ожидания."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Открытое соединение не проходит повторную проверку до закрытия из React. Это пробел изменённой защиты."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "После отмены HTTP removeDevice всё равно снимает общую подписку. Проверка актуальности выхода происходит позже."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Предупреждение на форме приглашения зависит от $storedSession и до storage может использовать прежнее значение."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Прямые импорты обходят публичный auth barrel, требуемый проектом."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Наблюдатель без scope засчитывает внешнее событие, читая при этом состояние замкнутого fork. Проект требует scope."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Копия BrowserSession живёт глобально и не изолируется Effector fork. Нативному транспорту достаточно идентификатора сессии и сигнала, без копии приложения."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Достоверный 401 пришёл до отмены. Под блокировкой повторно проверяются идентификатор и точный токен."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 25,
+        "verification_note": "Копия config нарушает поиск WeakMap, но текущие middleware и браузерные адаптеры сохраняют объект."
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 25,
+        "verification_note": "В текущем приложении нет повторов из response.config. Повтор push создаёт новую конфигурацию."
+      },
+      {
+        "finding_id": "f12",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Браузерный шаг может пережить локальный выход и вызвать API уже при новом входе."
+      },
+      {
+        "finding_id": "f13",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Локальный 401 на /register соблюдает canRedirect, но запущенная им сверка выполняет отдельный replace('/login')."
+      },
+      {
+        "finding_id": "f14",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Тесты сигнализации изолированы. Действительная привязка для обеих ролей проверена отдельно."
+      }
+    ]
+  }
+}
