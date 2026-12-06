@@ -4,7 +4,8 @@ import type {
   StudentRegisterByInviteRequest,
   StudentSession,
 } from "../types";
-import { publicApi, studentApi } from "./studentBase";
+import { publicApi } from "./client";
+import { studentApi } from "./studentBase";
 
 export const studentAuthApi = {
   registerByInvite: async (data: StudentRegisterByInviteRequest): Promise<StudentAuthResponse> => {
@@ -34,7 +35,8 @@ export const studentAuthApi = {
   },
 
   logout: async (token: string): Promise<void> => {
-    await studentApi.post("/student-auth/logout", undefined, {
+    // Local sign-out already happened, so only the captured credential belongs to this request.
+    await publicApi.post("/student-auth/logout", undefined, {
       headers: { Authorization: `Bearer ${token}` },
     });
   },

@@ -3,6 +3,7 @@ import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, vi } from "vitest";
 
 import { resetNetworkGuard, server, takeUnhandledRequests } from "./mocks/server";
+import { setTabRequestSession } from "../shared/auth/testSeams.helpers";
 
 const failOnUnhandledRequests = () => {
   const requests = takeUnhandledRequests();
@@ -26,6 +27,7 @@ afterAll(() => {
 // stubs or stores may outlive it.
 afterEach(() => {
   cleanup();
+  setTabRequestSession(null);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();

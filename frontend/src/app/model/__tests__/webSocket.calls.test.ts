@@ -24,6 +24,13 @@ vi.mock("@shared", async (importOriginal) => {
     ...actual,
     expireTutorSession: vi.fn(),
     // These transport tests also cover legacy call states with two independent sockets.
+    browserSessionModel: {
+      ...actual.browserSessionModel,
+      getTabSessionToken: (role: "tutor" | "student") =>
+        hasMigratedSession()
+          ? actual.browserSessionModel.getTabSessionToken(role)
+          : localStorage.getItem(role === "tutor" ? "authToken" : "studentToken"),
+    },
     getTutorToken: () =>
       hasMigratedSession() ? actual.getTutorToken() : localStorage.getItem("authToken"),
     getStudentToken: () =>

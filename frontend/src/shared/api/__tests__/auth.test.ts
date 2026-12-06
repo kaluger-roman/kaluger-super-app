@@ -2,17 +2,21 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { authApi } from "../auth";
 import { api } from "../base";
+import { publicApi } from "../client";
 
 vi.mock("../base", () => ({
   api: {
-    post: vi.fn(),
     get: vi.fn(),
   },
 }));
 
+vi.mock("../client", () => ({
+  publicApi: { post: vi.fn() },
+}));
+
 describe("authApi", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   describe("login", () => {
@@ -22,13 +26,11 @@ describe("authApi", () => {
         data: { token: "token123", user: { id: "1", email: credentials.email } },
       };
 
-      vi.mocked(api.post).mockResolvedValue(mockResponse);
+      vi.mocked(publicApi.post).mockResolvedValue(mockResponse);
 
       const result = await authApi.login(credentials);
 
-      expect(api.post).toHaveBeenCalledWith("/auth/login", credentials, {
-        headers: { Authorization: false },
-      });
+      expect(publicApi.post).toHaveBeenCalledWith("/auth/login", credentials);
       expect(result).toEqual(mockResponse.data);
     });
 
@@ -36,7 +38,7 @@ describe("authApi", () => {
       const credentials = { email: "test@example.com", password: "wrong" };
       const error = new Error("Invalid credentials");
 
-      vi.mocked(api.post).mockRejectedValue(error);
+      vi.mocked(publicApi.post).mockRejectedValue(error);
 
       await expect(authApi.login(credentials)).rejects.toThrow("Invalid credentials");
     });
@@ -53,11 +55,11 @@ describe("authApi", () => {
         data: { token: "token123", user: { id: "1", ...userData } },
       };
 
-      vi.mocked(api.post).mockResolvedValue(mockResponse);
+      vi.mocked(publicApi.post).mockResolvedValue(mockResponse);
 
       const result = await authApi.register(userData);
 
-      expect(api.post).toHaveBeenCalledWith("/auth/register", userData);
+      expect(publicApi.post).toHaveBeenCalledWith("/auth/register", userData);
       expect(result).toEqual(mockResponse.data);
     });
 
@@ -69,7 +71,7 @@ describe("authApi", () => {
       };
       const error = new Error("Email already exists");
 
-      vi.mocked(api.post).mockRejectedValue(error);
+      vi.mocked(publicApi.post).mockRejectedValue(error);
 
       await expect(authApi.register(userData)).rejects.toThrow("Email already exists");
     });

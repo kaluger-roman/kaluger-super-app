@@ -6,6 +6,10 @@
 - Clear pending call timers at the end of backend test suites so Jest workers can exit cleanly (#131).
 - Prevent React `act()` warnings in CallVideo tests by awaiting playback and dispatching native zoom events through React Testing Library (#117).
 - Start MSW before frontend unit tests load to intercept import-time XHRs, and isolate the Playwright runner in its configuration unit test (#115).
+- Prevent React `act()` warnings from LessonCallList by awaiting the call history load within `act()` in lesson and call-list tests (#232).
+
+### Security
+- Check the tutor or student session when a tab resumes. Return tabs with ended or replaced sessions to sign-in and discard protected responses from the previous session (#215).
 
 ## 2026-12-05
 

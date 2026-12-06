@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { setTabRequestSession } from "../../../shared/auth/testSeams.helpers";
 import { dispatchTutorMessage, resumeTutorSession } from "../webSocket.helpers";
 
 describe("app/model/webSocket.helpers dispatchTutorMessage", () => {
@@ -30,6 +31,7 @@ describe("app/model/webSocket.helpers resumeTutorSession", () => {
 
   it("should resume after a plain close or once the revoked token was replaced", () => {
     localStorage.setItem("authToken", "fresh-token");
+    setTabRequestSession({ role: "tutor", token: "fresh-token", id: null });
 
     expect(resumeTutorSession(null)).toBe(true);
     expect(resumeTutorSession("old-token")).toBe(true);
@@ -38,6 +40,7 @@ describe("app/model/webSocket.helpers resumeTutorSession", () => {
 
   it("should end the session when the current token was revoked", async () => {
     localStorage.setItem("authToken", "old-token");
+    setTabRequestSession({ role: "tutor", token: "old-token", id: null });
 
     expect(resumeTutorSession("old-token")).toBe(false);
     await vi.waitFor(() => expect(localStorage.getItem("authToken")).toBeNull());

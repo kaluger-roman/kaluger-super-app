@@ -2,7 +2,7 @@ import { createEvent, sample } from "effector";
 
 import { lessonModel } from "@entities/lesson";
 import { callNotificationOpenModel } from "@features/videoCall";
-import { browserSessionModel, getTutorToken } from "@shared";
+import { browserSessionModel } from "@shared";
 
 import * as appInitModel from "./appInit.model";
 import * as socketConnectionModel from "./socketConnection.model";
@@ -14,7 +14,7 @@ export const handleLessonStatusUpdate = createEvent<LessonStatusUpdate>();
 const connection = socketConnectionModel.createSocketConnection({
   path: "/ws",
   role: "tutor",
-  getToken: getTutorToken,
+  getToken: () => browserSessionModel.getTabSessionToken("tutor"),
   dispatch: (data) => dispatchTutorMessage(data, handleLessonStatusUpdate),
   reconnectDelayMs: WS_RECONNECT_DELAY_MS,
   resumed: appInitModel.appResumed,

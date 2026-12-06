@@ -9,9 +9,17 @@ export type BrowserSession = {
   mirrorsLegacyToken?: boolean;
 };
 
+export type RestoreSessionOptions = {
+  role: SessionRole;
+  activate: boolean;
+  expectedId?: string | null;
+};
+
 export type SignIn =
   | { role: "tutor"; flow: "login" | "verification"; token: string; user: User }
   | { role: "student"; flow: "login" | "invitation"; token: string; student: StudentSession };
+
+export type StartedSession = { session: BrowserSession; signIn: SignIn };
 
 export type SessionTransition = {
   previous: BrowserSession | null;
