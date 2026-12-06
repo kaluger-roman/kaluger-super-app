@@ -1,5 +1,5 @@
 import { ThemeProvider } from "@mui/material";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { allSettled, createWatch, fork } from "effector";
 import type { Scope, ValueMap } from "effector";
@@ -100,13 +100,13 @@ describe("LessonDialogs", () => {
     expect(screen.getByText("Создать новый урок")).toBeInTheDocument();
   });
 
-  it("should render the lesson popup", () => {
-    renderDialogs(
-      createScope([
-        [lessonsModel.$viewingLesson, LESSON],
-        [lessonsModel.$isViewDialogOpen, true],
-      ])
-    );
+  it("should render the lesson popup", async () => {
+    const scope = createScope([
+      [lessonsModel.$viewingLesson, LESSON],
+      [lessonsModel.$isViewDialogOpen, true],
+    ]);
+    renderDialogs(scope);
+    await act(() => allSettled(scope));
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("Анна Смирнова")).toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { ThemeProvider } from "@mui/material";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { allSettled, createWatch, fork } from "effector";
 import { Provider } from "effector-react";
@@ -30,12 +30,16 @@ vi.mock("@mui/material", async () => {
   };
 });
 
-const renderWithTheme = (ui: React.ReactElement, scope = fork()) =>
-  render(
+const renderWithTheme = async (ui: React.ReactElement, scope = fork()) => {
+  const view = render(
     <Provider value={scope}>
       <ThemeProvider theme={theme}>{ui}</ThemeProvider>
     </Provider>
   );
+
+  await act(() => allSettled(scope));
+  return view;
+};
 
 const mockStudent = {
   id: "student-1",
@@ -68,10 +72,10 @@ describe("LessonViewDialog", () => {
   });
 
   describe("Rendering", () => {
-    it("should not render when lesson is undefined", () => {
+    it("should not render when lesson is undefined", async () => {
       const scope = fork();
 
-      const { container } = renderWithTheme(<LessonViewDialog />, scope);
+      const { container } = await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(container).toBeEmptyDOMElement();
     });
@@ -82,7 +86,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByRole("dialog")).toBeInTheDocument();
       expect(screen.getByText("Урок")).toBeInTheDocument();
@@ -94,7 +98,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Урок")).toBeInTheDocument();
     });
@@ -105,7 +109,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Иван Иванов")).toBeInTheDocument();
     });
@@ -116,7 +120,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       // Actions should be visible (like Редактировать, Перенести, etc.)
       expect(screen.getByRole("button", { name: /редактировать/i })).toBeInTheDocument();
@@ -130,7 +134,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       const dialog = screen.getByRole("dialog");
       expect(dialog).toBeInTheDocument();
@@ -142,7 +146,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: false });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
@@ -153,10 +157,10 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       // Trigger close by calling the event directly (simulating ESC key or other close triggers)
-      await allSettled(lessonsModel.viewDialogClosed, { scope });
+      await act(() => allSettled(lessonsModel.viewDialogClosed, { scope }));
 
       const isOpen = scope.getState(lessonsModel.$isViewDialogOpen);
       expect(isOpen).toBe(false);
@@ -168,7 +172,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      const { baseElement } = renderWithTheme(<LessonViewDialog />, scope);
+      const { baseElement } = await renderWithTheme(<LessonViewDialog />, scope);
 
       const backdrop = baseElement.querySelector(".MuiBackdrop-root");
       if (backdrop) {
@@ -190,7 +194,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: lesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Запланирован")).toBeInTheDocument();
     });
@@ -202,7 +206,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: lesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Завершен")).toBeInTheDocument();
     });
@@ -214,7 +218,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: lesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Отменен")).toBeInTheDocument();
     });
@@ -226,7 +230,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: lesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Перенесен")).toBeInTheDocument();
     });
@@ -238,7 +242,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: lesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("В процессе")).toBeInTheDocument();
     });
@@ -249,7 +253,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Запланирован")).toBeInTheDocument();
     });
@@ -262,7 +266,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
@@ -285,7 +289,7 @@ describe("LessonViewDialog", () => {
         },
       });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Подтверждение")).toBeInTheDocument();
       expect(screen.getByText("Вы уверены?")).toBeInTheDocument();
@@ -306,7 +310,7 @@ describe("LessonViewDialog", () => {
         },
       });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.queryByText("Подтверждение")).not.toBeInTheDocument();
     });
@@ -326,7 +330,7 @@ describe("LessonViewDialog", () => {
         },
       });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Удалить урок?")).toBeInTheDocument();
     });
@@ -346,7 +350,7 @@ describe("LessonViewDialog", () => {
         },
       });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Отменить урок с учеником Иван Иванов?")).toBeInTheDocument();
     });
@@ -367,7 +371,7 @@ describe("LessonViewDialog", () => {
         },
       });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       const confirmButton = screen.getByRole("button", { name: "Подтвердить" });
       await userEvent.click(confirmButton);
@@ -390,7 +394,7 @@ describe("LessonViewDialog", () => {
         },
       });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       const cancelButton = screen.getByRole("button", { name: "Отмена" });
       await userEvent.click(cancelButton);
@@ -417,7 +421,7 @@ describe("LessonViewDialog", () => {
         },
       });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Удалить урок?")).toBeInTheDocument();
       expect(screen.getByText("Это действие нельзя отменить")).toBeInTheDocument();
@@ -439,7 +443,7 @@ describe("LessonViewDialog", () => {
         },
       });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Отменить урок?")).toBeInTheDocument();
       expect(screen.getByText("Урок будет отменен")).toBeInTheDocument();
@@ -453,7 +457,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Иван Иванов")).toBeInTheDocument();
     });
@@ -471,7 +475,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: lesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Мария Петрова")).toBeInTheDocument();
     });
@@ -483,7 +487,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: lesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
@@ -495,7 +499,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: lesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText(/3000/)).toBeInTheDocument();
     });
@@ -507,18 +511,18 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: lesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
   });
 
   describe("Edge cases", () => {
-    it("should handle lesson without student gracefully", () => {
+    it("should handle lesson without student gracefully", async () => {
       const scope = fork();
 
       // Should not render when student is undefined (handled by null check)
-      const { container } = renderWithTheme(<LessonViewDialog />, scope);
+      const { container } = await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(container).toBeEmptyDOMElement();
     });
@@ -548,7 +552,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: minimalLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByRole("dialog")).toBeInTheDocument();
       expect(screen.getByText("Test Student")).toBeInTheDocument();
@@ -560,7 +564,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      const { rerender } = renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       expect(screen.getByText("Иван Иванов")).toBeInTheDocument();
 
@@ -573,15 +577,7 @@ describe("LessonViewDialog", () => {
         },
       };
 
-      await allSettled(lessonsModel.$viewingLesson, { scope, params: newLesson });
-
-      rerender(
-        <Provider value={scope}>
-          <ThemeProvider theme={theme}>
-            <LessonViewDialog />
-          </ThemeProvider>
-        </Provider>
-      );
+      await act(() => allSettled(lessonsModel.$viewingLesson, { scope, params: newLesson }));
 
       expect(screen.getByText("Петр Сидоров")).toBeInTheDocument();
     });
@@ -594,14 +590,14 @@ describe("LessonViewDialog", () => {
       // Open
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       // Verify opened
       const openState = scope.getState(lessonsModel.$isViewDialogOpen);
       expect(openState).toBe(true);
 
       // Close
-      await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: false });
+      await act(() => allSettled(lessonsModel.$isViewDialogOpen, { scope, params: false }));
 
       // Verify closed
       const closedState = scope.getState(lessonsModel.$isViewDialogOpen);
@@ -616,7 +612,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       const editButton = screen.getByRole("button", { name: /редактировать/i });
       expect(editButton).toBeInTheDocument();
@@ -628,7 +624,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       const rescheduleButton = screen.getByRole("button", { name: /перенести/i });
       expect(rescheduleButton).toBeInTheDocument();
@@ -640,7 +636,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       // The cancel button text might be "Отменить" not "Отменить урок"
       const cancelButton = screen.queryByRole("button", { name: /отменить/i });
@@ -653,7 +649,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: mockLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       const deleteButton = screen.getByRole("button", { name: /удалить/i });
       expect(deleteButton).toBeInTheDocument();
@@ -666,7 +662,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: cancelledLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       const restoreButton = screen.getByRole("button", { name: /восстановить/i });
       expect(restoreButton).toBeInTheDocument();
@@ -679,7 +675,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: cancelledLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       const rescheduleButton = screen.queryByRole("button", { name: /перенести/i });
       expect(rescheduleButton).not.toBeInTheDocument();
@@ -692,7 +688,7 @@ describe("LessonViewDialog", () => {
       await allSettled(lessonsModel.$viewingLesson, { scope, params: cancelledLesson });
       await allSettled(lessonsModel.$isViewDialogOpen, { scope, params: true });
 
-      renderWithTheme(<LessonViewDialog />, scope);
+      await renderWithTheme(<LessonViewDialog />, scope);
 
       // Should not have a cancel button (but might have other "Отменить" buttons from ConfirmDialog)
       // Just verify the lesson is shown as cancelled
@@ -711,7 +707,7 @@ describe("LessonViewDialog", () => {
       const started: unknown[] = [];
       createWatch({ unit: callModel.callStarted, fn: (call) => started.push(call), scope });
       await allSettled(lessonsModel.viewDialogOpened, { scope, params: lessonWithCabinet });
-      renderWithTheme(
+      await renderWithTheme(
         <>
           <LessonViewDialog />
           <CallConfirmDialog />
