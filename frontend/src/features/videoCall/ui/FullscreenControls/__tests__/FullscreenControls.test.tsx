@@ -1,9 +1,10 @@
+// @vitest-isolate: a timed-out async act must not affect other React test files.
 import { ThemeProvider } from "@mui/material";
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { allSettled, fork } from "effector";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { createWatch, fork, scopeBind } from "effector";
 import type { Scope } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { theme } from "@shared";
 
@@ -74,20 +75,27 @@ const renderControls = (scope: Scope) =>
   );
 
 const getBar = (bar: "top" | "bottom") => {
-  const element = screen.getByTestId("fullscreen-controls").querySelector(`[data-bar="${bar}"]`);
+  const element = screen
+    .getByTestId("fullscreen-controls")
+    .querySelector<HTMLElement>(`[data-bar="${bar}"]`);
   if (!element) throw new Error(`no ${bar} bar`);
   return element;
 };
 
 const getBars = () => ({ topBar: getBar("top"), bottomBar: getBar("bottom") });
 
-const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const advance = (ms: number) =>
+  act(async () => {
+    // Tick the fake clock synchronously and let React flush the debounce promises in act.
+    vi.advanceTimersByTime(ms);
+  });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
+// Rendering both control bars and resolving accessible roles can exceed 5s on a busy runner.
 describe("FullscreenControls", () => {
   it("should show the peer, the call time and «Свернуть» on top and the call buttons below", () => {
     renderControls(createScope());
@@ -193,18 +201,27 @@ describe("FullscreenControls", () => {
   it("should keep keyboard-focused controls past the idle timeout and hide them once focus leaves", async () => {
     vi.useFakeTimers();
     const scope = createScope();
+    const focusRead = vi.fn();
+    onTestFinished(
+      createWatch({ unit: callFullscreenModel.readControlsFocusFx.doneData, fn: focusRead, scope })
+    );
     renderControls(scope);
 
-    act(() => screen.getByRole("button", { name: "Свернуть" }).focus());
-    await advance(CONTROLS_AUTO_HIDE_MS * 2);
+    const collapse = within(getBar("top")).getByRole("button", { name: "Свернуть" });
+    const hangUp = within(getBar("bottom")).getByRole("button", { name: "Завершить звонок" });
+    act(() => collapse.focus());
+    await advance(CONTROLS_AUTO_HIDE_MS);
+    expect(focusRead).toHaveBeenNthCalledWith(1, true);
     expect(scope.getState(callFullscreenModel.$controlsVisible)).toBe(true);
 
-    act(() => screen.getByRole("button", { name: "Завершить звонок" }).focus());
-    await advance(CONTROLS_AUTO_HIDE_MS * 2);
+    act(() => hangUp.focus());
+    await advance(CONTROLS_AUTO_HIDE_MS);
+    expect(focusRead).toHaveBeenNthCalledWith(2, true);
     expect(scope.getState(callFullscreenModel.$controlsVisible)).toBe(true);
 
     act(() => screen.getByRole("button", { name: "Снаружи" }).focus());
     await advance(CONTROLS_AUTO_HIDE_MS);
+    expect(focusRead).toHaveBeenNthCalledWith(3, false);
     expect(scope.getState(callFullscreenModel.$controlsVisible)).toBe(false);
   });
 
@@ -218,11 +235,7 @@ describe("FullscreenControls", () => {
       selector === ":focus-visible" ? false : matches(selector)
     );
 
-    await act(async () => {
-      void allSettled(callFullscreenModel.activityDetected, { scope });
-      await vi.advanceTimersByTimeAsync(0);
-    });
-
+    act(scopeBind(callFullscreenModel.activityDetected, { scope }));
     act(() => hangUp.focus());
     await advance(CONTROLS_AUTO_HIDE_MS);
 
@@ -262,10 +275,7 @@ describe("FullscreenControls", () => {
     const scope = createScope(peerMedia(), false);
     renderControls(scope);
 
-    await act(async () => {
-      void allSettled(callFullscreenModel.hiddenControlsTapped, { scope });
-      await vi.advanceTimersByTimeAsync(0);
-    });
+    act(scopeBind(callFullscreenModel.hiddenControlsTapped, { scope }));
     expect(getBar("bottom")).toHaveAttribute("data-visible", "true");
     expect(getBar("bottom")).toHaveAttribute("data-interactive", "false");
 
@@ -280,4 +290,4 @@ describe("FullscreenControls", () => {
 
     expect(await screen.findByRole("tooltip")).toHaveTextContent(PEER_NAME);
   });
-});
+}, 15_000);

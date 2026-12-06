@@ -29,13 +29,15 @@ Stack: Vitest + React Testing Library + MSW + Playwright
 
 Vitest runs two projects (`frontend/vitest.config.ts`, split by `frontend/vitest.isolation.ts`):
 
-- **isolated** — every test file that calls `vi.mock` / `vi.doMock`, plus files marked `// @vitest-isolate: <why>`. Each file gets its own module graph, as before. Nothing to do by hand: a new file with `vi.mock` lands here on its own.
-- **shared** — all other files. A worker loads MUI, the models and the rest once and runs file after file on the same modules, which makes the suite about 3× faster. `src/__tests__/sharedModels.setup.ts` loads every `*.model.ts` up front, so the model wiring is the same in every file and every order. The files run in a random order, so a test that leaks state into the next file fails early instead of by luck. The seed is printed at the start (`vitest: shared project file order seed …`); reproduce with `VITEST_SEED=<seed> npx vitest run --project shared`.
+- **isolated** — files with direct calls to `vi.mock`, `vi.doMock`, `vi.resetModules`, or `Object.defineProperty` / `Object.defineProperties` on `window`, `globalThis`, `global`, `document` or `navigator`, plus files marked `// @vitest-isolate: <why>`. Each file gets its own module graph and environment.
+- **shared** — all other files. A worker loads MUI, the models and the rest once and runs file after file on the same modules, which makes the suite about 3× faster. `src/__tests__/sharedModels.setup.ts` loads every `*.model.ts` up front, so the model wiring is the same in every file and every order.
+
+The root sequencer shuffles shared files using their paths and prints `vitest: shared project file order seed …` once per run, including in CI shard logs. Reuse it with `VITEST_SEED=<seed> npx vitest run` from `frontend/`, with the original project filter, shard and worker count. On multiple workers the same queue order can still lead to different assignments to workers. For a repeatable shared-only run on one worker use `VITEST_SEED=<seed> npx vitest run --project shared --maxWorkers=1`. Tests inside each file keep their declaration order.
 
 Rules for a shared file (the default):
 
 - **Effector state through `fork`** — a scope per test, never global store values left behind
-- **Stubs are undone after each test** — `src/__tests__/setup.ts` already restores timers, `vi.stubGlobal` / `vi.stubEnv`, `localStorage` and `sessionStorage`; restore spies (`vi.restoreAllMocks()`) and module-level registries the test touched (e.g. `resetCallTransportsForTests`) in `afterEach`
+- **Stubs are undone after each test** — prefer `vi.stubGlobal` and `vi.stubEnv` for temporary overrides. `src/__tests__/setup.ts` restores these stubs and timers and clears `localStorage` and `sessionStorage`; restore spies (`vi.restoreAllMocks()`) and module-level registries the test touched (e.g. `resetCallTransportsForTests`) in `afterEach`
 - **Every model reacts, as in the app** — an event the test fires reaches all models that listen to it, loaded or not by the test file itself; answer the requests they send (see "No network in unit tests") instead of counting on a model not being there
 - **Module singletons you cannot reset** (a cached `AudioContext`, a one-time init) — mark the file `// @vitest-isolate: <why>` at the top instead of adding a reset to production code
 
