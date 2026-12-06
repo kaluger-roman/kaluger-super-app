@@ -1,6 +1,7 @@
 import { AxiosError } from "axios";
 
 import { api } from "./base";
+import { publicApi } from "./client";
 import type {
   VapidKeyResponse,
   SubscribeRequest,
@@ -11,7 +12,7 @@ import type {
 
 export const notificationsApi = {
   getVapidKey: async (): Promise<VapidKeyResponse> => {
-    const response = await api.get("/push/vapid-key");
+    const response = await publicApi.get("/push/vapid-key");
     return response.data;
   },
 

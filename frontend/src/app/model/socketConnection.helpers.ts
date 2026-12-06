@@ -1,8 +1,10 @@
+import { setCallTransport } from "@features/videoCall";
 import type { CallRole } from "@features/videoCall";
-import { isRecord, resolveWsUrl } from "@shared";
+import { getTabRequestSignal, isRecord, resolveWsUrl } from "@shared";
 
 import type {
   SocketClosedPayload,
+  SocketConnectionConfig,
   SocketControlMessage,
   SocketReconnectRequestState,
   StaleSocketRequestState,
@@ -16,6 +18,7 @@ import type { ElsewhereReason, WebSocketClose } from "./webSocket.types";
 
 // One id per page load: the server lets a tab replace its own socket that still looks alive to it.
 let tabId: string | null = null;
+const socketSessions = new WeakMap<WebSocket, AbortSignal>();
 
 const createTabId = (): string =>
   typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -31,6 +34,34 @@ export const buildSocketUrl = (path: string, token: string, resume: boolean): st
   const params = new URLSearchParams({ token, tab: getTabId() });
   if (resume) params.set("resume", "1");
   return `${resolveWsUrl(path)}?${params.toString()}`;
+};
+
+export const createSessionSocket = (url: string): WebSocket => {
+  const socket = new WebSocket(url);
+  socketSessions.set(socket, getTabRequestSignal());
+  return socket;
+};
+
+export const isSocketSessionCurrent = (
+  socket: WebSocket,
+  { getToken }: SocketConnectionConfig
+): boolean => socketSessions.get(socket)?.aborted === false && getToken() !== null;
+
+export const attachSocketTransport = (socket: WebSocket, config: SocketConnectionConfig): void => {
+  console.log(`${config.logLabel} connected`);
+  setCallTransport(
+    config.role,
+    (message) => {
+      // Sign-out still ends the existing call over the socket that already owns it.
+      const endsCall =
+        message.type === "call_cancel" ||
+        message.type === "call_reject" ||
+        message.type === "call_hangup";
+      if (!endsCall && !isSocketSessionCurrent(socket, config)) throw new Error("Сессия изменена.");
+      socket.send(JSON.stringify(message));
+    },
+    socket
+  );
 };
 
 // undefined when the message is not JSON (logged and dropped).

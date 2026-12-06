@@ -5,12 +5,14 @@ import {
   callPresenceModel,
   callResumeModel,
   clearCallTransport,
-  setCallTransport,
 } from "@features/videoCall";
 import type { CallRole } from "@features/videoCall";
 
 import {
+  attachSocketTransport,
   buildSocketUrl,
+  createSessionSocket,
+  isSocketSessionCurrent,
   isTakenElsewhere,
   parseSocketMessage,
   toControlMessage,
@@ -61,8 +63,9 @@ export const createSocketConnection = (config: SocketConnectionConfig) => {
     const onReady = scopeBind(socketReady, { safe: true });
     const onWaiting = scopeBind(socketWaiting, { safe: true });
     const onClosed = scopeBind(socketClosed, { safe: true });
-    const ws = new WebSocket(buildSocketUrl(config.path, token, resume));
+    const ws = createSessionSocket(buildSocketUrl(config.path, token, resume));
     ws.onmessage = (event) => {
+      if (!isSocketSessionCurrent(ws, config)) return;
       const data = parseSocketMessage(event.data, config.logLabel);
       const control = toControlMessage(data);
       if (control === "ready") onReady(ws);
@@ -81,10 +84,7 @@ export const createSocketConnection = (config: SocketConnectionConfig) => {
     return ws;
   });
 
-  const attachTransportFx = createEffect((ws: WebSocket) => {
-    console.log(`${config.logLabel} connected`);
-    setCallTransport(config.role, (message) => ws.send(JSON.stringify(message)), ws);
-  });
+  const attachTransportFx = createEffect((ws: WebSocket) => attachSocketTransport(ws, config));
 
   // The transport registry knows which socket carries a role, so any closed socket may detach.
   const detachTransportFx = createEffect((ws: WebSocket): CallRole | null =>

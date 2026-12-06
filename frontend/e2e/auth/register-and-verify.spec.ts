@@ -61,9 +61,12 @@ test.describe("Регистрация и верификация email", { tag: [
     const tutorPage = await context.newPage();
     await registerAndVerifyTutor(tutorPage, generateCredentials("register"));
 
+    await page.bringToFront();
     await expect(page.getByRole("button", { name: "Войти", exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
 
+    await tutorPage.bringToFront();
+    await expect(tutorPage.getByRole("button", { name: "Создать новый урок" })).toBeVisible();
     await tutorPage.reload();
     await expect(tutorPage).toHaveURL(/\/(dashboard)?$/);
     await expect(tutorPage.getByRole("button", { name: "Создать новый урок" })).toBeVisible();
@@ -74,8 +77,13 @@ test.describe("Регистрация и верификация email", { tag: [
       if (pathname === "/api/student-auth/me") studentProfileRequests.push(pathname);
     });
 
+    await page.bringToFront();
     await signInStudent(page, studentCredentials.email);
 
+    await tutorPage.bringToFront();
+    await expect(tutorPage).toHaveURL(/\/login$/);
+    await expect(tutorPage.getByRole("button", { name: "Войти", exact: true })).toBeVisible();
+    await tutorPage.reload();
     await expect(tutorPage).toHaveURL(/\/login$/);
     await expect(tutorPage.getByRole("button", { name: "Войти", exact: true })).toBeVisible();
     expect(studentProfileRequests).toEqual([]);

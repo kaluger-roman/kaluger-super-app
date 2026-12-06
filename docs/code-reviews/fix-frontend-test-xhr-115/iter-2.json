@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-frontend-test-xhr-115",
+  "base_ref": "origin/main",
+  "merge_base": "770a1c1",
+  "base_head": "316b812",
+  "head": "0f32c50",
+  "mode": "working-tree",
+  "threshold": 50,
+  "iteration": 2,
+  "diff_stats": {
+    "files_changed": 5,
+    "insertions": 75,
+    "deletions": 11
+  },
+  "summary": {
+    "raw_findings": 0,
+    "after_dedup": 0,
+    "after_score_filter": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {},
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Порядок setupFiles подтверждён по установленному Vitest. Журнал и обработчики относятся к текущему файлу."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "Явных дефектов в полном diff не обнаружено."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Уже перехваченный запрос использует обработчик и очередь своего файла."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Проверены перехват при импорте, восстановление Socket.connect и изоляция теста Playwright."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Сохранены контракт MSW resetHandlers и точное извлечение одной записи."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Общие проверки незамоканных запросов и проверка рабочего конфига Playwright сохранены."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "server.use сохраняет приоритет, а остальные записи поступают в failOnUnhandledRequests."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Проверены MSW resetHandlers и подмена defineConfig для проверяемых параметров."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": "Регрессия извлекает только запись своего запроса. Остальные записи остаются в журнале."
+      }
+    ],
+    "scorers": []
+  },
+  "timestamp": "2026-12-05T22:12:18.733Z"
+}

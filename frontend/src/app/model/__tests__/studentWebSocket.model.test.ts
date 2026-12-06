@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { studentUserModel } from "@entities";
 import { browserSessionModel } from "@shared";
 
+import { setTabRequestSession } from "../../../shared/auth/testSeams.helpers";
 import { STUDENT_WS_RECONNECT_DELAY_MS } from "../studentWebSocket.constants";
 import {
   $elsewhere,
@@ -39,6 +40,7 @@ const urlOf = (socket: MockWebSocket) => new URL(socket.url);
 beforeEach(() => {
   createdSockets = [];
   localStorage.setItem(STUDENT_TOKEN_KEY, "test-student-token");
+  setTabRequestSession({ role: "student", token: "test-student-token", id: null });
   vi.stubGlobal("WebSocket", MockWebSocket);
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   vi.useFakeTimers();

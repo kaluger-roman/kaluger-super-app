@@ -1,5 +1,6 @@
 export * as browserSessionModel from "./browserSession.model";
-export { AUTH_PAGES, SESSION_REPLACED_KEY } from "./session.constants";
+export { isPublicAuthPage, SESSION_REPLACED_KEY } from "./session.constants";
+export { readTabSessionId, rememberTabSessionId } from "./tabSessionStorage.helpers";
 export {
   clearBrowserSession,
   getTutorToken,
@@ -10,4 +11,10 @@ export {
   readBrowserSession,
 } from "./tokenStorage.helpers";
 export { expireStudentSession, expireTutorSession, requireTutorSession } from "./session.helpers";
+export {
+  getTabRequestSession,
+  getTabRequestSignal,
+  hasTabRequestBinding,
+  readRequestBrowserSession,
+} from "./requestSession.helpers";
 export type { BrowserSession, SessionRole, SignIn } from "./session.types";

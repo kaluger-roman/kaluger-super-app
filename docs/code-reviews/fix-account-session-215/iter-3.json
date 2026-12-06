@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-account-session-215",
+  "base_ref": "origin/main",
+  "base_sha": "d796f69c8cc7db65ef13f510565d44f57bbb0dcd",
+  "merge_base": "316b812cbee46119d6b22507b6434f36c2e78d94",
+  "iteration": 3,
+  "timestamp": "2026-12-06T19:39:19.846Z",
+  "threshold": 50,
+  "diff_stats": {
+    "files_changed": 38,
+    "insertions": 1560,
+    "deletions": 267
+  },
+  "summary": {
+    "raw_findings": 21,
+    "after_dedup": 10,
+    "after_score_filter": 9,
+    "by_severity": {
+      "critical": 0,
+      "high": 3,
+      "medium": 6,
+      "low": 0
+    },
+    "by_category": {
+      "logic": 2,
+      "security": 2,
+      "bug": 1,
+      "hack": 3,
+      "type": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 94,
+        "verification_note": "Выход открывает публичную форму входа до завершения перехода. Если новый вход завершится до замены документа, activate = false блокирует новый вход."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 55,
+        "verification_note": "В снимке новый общий редирект затрагивает эти формы ученика. Они доступны из открытой сессии, а в базовой версии жёсткий переход применялся при вытеснении преподавателя."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "После предельных трёх секунд локальная отписка пропускается при позднем результате getSubscription даже если документ всё ещё выполняется."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Простой возврат фокуса ранее не запускал обновление. В снимке ответ первой страницы перезаписывает список и пагинацию предстоящих уроков."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "В базовой версии кнопка приглашения также вызывала signOutFx напрямую, а меню вызывало logoutUser с переходом на вход."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Установленная версия Axios оставляет обработчик на общем сигнале после сетевой ошибки или тайм-аута. Завершившиеся запросы могут оставаться в памяти до смены сессии."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "После первого перехода отметка удаляется. Обычная перезагрузка формы входа открывает сессию из общего слота."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Отдельная проверка при bringToFront способна скрыть отсутствие обработчика storage. В снимке прямого теста StorageEvent нет."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При смене общей сессии чтение уже вернёт null. Отдельный тест клиента отменяет запросы, переключая транспортную привязку вручную."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В смоделированном HTTP 401 из снимка нет загруженного $tabSession, а тест на /register напрямую вызывает sessionExpired."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "deep-logic",
+      "source_agents": [
+        "deep-logic"
+      ],
+      "category": "logic",
+      "file": "frontend/src/app/model/authBoot.model.ts",
+      "line_start": 45,
+      "line_end": 47,
+      "title": "Отложенный выход может отменить подтверждённый вход",
+      "snippet": "sessionStorage.setItem(EXPECTED_SESSION_KEY, id);",
+      "rationale": "После перехода на вход в хранилище вкладки могут остаться обе отметки. При новом входе прежняя отметка выхода имеет приоритет.",
+      "fix_hint": "Хранить одно решение для восстановления вкладки.",
+      "score": 94,
+      "verification_note": "Выход открывает публичную форму входа до завершения перехода. Если новый вход завершится до замены документа, activate = false блокирует новый вход.",
+      "severity": "high"
+    },
+    {
+      "id": "f4",
+      "agent": "claude-md",
+      "source_agents": [
+        "claude-md",
+        "removed-behavior",
+        "cross-file"
+      ],
+      "category": "logic",
+      "file": "frontend/src/app/App.hooks.ts",
+      "line_start": 23,
+      "line_end": 27,
+      "title": "Возврат фокуса сбрасывает выдачу предстоящих уроков",
+      "snippet": "const handleForeground = () => {\n  if (document.visibilityState === \"visible\" && !foregroundHandled) {\n    foregroundHandled = true;\n    foregrounded();",
+      "rationale": "Видимое окно при получении фокуса запускает обновление предстоящих уроков первой страницей без фильтров. Состояние фильтров в форме остаётся прежним.",
+      "fix_hint": "Сверять сессию на focus и обновлять данные после предыдущего скрытия документа.",
+      "score": 75,
+      "verification_note": "Простой возврат фокуса ранее не запускал обновление. В снимке ответ первой страницы перезаписывает список и пагинацию предстоящих уроков.",
+      "severity": "high"
+    },
+    {
+      "id": "f7",
+      "agent": "cross-file",
+      "source_agents": [
+        "cross-file",
+        "type-safety",
+        "hacks"
+      ],
+      "category": "security",
+      "file": "frontend/src/app/model/authBoot.model.ts",
+      "line_start": 25,
+      "line_end": 32,
+      "title": "Перезагрузка вытесненной вкладки открывает другой аккаунт",
+      "snippet": "if (!activate) sessionStorage.removeItem(SESSION_REPLACED_KEY);\nif (expectedId !== null) sessionStorage.removeItem(EXPECTED_SESSION_KEY);",
+      "rationale": "Отметка стирается после первого перехода. Обновлённая или выгруженная браузером вкладка может восстановить другую сессию из общего хранилища.",
+      "fix_hint": "Сохранять принятый идентификатор или состояние выхода на протяжении жизни вкладки.",
+      "score": 75,
+      "verification_note": "После первого перехода отметка удаляется. Обычная перезагрузка формы входа открывает сессию из общего слота.",
+      "severity": "high"
+    },
+    {
+      "id": "f2",
+      "agent": "deep-logic",
+      "source_agents": [
+        "deep-logic",
+        "shallow-bug",
+        "type-safety",
+        "removed-behavior",
+        "cross-file"
+      ],
+      "category": "bug",
+      "file": "frontend/src/shared/auth/session.constants.ts",
+      "line_start": 1,
+      "line_end": 3,
+      "title": "Смена аккаунта прерывает открытые формы авторизации",
+      "snippet": "const AUTH_PAGES = [\"/login\", \"/register\", \"/admin\"];",
+      "rationale": "При вытеснении привязанной вкладки открытые формы восстановления пароля и подтверждения почты переходят на вход и теряют пользовательский ввод.",
+      "fix_hint": "Включить публичные формы восстановления и подтверждения почты в маршруты, которые остаются открытыми.",
+      "score": 55,
+      "verification_note": "В снимке новый общий редирект затрагивает эти формы ученика. Они доступны из открытой сессии, а в базовой версии жёсткий переход применялся при вытеснении преподавателя.",
+      "severity": "medium"
+    },
+    {
+      "id": "f8",
+      "agent": "hacks",
+      "source_agents": [
+        "hacks"
+      ],
+      "category": "hack",
+      "file": "frontend/e2e/auth/register-and-verify.spec.ts",
+      "line_start": 64,
+      "line_end": 66,
+      "title": "Сценарий с фокусом пропускает потерю обработки storage",
+      "snippet": "await page.bringToFront();",
+      "rationale": "Переход фокуса запускает отдельную сверку сессии. Переход на вход после bringToFront может пройти при удалении обработки storage.",
+      "fix_hint": "Добавить проверку события storage в скрытой вкладке без фокуса.",
+      "score": 50,
+      "verification_note": "Отдельная проверка при bringToFront способна скрыть отсутствие обработчика storage. В снимке прямого теста StorageEvent нет.",
+      "severity": "medium"
+    },
+    {
+      "id": "f10",
+      "agent": "hacks",
+      "source_agents": [
+        "hacks"
+      ],
+      "category": "hack",
+      "file": "frontend/src/app/__tests__/AppSessionLifecycle.test.tsx",
+      "line_start": 275,
+      "line_end": 280,
+      "title": "Тест очистки сессии обходит HTTP 401",
+      "snippet": "storeSession(null);\nawait allSettled(browserSessionModel.sessionExpired, { scope, params: tutorSession });",
+      "rationale": "Тест вручную удаляет запись и посылает событие окончания сессии. Он не подтверждает, что настоящий API-ответ запускает очистку для открытой формы.",
+      "fix_hint": "Проверить HTTP 401 при загруженной сессии каждой роли на публичной странице.",
+      "score": 50,
+      "verification_note": "В смоделированном HTTP 401 из снимка нет загруженного $tabSession, а тест на /register напрямую вызывает sessionExpired.",
+      "severity": "medium"
+    },
+    {
+      "id": "f9",
+      "agent": "hacks",
+      "source_agents": [
+        "hacks"
+      ],
+      "category": "hack",
+      "file": "frontend/src/app/__tests__/AppSessionLifecycle.test.tsx",
+      "line_start": 146,
+      "line_end": 150,
+      "title": "Проверка смены аккаунта пропускает отмену старых запросов",
+      "snippet": "requestSession: getTabRequestSession(),",
+      "rationale": "Чтение сессии вернёт null, если общий слот изменился, даже при сохранённом сигнале прежней вкладки.",
+      "fix_hint": "Проверить отмену ранее захваченного сигнала в момент навигации.",
+      "score": 50,
+      "verification_note": "При смене общей сессии чтение уже вернёт null. Отдельный тест клиента отменяет запросы, переключая транспортную привязку вручную.",
+      "severity": "medium"
+    },
+    {
+      "id": "f3",
+      "agent": "security",
+      "source_agents": [
+        "security",
+        "type-safety",
+        "cross-file"
+      ],
+      "category": "security",
+      "file": "frontend/src/features/logoutConfirmation/models/sessionCleanup.helpers.ts",
+      "line_start": 35,
+      "line_end": 40,
+      "title": "Задержка получения push-подписки мешает локальной отписке",
+      "snippet": "const subscription = await registration.pushManager.getSubscription();\nif (!subscription || !isCurrent()) return;",
+      "rationale": "При позднем получении подписки собственный выход делает проверку текущей сессии ложной. Локальная очистка пропускается даже при пустом слоте.",
+      "fix_hint": "Разрешить начатой локальной отписке продолжиться при пустом слоте, пока документ доступен. Беречь подписку нового аккаунта.",
+      "score": 50,
+      "verification_note": "После предельных трёх секунд локальная отписка пропускается при позднем результате getSubscription даже если документ всё ещё выполняется.",
+      "severity": "medium"
+    },
+    {
+      "id": "f6",
+      "agent": "type-safety",
+      "source_agents": [
+        "type-safety",
+        "wrapper-proxy"
+      ],
+      "category": "type",
+      "file": "frontend/src/shared/api/sessionClient.ts",
+      "line_start": 35,
+      "line_end": 38,
+      "title": "Сетевые ошибки оставляют обработчики отмены запросов",
+      "snippet": "if (!callerSignal) {\n  config.signal = sessionSignal;\n  return adapter(config);",
+      "rationale": "Axios 1.11.0 с XHR сохраняет обработчик сигнала при ошибке сети или таймауте. Для обычных запросов время жизни привязки совпадает с временем жизни всей сессии.",
+      "fix_hint": "Использовать отдельный сигнал запроса и снять связь с сигналом сессии в finally.",
+      "score": 50,
+      "verification_note": "Установленная версия Axios оставляет обработчик на общем сигнале после сетевой ошибки или тайм-аута. Завершившиеся запросы могут оставаться в памяти до смены сессии.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f5",
+      "agent": "shallow-bug",
+      "source_agents": [
+        "shallow-bug"
+      ],
+      "category": "bug",
+      "file": "frontend/src/app/model/authBoot.model.ts",
+      "line_start": 40,
+      "line_end": 42,
+      "title": "Выход через меню переходит со страницы приглашения на вход",
+      "snippet": "keepInvitation && pathname.startsWith(\"/student-invite/\") ? pathname + search + hash : \"/login\";",
+      "rationale": "Меню вызывает штатный выход с переходом на вход. Кнопка в приглашении использует собственное действие и остаётся на приглашении.",
+      "fix_hint": "Сохранить существующий контракт двух пользовательских действий.",
+      "score": 0,
+      "verification_note": "В базовой версии кнопка приглашения также вызывала signOutFx напрямую, а меню вызывало logoutUser с переходом на вход.",
+      "severity": "low",
+      "reason": "below threshold"
+    }
+  ]
+}

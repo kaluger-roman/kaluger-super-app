@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-account-session-215",
+  "base_ref": "origin/main",
+  "base_sha": "9b2210d32476cd38768cf149db1b2e2eb2d9a035",
+  "merge_base": "316b812cbee46119d6b22507b6434f36c2e78d94",
+  "iteration": 2,
+  "timestamp": "2026-12-06T19:20:23.968Z",
+  "threshold": 50,
+  "diff_stats": {
+    "files_changed": 37,
+    "insertions": 1327,
+    "deletions": 231
+  },
+  "summary": {
+    "raw_findings": 16,
+    "after_dedup": 9,
+    "after_score_filter": 8,
+    "by_severity": {
+      "critical": 0,
+      "high": 4,
+      "medium": 4,
+      "low": 0
+    },
+    "by_category": {
+      "security": 2,
+      "bug": 4,
+      "convention": 2
+    },
+    "agents_failed": [
+      "wrapper-proxy",
+      "hacks"
+    ],
+    "scorers_failed": []
+  },
+  "coverage": {
+    "complete": false,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "unavailable",
+        "note": "Платформа остановила запуск из-за лимита Codex."
+      },
+      {
+        "role": "hacks",
+        "status": "unavailable",
+        "note": "Платформа остановила запуск из-за лимита Codex."
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "AuthRoute допускает ученика на форму входа. Модель расписания хранит прежние уроки до успешной загрузки нового расписания."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 90,
+        "verification_note": "После очистки по точному 401 соседняя вкладка может обновить общую сессию до чтения слота. Это пропускает замену старого документа."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 25,
+        "verification_note": "HTTP 401 не выставляет старый флаг, но sessionExpired вызывает сброс профиля, поэтому показ данных в этом сценарии не подтверждён."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Активная вкладка обычно исправляет слот при загрузке формы входа. Без перезагрузки запись остаётся до следующего восстановления или изменения сессии."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 82,
+        "verification_note": "Если выход завершится по таймауту до продолжения отписки, следующая проверка пропустит локальную отписку устройства."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Конвенция frontend-testing требует testSeams.helpers.ts для таких импортов, а в снимке шесть файлов обращаются к приватному модулю."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 65,
+        "verification_note": "Тест на входящее сообщение не проверяет отправку обычного события видимости при открытом сокете."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Ученик может открыть публичную форму, а жёсткий переход уносит введённые значения, которые прежний переход не сбрасывал."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "После закрытия с кодом 4000 первая попытка записывает новый сокет и сохраняет флаг занятого соединения. Если рукопожатие зависает, следующий возврат оставляет прежнюю попытку."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "f2",
+      "agent": "type-safety",
+      "category": "security",
+      "file": "frontend/src/shared/auth/session.helpers.ts",
+      "line_start": 28,
+      "line_end": 28,
+      "title": "Новая сессия может отменить очищающую навигацию прежней",
+      "snippet": "if (!readBrowserSession() && canRedirect(window.location.pathname)) {",
+      "rationale": "Старт другой сессии после освобождения Web Lock может отменить перенаправление устаревшего документа. Часть моделей в таком документе всё ещё содержит прежние данные.",
+      "fix_hint": "Принять решение о переходе по результату завершения сессии этого документа.",
+      "score": 90,
+      "verification_note": "После очистки по точному 401 соседняя вкладка может обновить общую сессию до чтения слота. Это пропускает замену старого документа.",
+      "source_agents": [
+        "type-safety",
+        "deep-logic"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f5",
+      "agent": "type-safety",
+      "category": "bug",
+      "file": "frontend/src/features/logoutConfirmation/models/sessionCleanup.helpers.ts",
+      "line_start": 41,
+      "line_end": 41,
+      "title": "Отписка устройства блокируется после ожидания сервера",
+      "snippet": "await removeDevice(registration, api.unsubscribe, () => true, ensureActive);",
+      "rationale": "При медленном или отклонённом запросе очистки сессия может завершиться раньше, чем начнётся локальная отписка от push.",
+      "fix_hint": "Проверить сессию после получения подписки и начать локальную и серверную отписки вместе.",
+      "score": 82,
+      "verification_note": "Если выход завершится по таймауту до продолжения отписки, следующая проверка пропустит локальную отписку устройства.",
+      "source_agents": [
+        "type-safety",
+        "cross-file",
+        "removed-behavior"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f6",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/__tests__/setup.ts",
+      "line_start": 6,
+      "line_end": 6,
+      "title": "Тесты импортируют внутренний setter авторизации",
+      "snippet": "import { setTabRequestSession } from \"../shared/auth/requestSession.helpers\";",
+      "rationale": "Импорты из других частей приложения обращаются напрямую к приватной реализации привязки документа.",
+      "fix_hint": "Вынести экспорт тестового setter в testSeams.helpers.ts.",
+      "score": 75,
+      "verification_note": "Конвенция frontend-testing требует testSeams.helpers.ts для таких импортов, а в снимке шесть файлов обращаются к приватному модулю.",
+      "source_agents": [
+        "claude-md"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f1",
+      "agent": "deep-logic",
+      "category": "security",
+      "file": "frontend/src/shared/auth/browserSession.model.ts",
+      "line_start": 88,
+      "line_end": 88,
+      "title": "Вход ученика в другой аккаунт сохраняет старый документ",
+      "snippet": "transitionSession({ previous, next: active });",
+      "rationale": "При переходе на форму входа в том же документе успешный вход сразу активирует другой аккаунт. Состояние расписания доживает до успешной загрузки данных.",
+      "fix_hint": "Завершить привязку документа и открыть новый документ для только что принятого входа.",
+      "score": 75,
+      "verification_note": "AuthRoute допускает ученика на форму входа. Модель расписания хранит прежние уроки до успешной загрузки нового расписания.",
+      "source_agents": [
+        "deep-logic",
+        "security"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "f7",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/app/model/__tests__/socketConnection.model.test.ts",
+      "line_start": 123,
+      "line_end": 123,
+      "title": "Тест проверяет только входящие сообщения сокета",
+      "snippet": "it(\"ignores messages on a socket after its session is no longer available\", async () => {",
+      "rationale": "Удаление проверки для исходящих сообщений не ломает тест на входящие сообщения и сценарий завершения действующего звонка.",
+      "fix_hint": "Проверить обычное исходящее сообщение до и после окончания привязки сокета.",
+      "score": 65,
+      "verification_note": "Тест на входящее сообщение не проверяет отправку обычного события видимости при открытом сокете.",
+      "source_agents": [
+        "claude-md"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f8",
+      "agent": "removed-behavior",
+      "category": "bug",
+      "file": "frontend/src/app/model/authBoot.model.ts",
+      "line_start": 34,
+      "line_end": 34,
+      "title": "Смена сессии закрывает открытую публичную форму регистрации",
+      "snippet": "if (pathname === \"/admin\") return;",
+      "rationale": "Пока ученик заполняет публичную форму, новая сессия из другой вкладки вызывает жёсткий переход на вход и сбрасывает форму.",
+      "fix_hint": "Сохранить открытые публичные формы и запретить старому документу принимать другой аккаунт без замены.",
+      "score": 50,
+      "verification_note": "Ученик может открыть публичную форму, а жёсткий переход уносит введённые значения, которые прежний переход не сбрасывал.",
+      "source_agents": [
+        "removed-behavior"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f9",
+      "agent": "removed-behavior",
+      "category": "bug",
+      "file": "frontend/src/app/model/socketReconnect.model.ts",
+      "line_start": 105,
+      "line_end": 105,
+      "title": "Незавершённое подключение сокета удерживает повторную попытку",
+      "snippet": "isEnabled && connection === null && elsewhere === \"tab\" && !notificationHandshake,",
+      "rationale": "При возврате на вкладку с зависшим рукопожатием условие о пустом соединении пропускает штатный повтор подключения.",
+      "fix_hint": "Восстановить прежний повтор при возврате на вкладку и добавить проверку незавершённого рукопожатия.",
+      "score": 50,
+      "verification_note": "После закрытия с кодом 4000 первая попытка записывает новый сокет и сохраняет флаг занятого соединения. Если рукопожатие зависает, следующий возврат оставляет прежнюю попытку.",
+      "source_agents": [
+        "removed-behavior"
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "f4",
+      "agent": "deep-logic",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/browserSession.model.ts",
+      "line_start": 69,
+      "line_end": 69,
+      "title": "При завершении старой сессии общий маркер остаётся прежним",
+      "snippet": "if (checked && matchesSession(checked, readRequestBrowserSession())) {",
+      "rationale": "Ранний сброс вкладки может пропустить нормализацию слота после удаления зеркального ключа предыдущей версией приложения.",
+      "fix_hint": "Сразу сбросить вкладку и дать штатной сверке обновить общий слот под блокировкой.",
+      "score": 50,
+      "verification_note": "Активная вкладка обычно исправляет слот при загрузке формы входа. Без перезагрузки запись остаётся до следующего восстановления или изменения сессии.",
+      "source_agents": [
+        "deep-logic",
+        "removed-behavior",
+        "cross-file"
+      ],
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f3",
+      "agent": "security",
+      "category": "bug",
+      "file": "frontend/src/app/model/authBoot.model.ts",
+      "line_start": 64,
+      "line_end": 64,
+      "title": "Флаг устаревшего документа не учитывает HTTP 401",
+      "snippet": "source: $isPageDisplaced,",
+      "rationale": "Сброшенный по HTTP 401 документ может быть восстановлен из браузерной истории с прежним флагом.",
+      "fix_hint": "Определять состояние документа по завершению его привязанной сессии.",
+      "score": 25,
+      "verification_note": "HTTP 401 не выставляет старый флаг, но sessionExpired вызывает сброс профиля, поэтому показ данных в этом сценарии не подтверждён.",
+      "source_agents": [
+        "security",
+        "shallow-bug"
+      ],
+      "severity": "low",
+      "reason": "below threshold"
+    }
+  ]
+}

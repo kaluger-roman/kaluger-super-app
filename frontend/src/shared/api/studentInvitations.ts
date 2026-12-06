@@ -4,7 +4,7 @@ import type {
   ValidateInvitationResponse,
 } from "../types";
 import { api } from "./base";
-import { publicApi } from "./studentBase";
+import { publicApi } from "./client";
 
 export const studentInvitationsApi = {
   // Tutor side: управление приглашениями в карточке ученика.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-06
+
+### Fixed
+- Prevent React `act()` warnings in CallVideo tests by awaiting playback and dispatching native zoom events through React Testing Library (#117).
+- Start MSW before frontend unit tests load to intercept import-time XHRs, and isolate the Playwright runner in its configuration unit test (#115).
+
+### Security
+- Check the tutor or student session when a tab resumes. Return tabs with ended or replaced sessions to sign-in and discard protected responses from the previous session (#215).
+
 ## 2026-12-05
 
 ### Fixed
