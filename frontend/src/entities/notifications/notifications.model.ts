@@ -1,4 +1,4 @@
-import { combine, createStore, createEvent, createEffect, sample } from "effector";
+import { attach, combine, createStore, createEvent, createEffect, sample } from "effector";
 
 import { notificationsApi, showNotification } from "@shared";
 
@@ -69,6 +69,7 @@ export const subscribePushFx = createEffect((params: SubscribePushParams) =>
 // The permission changes without an event the app listens to (a refusal in the system dialog, the
 // browser or phone settings): it is read again after a failed subscribe and when the app comes back.
 export const readPushPermissionFx = createEffect(readPushPermission);
+const readPushPermissionAfterFailureFx = attach({ effect: readPushPermissionFx });
 
 export const unsubscribePushFx = createEffect((registration: ServiceWorkerRegistration) =>
   removeDevice(registration, notificationsApi.unsubscribe)
@@ -145,7 +146,7 @@ sample({
 
 sample({
   clock: pushSubscriptionFailed,
-  target: readPushPermissionFx,
+  target: readPushPermissionAfterFailureFx,
 });
 
 sample({
@@ -187,7 +188,13 @@ sample({
 });
 
 sample({
-  clock: pushSubscriptionFailed,
-  fn: () => ({ message: "Не удалось подписаться на уведомления", type: "error" as const }),
+  clock: readPushPermissionAfterFailureFx.finally,
+  fn: (settled) => ({
+    message:
+      settled.status === "done" && settled.result === "denied"
+        ? "Уведомления запрещены в настройках браузера"
+        : "Не удалось подписаться на уведомления",
+    type: "error" as const,
+  }),
   target: showNotification,
 });

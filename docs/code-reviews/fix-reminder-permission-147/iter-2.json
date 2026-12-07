@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-reminder-permission-147",
+  "base_ref": "origin/main",
+  "base_sha": "ca2a11ce875cadda684d39206ddf5ebce7865555",
+  "head_sha": "d47a9cf43421b5afc6e8d0a32834de4ca12ae3d5",
+  "threshold": 50,
+  "iteration": 2,
+  "timestamp": "2026-12-07T11:46:12.334Z",
+  "diff_mode": "working-tree",
+  "patch_sha256": "cfbbd3986f44b829c4d28a8558631bfe2a25431288baa1a4be9b5a21f29791d9",
+  "diff_stats": {
+    "files_changed": 3,
+    "insertions": 81,
+    "deletions": 22
+  },
+  "summary": {
+    "raw_findings": 0,
+    "after_dedup": 0,
+    "after_score_filter": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {},
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Тест проверяет сообщения после обеих попыток и состояние настроек. Правила AGENTS.md соблюдены."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "Проверены выбор сообщения, повторная попытка и обычное чтение разрешения."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Проверены два отказа, обновление разрешения при возврате фокуса и общий тост."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Браузер контролирует разрешение. Подписка использует существующую авторизацию API."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Контракты attach, finally и doneData согласованы, публичные типы сохранены."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Сохранены два сообщения при двух попытках, тихое обновление и общий тост."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Проверены напоминания, звонки, автоподписка и возврат в приложение."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Обёртка сохраняет scope эффекта и обновляет разрешение через doneData."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": "Тест покрывает обе попытки и не зависит от числа вызовов браузерного API."
+      }
+    ],
+    "scorers": []
+  }
+}

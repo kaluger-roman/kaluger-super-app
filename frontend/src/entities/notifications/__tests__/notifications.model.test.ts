@@ -338,32 +338,83 @@ describe("notifications.model", () => {
       });
     });
 
-    it("should show error toast on subscribe failure", async () => {
-      const messages: Array<{ message: string; type: string }> = [];
-
+    it("should explain the browser denial each time the tutor tries to enable reminders", async () => {
+      vi.stubGlobal("Notification", {
+        permission: "denied",
+        requestPermission: async () => "denied",
+      });
+      const registration = {
+        pushManager: { getSubscription: vi.fn().mockResolvedValue(null) },
+      } as unknown as ServiceWorkerRegistration;
       const scope = fork({
-        handlers: [
-          [
-            notificationsModel.subscribePushFx,
-            () => {
-              throw new Error("denied");
-            },
-          ],
+        values: [
+          [notificationsModel.$isPushSupported, true],
+          [notificationsModel.$pushPermission, "default"],
+          [notificationsModel.$vapidKey, "test-key"],
         ],
       });
-
+      const messages: Array<{ message: string; type: string }> = [];
       createWatch({ unit: showNotification, fn: (payload) => messages.push(payload), scope });
+      await allSettled(notificationsModel.serviceWorkerRegistered, { scope, params: registration });
 
-      await allSettled(notificationsModel.subscribePushFx, {
-        scope,
-        params: { vapidKey: "key", registration: {} as ServiceWorkerRegistration },
-      });
+      await allSettled(notificationsModel.remindersToggled, { scope });
+      expect(scope.getState(notificationsModel.$pushPermission)).toBe("denied");
+      await allSettled(notificationsModel.remindersToggled, { scope });
 
-      expect(messages).toContainEqual({
-        message: "Не удалось подписаться на уведомления",
+      expect(notificationsApi.subscribe).not.toHaveBeenCalled();
+      expect(mockedUpdateSettings).not.toHaveBeenCalled();
+      expect(scope.getState(notificationsModel.$reminderSettings)).toEqual(
+        DEFAULT_REMINDER_SETTINGS
+      );
+      const deniedToast = {
+        message: "Уведомления запрещены в настройках браузера",
         type: "error",
-      });
+      };
+      expect(messages).toEqual([deniedToast, deniedToast]);
     });
+
+    it("should refresh browser denial without showing a toast", async () => {
+      vi.stubGlobal("Notification", { permission: "denied" });
+      const scope = fork({ values: [[notificationsModel.$pushPermission, "default"]] });
+      const notify = vi.fn();
+      createWatch({ unit: showNotification, fn: notify, scope });
+
+      await allSettled(notificationsModel.readPushPermissionFx, { scope });
+
+      expect(scope.getState(notificationsModel.$pushPermission)).toBe("denied");
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it.each(["default", "granted"])(
+      "should show the generic subscribe error with %s browser permission",
+      async (permission) => {
+        vi.stubGlobal("Notification", { permission });
+        const messages: Array<{ message: string; type: string }> = [];
+
+        const scope = fork({
+          handlers: [
+            [
+              notificationsModel.subscribePushFx,
+              () => {
+                throw new Error("denied");
+              },
+            ],
+          ],
+        });
+
+        createWatch({ unit: showNotification, fn: (payload) => messages.push(payload), scope });
+
+        await allSettled(notificationsModel.subscribePushFx, {
+          scope,
+          params: { vapidKey: "key", registration: {} as ServiceWorkerRegistration },
+        });
+
+        expect(messages).toContainEqual({
+          message: "Не удалось подписаться на уведомления",
+          type: "error",
+        });
+      }
+    );
 
     it("should not enable reminders on a later subscription after a failed unsubscribe", async () => {
       const scope = fork({
