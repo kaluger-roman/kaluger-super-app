@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-reminder-permission-147",
+  "feature_id": "codex/fix-reminder-permission-147",
+  "spec_path": null,
+  "base_url": "http://localhost:3220",
+  "run_at": "2026-12-07T12:10:39.756Z",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-07-codex-fix-reminder-permission-147.md",
+  "readiness": "green",
+  "coverage": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "R1",
+        "title": "Повтор бага: тост напоминаний при запрещённых уведомлениях",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "В чистом контексте Chromium запретить уведомления для локального QA origin средствами браузера и подтвердить значение Notification.permission.",
+          "Войти тестовым преподавателем с выключенными напоминаниями и без push-подписки. Открыть «Настройки → Уведомления».",
+          "Нажать «Включить напоминания», закрыть тост и снова нажать переключатель."
+        ],
+        "expected": "Переключатель доступен и остаётся выключенным. После каждого нажатия ровно один тост с точным текстом «Уведомления запрещены в настройках браузера». На экране видна подсказка о разрешении уведомлений. Записи настройки и подписки отсутствуют.",
+        "actual": "Оба API браузера вернули denied. После каждого из двух нажатий виден один тост «Уведомления запрещены в настройках браузера». Общий тост отсутствовал. Переключатель напоминаний оставался доступным и выключенным, инструкция была видна. Подписка в браузере отсутствовала.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-reminder-permission-147/screenshots/01-permission-denied.png"
+        ]
+      },
+      {
+        "id": "R2",
+        "title": "Возврат на вкладку с запрещёнными уведомлениями",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "На экране уведомлений закрыть тост после R1.",
+          "Перейти на другую вкладку и вернуться или воспроизвести реальное событие возобновления приложения и подтвердить обновление настроек запросом GET."
+        ],
+        "expected": "Обычное обновление разрешения не показывает тост. Переключатель напоминаний доступен, переключатель звонков заблокирован и инструкция видна.",
+        "actual": "После возврата на вкладку Chromium отправил доверенные события visibilitychange (hidden → visible) и focus. Приложение прочитало denied и выполнило GET /api/reminder-settings → 200. Тостов не появилось. Инструкция осталась видимой, переключатель звонков был заблокирован.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-reminder-permission-147/screenshots/02-resume-without-toast.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-reminder-permission-147/screenshots/03-permission-denied-mobile.png"
+        ]
+      },
+      {
+        "id": "R3",
+        "title": "Ошибка подписки при разрешённых уведомлениях",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Разрешить уведомления через настройки Chromium и подтвердить granted. Дождаться обновления разрешения в приложении.",
+          "В тестовом контексте вызвать контролируемый отказ PushManager.subscribe или изолированного API после выдачи разрешения. Нажать «Включить напоминания»."
+        ],
+        "expected": "Появляется общий тост «Не удалось подписаться на уведомления». Состояние напоминаний остаётся выключенным, сообщение о запрете браузером отсутствует.",
+        "actual": "После разрешения уведомлений оба API браузера вернули granted. После возврата инструкция исчезла, переключатель звонков стал доступен. Тестовый драйвер вернул AbortError из единственного вызова PushManager.subscribe. Приложение показало один тост «Не удалось подписаться на уведомления». Напоминания остались выключенными. Тост о запрете отсутствовал.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-reminder-permission-147/screenshots/04-subscribe-error.png"
+        ]
+      }
+    ],
+    "untested": []
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": [],
+  "revision": {
+    "base": "ca2a11ce875cadda684d39206ddf5ebce7865555",
+    "head": "d47a9cf43421b5afc6e8d0a32834de4ca12ae3d5",
+    "working_tree_diff_sha256": "cfbbd3986f44b829c4d28a8558631bfe2a25431288baa1a4be9b5a21f29791d9"
+  },
+  "screenshots": [
+    "docs/manual-qa-reports/2026-12-07-codex-fix-reminder-permission-147/screenshots/01-permission-denied.png",
+    "docs/manual-qa-reports/2026-12-07-codex-fix-reminder-permission-147/screenshots/02-resume-without-toast.png",
+    "docs/manual-qa-reports/2026-12-07-codex-fix-reminder-permission-147/screenshots/03-permission-denied-mobile.png",
+    "docs/manual-qa-reports/2026-12-07-codex-fix-reminder-permission-147/screenshots/04-subscribe-error.png"
+  ],
+  "browser_observations": {
+    "environment": "isolated-worktree-dev-stack",
+    "environmentNote": "Оптимизированная сборка Docker QA оставалась на этапе CRACO около 10 минут без нового вывода при высокой загрузке памяти Mac. Сборку остановили, затем провели браузерную проверку на dev-стеке этого рабочего дерева. При запуске dev frontend использован временный параметр DISABLE_ESLINT_PLUGIN=true.",
+    "chromium": "143.0.7499.4",
+    "playwright": "1.57.0",
+    "headless": true,
+    "permissionDenied": {
+      "notification": "denied",
+      "permissionsApi": "denied",
+      "clicks": [
+        {
+          "click": 1,
+          "toast": "Уведомления запрещены в настройках браузера",
+          "toastCount": 1,
+          "genericToastCount": 0,
+          "remindersEnabled": true,
+          "remindersChecked": false,
+          "callsDisabled": true,
+          "nativeRequestResult": "denied"
+        },
+        {
+          "click": 2,
+          "toast": "Уведомления запрещены в настройках браузера",
+          "toastCount": 1,
+          "genericToastCount": 0,
+          "remindersEnabled": true,
+          "remindersChecked": false,
+          "callsDisabled": true,
+          "nativeRequestResult": "denied"
+        }
+      ]
+    },
+    "deniedResume": {
+      "status": "pass",
+      "events": [
+        {
+          "event": "blur",
+          "trusted": true,
+          "visibility": "visible"
+        },
+        {
+          "event": "visibilitychange",
+          "trusted": true,
+          "visibility": "hidden"
+        },
+        {
+          "event": "visibilitychange",
+          "trusted": true,
+          "visibility": "visible"
+        },
+        {
+          "event": "focus",
+          "trusted": true,
+          "visibility": "visible"
+        }
+      ],
+      "permissionReads": [
+        "denied"
+      ],
+      "unsolicitedToasts": [],
+      "mode": "tab",
+      "request": "GET /api/reminder-settings",
+      "responseStatus": 200,
+      "remindersOnServer": false,
+      "remindersEnabled": true,
+      "remindersChecked": false,
+      "callsDisabled": true,
+      "inlineHelp": true
+    },
+    "grantedSubscribeFailure": {
+      "status": "pass",
+      "permission": {
+        "notification": "granted",
+        "permissionsApi": "granted",
+        "hasPushManager": true,
+        "hasSubscription": false
+      },
+      "refresh": {
+        "events": [
+          {
+            "event": "blur",
+            "trusted": true,
+            "visibility": "visible"
+          },
+          {
+            "event": "visibilitychange",
+            "trusted": true,
+            "visibility": "hidden"
+          },
+          {
+            "event": "visibilitychange",
+            "trusted": true,
+            "visibility": "visible"
+          },
+          {
+            "event": "focus",
+            "trusted": true,
+            "visibility": "visible"
+          }
+        ],
+        "permissionReads": [
+          "granted"
+        ],
+        "unsolicitedToasts": [],
+        "mode": "tab",
+        "request": "GET /api/reminder-settings",
+        "responseStatus": 200,
+        "remindersOnServer": false
+      },
+      "controlledRejection": "PushManager.subscribe rejected with AbortError",
+      "subscribeCalls": [
+        {
+          "userVisibleOnly": true
+        }
+      ],
+      "toast": "Не удалось подписаться на уведомления",
+      "toastCount": 1,
+      "deniedToastCount": 0,
+      "remindersEnabled": true,
+      "remindersChecked": false,
+      "callsDisabled": false
+    },
+    "relatedApiMutations": [],
+    "runtimeErrors": [],
+    "consoleWarningsAndErrors": [],
+    "networkOutliers": [],
+    "websocketOutliers": [],
+    "mobileViewport": {
+      "width": 375,
+      "height": 812,
+      "scrollWidth": 375
+    }
+  },
+  "scope_notes": [
+    "Проверка выполнена в Chromium. Safari, Firefox и браузеры на физических мобильных устройствах в этот прогон не входили.",
+    "На разрешённом устройстве проверена ошибка подписки. Создание рабочей подписки и доставка push за рамками проверок этого исправления."
+  ]
+}

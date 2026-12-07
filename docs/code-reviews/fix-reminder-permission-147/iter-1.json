@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-reminder-permission-147",
+  "base_ref": "origin/main",
+  "base_sha": "ca2a11ce875cadda684d39206ddf5ebce7865555",
+  "head_sha": "d47a9cf43421b5afc6e8d0a32834de4ca12ae3d5",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-07T11:42:40.347Z",
+  "diff_mode": "working-tree",
+  "patch_sha256": "d9750ff9e7489c66ad9697d2463952711e00cab7a95b4d0eb4c1978ab29dfa99",
+  "diff_stats": {
+    "files_changed": 3,
+    "insertions": 80,
+    "deletions": 22
+  },
+  "summary": {
+    "raw_findings": 2,
+    "after_dedup": 2,
+    "after_score_filter": 1,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "by_category": {
+      "convention": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Тест фиксирует число запросов разрешения при уже заданном запрете",
+      "category": "convention",
+      "file": "frontend/src/entities/notifications/__tests__/notifications.model.test.ts",
+      "line_start": 362,
+      "line_end": 362,
+      "snippet": "      expect(requestPermission).toHaveBeenCalledTimes(2);",
+      "rationale": "Уже запрещённое браузером разрешение можно прочитать напрямую и показать те же два тоста. Проверка точного количества вызовов ограничивает реализацию вопреки docs/conventions/frontend-testing.md:7.",
+      "fix_hint": "Сохранить две попытки, оба тоста и проверки отсутствия изменений настроек. Убрать точное число вызовов браузерного API.",
+      "score": 50,
+      "verification_note": "При уже установленном запрете проверка двух вызовов requestPermission привязывает тест к реализации, а требуемое поведение уже покрыто проверками двух тостов и отсутствия изменений настроек.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f2",
+      "agent": "hacks",
+      "title": "Сохранённая push-подписка позволяет включить напоминания после запрета уведомлений",
+      "category": "hack",
+      "file": "frontend/src/entities/notifications/notificationsToggle.model.ts",
+      "line_start": 62,
+      "line_end": 64,
+      "snippet": "  filter: ({ settings, subscribed, canSub }) => !settings.enabled && subscribed && canSub,\n  fn: () => ({ enabled: true }) as Partial<ReminderSettings>,\n  target: notificationsModel.settingsUpdated,",
+      "rationale": "При временно устаревшем признаке подписки ветка сохраняет настройку напрямую и не запускает обработчик ошибки подписки.",
+      "fix_hint": "Проверить разрешение перед прямым включением после отзыва разрешения.",
+      "score": 0,
+      "verification_note": "Прямое включение при сохранённой подписке уже было в базовой версии, а его изменение выходит за рамки согласованной замены текста тоста при ошибке подписки.",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Проверены AGENTS.md и соглашения фронтенда. Найдена проверка внутреннего числа вызовов."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "Проверены ветвление по разрешению и обратная связь о сбое подписки."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Проверены ручная и автоматическая подписка, повторные попытки, состояние и фокус."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Проверена связь локального источника разрешения с существующим API."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Проверены сигнатуры и сужение типа результата эффекта."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Проверены сохранение перечитывания разрешения и общий тост при остальных ошибках."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Проверены напоминания, звонки, автоподписка и возврат в приложение."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Проверено делегирование чтения исходному эффекту в том же scope."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": "Найдена существовавшая на базе ветка прямого включения. Она проверена отдельным scorer."
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При уже установленном запрете проверка двух вызовов requestPermission привязывает тест к реализации, а требуемое поведение уже покрыто проверками двух тостов и отсутствия изменений настроек."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Прямое включение при сохранённой подписке уже было в базовой версии, а его изменение выходит за рамки согласованной замены текста тоста при ошибке подписки."
+      }
+    ]
+  }
+}
