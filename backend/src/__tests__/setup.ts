@@ -24,6 +24,7 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
+  __resetLiveCallsForTests();
   try {
     await prisma.$disconnect();
   } catch (_) {

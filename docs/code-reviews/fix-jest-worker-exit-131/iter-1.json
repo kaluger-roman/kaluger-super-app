@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-jest-worker-exit-131",
+  "base_ref": "origin/main",
+  "merge_base": "d796f69c8cc7db65ef13f510565d44f57bbb0dcd",
+  "head": "380cfdf0da8f4372d0cd864aea75b6090cfb5386",
+  "diff_mode": "working-tree",
+  "snapshot_sha256": "c5aaa964823f6f7754e1841459ea9fab51bd209a7f15077d00cac32be93e98e7",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-06T20:34:34+00:00",
+  "diff_stats": {
+    "files_changed": 2,
+    "insertions": 2,
+    "deletions": 0
+  },
+  "summary": {
+    "raw_findings": 0,
+    "after_dedup": 0,
+    "after_score_filter": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {},
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Проверены актуальные AGENTS.md, правила общего setup и запись Fixed в журнале. Пользователь уточнил проверку на существующих тестах."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "Оба добавленных фрагмента проверены. Очевидных ошибок в порядке синхронного сброса и ожидаемого отключения Prisma нет."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Установленная версия Jest завершает вложенные хуки перед общим afterAll. Сброс синхронно отменяет таймеры звонка и восстановления. Проверены сценарии возврата WebSocket и восстановления реальных таймеров."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Вызов существует в Jest setupFilesAfterEnv и очищает реестр в памяти тестового процесса. Вызов не читает данные из БД или сети."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Сигнатура существующей функции — void. Контракты интерфейсов, типы и схема не затронуты."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Проверены инварианты beforeEach и отключения Prisma. Обе операции по-прежнему выполняются."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Проверены callFlow, callReconnect, WebSocket callReturn, общий реестр и моки. Таймер очищается после локальных хуков сценариев на том же экземпляре реестра."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Обёртки и прокси отсутствуют. Глобальный хук напрямую вызывает существующий сброс."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": "Сброс отменяет оба открытых таймера. Сравнение двух логов с одинаковыми 319 тестами подтверждает устранение предупреждения, а проверка открытых ресурсов завершилась штатно."
+      }
+    ],
+    "scorers": []
+  }
+}
