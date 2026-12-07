@@ -39,6 +39,13 @@ export type TurnStatus = {
   bpsCapacity: number | null;
   reservedAllocationCapacity: number | null;
   rejectedAllocations486: number | null;
+  linkTraffic?: {
+    rxBps: number;
+    txBps: number;
+    rxCapacityBps: number;
+    txCapacityBps: number;
+    windowSeconds: number;
+  };
 };
 
 export type AdminOverviewResponse = {

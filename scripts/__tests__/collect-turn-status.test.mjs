@@ -11,6 +11,14 @@ import { promisify } from "node:util";
 const collect = promisify(execFile);
 const script = fileURLToPath(new URL("../production/collect-turn-status.py", import.meta.url));
 const gauge = "# TYPE turn_total_allocations gauge\n";
+const collectWithLinkSample = `import json, runpy, sys
+observation = json.loads(sys.argv.pop(1))
+script = sys.argv[1]
+sys.argv = sys.argv[1:]
+main = runpy.run_path(script)["main"]
+main.__globals__["read_link_sample"] = lambda _: observation
+main()
+`;
 const config = [
   "verbose",
   "total-quota=16",
@@ -55,8 +63,22 @@ const setup = async (testContext, metrics) => {
   };
   await configure(config);
 
-  const run = async (startedAt = new Date(Date.now() - 25 * 60_000)) => {
+  const run = async (startedAt = new Date(Date.now() - 25 * 60_000), observation) => {
+    const linkArgs =
+      observation === undefined
+        ? []
+        : [
+            "--link-interface",
+            "lo",
+            "--link-rx-capacity-bps",
+            "5000000",
+            "--link-tx-capacity-bps",
+            "7000000",
+          ];
+    const launcher =
+      observation === undefined ? [] : ["-c", collectWithLinkSample, JSON.stringify(observation)];
     await collect("python3", [
+      ...launcher,
       script,
       "--metrics-port",
       String(port),
@@ -68,6 +90,7 @@ const setup = async (testContext, metrics) => {
       startedAt.toISOString(),
       "--output",
       output,
+      ...linkArgs,
     ]);
     return JSON.parse(await readFile(output, "utf8"));
   };
@@ -203,4 +226,32 @@ test("coturn limits support spaces, tabs and quoted values", async (t) => {
   assert.equal(status.totalQuota, 16);
   assert.equal(status.maxBps, 1_048_576);
   assert.equal(status.bpsCapacity, 8_388_608);
+});
+
+test("averages network counters independently of the allocation gauge", async (t) => {
+  const fixture = await setup(
+    t,
+    gauge + 'turn_total_allocations{type="UDP",protocol="udp",family="ipv4"} 9\n'
+  );
+  const sample = (seconds, received, sent, key = "boot:1:lo") =>
+    fixture.run(undefined, [key, [seconds * 1_000, received, sent]]);
+  for (const second of [0, 60, 120]) {
+    const status = await sample(second, second * 100_000, second * 200_000);
+    assert.equal(status.linkTraffic, null);
+  }
+  const status = await sample(180, 18_000_000, 36_000_000);
+  assert.equal(status.activeAllocations, 9);
+  assert.deepEqual(status.linkTraffic, {
+    rxBps: 800_000,
+    txBps: 1_600_000,
+    rxCapacityBps: 5_000_000,
+    txCapacityBps: 7_000_000,
+    windowSeconds: 180,
+  });
+  const reset = await sample(240, 1_000_000, 2_000_000);
+  assert.equal(reset.linkTraffic, null);
+  assert.equal(reset.linkHistory.samples.length, 1);
+  assert.equal((await sample(360, 20_000_000, 40_000_000)).linkHistory.samples.length, 1);
+  assert.equal((await sample(420, 30_000_000, 60_000_000, "new:1:lo")).linkTraffic, null);
+  assert.equal((await fixture.run(undefined, null)).linkTraffic, null);
 });

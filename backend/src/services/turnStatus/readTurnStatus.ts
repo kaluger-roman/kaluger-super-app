@@ -2,13 +2,37 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import type { TurnStatus } from "../../types";
 import {
+  MAX_LINK_TRAFFIC_WINDOW_SECONDS,
   MAX_TURN_STATUS_AGE_MS,
   MAX_TURN_STATUS_BYTES,
   MAX_TURN_STATUS_CLOCK_SKEW_MS,
+  MIN_LINK_TRAFFIC_WINDOW_SECONDS,
 } from "./turnStatus.constants";
 
 const toCount = (value: unknown): number | null =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
+const parseLinkTraffic = (value: unknown): TurnStatus["linkTraffic"] => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const traffic = value as Record<string, unknown>;
+  const rxBps = toCount(traffic.rxBps);
+  const txBps = toCount(traffic.txBps);
+  const rxCapacityBps = toCount(traffic.rxCapacityBps);
+  const txCapacityBps = toCount(traffic.txCapacityBps);
+  const windowSeconds = toCount(traffic.windowSeconds);
+  if (
+    rxBps === null ||
+    txBps === null ||
+    !rxCapacityBps ||
+    !txCapacityBps ||
+    windowSeconds === null ||
+    windowSeconds < MIN_LINK_TRAFFIC_WINDOW_SECONDS ||
+    windowSeconds > MAX_LINK_TRAFFIC_WINDOW_SECONDS
+  ) {
+    return undefined;
+  }
+  return { rxBps, txBps, rxCapacityBps, txCapacityBps, windowSeconds };
+};
 
 const parseStatus = (value: unknown, now: Date): TurnStatus | null => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
@@ -26,6 +50,7 @@ const parseStatus = (value: unknown, now: Date): TurnStatus | null => {
 
   const maxBps = toCount(status.maxBps);
   const bpsCapacity = toCount(status.bpsCapacity);
+  const linkTraffic = parseLinkTraffic(status.linkTraffic);
   return {
     collectedAt: new Date(collectedAtMs).toISOString(),
     activeAllocations: toCount(status.activeAllocations),
@@ -34,6 +59,7 @@ const parseStatus = (value: unknown, now: Date): TurnStatus | null => {
     bpsCapacity,
     reservedAllocationCapacity: maxBps && bpsCapacity ? Math.floor(bpsCapacity / maxBps) : null,
     rejectedAllocations486: toCount(status.rejectedAllocations486),
+    ...(linkTraffic ? { linkTraffic } : {}),
   };
 };
 
