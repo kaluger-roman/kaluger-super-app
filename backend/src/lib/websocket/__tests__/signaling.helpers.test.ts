@@ -58,6 +58,31 @@ describe("toSessionDescription", () => {
 });
 
 describe("parseCallSignal", () => {
+  it("should keep only route, protocol, and bounded counters from transport telemetry", () => {
+    const sample = { type: "call_transport_sample", callId: "c-1", sampledAt: 12, route: "relay" };
+    const window = { durationMs: 5_000, bytesSent: 1_000, bytesReceived: 0 };
+    expect(
+      parseCallSignal({
+        ...sample,
+        relayProtocol: "tls",
+        window: { ...window, address: "203.0.113.1" },
+        sdp: "test",
+        participantId: "other",
+      })
+    ).toEqual({ ...sample, relayProtocol: "tls", window });
+
+    expect(
+      parseCallSignal({
+        ...sample,
+        relayProtocol: "unknown",
+        window: { ...window, bytesSent: Number.MAX_SAFE_INTEGER },
+      })
+    ).toEqual(sample);
+    expect(parseCallSignal({ ...sample, window: { ...window, durationMs: 0 } })).toEqual(sample);
+    expect(parseCallSignal({ ...sample, sampledAt: Number.POSITIVE_INFINITY })).toBeNull();
+    expect(parseCallSignal({ ...sample, route: "unknown" })).toBeNull();
+  });
+
   it("should preserve a valid offer id and accept legacy descriptions", () => {
     const message = { type: "webrtc_answer", callId: "c-1", sdp: { type: "answer", sdp: "v=0" } };
     expect(parseCallSignal(message)).toEqual(message);

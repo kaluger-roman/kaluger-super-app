@@ -66,6 +66,7 @@ describe("call lifecycle → call_records persistence", () => {
   });
 
   afterEach(async () => {
+    jest.restoreAllMocks();
     await prisma.callRecord.deleteMany({ where: { tutorId } });
   });
 
@@ -91,6 +92,123 @@ describe("call lifecycle → call_records persistence", () => {
     expect(record.callerKind).toBe("TUTOR");
     expect(record.endedAt).not.toBeNull();
     expect(record.durationSeconds).not.toBeNull();
+  });
+
+  it("should record the observed relay route and count each bitrate window once", async () => {
+    const callId = await inviteByTutor();
+    await handleCallSignal("student", studentUserId, { type: "call_accept", callId });
+    await handleCallSignal("tutor", tutorId, { type: "call_connected", callId });
+
+    const firstSampleAt = Date.now();
+    jest.spyOn(Date, "now").mockReturnValue(firstSampleAt + 5_000);
+    const directSample = {
+      type: "call_transport_sample",
+      callId,
+      route: "direct",
+      sampledAt: firstSampleAt,
+    };
+    const relaySample = {
+      ...directSample,
+      route: "relay",
+      sampledAt: firstSampleAt + 2_000,
+      relayProtocol: "tcp",
+      window: { durationMs: 2_000, bytesSent: 100_000, bytesReceived: 250_000 },
+    };
+    await handleCallSignal("tutor", tutorId, directSample);
+    await handleCallSignal("student", studentUserId, relaySample);
+    await handleCallSignal("student", studentUserId, relaySample);
+    await handleCallSignal("student", studentUserId, {
+      ...relaySample,
+      sampledAt: firstSampleAt + 1_000,
+      relayProtocol: "udp",
+    });
+    await handleCallSignal("student", studentUserId, {
+      ...relaySample,
+      sampledAt: firstSampleAt + 2_500,
+    });
+    await handleCallSignal("student", studentUserId, {
+      ...relaySample,
+      sampledAt: firstSampleAt + 15_000,
+      window: { ...relaySample.window, durationMs: 10_000 },
+    });
+    await handleCallSignal("student", studentUserId, {
+      ...directSample,
+      sampledAt: firstSampleAt + 16_000,
+    });
+    await handleCallSignal("student", "another-student", {
+      ...relaySample,
+      sampledAt: firstSampleAt + 18_000,
+      relayProtocol: "tls",
+    });
+    await handleCallSignal("tutor", tutorId, { type: "call_hangup", callId });
+    await handleCallSignal("student", studentUserId, {
+      ...relaySample,
+      sampledAt: firstSampleAt + 20_000,
+      relayProtocol: "tls",
+    });
+
+    const records = await prisma.callRecord.findMany({ where: { tutorId } });
+    expect(records).toHaveLength(1);
+    expect(records[0].status).toBe("COMPLETED");
+    expect(sent().some((message) => message.type === "call_error")).toBe(false);
+    expect(records[0]).toMatchObject({
+      mediaRoute: "RELAY",
+      relayProtocols: 2,
+      relayMeasuredMs: 2_000n,
+      relayBytesSent: 100_000n,
+      relayBytesReceived: 250_000n,
+      relayPeakSendBps: 400_000,
+      relayPeakReceiveBps: 1_000_000,
+    });
+  });
+
+  it("should preserve earlier telemetry after a new page resumes the same call", async () => {
+    const callId = await inviteByTutor();
+    await handleCallSignal("student", studentUserId, { type: "call_accept", callId });
+    await handleCallSignal("tutor", tutorId, { type: "call_connected", callId });
+    const receivedAt = Date.now() + 8_000;
+    jest.spyOn(Date, "now").mockReturnValue(receivedAt);
+    const sample = {
+      type: "call_transport_sample",
+      callId,
+      route: "relay",
+      sampledAt: 20_000,
+      relayProtocol: "udp",
+      window: { durationMs: 2_000, bytesSent: 10_000, bytesReceived: 20_000 },
+    };
+    await handleCallSignal("student", studentUserId, sample);
+
+    callWebSocket.replaceConnection("student", studentUserId);
+    await handleCallSignal("student", studentUserId, {
+      type: "call_resume",
+      callId,
+      sessionRestart: false,
+    });
+    await handleCallSignal("student", studentUserId, {
+      ...sample,
+      sampledAt: 8_000,
+      relayProtocol: "tcp",
+      window: { ...sample.window, bytesSent: 30_000 },
+    });
+
+    await handleCallSignal("student", studentUserId, {
+      type: "call_resume",
+      callId,
+      sessionRestart: true,
+    });
+    const restartedSample = { ...sample, sampledAt: 10_000, relayProtocol: "tls" };
+    await handleCallSignal("student", studentUserId, restartedSample);
+    await handleCallSignal("student", studentUserId, restartedSample);
+    await handleCallSignal("student", studentUserId, { type: "call_hangup", callId });
+
+    expect(await latestRecord()).toMatchObject({
+      status: "COMPLETED",
+      mediaRoute: "RELAY",
+      relayProtocols: 5,
+      relayMeasuredMs: 4_000n,
+      relayBytesSent: 20_000n,
+      relayBytesReceived: 40_000n,
+    });
   });
 
   it("should write a REJECTED record when the callee rejects", async () => {

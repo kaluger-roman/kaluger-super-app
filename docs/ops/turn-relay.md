@@ -1,7 +1,8 @@
 # TURN relay for video calls (coturn on prod)
 
 > Archived runbook for the former VPS. For the Docker stack on Asus, see
-> [its TURN configuration](asus-production.md#turn). For local development, follow
+> [its TURN configuration](asus-production.md#turn) and
+> [TURN monitoring on Asus](asus-production.md#мониторинг-turn). For local development, follow
 > the [macOS setup guide](../local-development.md).
 
 Video calls (`specs/030-webrtc-video-calls/`) connect peer to peer. When both

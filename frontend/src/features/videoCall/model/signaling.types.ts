@@ -9,6 +9,23 @@ export type IceServerPayload = {
   credential?: string;
 };
 
+export type TurnRelayProtocol = "udp" | "tcp" | "tls";
+
+export type TransportBitrateWindow = {
+  durationMs: number;
+  bytesSent: number;
+  bytesReceived: number;
+};
+
+export type CallTransportSample = {
+  type: "call_transport_sample";
+  callId: string;
+  sampledAt: number;
+} & (
+  | { route: "direct" }
+  | { route: "relay"; relayProtocol?: TurnRelayProtocol; window?: TransportBitrateWindow }
+);
+
 export type CallSignalingInbound =
   | { type: "call_invite"; inviteId: string; targetStudentId?: string; lessonId?: string }
   // pushEndpoint: this device's push subscription, which then gets no closing push of the call.
@@ -28,6 +45,7 @@ export type CallSignalingInbound =
       cameraAvailable: boolean;
     }
   | { type: "call_connected"; callId: string }
+  | CallTransportSample
   | {
       type: "presence_update";
       presence: PresenceState;

@@ -71,7 +71,14 @@ export type {
   WebPushOutcome,
   WebPushUrgency,
 } from "./push";
-export type { AdminJwtPayload, AdminRequest, AdminLoginDto, AdminOverviewResponse } from "./admin";
+export type {
+  AdminJwtPayload,
+  AdminRequest,
+  AdminLoginDto,
+  AdminOverviewResponse,
+  AdminCallTransportOverview,
+  TurnStatus,
+} from "./admin";
 export type {
   AdminAlertEmailDto,
   AdminAlertDto,
@@ -116,6 +123,8 @@ export type {
   IceCandidatePayload,
   CallSignalingInbound,
   CallSignalingOutbound,
+  CallTransportSample,
+  TurnRelayProtocol,
   CallHistoryItem,
   PresenceState,
   PeerPresence,

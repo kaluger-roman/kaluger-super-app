@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-turn-relay-monitoring-203",
+  "feature_id": "fix-turn-relay-monitoring-203",
+  "spec_path": null,
+  "base_url": "http://localhost:54387",
+  "run_at": "2026-12-07T01:37:03+03:00",
+  "revision": "6481bf3263e8320406be4a1914f1ea1b6f465085",
+  "worktree_modified": true,
+  "iteration": 1,
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203.md",
+  "readiness": "green",
+  "coverage": {
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "R1",
+        "title": "Повтор бага: реальный UDP-звонок через локальный TURN",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "В двух отдельных Chromium-контекстах войти как репетитор и ученик в изолированном production-build QA. На тесте установить iceTransportPolicy=relay поверх выданной сервером RTC-конфигурации и наблюдать встроенный getStats; приложению не подменять ответы сервера и отчёты.",
+          "Позвонить из карточки ученика, принять и подтвердить выбранный relay-маршрут и udp. Оставить звонок минимум на два интервала измерения, включить и проверить демонстрацию экрана при работающем входящем видео, завершить со стороны ученика.",
+          "Проверить появление завершённой записи в истории и открыть обзор администратора. Сверить отображаемые числа с админским JSON без приватных полей."
+        ],
+        "expected": "Завершённый звонок засчитан один раз как TURN через UDP. Админ видит положительный входящий и исходящий битрейт, охват и долю звонков. Завершение звонка работает с обеих сторон.",
+        "actual": "UDP relay/relay у обеих сторон, нативная демонстрация вкладки. Завершил ученик. Охват 1 из 1, TURN 1 из 1, один звонок с замерами.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/02-relay-confirm.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/03-relay-incoming.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/04-relay-connected.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/07-calls-failure-2-0.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/25-relay-history.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/26-admin-one-relay.png"
+        ]
+      },
+      {
+        "id": "R2",
+        "title": "Смежный сценарий: прямой звонок и знаменатель доли",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Совершить и завершить отдельный прямой звонок на том же стенде. Проверить выбранную пару в Chromium без relay-кандидатов.",
+          "Открыть админский обзор после одного прямого и одного релейного звонка. Если в QA БД добавляется недавняя архивная запись с NULL, сверить охват и знаменатель до и после неё."
+        ],
+        "expected": "Из двух звонков с известным маршрутом один прошёл через TURN. Битрейт рассчитан по измеренным релейным интервалам. Старая запись уменьшает охват измерениями и сохраняет долю 1 из 2.",
+        "actual": "Прямой host/host UDP. Завершил преподаватель. Доля TURN 1 из 2, охват меняется с 2 из 2 на 2 из 3 после добавления архивной записи.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/27-direct-connected.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/28-direct-history.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/29-admin-relay-and-direct.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/30-admin-legacy-coverage.png"
+        ]
+      },
+      {
+        "id": "R3",
+        "title": "Смежный сценарий: отказ 486 и алерт в админке",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Создать ограниченное число тестовых аллокаций у локального coturn и зафиксировать штатный 486. Запустить сборщик этой ветки, подать актуальный файл статуса в изолированный backend.",
+          "Запустить ту же функцию проверки алертов, что используется 15-минутным расписанием, и открыть вкладку алертов. Сверить показания обзора с JSON. Затем убрать снимок из тестового каталога или перевести его за трёхминутную границу и проверить «Нет данных» в обзоре."
+        ],
+        "expected": "Обзор показывает число активных аллокаций, настроенные пределы и наблюдённый 486. В админке открыт предупреждающий алерт. Недоступный снимок показывает неизвестное состояние.",
+        "actual": "Свежий статус из coturn содержит 1 аллокацию из 16, резерв на 8 и один отказ 486. Открыто предупреждение. При отсутствии файла отображается «Нет данных».",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/39-turn-status-fresh.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/40-turn-warning-open.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/41-turn-status-unavailable.png"
+        ]
+      },
+      {
+        "id": "R4",
+        "title": "Доступ к обзору, сохранение навигации и мобильная ширина",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "Проверить GET /api/admin/overview в браузерном контексте без админского токена и с обычным токеном репетитора.",
+          "Проверить вкладки и одну ширину около 375 px. При возможности задержать только реальный ответ повторного HTTP-запроса, чтобы проверить отсутствие глобального перекрытия при фоновой загрузке."
+        ],
+        "expected": "Ответы 401 и 403 соответственно. Вкладки и карточки доступны. Фоновая загрузка оставляет прежнюю навигацию работоспособной.",
+        "actual": "Без токена HTTP 401, с токеном преподавателя HTTP 403. На ширине 375 px вкладки переключаются при задержанном ответе обзора.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/34-admin-login.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/35-admin-tutor-denied.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/36-admin-mobile-overview.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/37-admin-mobile-turn.png",
+          "docs/manual-qa-reports/2026-12-07-fix-turn-relay-monitoring-203/screenshots/38-admin-mobile-settings-during-refresh.png"
+        ]
+      }
+    ],
+    "untested": []
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}

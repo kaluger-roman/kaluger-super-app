@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import request from "supertest";
 import { faker } from "@faker-js/faker";
 import { app } from "../../../index";
@@ -91,6 +94,7 @@ describe("admin integration tests", () => {
 
   describe("GET /api/admin/overview", () => {
     let userId: string;
+    let studentId: string;
 
     beforeAll(async () => {
       const user = await prisma.user.create({
@@ -101,6 +105,8 @@ describe("admin integration tests", () => {
         },
       });
       userId = user.id;
+      const student = await prisma.student.create({ data: { name: "Ученик", tutorId: userId } });
+      studentId = student.id;
     });
 
     afterAll(async () => {
@@ -124,6 +130,114 @@ describe("admin integration tests", () => {
 
     it("should return 401 without token", async () => {
       await request(app).get("/api/admin/overview").expect(401);
+    });
+
+    it("should show seven-day call coverage, weighted relay bitrate, and fresh coturn status", async () => {
+      const now = new Date("2047-01-08T12:00:00.000Z");
+      const clock = jest.spyOn(Date, "now").mockReturnValue(now.getTime());
+      const originalPath = process.env.TURN_STATUS_FILE;
+      const directory = await mkdtemp(join(tmpdir(), "admin-turn-status-"));
+      const path = join(directory, "status.json");
+      process.env.TURN_STATUS_FILE = path;
+      const recent = new Date("2047-01-07T12:00:00.000Z");
+      const cutoff = new Date("2047-01-01T12:00:00.000Z");
+      const old = new Date(cutoff.getTime() - 1);
+      const record = {
+        tutorId: userId,
+        studentId,
+        callerKind: "TUTOR",
+        status: "COMPLETED",
+        startedAt: recent,
+        endedAt: recent,
+      } as const;
+      const countUsers = prisma.user.count.bind(prisma.user);
+      const countUsersSpy = jest.spyOn(prisma.user, "count");
+      try {
+        await prisma.callRecord.createMany({
+          data: [
+            record,
+            { ...record, mediaRoute: "DIRECT", startedAt: cutoff, endedAt: cutoff },
+            { ...record, mediaRoute: "RELAY" },
+            {
+              ...record,
+              mediaRoute: "RELAY",
+              relayProtocols: 3,
+              relayMeasuredMs: 1_000n,
+              relayBytesSent: 125_000n,
+              relayBytesReceived: 250_000n,
+              relayPeakSendBps: 1_000_000,
+              relayPeakReceiveBps: 2_000_000,
+            },
+            {
+              ...record,
+              mediaRoute: "RELAY",
+              relayProtocols: 5,
+              relayMeasuredMs: 3_000n,
+              relayBytesSent: 750_000n,
+              relayBytesReceived: 150_000n,
+              relayPeakSendBps: 2_000_000,
+              relayPeakReceiveBps: 400_000,
+            },
+            { ...record, mediaRoute: "RELAY", startedAt: old, endedAt: old },
+            { ...record, status: "FAILED", mediaRoute: "RELAY" },
+          ],
+        });
+        await writeFile(
+          path,
+          JSON.stringify({
+            version: 1,
+            collectedAt: now.toISOString(),
+            activeAllocations: 0,
+            totalQuota: 16,
+            maxBps: 1_048_576,
+            bpsCapacity: 8_388_608,
+            rejectedAllocations486: null,
+          })
+        );
+        const token = generateAdminToken({ email: adminEmail, isAdmin: true });
+        countUsersSpy.mockImplementationOnce((args) => {
+          clock.mockReturnValue(now.getTime() + 30_000);
+          return countUsers(args);
+        });
+
+        const res = await request(app)
+          .get("/api/admin/overview")
+          .set("Authorization", `Bearer ${token}`)
+          .expect(200);
+
+        expect(res.body.callTransport).toEqual({
+          completedCalls: 5,
+          knownRouteCalls: 4,
+          relayCalls: 3,
+          routeCoverage: 0.8,
+          relayShare: 0.75,
+          relayProtocolCalls: { udp: 2, tcp: 1, tls: 1 },
+          relayBitrate: {
+            measuredCalls: 2,
+            averageSendBps: 1_750_000,
+            averageReceiveBps: 800_000,
+            peakSendBps: 2_000_000,
+            peakReceiveBps: 2_000_000,
+          },
+        });
+        expect(res.body.turnStatus).toEqual({
+          collectedAt: now.toISOString(),
+          validForMs: 180_000,
+          activeAllocations: 0,
+          totalQuota: 16,
+          maxBps: 1_048_576,
+          bpsCapacity: 8_388_608,
+          reservedAllocationCapacity: 8,
+          rejectedAllocations486: null,
+        });
+      } finally {
+        countUsersSpy.mockRestore();
+        clock.mockRestore();
+        if (originalPath === undefined) delete process.env.TURN_STATUS_FILE;
+        else process.env.TURN_STATUS_FILE = originalPath;
+        await rm(directory, { recursive: true, force: true });
+        await prisma.callRecord.deleteMany({ where: { tutorId: userId } });
+      }
     });
 
     it("should reject regular user token", async () => {

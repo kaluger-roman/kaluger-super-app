@@ -3,6 +3,7 @@
 ## 2026-12-07
 
 ### Fixed
+- Show seven-day TURN relay usage, protocols and directional bitrate in the admin overview, with optional coturn capacity and allocation-rejection alerts (#203).
 - Use complete reminder and lesson-list responses in frontend tests and scope each WebSocket call scenario independently (#126, #133, #150).
 - Isolate fullscreen controls tests and advance their fake timers inside React `act()` to stop timeouts from cascading to other files (#236).
 

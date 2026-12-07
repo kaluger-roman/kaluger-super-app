@@ -2,7 +2,7 @@ import axios from "axios";
 import { createEvent } from "effector";
 
 import { API_BASE_URL } from "../config";
-import { ADMIN_TOKEN_KEY } from "./admin.constants";
+import { ADMIN_OVERVIEW_TIMEOUT_MS, ADMIN_TOKEN_KEY } from "./admin.constants";
 import type {
   AdminAlertsResponse,
   AdminOverviewResponse,
@@ -32,8 +32,14 @@ adminApi.interceptors.request.use((config) => {
 
 adminApi.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401 || error.response?.status === 403) {
+  (error: unknown) => {
+    const token = localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (
+      token &&
+      axios.isAxiosError(error) &&
+      (error.response?.status === 401 || error.response?.status === 403) &&
+      error.config?.headers.get("Authorization") === `Bearer ${token}`
+    ) {
       localStorage.removeItem(ADMIN_TOKEN_KEY);
       adminTokenInvalidated();
     }
@@ -48,7 +54,9 @@ export const adminApiMethods = {
   },
 
   getOverview: async (): Promise<AdminOverviewResponse> => {
-    const response = await adminApi.get("/admin/overview");
+    const response = await adminApi.get<AdminOverviewResponse>("/admin/overview", {
+      timeout: ADMIN_OVERVIEW_TIMEOUT_MS,
+    });
     return response.data;
   },
 

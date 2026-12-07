@@ -41,6 +41,7 @@ import {
   resolvePairForTutor,
 } from "./callSignaling.helpers";
 import type { CallParticipant, LiveCall, ResolvedPair } from "./callSignaling.types";
+import { observeCallTransport } from "./callTransport";
 import { buildIceServers } from "./iceConfig";
 import { registerInviteAttempt } from "./inviteRateLimit";
 import { isLatestInvite, issueInviteTicket } from "./inviteSequence";
@@ -215,6 +216,13 @@ const relayMediaSignal = (
 };
 
 const handleSignal = async (sender: CallParticipant, data: CallSignalingInbound): Promise<void> => {
+  if (data.type === "call_transport_sample") {
+    const call = callRegistry.getCall(data.callId);
+    if (call && callRegistry.isParticipant(call, sender.kind, sender.id)) {
+      observeCallTransport(call, sender.kind, data, connectionOf(sender));
+    }
+    return;
+  }
   confirmPeerRestartDelivery(sender);
   if (data.type === "call_invite") {
     await handleInvite(sender, data);
@@ -259,10 +267,15 @@ const handleSignal = async (sender: CallParticipant, data: CallSignalingInbound)
   }
 };
 
-// Presence and sync are about the participant, not a call: a failure there has nobody to answer.
 const replyTargetOf = (data: CallSignalingInbound): CallReplyTarget | null => {
   if (data.type === "call_invite") return { inviteId: data.inviteId };
-  if (data.type === "presence_update" || data.type === "call_sync") return null;
+  if (
+    data.type === "presence_update" ||
+    data.type === "call_sync" ||
+    data.type === "call_transport_sample"
+  ) {
+    return null;
+  }
   return { callId: data.callId };
 };
 

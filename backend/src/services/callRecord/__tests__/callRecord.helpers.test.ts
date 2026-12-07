@@ -51,12 +51,7 @@ describe("toCallHistoryItem", () => {
     callerKind: "TUTOR",
     status: "COMPLETED",
     startedAt: new Date("2026-06-04T10:00:00.000Z"),
-    endedAt: new Date("2026-06-04T10:01:00.000Z"),
     durationSeconds: 60,
-    tutorId: "t1",
-    studentId: "s1",
-    lessonId: null,
-    createdAt: new Date("2026-06-04T10:01:00.000Z"),
     student: { name: "Иван" },
     tutor: { name: "Анна" },
     lesson: null,
@@ -84,7 +79,6 @@ describe("toCallHistoryItem", () => {
   it("should add the lesson summary with ISO dates", () => {
     const withLesson: CallRecordWithPeer = {
       ...record,
-      lessonId: "l1",
       lesson: {
         id: "l1",
         subject: "PHYSICS",

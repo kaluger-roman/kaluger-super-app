@@ -1,8 +1,37 @@
+type AdminCallTransportOverview = {
+  completedCalls: number;
+  knownRouteCalls: number;
+  relayCalls: number;
+  routeCoverage: number | null;
+  relayShare: number | null;
+  relayProtocolCalls: Record<"udp" | "tcp" | "tls", number>;
+  relayBitrate: {
+    measuredCalls: number;
+    averageSendBps: number | null;
+    averageReceiveBps: number | null;
+    peakSendBps: number | null;
+    peakReceiveBps: number | null;
+  };
+};
+
+type TurnStatus = {
+  collectedAt: string;
+  validForMs: number;
+  activeAllocations: number | null;
+  totalQuota: number | null;
+  maxBps: number | null;
+  bpsCapacity: number | null;
+  reservedAllocationCapacity: number | null;
+  rejectedAllocations486: number | null;
+};
+
 export type AdminOverviewResponse = {
   usersCount: number;
   studentsCount: number;
   lessonsCount: number;
   serverUptime: number;
+  callTransport?: AdminCallTransportOverview;
+  turnStatus?: TurnStatus | null;
 };
 
 export type BackupSettingsData = {

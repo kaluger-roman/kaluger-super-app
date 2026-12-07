@@ -33,6 +33,7 @@ export const createCallRecord = (args: CreateCallRecordArgs): Promise<void> =>
         status,
         startedAt,
         ...toFinalizedTimes(status, connectedAt, endedAt ?? new Date()),
+        ...args.transport,
       },
     });
   });

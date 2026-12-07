@@ -254,6 +254,130 @@ docker compose --project-directory .production/turn logs --since 10m turn \
   (`user-quota`) и в целом (`total-quota`).
 - `Allocation Bandwidth Quota Reached` — проверьте резерв полосы `bps-capacity`.
 
+#### Мониторинг TURN
+
+В «Админ-панель» → «Обзор» маршрут считается известным, если браузер хотя бы
+раз определил выбранную ICE-пару. Если хотя бы на одном замере звонок шёл через
+TURN, он попадает в долю TURN среди звонков с известным маршрутом. Один звонок
+может попасть в счётчик нескольких протоколов при смене пути или при разных
+протоколах у участников. Протокол определяет браузер со своей стороны реле.
+
+Средний битрейт взвешен по длительности замеров, пик берётся по самому
+быстрому измеренному интервалу. Входящая и исходящая скорости показаны со
+стороны измерявшего браузера. Это полезный трафик ICE-пары. Для сопоставления
+рядом показан `max-bps` coturn, переведённый из Б/с в Мбит/с на направление.
+Звонки без пары или достаточно долгого замера учитываются в охвате отдельно.
+
+Чтобы подключить состояние самого coturn, добавьте в используемый
+`.production/turn/turnserver.conf` следующие строки и перезапустите TURN
+в согласованное окно обслуживания.
+
+```ini
+prometheus
+prometheus-address=127.0.0.1
+prometheus-port=9641
+verbose
+```
+
+Coturn использует сеть хоста. Проверьте, что `9641/tcp` слушает только
+`127.0.0.1`, а `curl --fail http://127.0.0.1:9641/metrics` возвращает
+объявление `turn_total_allocations` типа `gauge`. Конфигурация экспортёра
+и расширение журнала нужны только при подключённом сборщике.
+
+Установите [сборщик](../../scripts/production/collect-turn-status.py) из
+активного релиза на хосте с Python 3.10 или новее. Из корня стека
+подготовьте отдельный каталог для снимков.
+
+```bash
+sudo install -d -o root -g root -m 0755 /var/lib/super-app
+sudo install -d -o root -g 1000 -m 2750 /var/lib/super-app/turn-monitoring
+sudo install -D -o root -g root -m 0755 \
+  .production/deploy/active/scripts/production/collect-turn-status.py \
+  /usr/local/lib/super-app/collect-turn-status.py
+```
+
+Подключите каталог только для чтения через вложенное bind-монтирование.
+Во время настройки стека при остановленном backend создайте точку монтирования
+в постоянном каталоге бэкапов. Используйте абсолютный путь из
+`realpath -e .production/backups` в записи `/etc/fstab`.
+
+```fstab
+/var/lib/super-app/turn-monitoring /absolute/runtime/backups/.turn-monitoring none bind,ro 0 0
+```
+
+Смонтируйте каталог командой `sudo mount /absolute/runtime/backups/.turn-monitoring`.
+`findmnt --mountpoint /absolute/runtime/backups/.turn-monitoring` должен показывать
+`ro`. Docker включает вложенное монтирование при каждом создании backend.
+Релизы монтируют один и тот же постоянный каталог бэкапов.
+[Вложенные монтирования Docker](https://docs.docker.com/engine/storage/bind-mounts/#recursive-mounts)
+
+Сохраните запуск одной итерации как `collect-super-app-turn-status`.
+Укажите абсолютный путь к каталогу стека.
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd /absolute/path/to/super-app-production
+umask 077
+snapshot="$(mktemp "${TMPDIR:-/tmp}/turn-monitoring-log.XXXXXX")"
+trap 'rm -f -- "$snapshot"' EXIT
+
+log_start_args=()
+if turn="$(timeout 5s docker compose --project-directory .production/turn ps -q turn)" &&
+    [ -n "$turn" ] &&
+    started_at="$(timeout 5s docker inspect --format '{{.State.StartedAt}}' "$turn")" &&
+    timeout 5s docker logs --timestamps --tail=4000 "$turn" >"$snapshot" 2>&1 &&
+    [ "$started_at" = "$(timeout 5s docker inspect --format '{{.State.StartedAt}}' "$turn")" ]; then
+  log_start_args=(--coturn-started-at "$started_at")
+else
+  : >"$snapshot"
+fi
+
+python3 /usr/local/lib/super-app/collect-turn-status.py \
+  --config .production/turn/turnserver.conf \
+  --log-file "$snapshot" \
+  "${log_start_args[@]}" \
+  --output /var/lib/super-app/turn-monitoring/status.json
+```
+
+Установите обёртку с владельцем `root` для запуска из системного cron.
+
+```bash
+sudo install -o root -g root -m 0755 collect-super-app-turn-status /usr/local/sbin/collect-super-app-turn-status
+```
+
+Проверьте один запуск и добавьте расписание в `/etc/cron.d/super-app-turn-status`.
+
+```cron
+* * * * * root flock -n /run/lock/super-app-turn-status /usr/local/sbin/collect-super-app-turn-status
+```
+
+Задайте `TURN_STATUS_FILE=/app/backups/.turn-monitoring/status.json`
+в `.production/backend.env` и пересоздайте backend после подключения
+монтирования. Сборщик атомарно обновляет снимок по исходному пути на хосте.
+Группа backend (`1000` в production-образе) читает JSON через отдельное
+монтирование. Проверьте появление показаний в «Обзоре».
+
+Пустой gauge с объявлением означает ноль аллокаций. Если экспортёр недоступен,
+число активных аллокаций неизвестно. Весь снимок становится недоступен через
+три минуты. Число
+отказов показывает, сколько `486` за последние 20 минут зафиксировано в
+журнале. Для подтверждения нуля нужны непрерывная работа coturn с подробным
+журналом в течение окна и свежий хвост журнала с более ранней записью.
+Лимиты и режим журнала учитываются, если файл конфигурации предшествует
+подтверждённому запуску coturn. После изменения файла примените конфигурацию
+перезапуском. Неполный или устаревший
+снимок без подтверждённых отказов оставляет значение неизвестным. При потере
+источника алерт ждёт следующей полноценной проверки. Для отсутствующих в
+читаемой конфигурации `total-quota`, `max-bps` и `bps-capacity` действуют
+штатные нулевые значения. [Пример конфигурации coturn 4.19.2](https://github.com/coturn/coturn/blob/4.19.2/examples/etc/turnserver.conf)
+
+Каждые 15 минут приложение проверяет загрузку и отказы. Алерт открывается,
+когда зафиксирован `486` или число активных аллокаций превышает 70% общей
+квоты либо `floor(bps-capacity / max-bps)`. Для шаблона это более 70% от
+16 общих аллокаций или от 8 полных резервов полосы. Короткие пики нагрузки
+между проверками видны по журналу, если coturn успел отклонить аллокацию.
+
 ## Выполненная проверка — 04.11.2026
 
 - Production build frontend/backend завершён; deploy env валиден, все 44 миграции

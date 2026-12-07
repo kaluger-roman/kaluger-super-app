@@ -68,6 +68,21 @@ export type IceCandidatePayload = {
   usernameFragment?: string | null;
 };
 
+export type TurnRelayProtocol = "udp" | "tcp" | "tls";
+
+export type CallTransportSample = {
+  type: "call_transport_sample";
+  callId: string;
+  sampledAt: number;
+} & (
+  | { route: "direct" }
+  | {
+      route: "relay";
+      relayProtocol?: TurnRelayProtocol;
+      window?: { durationMs: number; bytesSent: number; bytesReceived: number };
+    }
+);
+
 export type CallSignalingInbound =
   | { type: "call_invite"; inviteId: string; targetStudentId?: string; lessonId?: string }
   | { type: "call_accept"; callId: string; pushEndpoint?: string }
@@ -86,6 +101,7 @@ export type CallSignalingInbound =
       cameraAvailable: boolean;
     }
   | { type: "call_connected"; callId: string }
+  | CallTransportSample
   | {
       type: "presence_update";
       presence: PresenceState;

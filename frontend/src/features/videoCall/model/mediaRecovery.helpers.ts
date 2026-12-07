@@ -1,4 +1,5 @@
 import type { LocalMediaParams } from "./call.types";
+import { resetTransportSample } from "./callTransportStats.helpers";
 import { buildRtcConfiguration } from "./iceConfig.helpers";
 import type {
   FirstOfferSource,
@@ -74,6 +75,7 @@ export const restartIce = async ({
     if (session.pc !== pc) return false;
   }
   pc.restartIce();
+  resetTransportSample(pc);
   session.iceRestartRequested = true;
   return true;
 };

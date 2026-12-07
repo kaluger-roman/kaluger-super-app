@@ -39,6 +39,7 @@ const BACKUP_SETTINGS: BackupSettingsFullResponse = {
   files: [],
   totalSizeMb: 0,
 };
+const EMPTY_OVERVIEW = { usersCount: 0, studentsCount: 0, lessonsCount: 0, serverUptime: 0 };
 
 const unreadCritical = makeAlert({ id: "a1" });
 const unreadWarning = makeAlert({ id: "a2", severity: "warning" });
@@ -56,7 +57,7 @@ const adminScope = ({ token = "admin-token", alerts = [] }: ScopeOptions = {}) =
       [$alerts, alerts],
     ],
     handlers: [
-      [getOverviewFx, () => Promise.resolve(null)],
+      [getOverviewFx, () => Promise.resolve(EMPTY_OVERVIEW)],
       [getBackupSettingsFx, () => Promise.resolve(BACKUP_SETTINGS)],
       [getAdminSettingsFx, () => Promise.resolve({ alertEmail: null, alertEmailEnabled: true })],
     ],
@@ -102,7 +103,7 @@ describe("features/admin/models/adminAlerts.model", () => {
         values: [[$adminToken, null]],
         handlers: [
           [loginFx, () => Promise.resolve("admin-token")],
-          [getOverviewFx, () => Promise.resolve(null)],
+          [getOverviewFx, () => Promise.resolve(EMPTY_OVERVIEW)],
           [getBackupSettingsFx, () => Promise.resolve(BACKUP_SETTINGS)],
           [
             getAdminSettingsFx,
