@@ -1,18 +1,16 @@
 import type { FC } from "react";
 
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  Typography,
-  Chip,
-  useMediaQuery,
-  useTheme,
-} from "@mui/material";
+import { Close as CloseIcon } from "@mui/icons-material";
+import { Chip, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { useUnit } from "effector-react";
 
-import { getStatusColor, getStatusLabel } from "@shared";
-import { ConfirmDialog } from "@shared/ui";
+import {
+  CompactDialogActions,
+  ConfirmDialog,
+  getStatusColor,
+  getStatusLabel,
+  useDialogCloseFocus,
+} from "@shared";
 
 import { LessonDetails } from "./LessonDetails";
 import { LessonDialogActions } from "./LessonDialogActions";
@@ -21,6 +19,7 @@ import { lessonsModel } from "../../models";
 
 export const LessonViewDialog: FC = () => {
   const open = useUnit(lessonsModel.$isViewDialogOpen);
+  const closeButtonRef = useDialogCloseFocus(open);
   const lesson = useUnit(lessonsModel.$viewingLesson);
   const confirmDialog = useUnit(lessonsModel.$confirmDialog);
   const theme = useTheme();
@@ -34,36 +33,41 @@ export const LessonViewDialog: FC = () => {
   if (!lesson) return null;
 
   return (
-    <Dialog
+    <Styled.Dialog
       open={open}
       onClose={() => actions.viewDialogClosed()}
       maxWidth="sm"
       fullWidth
       fullScreen={isMobile}
-      PaperProps={{
-        sx: {
-          borderRadius: isMobile ? 0 : 2,
-          maxHeight: isMobile ? "100vh" : "90vh",
-        },
-      }}
+      $isMobile={isMobile}
     >
-      <DialogTitle>
-        <Styled.StatusChipBox>
-          <Typography variant="h6">Урок</Typography>
-          <Chip
-            label={getStatusLabel(lesson.status)}
-            color={getStatusColor(lesson.status)}
-            size="small"
-          />
-        </Styled.StatusChipBox>
-      </DialogTitle>
+      {isMobile && (
+        <CompactDialogActions.CloseButton
+          ref={closeButtonRef}
+          aria-label="Закрыть"
+          onClick={() => actions.viewDialogClosed()}
+        >
+          <CloseIcon fontSize="small" />
+        </CompactDialogActions.CloseButton>
+      )}
+      <Styled.Title $isMobile={isMobile}>
+        <Typography component="span" variant="h6">
+          Урок
+        </Typography>
+        <Chip
+          component="span"
+          label={getStatusLabel(lesson.status)}
+          color={getStatusColor(lesson.status)}
+          size="small"
+        />
+      </Styled.Title>
 
-      <DialogContent>
+      <Styled.Content $isMobile={isMobile}>
         <LessonDetails lesson={lesson} />
-      </DialogContent>
+      </Styled.Content>
 
-      <Styled.ActionsBox>
-        <LessonDialogActions lesson={lesson} isMobile={isMobile} />
+      <Styled.ActionsBox $isMobile={isMobile}>
+        <LessonDialogActions lesson={lesson} isMobile={isMobile} closeButtonRef={closeButtonRef} />
       </Styled.ActionsBox>
 
       <ConfirmDialog
@@ -74,6 +78,6 @@ export const LessonViewDialog: FC = () => {
         message={confirmDialog.message}
         severity={confirmDialog.severity}
       />
-    </Dialog>
+    </Styled.Dialog>
   );
 };

@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-mobile-lesson-actions-96",
+  "base_ref": "origin/main",
+  "base_commit": "ca2a11ce875cadda684d39206ddf5ebce7865555",
+  "mode": "working-tree",
+  "snapshot_sha256": "abd6f44ef014e1b735364531d5baa9540c237859b3b971357fb37400da81d961",
+  "threshold": 50,
+  "iteration": 3,
+  "timestamp": "2026-12-07T16:52:38.362Z",
+  "diff_stats": {
+    "files_changed": 17,
+    "insertions": 697,
+    "deletions": 300
+  },
+  "summary": {
+    "raw_findings": 0,
+    "after_dedup": 0,
+    "after_score_filter": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {}
+  },
+  "findings": [],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed"
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed"
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed"
+      },
+      {
+        "role": "security",
+        "status": "completed"
+      },
+      {
+        "role": "type-safety",
+        "status": "completed"
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed"
+      },
+      {
+        "role": "cross-file",
+        "status": "completed"
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed"
+      },
+      {
+        "role": "hacks",
+        "status": "completed"
+      }
+    ],
+    "scorers": []
+  },
+  "qa_follow_up": {
+    "snapshot_sha256": "8aa2f4fcdc9f266c70c847e0cab46d92a8b490a4448e6e9d2622ce48285c0c35",
+    "change": "QA обнаружил разрыв подписи в нижнем ряду на 361 px. Main применил адаптацию ширины по содержимому на мобильных ширинах, точная QA-проверка выполняется отдельно."
+  }
+}

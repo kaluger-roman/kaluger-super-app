@@ -1,0 +1,1565 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-mobile-lesson-actions-96",
+  "feature_id": "codex/fix-mobile-lesson-actions-96",
+  "spec_path": null,
+  "base_url": "http://localhost:3210",
+  "run_at": "2026-12-07T16:41:38.481Z",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4.md",
+  "readiness": "yellow",
+  "revision": {
+    "commit": "1d4d2a3f24c9875440121d9a3c329895c9445d80",
+    "dirty": true,
+    "snapshot_sha256": "003fe52779cd2a292ab6df06e159ac89b049e3b2cc8efb0b713b08f2ed5bb76f"
+  },
+  "iteration": 1,
+  "environment": {
+    "mode": "host",
+    "browser": "Chromium 143.0.7499.4",
+    "fixture_api": "http://127.0.0.1:3211/api/__test__",
+    "console_errors_or_warnings": [],
+    "network_errors": [],
+    "api_responses": 96,
+    "browser_mutations": [],
+    "limitations": [
+      "Нативный Safari и production-сборка вне покрытия браузерного прогона.",
+      "После R1–N4 изменилась запись десктопного медиаусловия. N5 проверен отдельным контекстом на следующем снимке."
+    ]
+  },
+  "coverage": {
+    "total": 8,
+    "passed": 6,
+    "failed": 0,
+    "warned": 2,
+    "scenarios": [
+      {
+        "id": "R1",
+        "title": "Повтор бага: просмотр урока с историей звонков на телефоне",
+        "priority": "P1",
+        "status": "warn",
+        "finding_ids": [
+          1
+        ],
+        "actual": "Начало и все действия доступны. Свайп в деталях показал третий звонок. Панель, детали и прокручиваемая страница за окном остались на месте при свайпе по панели. При 375 px подпись редактирования переносится на две строки.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/01-lesson-open-mobile-375.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/02-lesson-mobile-last-call.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/03-lesson-mobile-panel-swipe.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/04-lesson-mobile-320x667.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/05-upper-touch-target.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/06-lower-touch-target.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/07-lesson-mobile-375x812.png"
+        ],
+        "snapshot_sha256": "003fe52779cd2a292ab6df06e159ac89b049e3b2cc8efb0b713b08f2ed5bb76f",
+        "observed": {
+          "closedBackground": {
+            "before": {
+              "scrollTop": 0,
+              "clientHeight": 667,
+              "scrollHeight": 3189,
+              "bodyOverflow": "visible"
+            },
+            "after": {
+              "scrollTop": 251,
+              "clientHeight": 667,
+              "scrollHeight": 3189,
+              "bodyOverflow": "visible"
+            }
+          },
+          "375x667": {
+            "dialog": {
+              "box": [
+                16,
+                16,
+                343,
+                635
+              ],
+              "clientHeight": 635,
+              "scrollHeight": 635,
+              "scrollTop": 0
+            },
+            "title": {
+              "box": [
+                16,
+                16,
+                343,
+                52
+              ],
+              "clientHeight": 52,
+              "scrollHeight": 52,
+              "scrollTop": 0
+            },
+            "details": {
+              "box": [
+                16,
+                68,
+                343,
+                462
+              ],
+              "clientHeight": 462,
+              "scrollHeight": 557,
+              "scrollTop": 0
+            },
+            "panel": {
+              "box": [
+                16,
+                530,
+                343,
+                121
+              ],
+              "clientHeight": 120,
+              "scrollHeight": 120,
+              "scrollTop": 0
+            },
+            "actions": {
+              "Закрыть": {
+                "rect": [
+                  311,
+                  26,
+                  32,
+                  32
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Позвонить": {
+                "rect": [
+                  36,
+                  539,
+                  147.5,
+                  54
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Редактировать": {
+                "rect": [
+                  191.5,
+                  539,
+                  147.5,
+                  54
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Перенести": {
+                "rect": [
+                  36,
+                  599,
+                  95.7,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Отменить": {
+                "rect": [
+                  139.7,
+                  599,
+                  95.7,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Удалить": {
+                "rect": [
+                  243.3,
+                  599,
+                  95.7,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              }
+            }
+          },
+          "detailsSwipe": {
+            "before": 0,
+            "after": 95,
+            "lastCallInitially": {
+              "x": 37,
+              "y": 546.578125,
+              "width": 301,
+              "height": 69
+            },
+            "lastCallAfter": {
+              "x": 37,
+              "y": 451.578125,
+              "width": 301,
+              "height": 69
+            },
+            "panelBefore": [
+              16,
+              530,
+              343,
+              121
+            ],
+            "panelAfter": [
+              16,
+              530,
+              343,
+              121
+            ]
+          },
+          "panelSwipe": {
+            "detailsBefore": 0,
+            "detailsAfter": 0,
+            "modalBefore": 0,
+            "modalAfter": 0,
+            "backgroundBefore": {
+              "scrollTop": 404,
+              "clientHeight": 667,
+              "scrollHeight": 3189,
+              "bodyOverflow": "visible"
+            },
+            "backgroundAfter": {
+              "scrollTop": 404,
+              "clientHeight": 667,
+              "scrollHeight": 3189,
+              "bodyOverflow": "visible"
+            }
+          },
+          "320x667": {
+            "dialog": {
+              "box": [
+                16,
+                16,
+                288,
+                635
+              ],
+              "clientHeight": 635,
+              "scrollHeight": 635,
+              "scrollTop": 0
+            },
+            "title": {
+              "box": [
+                16,
+                16,
+                288,
+                52
+              ],
+              "clientHeight": 52,
+              "scrollHeight": 52,
+              "scrollTop": 0
+            },
+            "details": {
+              "box": [
+                16,
+                68,
+                288,
+                478
+              ],
+              "clientHeight": 478,
+              "scrollHeight": 615,
+              "scrollTop": 0
+            },
+            "panel": {
+              "box": [
+                16,
+                546,
+                288,
+                105
+              ],
+              "clientHeight": 104,
+              "scrollHeight": 104,
+              "scrollTop": 0
+            },
+            "actions": {
+              "Закрыть": {
+                "rect": [
+                  256,
+                  26,
+                  32,
+                  32
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Позвонить": {
+                "rect": [
+                  32,
+                  555,
+                  124,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": false,
+                "hitCenter": true
+              },
+              "Редактировать": {
+                "rect": [
+                  164,
+                  555,
+                  124,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": false,
+                "hitCenter": true
+              },
+              "Перенести": {
+                "rect": [
+                  32,
+                  599,
+                  89.5,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Отменить": {
+                "rect": [
+                  127.5,
+                  599,
+                  82.8,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Удалить": {
+                "rect": [
+                  216.3,
+                  599,
+                  71.7,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              }
+            }
+          },
+          "tapNearBoundary": [
+            {
+              "sent": [
+                94,
+                595
+              ],
+              "clickTarget": "Позвонить",
+              "trusted": true,
+              "x": 94,
+              "y": 595,
+              "pointerType": "touch",
+              "opened": "Начать видеозвонок"
+            },
+            {
+              "sent": [
+                94,
+                597
+              ],
+              "clickTarget": "Перенести",
+              "trusted": true,
+              "x": 94,
+              "y": 597,
+              "pointerType": "touch",
+              "opened": "Перенести урок"
+            }
+          ],
+          "375x812": {
+            "dialog": {
+              "box": [
+                16,
+                16,
+                343,
+                780
+              ],
+              "clientHeight": 780,
+              "scrollHeight": 780,
+              "scrollTop": 0
+            },
+            "title": {
+              "box": [
+                16,
+                16,
+                343,
+                52
+              ],
+              "clientHeight": 52,
+              "scrollHeight": 52,
+              "scrollTop": 0
+            },
+            "details": {
+              "box": [
+                16,
+                68,
+                343,
+                607
+              ],
+              "clientHeight": 607,
+              "scrollHeight": 607,
+              "scrollTop": 0
+            },
+            "panel": {
+              "box": [
+                16,
+                675,
+                343,
+                121
+              ],
+              "clientHeight": 120,
+              "scrollHeight": 120,
+              "scrollTop": 0
+            },
+            "actions": {
+              "Закрыть": {
+                "rect": [
+                  311,
+                  26,
+                  32,
+                  32
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Позвонить": {
+                "rect": [
+                  36,
+                  684,
+                  147.5,
+                  54
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Редактировать": {
+                "rect": [
+                  191.5,
+                  684,
+                  147.5,
+                  54
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Перенести": {
+                "rect": [
+                  36,
+                  744,
+                  95.7,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Отменить": {
+                "rect": [
+                  139.7,
+                  744,
+                  95.7,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Удалить": {
+                "rect": [
+                  243.3,
+                  744,
+                  95.7,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "R2",
+        "title": "Карточка ученика с длинной заметкой",
+        "priority": "P1",
+        "status": "warn",
+        "finding_ids": [
+          1
+        ],
+        "actual": "Детали прокрутились до даты обновления, расположение и порядок фокуса команд подтверждены, четыре действия открыли соответствующие окна. При 375 px подпись редактирования переносится на две строки.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/08-student-open-mobile.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/09-student-mobile-updated-at.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/10-student-desktop-close-focus.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/11-student-call-confirmation.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/12-student-archive-confirmation.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/13-student-delete-confirmation.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/14-student-edit.png"
+        ],
+        "snapshot_sha256": "003fe52779cd2a292ab6df06e159ac89b049e3b2cc8efb0b713b08f2ed5bb76f",
+        "observed": {
+          "mobile": {
+            "dialog": {
+              "box": [
+                16,
+                0,
+                343,
+                667
+              ],
+              "clientHeight": 667,
+              "scrollHeight": 667,
+              "scrollTop": 0
+            },
+            "title": {
+              "box": [
+                16,
+                0,
+                343,
+                52
+              ],
+              "clientHeight": 52,
+              "scrollHeight": 52,
+              "scrollTop": 0
+            },
+            "details": {
+              "box": [
+                16,
+                52,
+                343,
+                494
+              ],
+              "clientHeight": 493,
+              "scrollHeight": 1115,
+              "scrollTop": 0
+            },
+            "panel": {
+              "box": [
+                16,
+                546,
+                343,
+                121
+              ],
+              "clientHeight": 120,
+              "scrollHeight": 120,
+              "scrollTop": 0
+            },
+            "actions": {
+              "Закрыть": {
+                "rect": [
+                  311,
+                  10,
+                  32,
+                  32
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Видеозвонок": {
+                "rect": [
+                  36,
+                  555,
+                  147.5,
+                  54
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Редактировать": {
+                "rect": [
+                  191.5,
+                  555,
+                  147.5,
+                  54
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "В архив": {
+                "rect": [
+                  36,
+                  615,
+                  147.5,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Удалить": {
+                "rect": [
+                  191.5,
+                  615,
+                  147.5,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              }
+            }
+          },
+          "tabOrder": [
+            "Видеозвонок",
+            "Редактировать",
+            "В архив",
+            "Удалить",
+            "Закрыть"
+          ],
+          "scroll": {
+            "before": 0,
+            "after": 622,
+            "updateText": "Обновлен: 7 декабря 2026 г.",
+            "panel": [
+              16,
+              546,
+              343,
+              121
+            ]
+          },
+          "desktop": {
+            "dialog": {
+              "box": [
+                150,
+                33.3,
+                600,
+                600.3
+              ],
+              "clientHeight": 600,
+              "scrollHeight": 600,
+              "scrollTop": 0
+            },
+            "title": {
+              "box": [
+                150,
+                33.3,
+                600,
+                51.6
+              ],
+              "clientHeight": 52,
+              "scrollHeight": 52,
+              "scrollTop": 0
+            },
+            "details": {
+              "box": [
+                150,
+                84.9,
+                600,
+                354.7
+              ],
+              "clientHeight": 353,
+              "scrollHeight": 856,
+              "scrollTop": 341
+            },
+            "panel": {
+              "box": [
+                150,
+                439.6,
+                600,
+                194
+              ],
+              "clientHeight": 194,
+              "scrollHeight": 194,
+              "scrollTop": 0
+            },
+            "actions": {
+              "Закрыть": {
+                "rect": [
+                  454.9,
+                  475.1,
+                  271.1,
+                  50.5
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Видеозвонок": {
+                "rect": [
+                  174,
+                  447.6,
+                  256.9,
+                  48.5
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Редактировать": {
+                "rect": [
+                  454.9,
+                  533.6,
+                  271.1,
+                  48.5
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "В архив": {
+                "rect": [
+                  174,
+                  504.1,
+                  256.9,
+                  48.8
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Удалить": {
+                "rect": [
+                  174,
+                  560.9,
+                  256.9,
+                  48.8
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              }
+            }
+          },
+          "closeFocus": "375 → 900 → 375",
+          "actionPath": "Видеозвонок, архив, удаление и редактирование открылись. Все формы закрыты через «Отмена»."
+        }
+      },
+      {
+        "id": "R3",
+        "title": "Перенос урока на узком экране",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "Поля и команды доступны на 320×667 и 375×667. Недопустимый диапазон блокирует подтверждение. После отмены исходные начало, окончание и статус SCHEDULED сохранены.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/15-reschedule-mobile-320.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/16-reschedule-mobile-edited.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/17-reschedule-cancel-return-320.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/18-reschedule-mobile-375.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/19-reschedule-mobile-invalid-range.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/20-reschedule-cancel-return-375.png"
+        ],
+        "snapshot_sha256": "003fe52779cd2a292ab6df06e159ac89b049e3b2cc8efb0b713b08f2ed5bb76f",
+        "observed": {
+          "width320": {
+            "dialog": {
+              "box": [
+                16,
+                0,
+                288,
+                667
+              ],
+              "clientHeight": 667,
+              "scrollHeight": 667,
+              "scrollTop": 0
+            },
+            "title": {
+              "box": [
+                16,
+                0,
+                288,
+                106
+              ],
+              "clientHeight": 106,
+              "scrollHeight": 106,
+              "scrollTop": 0
+            },
+            "details": {
+              "box": [
+                16,
+                106,
+                288,
+                486
+              ],
+              "clientHeight": 486,
+              "scrollHeight": 486,
+              "scrollTop": 0
+            },
+            "panel": {
+              "box": [
+                16,
+                592,
+                288,
+                75
+              ],
+              "clientHeight": 74,
+              "scrollHeight": 74,
+              "scrollTop": 0
+            },
+            "actions": {
+              "Отмена": {
+                "rect": [
+                  32,
+                  609,
+                  125,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Перенести урок": {
+                "rect": [
+                  163,
+                  609,
+                  125,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              }
+            },
+            "fields": [
+              "Новое время начала08.12.2026 19:15Новое время начала",
+              "Новое время окончания08.12.2026 20:15Новое время окончанияПродолжительность: 60 мин."
+            ]
+          },
+          "changedMinute": [
+            "15",
+            "16"
+          ],
+          "persisted": {
+            "startTime": "2026-12-08T16:15:00.000Z",
+            "endTime": "2026-12-08T17:15:00.000Z",
+            "status": "SCHEDULED"
+          },
+          "width375": {
+            "dialog": {
+              "box": [
+                16,
+                0,
+                343,
+                667
+              ],
+              "clientHeight": 667,
+              "scrollHeight": 667,
+              "scrollTop": 0
+            },
+            "title": {
+              "box": [
+                16,
+                0,
+                343,
+                86.9
+              ],
+              "clientHeight": 87,
+              "scrollHeight": 87,
+              "scrollTop": 0
+            },
+            "details": {
+              "box": [
+                16,
+                86.9,
+                343,
+                505.1
+              ],
+              "clientHeight": 505,
+              "scrollHeight": 505,
+              "scrollTop": 0
+            },
+            "panel": {
+              "box": [
+                16,
+                592,
+                343,
+                75
+              ],
+              "clientHeight": 74,
+              "scrollHeight": 74,
+              "scrollTop": 0
+            },
+            "actions": {
+              "Отмена": {
+                "rect": [
+                  36,
+                  609,
+                  147.5,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Перенести урок": {
+                "rect": [
+                  191.5,
+                  609,
+                  147.5,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              }
+            },
+            "fields": [
+              "Новое время начала08.12.2026 19:15Новое время начала",
+              "Новое время окончания08.12.2026 20:15Новое время окончанияПродолжительность: 60 мин."
+            ]
+          },
+          "invalidEndHour": [
+            "20",
+            "18"
+          ]
+        }
+      },
+      {
+        "id": "N1",
+        "title": "Запланированный и отменённый урок ученика без кабинета",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "Редактирование и подтверждения восстановления и удаления открылись. После отмены подтверждений статус остался CANCELLED.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/21-lesson-without-cabinet-scheduled.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/22-lesson-without-cabinet-edit.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/23-lesson-without-cabinet-cancelled.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/24-lesson-restore-confirmation.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/25-lesson-delete-confirmation.png"
+        ],
+        "snapshot_sha256": "003fe52779cd2a292ab6df06e159ac89b049e3b2cc8efb0b713b08f2ed5bb76f",
+        "observed": {
+          "scheduled": {
+            "dialog": {
+              "box": [
+                16,
+                16,
+                288,
+                635
+              ],
+              "clientHeight": 635,
+              "scrollHeight": 635,
+              "scrollTop": 0
+            },
+            "title": {
+              "box": [
+                16,
+                16,
+                288,
+                52
+              ],
+              "clientHeight": 52,
+              "scrollHeight": 52,
+              "scrollTop": 0
+            },
+            "details": {
+              "box": [
+                16,
+                68,
+                288,
+                478
+              ],
+              "clientHeight": 478,
+              "scrollHeight": 478,
+              "scrollTop": 0
+            },
+            "panel": {
+              "box": [
+                16,
+                546,
+                288,
+                105
+              ],
+              "clientHeight": 104,
+              "scrollHeight": 104,
+              "scrollTop": 0
+            },
+            "actions": {
+              "Закрыть": {
+                "rect": [
+                  256,
+                  26,
+                  32,
+                  32
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Редактировать": {
+                "rect": [
+                  32,
+                  555,
+                  256,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": false,
+                "hitCenter": true
+              },
+              "Перенести": {
+                "rect": [
+                  32,
+                  599,
+                  89.5,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Отменить": {
+                "rect": [
+                  127.5,
+                  599,
+                  82.8,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Удалить": {
+                "rect": [
+                  216.3,
+                  599,
+                  71.7,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              }
+            }
+          },
+          "cancelled": {
+            "dialog": {
+              "box": [
+                16,
+                16,
+                288,
+                635
+              ],
+              "clientHeight": 635,
+              "scrollHeight": 635,
+              "scrollTop": 0
+            },
+            "title": {
+              "box": [
+                16,
+                16,
+                288,
+                52
+              ],
+              "clientHeight": 52,
+              "scrollHeight": 52,
+              "scrollTop": 0
+            },
+            "details": {
+              "box": [
+                16,
+                68,
+                288,
+                478
+              ],
+              "clientHeight": 478,
+              "scrollHeight": 478,
+              "scrollTop": 0
+            },
+            "panel": {
+              "box": [
+                16,
+                546,
+                288,
+                105
+              ],
+              "clientHeight": 104,
+              "scrollHeight": 104,
+              "scrollTop": 0
+            },
+            "actions": {
+              "Закрыть": {
+                "rect": [
+                  256,
+                  26,
+                  32,
+                  32
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Редактировать": {
+                "rect": [
+                  32,
+                  555,
+                  256,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": false,
+                "hitCenter": true
+              },
+              "Восстановить": {
+                "rect": [
+                  32,
+                  599,
+                  144.6,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Удалить": {
+                "rect": [
+                  182.6,
+                  599,
+                  105.4,
+                  38
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              }
+            }
+          },
+          "state": "CANCELLED"
+        }
+      },
+      {
+        "id": "N2",
+        "title": "Отмена подтверждения видеозвонка по уроку",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "После «Отмена» карточка снова доступна, исходящий звонок не появился, три тестовых звонка в истории остались.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/26-lesson-call-confirmation.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/27-lesson-call-cancelled-return.png"
+        ],
+        "snapshot_sha256": "003fe52779cd2a292ab6df06e159ac89b049e3b2cc8efb0b713b08f2ed5bb76f",
+        "observed": {
+          "outcome": "Вернулась карточка с тремя исходными записями. Исходящий звонок не появился."
+        }
+      },
+      {
+        "id": "N3",
+        "title": "Широкий экран и граница 600 px",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "Действия в двух колонках и «Закрыть» в нижней части видны на desktop. При 600×667 max-height 635 px, при 900×667 max-height 600,3 px.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/28-lesson-desktop.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/29-lesson-desktop-600.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/30-lesson-desktop-900.png"
+        ],
+        "snapshot_sha256": "003fe52779cd2a292ab6df06e159ac89b049e3b2cc8efb0b713b08f2ed5bb76f",
+        "observed": {
+          "desktop": {
+            "dialog": {
+              "box": [
+                250,
+                42,
+                600,
+                756
+              ],
+              "clientHeight": 756,
+              "scrollHeight": 756,
+              "scrollTop": 0
+            },
+            "title": {
+              "box": [
+                250,
+                42,
+                600,
+                56
+              ],
+              "clientHeight": 56,
+              "scrollHeight": 56,
+              "scrollTop": 0
+            },
+            "details": {
+              "box": [
+                250,
+                98,
+                600,
+                441.3
+              ],
+              "clientHeight": 441,
+              "scrollHeight": 480,
+              "scrollTop": 0
+            },
+            "panel": {
+              "box": [
+                250,
+                539.3,
+                600,
+                258.8
+              ],
+              "clientHeight": 259,
+              "scrollHeight": 259,
+              "scrollTop": 0
+            },
+            "actions": {
+              "Закрыть": {
+                "rect": [
+                  554,
+                  611.8,
+                  272,
+                  50.5
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Позвонить": {
+                "rect": [
+                  274,
+                  547.3,
+                  552,
+                  48.5
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Редактировать": {
+                "rect": [
+                  554,
+                  670.3,
+                  272,
+                  48.5
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Перенести": {
+                "rect": [
+                  274,
+                  611.8,
+                  272,
+                  48.8
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Отменить": {
+                "rect": [
+                  274,
+                  668.5,
+                  272,
+                  48.8
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              },
+              "Удалить": {
+                "rect": [
+                  274,
+                  725.3,
+                  272,
+                  48.8
+                ],
+                "textInButton": true,
+                "touch44": true,
+                "hitCenter": true
+              }
+            }
+          },
+          "width600": {
+            "maxHeight": "635px",
+            "visualHeight": 635,
+            "scrollHeight": 635,
+            "innerHeight": 667,
+            "viewportHeight": 667,
+            "type": "desktop"
+          },
+          "width900": {
+            "maxHeight": "600.3px",
+            "visualHeight": 600.296875,
+            "scrollHeight": 600,
+            "innerHeight": 667,
+            "viewportHeight": 667,
+            "type": "desktop"
+          },
+          "outcome": "Карточка закрылась, снова доступен список уроков."
+        }
+      },
+      {
+        "id": "N4",
+        "title": "Доступ к действиям при 320×128",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "Сенсорный жест от шапки прокручивает окно урока на 77 px и окно ученика на 46 px. Нижние кнопки целиком видны.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/31-lesson-short-window-initial.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/32-lesson-short-window-touch.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/33-student-short-window-initial.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/34-student-short-window-touch.png"
+        ],
+        "snapshot_sha256": "003fe52779cd2a292ab6df06e159ac89b049e3b2cc8efb0b713b08f2ed5bb76f",
+        "observed": {
+          "lesson": {
+            "initial": {
+              "box": [
+                16,
+                16,
+                288,
+                96
+              ],
+              "clientHeight": 96,
+              "scrollHeight": 173,
+              "scrollTop": 0
+            },
+            "touchOffset": 77,
+            "touchFullyVisible": true,
+            "geometryAfterTouch": {
+              "dialog": {
+                "box": [
+                  16,
+                  16,
+                  288,
+                  96
+                ],
+                "clientHeight": 96,
+                "scrollHeight": 173,
+                "scrollTop": 77
+              },
+              "title": {
+                "box": [
+                  16,
+                  -61,
+                  288,
+                  52
+                ],
+                "clientHeight": 52,
+                "scrollHeight": 52,
+                "scrollTop": 0
+              },
+              "details": {
+                "box": [
+                  16,
+                  -9,
+                  288,
+                  16
+                ],
+                "clientHeight": 16,
+                "scrollHeight": 615,
+                "scrollTop": 0
+              },
+              "panel": {
+                "box": [
+                  16,
+                  7,
+                  288,
+                  105
+                ],
+                "clientHeight": 104,
+                "scrollHeight": 104,
+                "scrollTop": 0
+              },
+              "actions": {
+                "Закрыть": {
+                  "rect": [
+                    256,
+                    -51,
+                    32,
+                    32
+                  ],
+                  "textInButton": true,
+                  "touch44": false,
+                  "hitCenter": false
+                },
+                "Редактировать": {
+                  "rect": [
+                    164,
+                    16,
+                    124,
+                    38
+                  ],
+                  "textInButton": true,
+                  "touch44": false,
+                  "hitCenter": true
+                },
+                "Удалить": {
+                  "rect": [
+                    216.3,
+                    60,
+                    71.7,
+                    38
+                  ],
+                  "textInButton": true,
+                  "touch44": true,
+                  "hitCenter": true
+                }
+              }
+            }
+          },
+          "student": {
+            "initial": {
+              "box": [
+                16,
+                0,
+                288,
+                128
+              ],
+              "clientHeight": 128,
+              "scrollHeight": 174,
+              "scrollTop": 0
+            },
+            "touchOffset": 46,
+            "touchFullyVisible": true,
+            "geometryAfterTouch": {
+              "dialog": {
+                "box": [
+                  16,
+                  0,
+                  288,
+                  128
+                ],
+                "clientHeight": 128,
+                "scrollHeight": 174,
+                "scrollTop": 46
+              },
+              "title": {
+                "box": [
+                  16,
+                  -46,
+                  288,
+                  52
+                ],
+                "clientHeight": 52,
+                "scrollHeight": 52,
+                "scrollTop": 0
+              },
+              "details": {
+                "box": [
+                  16,
+                  6,
+                  288,
+                  17
+                ],
+                "clientHeight": 16,
+                "scrollHeight": 1306,
+                "scrollTop": 0
+              },
+              "panel": {
+                "box": [
+                  16,
+                  23,
+                  288,
+                  105
+                ],
+                "clientHeight": 104,
+                "scrollHeight": 104,
+                "scrollTop": 0
+              },
+              "actions": {
+                "Закрыть": {
+                  "rect": [
+                    256,
+                    -36,
+                    32,
+                    32
+                  ],
+                  "textInButton": true,
+                  "touch44": false,
+                  "hitCenter": false
+                },
+                "Редактировать": {
+                  "rect": [
+                    164,
+                    32,
+                    124,
+                    38
+                  ],
+                  "textInButton": true,
+                  "touch44": false,
+                  "hitCenter": true
+                },
+                "Удалить": {
+                  "rect": [
+                    160.6,
+                    76,
+                    127.4,
+                    38
+                  ],
+                  "textInButton": true,
+                  "touch44": true,
+                  "hitCenter": true
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "N5",
+        "title": "Защищённые страницы без входа",
+        "priority": "P2",
+        "status": "pass",
+        "actual": "Обе страницы перевели на /login, видна кнопка «Войти».",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/36-protected-routes-login.png"
+        ],
+        "snapshot_sha256": "ccc185373e4b4884e0b1db6aafe26e74a51ef0e52fd6e7be34b7ebf73c2c2fc3",
+        "observed": {
+          "/lessons": "/login",
+          "/students": "/login"
+        }
+      }
+    ],
+    "untested": []
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 1,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 1
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 1,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 1
+  },
+  "findings": [
+    {
+      "id": 1,
+      "title": "Разрывается подпись «Редактировать» в карточках на ширине 375 px",
+      "category": "ux",
+      "severity": "low",
+      "scenario_id": "R1",
+      "related_scenario_ids": [
+        "R2"
+      ],
+      "steps": [
+        "В Chromium с сенсорной эмуляцией 375×667 открыть запланированный урок ученика с кабинетом.",
+        "Посмотреть верхний ряд нижней панели, где рядом расположены «Позвонить» и «Редактировать».",
+        "Открыть карточку того же ученика на странице «Ученики» и посмотреть «Редактировать» рядом с «Видеозвонок».",
+        "Повторить открытие урока на 375×812."
+      ],
+      "file": "frontend/src/shared/ui/CompactDialogActions.styled.ts",
+      "line_hint": 44,
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/01-lesson-open-mobile-375.png",
+        "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/07-lesson-mobile-375x812.png",
+        "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-4/screenshots/08-student-open-mobile.png"
+      ],
+      "expected": "Подпись «Редактировать» читается в одной строке, верхний ряд остаётся компактным.",
+      "actual": "На 375 px в обеих карточках слово распадается на «Редактироват» и «ь». Верхний ряд занимает 54 px вместо 38 px.",
+      "unambiguous_fix": true,
+      "autofix_status": "disabled",
+      "autofix_files_modified": null,
+      "autofix_tests_added": null,
+      "autofix_note": null,
+      "console_excerpt": null,
+      "network_excerpt": null,
+      "fix_suggestion": "Дать подписи больше места общим мобильным правилом для основного ряда, например уменьшить горизонтальные отступы или скрывать стартовую иконку на ширине, при которой текст с иконкой не помещается."
+    }
+  ]
+}

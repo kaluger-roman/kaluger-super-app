@@ -1,6 +1,7 @@
 import { Dialog, DialogContent, DialogActions, Box, Alert } from "@mui/material";
 
 import { styled } from "../../lib/styled.helpers";
+import * as CompactDialogActions from "../CompactDialogActions.styled";
 
 export const StyledDialog = styled(Dialog)<{ $isMobile: boolean }>(({ $isMobile }) => ({
   "& .MuiPaper-root": {
@@ -15,6 +16,7 @@ export const ContentContainer = styled(DialogContent)<{ $isMobile: boolean }>(
   ({ theme, $isMobile }) => ({
     paddingLeft: $isMobile ? theme.spacing(2) : theme.spacing(3),
     paddingRight: $isMobile ? theme.spacing(2) : theme.spacing(3),
+    ...($isMobile && { overscrollBehaviorY: "contain" }),
   })
 );
 
@@ -30,12 +32,7 @@ export const CurrentTimeAlert = styled(Alert)(({ theme }) => ({
 }));
 
 export const StyledDialogActions = styled(DialogActions)<{ $isMobile: boolean }>(
-  ({ theme, $isMobile }) => ({
-    paddingLeft: $isMobile ? theme.spacing(2) : theme.spacing(3),
-    paddingRight: $isMobile ? theme.spacing(2) : theme.spacing(3),
-    paddingTop: $isMobile ? theme.spacing(2) : theme.spacing(1.5),
-    paddingBottom: $isMobile ? theme.spacing(2) : theme.spacing(1.5),
-    flexDirection: $isMobile ? "column" : "row",
-    gap: $isMobile ? theme.spacing(1) : 0,
-  })
+  ({ theme, $isMobile }) =>
+    $isMobile ? CompactDialogActions.panelStyles(theme) : { padding: theme.spacing(1.5, 3) },
+  ({ theme, $isMobile }) => ($isMobile ? CompactDialogActions.rowStyles(theme) : {})
 );

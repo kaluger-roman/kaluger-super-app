@@ -1,24 +1,17 @@
 import type { FC } from "react";
 
 import {
+  Close as CloseIcon,
   Edit as EditIcon,
   Delete as DeleteIcon,
   Archive as ArchiveIcon,
   Unarchive as UnarchiveIcon,
 } from "@mui/icons-material";
-import {
-  DialogTitle,
-  DialogContent,
-  Box,
-  Button,
-  Divider,
-  useMediaQuery,
-  useTheme,
-} from "@mui/material";
+import { Box, Button, Divider, useMediaQuery, useTheme } from "@mui/material";
 import { useUnit } from "effector-react";
 
 import type { Student } from "@shared";
-import { StudentDeleteDialog } from "@shared/ui";
+import { CompactDialogActions, StudentDeleteDialog, useDialogCloseFocus } from "@shared";
 
 import { StudentContacts } from "./StudentContacts";
 import { StudentInfo } from "./StudentInfo";
@@ -40,6 +33,7 @@ export const StudentViewDialog: FC<StudentViewDialogProps> = ({ open, student })
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const deleteDialogOpen = useUnit(studentViewDialogModel.$deleteDialogOpen);
+  const closeButtonRef = useDialogCloseFocus(open);
 
   const actions = useUnit({
     viewDialogClosed: studentsModel.viewDialogClosed,
@@ -63,6 +57,43 @@ export const StudentViewDialog: FC<StudentViewDialogProps> = ({ open, student })
 
   const hasContacts = student.contactMethod || student.phone || student.parentPhone;
 
+  const hasCall = Boolean(student.studentUser);
+  const primaryActions = (
+    <Styled.ActionsGroup key="primary" $area="primary">
+      {!isMobile && (
+        <Button ref={closeButtonRef} onClick={actions.viewDialogClosed} variant="outlined">
+          Закрыть
+        </Button>
+      )}
+      <Button onClick={actions.editFromViewRequested} variant="contained" startIcon={<EditIcon />}>
+        Редактировать
+      </Button>
+    </Styled.ActionsGroup>
+  );
+  const toggleArchive = student.archived ? actions.unarchiveRequested : actions.archiveRequested;
+  const managementActions = (
+    <Styled.ActionsGroup key="management" $area="management">
+      <Button
+        onClick={() => toggleArchive(student)}
+        variant="outlined"
+        color={student.archived ? "primary" : "warning"}
+        size="small"
+        startIcon={student.archived ? <UnarchiveIcon /> : <ArchiveIcon />}
+      >
+        {student.archived ? "Из архива" : "В архив"}
+      </Button>
+      <Button
+        onClick={handleDelete}
+        variant="outlined"
+        color="error"
+        size="small"
+        startIcon={<DeleteIcon />}
+      >
+        Удалить
+      </Button>
+    </Styled.ActionsGroup>
+  );
+
   return (
     <>
       <Styled.StyledDialog
@@ -73,9 +104,18 @@ export const StudentViewDialog: FC<StudentViewDialogProps> = ({ open, student })
         fullScreen={isMobile}
         $isMobile={isMobile}
       >
-        <DialogTitle>Ученик</DialogTitle>
+        <Styled.Title>Ученик</Styled.Title>
+        {isMobile && (
+          <CompactDialogActions.CloseButton
+            ref={closeButtonRef}
+            aria-label="Закрыть"
+            onClick={actions.viewDialogClosed}
+          >
+            <CloseIcon fontSize="small" />
+          </CompactDialogActions.CloseButton>
+        )}
 
-        <DialogContent dividers>
+        <Styled.Content dividers>
           <Box display="flex" flexDirection="column" gap={3}>
             <StudentInfo student={student} />
             {open && <StudentTaxRuleField student={student} isMobile={isMobile} />}
@@ -99,60 +139,15 @@ export const StudentViewDialog: FC<StudentViewDialogProps> = ({ open, student })
               archiveComment={student.archiveComment}
             />
           </Box>
-        </DialogContent>
+        </Styled.Content>
 
-        <Styled.ActionsContainer $isMobile={isMobile}>
-          <Styled.ActionsLeft>
-            {student.studentUser && (
-              <CallButton fullWidth={isMobile} onClick={() => actions.callRequested(student)} />
-            )}
-            {student.archived ? (
-              <Button
-                onClick={() => actions.unarchiveRequested(student)}
-                variant="outlined"
-                color="primary"
-                size="small"
-                startIcon={<UnarchiveIcon />}
-                fullWidth={isMobile}
-              >
-                Из архива
-              </Button>
-            ) : (
-              <Button
-                onClick={() => actions.archiveRequested(student)}
-                variant="outlined"
-                color="warning"
-                size="small"
-                startIcon={<ArchiveIcon />}
-                fullWidth={isMobile}
-              >
-                В архив
-              </Button>
-            )}
-            <Button
-              onClick={handleDelete}
-              variant="outlined"
-              color="error"
-              size="small"
-              startIcon={<DeleteIcon />}
-              fullWidth={isMobile}
-            >
-              Удалить
-            </Button>
-          </Styled.ActionsLeft>
-          <Styled.ActionsRight>
-            <Button onClick={actions.viewDialogClosed} variant="outlined" fullWidth={isMobile}>
-              Закрыть
-            </Button>
-            <Button
-              onClick={actions.editFromViewRequested}
-              variant="contained"
-              startIcon={<EditIcon />}
-              fullWidth={isMobile}
-            >
-              Редактировать
-            </Button>
-          </Styled.ActionsRight>
+        <Styled.ActionsContainer $hasCall={hasCall} disableSpacing>
+          {hasCall && (
+            <Styled.ActionsGroup $area="call">
+              <CallButton onClick={() => actions.callRequested(student)} />
+            </Styled.ActionsGroup>
+          )}
+          {isMobile ? [primaryActions, managementActions] : [managementActions, primaryActions]}
         </Styled.ActionsContainer>
       </Styled.StyledDialog>
 

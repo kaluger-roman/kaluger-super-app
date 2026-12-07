@@ -13,11 +13,13 @@ import { lessonsModel } from "../../../../models";
 import { LessonDialogActions } from "../LessonDialogActions";
 
 const renderWithTheme = (ui: React.ReactElement, scope = fork()) =>
-  render(
-    <Provider value={scope}>
-      <ThemeProvider theme={theme}>{ui}</ThemeProvider>
-    </Provider>
-  );
+  render(ui, {
+    wrapper: ({ children }) => (
+      <Provider value={scope}>
+        <ThemeProvider theme={theme}>{children}</ThemeProvider>
+      </Provider>
+    ),
+  });
 
 const createMockLesson = (overrides: Partial<Lesson> = {}): Lesson => ({
   id: "lesson-1",
@@ -218,7 +220,19 @@ describe("LessonDialogActions", () => {
   });
 
   describe("Mobile and desktop modes", () => {
-    it("should render all buttons in mobile mode", () => {
+    it("should preserve focus on the reschedule action when the viewport widens", async () => {
+      const lesson = createMockLesson();
+      const { rerender } = renderWithTheme(<LessonDialogActions lesson={lesson} isMobile />);
+
+      await userEvent.click(screen.getByRole("button", { name: "Перенести" }));
+      expect(screen.getByRole("button", { name: "Перенести" })).toHaveFocus();
+
+      rerender(<LessonDialogActions lesson={lesson} isMobile={false} />);
+
+      expect(screen.getByRole("button", { name: "Перенести" })).toHaveFocus();
+    });
+
+    it("should leave closing to the dialog header in mobile mode", () => {
       const scope = fork();
       const lesson = createMockLesson({ status: "SCHEDULED" });
 
@@ -228,7 +242,7 @@ describe("LessonDialogActions", () => {
       expect(screen.getByRole("button", { name: /отменить/i })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /удалить/i })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /редактировать/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /закрыть/i })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /закрыть/i })).not.toBeInTheDocument();
     });
 
     it("should render all buttons in desktop mode", () => {

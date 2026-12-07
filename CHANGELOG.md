@@ -4,6 +4,7 @@
 
 ### Fixed
 - Show seven-day TURN relay usage, protocols and directional bitrate in the admin overview, with optional coturn capacity and allocation-rejection alerts (#203).
+- Keep mobile lesson and student details readable with compact, fixed action panels and a close button in the header. Place both rescheduling actions on one row ([#96](https://github.com/kaluger-roman/kaluger-super-app/issues/96)).
 - Use complete reminder and lesson-list responses in frontend tests and scope each WebSocket call scenario independently (#126, #133, #150).
 - Isolate fullscreen controls tests and advance their fake timers inside React `act()` to stop timeouts from cascading to other files (#236).
 

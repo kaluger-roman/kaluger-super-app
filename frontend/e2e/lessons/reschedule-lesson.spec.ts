@@ -1,9 +1,8 @@
 import { test, expect } from "../fixtures";
-import { API_URL } from "../helpers/api";
 import { createLesson, createStudentFor, getLessonsFor } from "../helpers/db";
 
 test.describe("Перенос урока", { tag: ["@regression", "@lessons"] }, () => {
-  test("учитель открывает диалог переноса recurring-урока — RescheduleDialog показывается с правильными полями", async ({
+  test("учитель меняет время регулярного урока в мобильном окне, отменяет и сохраняет перенос", async ({
     page,
     tutor,
   }) => {
@@ -60,47 +59,45 @@ test.describe("Перенос урока", { tag: ["@regression", "@lessons"] },
     const viewDialog = page.getByRole("dialog").first();
     await viewDialog.getByRole("button", { name: "Перенести" }).click();
 
-    await expect(
-      page.getByRole("button", { name: /Перенести урок|Переношу/ }).last()
-    ).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 667 });
+    const rescheduleDialog = page.getByRole("dialog", { name: /Перенести урок/ });
+    const cancel = rescheduleDialog.getByRole("button", { name: "Отмена", exact: true });
+    const submit = rescheduleDialog.getByRole("button", { name: "Перенести урок", exact: true });
+    const startMinutes = rescheduleDialog
+      .getByRole("group", { name: "Новое время начала" })
+      .getByRole("spinbutton")
+      .last();
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const [cancelBounds, submitBounds] = await Promise.all([
+          cancel.boundingBox(),
+          submit.boundingBox(),
+        ]);
+        return cancelBounds !== null && submitBounds !== null && cancelBounds.y === submitBounds.y;
+      })
+      .toBe(true);
+    await startMinutes.press("ArrowUp");
+    await expect(startMinutes).toHaveAttribute("aria-valuenow", "1");
+    await cancel.click();
+    await expect(rescheduleDialog).toBeHidden();
 
-    const newStart = new Date(secondStart.getTime() + dayMs);
-    const newEnd = new Date(newStart.getTime() + hourMs);
+    const { lessons: afterCancel } = await getLessonsFor(tutor.userId);
+    const unchanged = afterCancel.find((lesson) => lesson.id === second.id);
+    expect(unchanged?.status).toBe("SCHEDULED");
+    expect(unchanged?.startTime).toBe(secondStart.toISOString());
 
-    await page.evaluate(
-      ({ startISO, endISO }) => {
-        const w = window as unknown as {
-          __rescheduleNewStartTimeChanged?: (date: Date) => void;
-          __rescheduleNewEndTimeChanged?: (date: Date) => void;
-        };
-        if (w.__rescheduleNewStartTimeChanged) {
-          w.__rescheduleNewStartTimeChanged(new Date(startISO));
-        }
-        if (w.__rescheduleNewEndTimeChanged) {
-          w.__rescheduleNewEndTimeChanged(new Date(endISO));
-        }
-      },
-      { startISO: newStart.toISOString(), endISO: newEnd.toISOString() }
-    );
-
-    await page.getByRole("button", { name: "Отмена" }).click();
-
-    const apiResp = await page.request.put(`${API_URL}/api/lessons/${second.id}`, {
-      headers: {
-        Authorization: `Bearer ${tutor.token}`,
-        "Content-Type": "application/json",
-      },
-      data: {
-        startTime: newStart.toISOString(),
-        endTime: newEnd.toISOString(),
-        status: "RESCHEDULED",
-      },
-    });
-    expect(apiResp.ok()).toBe(true);
+    await viewDialog.getByRole("button", { name: "Перенести", exact: true }).click();
+    await expect(startMinutes).toHaveAttribute("aria-valuenow", "0");
+    await startMinutes.press("ArrowUp");
+    await expect(startMinutes).toHaveAttribute("aria-valuenow", "1");
+    await submit.click();
+    await expect(rescheduleDialog).toBeHidden();
 
     const { lessons } = await getLessonsFor(tutor.userId);
     const updated = lessons.find((l) => l.id === second.id);
     expect(updated?.status).toBe("RESCHEDULED");
-    expect(new Date(updated!.startTime).getTime()).not.toBe(secondStart.getTime());
+    expect(updated?.startTime).toBe(new Date(secondStart.getTime() + 60_000).toISOString());
   });
 });
