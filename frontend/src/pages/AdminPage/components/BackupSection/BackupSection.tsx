@@ -1,6 +1,7 @@
 import type { FC } from "react";
 
 import { Button, Switch, FormControlLabel, Typography } from "@mui/material";
+import { ruRU } from "@mui/material/locale";
 import { useUnit } from "effector-react";
 
 import { adminDataModel, backupStatusModel } from "@features/admin";
@@ -11,7 +12,9 @@ import { OffsiteStorageStatus } from "./components";
 
 export const BackupSection: FC = () => {
   const backupSettings = useUnit(adminDataModel.$backupSettings);
-  const backupFiles = useUnit(adminDataModel.$backupFiles);
+  const backupFiles = useUnit(adminDataModel.$visibleBackupFiles);
+  const filesPage = useUnit(adminDataModel.$backupFilesPage);
+  const filesPageCount = useUnit(adminDataModel.$backupFilesPageCount);
   const totalSizeMb = useUnit(adminDataModel.$totalSizeMb);
   const intervalHours = useUnit(adminDataModel.$intervalHours);
   const maxStorageMb = useUnit(adminDataModel.$maxStorageMb);
@@ -24,6 +27,7 @@ export const BackupSection: FC = () => {
     create: adminDataModel.backupCreated,
     changeInterval: adminDataModel.intervalHoursChanged,
     changeMaxStorage: adminDataModel.maxStorageMbChanged,
+    changeFilesPage: adminDataModel.backupFilesPageChanged,
   });
 
   if (!backupSettings) return null;
@@ -97,6 +101,17 @@ export const BackupSection: FC = () => {
             </Styled.StyledFileInfo>
           </Styled.StyledFileCard>
         ))}
+        {filesPageCount > 1 && (
+          <Styled.StyledFilesPagination
+            aria-label="Страницы списка бэкапов"
+            getItemAriaLabel={ruRU.components?.MuiPagination?.defaultProps?.getItemAriaLabel}
+            count={filesPageCount}
+            page={filesPage}
+            onChange={(_, page) => actions.changeFilesPage(page)}
+            color="primary"
+            size="small"
+          />
+        )}
         {backupFiles.length > 0 && (
           <Styled.StyledSummary>
             Всего: {totalSizeMb} МБ / {backupSettings.maxStorageMb} МБ

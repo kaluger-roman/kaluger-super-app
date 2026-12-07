@@ -5,4 +5,5 @@ export const ADMIN_TAB = {
   settings: 3,
 } as const;
 
+export const BACKUP_FILES_PAGE_SIZE = 10;
 export const OVERVIEW_REFRESH_INTERVAL_MS = 60_000;

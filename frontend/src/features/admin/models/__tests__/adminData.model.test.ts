@@ -11,15 +11,19 @@ import {
   getOverviewFx,
   getBackupSettingsFx,
   updateBackupSettingsFx,
+  createBackupFx,
   tabChanged,
   intervalHoursChanged,
   maxStorageMbChanged,
   backupSettingsSaved,
   backupCreated,
+  backupFilesPageChanged,
   $tabIndex,
   $overview,
   $backupSettings,
   $backupFiles,
+  $backupFilesPage,
+  $visibleBackupFiles,
   $totalSizeMb,
   $intervalHours,
   $maxStorageMb,
@@ -287,6 +291,56 @@ describe("features/admin/models/adminData.model", () => {
         message: "Ошибка загрузки настроек бэкапов",
         type: "error",
       });
+    });
+  });
+
+  describe("backup pagination", () => {
+    const files = Array.from({ length: 21 }, (_, index) => ({
+      ...mockBackupSettingsResponse.files[0],
+      name: `backup-${21 - index}.sql.gz`,
+    }));
+
+    it("should move to the last available page when old files are removed", async () => {
+      const remainingFiles = files.slice(0, 11);
+      const getBackupSettings = vi
+        .fn()
+        .mockResolvedValueOnce({ ...mockBackupSettingsResponse, files })
+        .mockResolvedValue({ ...mockBackupSettingsResponse, files: remainingFiles });
+      const scope = fork({ handlers: [[getBackupSettingsFx, getBackupSettings]] });
+
+      await allSettled(getBackupSettingsFx, { scope });
+      await allSettled(backupFilesPageChanged, { scope, params: 3 });
+      expect(scope.getState($visibleBackupFiles)).toEqual(files.slice(20));
+
+      await allSettled(getBackupSettingsFx, { scope });
+
+      expect(scope.getState($backupFilesPage)).toBe(2);
+      expect(scope.getState($visibleBackupFiles)).toEqual(remainingFiles.slice(10));
+    });
+
+    it("should return to the first page with the new file after creating a backup", async () => {
+      const latestFile = { ...files[0], name: "backup-22.sql.gz" };
+      const scope = fork({
+        values: [
+          [$adminToken, "test-admin-session"],
+          [$backupFiles, files],
+        ],
+        handlers: [
+          [createBackupFx, async () => latestFile],
+          [
+            getBackupSettingsFx,
+            async () => ({ ...mockBackupSettingsResponse, files: [latestFile, ...files] }),
+          ],
+        ],
+      });
+
+      await allSettled(backupFilesPageChanged, { scope, params: 2 });
+      expect(scope.getState($visibleBackupFiles)).toEqual(files.slice(10, 20));
+
+      await allSettled(backupCreated, { scope });
+
+      expect(scope.getState($backupFilesPage)).toBe(1);
+      expect(scope.getState($visibleBackupFiles)).toEqual([latestFile, ...files.slice(0, 9)]);
     });
   });
 
