@@ -24,5 +24,7 @@ export { ReceivedAmountHint, isReceivedAmountMismatch } from "./ReceivedAmountHi
 export { CommissionProgress, isCommissionClosed } from "./CommissionProgress";
 export { PermissionDeniedHelp } from "./PermissionDeniedHelp";
 export { StatusBanner } from "./StatusBanner";
+export * as CompactDialogActions from "./CompactDialogActions.styled";
+export { useDialogCloseFocus } from "./compactDialogActions.hooks";
 export * as PaymentDialogLayout from "./PaymentDialogLayout.styled";
 export * as LessonPickerLayout from "./LessonPickerLayout.styled";

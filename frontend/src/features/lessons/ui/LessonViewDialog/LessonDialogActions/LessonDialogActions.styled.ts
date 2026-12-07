@@ -1,33 +1,37 @@
 import { Box } from "@mui/material";
 
-import { styled } from "@shared";
+import { CompactDialogActions, styled } from "@shared";
 
-export const Root = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: theme.spacing(2),
-  width: "100%",
+export const Root = styled(Box)<{ $isMobile: boolean; $hasCall: boolean }>(({
+  theme,
+  $isMobile,
+  $hasCall,
+}) => {
+  const mobileAreas = $hasCall
+    ? '"call primary" "management management"'
+    : '"primary primary" "management management"';
+  const desktopAreas = $hasCall ? '"call call" "management primary"' : '"management primary"';
+
+  return {
+    display: "grid",
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    gridTemplateAreas: $isMobile ? mobileAreas : desktopAreas,
+    columnGap: theme.spacing(1),
+    rowGap: $isMobile ? 6 : theme.spacing(1),
+    width: "100%",
+  };
+});
+
+export const CallAction = styled(Box)<{ $isMobile: boolean }>(({ theme, $isMobile }) => ({
+  gridArea: "call",
+  ...($isMobile ? CompactDialogActions.rowStyles(theme) : { marginBottom: theme.spacing(1) }),
 }));
 
-export const Container = styled(Box)<{ $isMobile: boolean }>(({ theme, $isMobile }) => ({
-  display: "flex",
-  flexDirection: $isMobile ? "column" : "row",
-  gap: $isMobile ? theme.spacing(2) : theme.spacing(1),
-  justifyContent: "space-between",
-  width: "100%",
-}));
-
-export const ActionsColumn = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: theme.spacing(1),
-  flex: 1,
-}));
-
-export const CloseEditColumn = styled(Box)<{ $isMobile: boolean }>(({ theme, $isMobile }) => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: theme.spacing(1),
-  flex: 1,
-  marginTop: $isMobile ? theme.spacing(2) : 0,
-}));
+export const ActionsGroup = styled(Box)<{ $isMobile: boolean; $management?: boolean }>(
+  ({ theme, $isMobile, $management }) => ({
+    gridArea: $management ? "management" : "primary",
+    ...($isMobile
+      ? CompactDialogActions.rowStyles(theme, $management)
+      : { display: "flex", flexDirection: "column", gap: theme.spacing(1) }),
+  })
+);

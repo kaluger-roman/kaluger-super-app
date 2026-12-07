@@ -1,8 +1,8 @@
 import { ThemeProvider, useMediaQuery } from "@mui/material";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { allSettled, createWatch, fork } from "effector";
-import { Provider as EffectorProvider } from "effector-react";
+import { Provider as EffectorProvider, useUnit } from "effector-react";
 import { http, HttpResponse } from "msw";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -372,18 +372,24 @@ describe("StudentViewDialog", () => {
       expect(dialog).not.toBeInTheDocument();
     });
 
-    it("should render buttons with fullWidth on mobile", () => {
+    it("should close the dialog using the mobile close control", async () => {
       mockUseMediaQuery.mockReturnValue(true);
-      renderWithProviders(<StudentViewDialog open={true} student={mockStudent} />);
-      const closeButton = screen.getByRole("button", { name: /закрыть/i });
-      expect(closeButton.className).toContain("fullWidth");
-    });
+      const scope = fork({
+        values: [
+          [studentsModel.$isViewDialogOpen, true],
+          [studentsModel.$viewingStudent, mockStudent],
+        ],
+      });
+      const MobileDialog = () => {
+        const open = useUnit(studentsModel.$isViewDialogOpen);
+        return <StudentViewDialog open={open} student={mockStudent} />;
+      };
+      renderWithProviders(<MobileDialog />, scope);
 
-    it("should render buttons without fullWidth on desktop", () => {
-      mockUseMediaQuery.mockReturnValue(false);
-      renderWithProviders(<StudentViewDialog open={true} student={mockStudent} />);
-      const closeButton = screen.getByRole("button", { name: /закрыть/i });
-      expect(closeButton.className).not.toContain("fullWidth");
+      const dialog = screen.getByRole("dialog", { name: "Ученик" });
+      await userEvent.click(within(dialog).getByRole("button", { name: "Закрыть" }));
+
+      await waitFor(() => expect(dialog).not.toBeVisible());
     });
   });
 

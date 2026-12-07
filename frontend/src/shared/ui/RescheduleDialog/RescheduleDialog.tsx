@@ -139,7 +139,7 @@ export const RescheduleDialog: FC<RescheduleDialogProps> = ({ onConfirm, isLoadi
         </LocalizationProvider>
       </Styled.ContentContainer>
 
-      <Styled.StyledDialogActions $isMobile={isMobile}>
+      <Styled.StyledDialogActions $isMobile={isMobile} disableSpacing={isMobile}>
         <Button onClick={handleClose} disabled={isLoading} fullWidth={isMobile}>
           Отмена
         </Button>

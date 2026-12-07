@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-mobile-lesson-actions-96",
+  "base_ref": "origin/main",
+  "base_commit": "ca2a11ce875cadda684d39206ddf5ebce7865555",
+  "mode": "working-tree",
+  "snapshot_sha256": "0663d306731569d0450b7ef61db0c2ad75e53a4d574fbac750662ba6b075bf86",
+  "threshold": 50,
+  "iteration": 2,
+  "timestamp": "2026-12-07T16:46:38.052Z",
+  "diff_stats": {
+    "files_changed": 17,
+    "insertions": 677,
+    "deletions": 263
+  },
+  "summary": {
+    "raw_findings": 4,
+    "after_dedup": 4,
+    "after_score_filter": 3,
+    "by_severity": {
+      "critical": 1,
+      "high": 0,
+      "medium": 2,
+      "low": 0
+    },
+    "by_category": {
+      "hack": 2,
+      "logic": 1
+    }
+  },
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "hacks",
+      "title": "E2E отмены переноса не изменяет время в форме",
+      "category": "hack",
+      "file": "frontend/e2e/lessons/reschedule-lesson.spec.ts",
+      "line_start": 101,
+      "line_end": 107,
+      "snippet": "await cancel.click();\nawait expect(rescheduleDialog).toBeHidden();",
+      "rationale": "Условные вызовы window.__rescheduleNew* выполняются только при наличии функций, которые нигде не объявлены. Тест использует прямой PUT после проверки.",
+      "fix_hint": "Изменить значение в поле и выполнять сохранение через диалог.",
+      "score": 100,
+      "verification_note": "Поле остаётся прежним при отмене. Прямой PUT обходит форму. Ручная проверка отдельно подтвердила отмену изменённого времени.",
+      "severity": "critical"
+    },
+    {
+      "id": "f2",
+      "agent": "hacks",
+      "title": "Проверка короткого экрана пропускает блокировку сенсорной прокрутки панели",
+      "category": "hack",
+      "file": "frontend/e2e/lessons/lesson-view-scroll.spec.ts",
+      "line_start": 105,
+      "line_end": 112,
+      "snippet": "await page.mouse.move(title.x + 24, title.y + title.height / 2);\nawait page.mouse.wheel(0, 140);",
+      "rationale": "Колесо над шапкой не проверяет вертикальный сенсорный жест в области панели при малой высоте.",
+      "fix_hint": "Начинать сенсорный свайп внутри видимой панели и проверять, что нижняя кнопка целиком видна.",
+      "score": 50,
+      "verification_note": "Тест с колесом пройдёт при ошибке в touch-action, которая блокирует свайп из панели.",
+      "severity": "medium"
+    },
+    {
+      "id": "f3",
+      "agent": "removed-behavior",
+      "title": "Карточка урока становится ниже на границе ширины 600 px",
+      "category": "logic",
+      "file": "frontend/src/features/lessons/ui/LessonViewDialog/LessonViewDialog.styled.ts",
+      "line_start": 9,
+      "line_end": 15,
+      "snippet": "maxHeight: \"90vh\",",
+      "rationale": "При ширине 600 px новое более специфичное правило высоты перебивает общую тему. Длинная карточка теряет 34,7 px при высоте окна 667 px.",
+      "fix_hint": "Сохранить ограничение темы на включительной границе 600 px.",
+      "score": 50,
+      "verification_note": "Stylis выносил медиаправило темы после прежнего PaperProps.sx. Новый селектор потомка меняет приоритет при ровно 600 px.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f4",
+      "agent": "claude-md",
+      "title": "В одном файле объявлены styled-компонент и функции построения стилей",
+      "category": "convention",
+      "file": "frontend/src/shared/ui/CompactDialogActions.styled.ts",
+      "line_start": 6,
+      "line_end": 20,
+      "snippet": "export const panelStyles = (theme: Theme): CSSObject => ({",
+      "rationale": "Кандидат относит функции panelStyles и rowStyles к вспомогательной логике компонента.",
+      "fix_hint": "Перенести функции в отдельный helpers-модуль, если это нарушает конвенции.",
+      "score": 0,
+      "verification_note": "Модуль содержит только связанные стили. Правило относится к файлу компонента. Аналогичные styled-модули уже группируют функции стилей со styled-декларациями.",
+      "severity": "low",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed"
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed"
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed"
+      },
+      {
+        "role": "security",
+        "status": "completed"
+      },
+      {
+        "role": "type-safety",
+        "status": "completed"
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed"
+      },
+      {
+        "role": "cross-file",
+        "status": "completed"
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed"
+      },
+      {
+        "role": "hacks",
+        "status": "completed"
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Поле остаётся прежним при отмене. Прямой PUT обходит форму. Ручная проверка отдельно подтвердила отмену изменённого времени."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Тест с колесом пройдёт при ошибке в touch-action, которая блокирует свайп из панели."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Stylis выносил медиаправило темы после прежнего PaperProps.sx. Новый селектор потомка меняет приоритет при ровно 600 px."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Модуль содержит только связанные стили. Правило относится к файлу компонента. Аналогичные styled-модули уже группируют функции стилей со styled-декларациями."
+      }
+    ]
+  }
+}

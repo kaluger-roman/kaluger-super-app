@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-mobile-lesson-actions-96",
+  "base_ref": "origin/main",
+  "base_commit": "ca2a11ce875cadda684d39206ddf5ebce7865555",
+  "mode": "working-tree",
+  "snapshot_sha256": "965ac51db2b4ed2c85e78cd5744a48cb3bf0d9c488c6f3cf333a736410237350",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-07T16:31:51.894Z",
+  "diff_stats": {
+    "files_changed": 17,
+    "insertions": 658,
+    "deletions": 263
+  },
+  "summary": {
+    "raw_findings": 10,
+    "after_dedup": 6,
+    "after_score_filter": 4,
+    "by_severity": {
+      "critical": 1,
+      "high": 0,
+      "medium": 3,
+      "low": 0
+    },
+    "by_category": {
+      "logic": 1,
+      "claude-md": 1,
+      "convention": 1,
+      "hack": 1
+    }
+  },
+  "findings": [
+    {
+      "id": "f1",
+      "agent": "removed-behavior",
+      "title": "В десктопной карточке ученика меняется ширина колонок действий",
+      "category": "logic",
+      "file": "frontend/src/features/students/ui/StudentViewDialog/StudentViewDialog.styled.ts",
+      "line_start": 45,
+      "line_end": 49,
+      "snippet": "gridTemplateColumns: \"repeat(2, minmax(0, 1fr))\",",
+      "rationale": "Ширина колонок выравнивается на десктопе. Ранее свободное место распределялось поверх собственной ширины содержимого. Также обнаружили cross-file и wrapper-proxy.",
+      "fix_hint": "Взять за основу ширину содержимого на десктопе и сохранить прежний фактический отступ между колонками.",
+      "score": 100,
+      "verification_note": "Подтверждена разница при отсутствии кабинета. У правой группы шире содержимое.",
+      "severity": "critical"
+    },
+    {
+      "id": "f4",
+      "agent": "hacks",
+      "title": "Тест отмены переноса может пройти после ошибочного сохранения",
+      "category": "hack",
+      "file": "frontend/e2e/lessons/reschedule-lesson.spec.ts",
+      "line_start": 101,
+      "line_end": 104,
+      "snippet": "await cancel.click();\nawait expect(rescheduleDialog).toBeHidden();\n\nconst apiResp = await page.request.put(",
+      "rationale": "Диалог закроется и при удачном сохранении. Следующий прямой PUT всё равно запишет ожидаемое итоговое состояние.",
+      "fix_hint": "Сразу после отмены проверить исходные время начала и статус.",
+      "score": 50,
+      "verification_note": "Закрытие диалога не подтверждает отмену сохранения. Проверки расположения кнопок сценарий выполняет.",
+      "severity": "medium"
+    },
+    {
+      "id": "f3",
+      "agent": "claude-md",
+      "title": "Функциональный тест требует совпадения всех границ кнопок",
+      "category": "convention",
+      "file": "frontend/e2e/students/student-view-scroll.spec.ts",
+      "line_start": 78,
+      "line_end": 80,
+      "snippet": ".toEqual(positions);",
+      "rationale": "Сравнение целых прямоугольников проверяет больше, чем доступность кнопок и закрепление панели по вертикали. Аналогичное сравнение есть в сценарии урока.",
+      "fix_hint": "Оставить проверку видимости действий и стабильности вертикальной позиции панели.",
+      "score": 50,
+      "verification_note": "Геометрическая проверка положения панели нужна для сценария. Точное сравнение остальных координат и размеров избыточно.",
+      "severity": "medium"
+    },
+    {
+      "id": "f2",
+      "agent": "claude-md",
+      "title": "Нижние действия обрезаются при малой высоте окна",
+      "category": "claude-md",
+      "file": "frontend/src/features/students/ui/StudentViewDialog/StudentViewDialog.styled.ts",
+      "line_start": 81,
+      "line_end": 85,
+      "snippet": "...($isMobile && { overflow: \"hidden\" }),",
+      "rationale": "При 320×128 нижний ряд не помещается под шапкой. Свайп не позволяет достать до кнопок. Аналогично в окне урока.",
+      "fix_hint": "Сохранить возможность прокрутить поверхность диалога при переполнении.",
+      "score": 50,
+      "verification_note": "В Chromium нижний ряд недоступен при 320×128. Со стандартным overflowY авто прокрутка до действий работает.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f5",
+      "agent": "claude-md",
+      "title": "Мобильная карточка урока потеряла 32 px высоты",
+      "category": "claude-md",
+      "file": "frontend/src/features/lessons/ui/LessonViewDialog/LessonViewDialog.styled.ts",
+      "line_start": 9,
+      "line_end": 10,
+      "snippet": "? { borderRadius: 0, overflow: \"hidden\" }",
+      "rationale": "Кандидат связывал ограничение высоты общей темой с удалением maxHeight из PaperProps.sx. Также обнаружили cross-file и hacks.",
+      "fix_hint": "Восстановить переопределение maxHeight, если потеря подтверждается.",
+      "score": 0,
+      "verification_note": "В Chromium обе версии дают 635 px при 375×667. Мобильное правило темы уже перекрывало прежнее базовое значение sx.",
+      "severity": "low",
+      "reason": "below threshold"
+    },
+    {
+      "id": "f6",
+      "agent": "shallow-bug",
+      "title": "Смена ширины теряет фокус на переставленных действиях",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/ui/LessonViewDialog/LessonDialogActions/LessonDialogActions.tsx",
+      "line_start": 129,
+      "line_end": 129,
+      "snippet": "{isMobile ? [primaryActions, managementActions] : [managementActions, primaryActions]}",
+      "rationale": "Кандидат предполагал потерю фокуса DOM при перестановке ключевых групп в карточках урока и ученика.",
+      "fix_hint": "Проверить сужение с фокусом на управлении и расширение с фокусом на редактировании.",
+      "score": 0,
+      "verification_note": "React DOM восстанавливает фокус на сохранённом DOM-узле. В Chromium проверены оба направления на обеих карточках.",
+      "severity": "low",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed"
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed"
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed"
+      },
+      {
+        "role": "security",
+        "status": "completed"
+      },
+      {
+        "role": "type-safety",
+        "status": "completed"
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed"
+      },
+      {
+        "role": "cross-file",
+        "status": "completed"
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed"
+      },
+      {
+        "role": "hacks",
+        "status": "completed"
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Подтверждена разница при отсутствии кабинета. У правой группы шире содержимое."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В Chromium нижний ряд недоступен при 320×128. Со стандартным overflowY авто прокрутка до действий работает."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Геометрическая проверка положения панели нужна для сценария. Точное сравнение остальных координат и размеров избыточно."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Закрытие диалога не подтверждает отмену сохранения. Проверки расположения кнопок сценарий выполняет."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "В Chromium обе версии дают 635 px при 375×667. Мобильное правило темы уже перекрывало прежнее базовое значение sx."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "React DOM восстанавливает фокус на сохранённом DOM-узле. В Chromium проверены оба направления на обеих карточках."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Прежняя ширина зависела от содержимого, а новый грид выравнивает колонки на десктопе."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Десктопные ширины меняются, доступность и назначение действий сохраняются."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Замер до и после совпал. Stylis выводит медиаправило темы после базового правила."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Ограничение темой действовало до изменения. Потери высоты от патча нет."
+      }
+    ]
+  },
+  "duplicate_candidates": [
+    {
+      "id": "f7",
+      "finding_id": "f1",
+      "role": "cross-file"
+    },
+    {
+      "id": "f8",
+      "finding_id": "f1",
+      "role": "wrapper-proxy"
+    },
+    {
+      "id": "f9",
+      "finding_id": "f5",
+      "role": "hacks"
+    },
+    {
+      "id": "f10",
+      "finding_id": "f5",
+      "role": "cross-file"
+    }
+  ]
+}

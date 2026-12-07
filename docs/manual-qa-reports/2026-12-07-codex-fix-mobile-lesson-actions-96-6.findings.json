@@ -1,0 +1,2632 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-mobile-lesson-actions-96",
+  "feature_id": "codex/fix-mobile-lesson-actions-96",
+  "spec_path": null,
+  "base_url": "http://localhost:3210",
+  "run_at": "2026-12-07T16:54:33.425Z",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6.md",
+  "readiness": "green",
+  "revision": {
+    "commit": "1d4d2a3f24c9875440121d9a3c329895c9445d80",
+    "dirty": true,
+    "snapshot_sha256": "8aa2f4fcdc9f266c70c847e0cab46d92a8b490a4448e6e9d2622ce48285c0c35"
+  },
+  "iteration": 3,
+  "context_path": ".codex/workflow/auto-bug-fix/fix-mobile-lesson-actions-96/qa-context-3.json",
+  "environment": {
+    "mode": "host",
+    "browser": "Chromium 143.0.7499.4",
+    "fixture_api": "http://127.0.0.1:3211/api/__test__",
+    "api_responses": 56,
+    "console_errors_or_warnings": [],
+    "network_errors": [],
+    "browser_mutations": []
+  },
+  "coverage": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "R6",
+        "title": "Подписи мобильных действий во всём диапазоне ширин",
+        "priority": "P1",
+        "status": "pass",
+        "actual": "На 280 ширинах каждой ветки урока и 4 ширинах карточки ученика каждая команда в одну строку и доступна. Оба ряда по 38 px и панель 105 px. После свайпа третий звонок полностью виден, панель сохраняет положение.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6/screenshots/03-scheduled-actions-320.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6/screenshots/04-scheduled-actions-599.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6/screenshots/05-cancelled-actions-320.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6/screenshots/06-cancelled-actions-599.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6/screenshots/07-student-actions-320.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6/screenshots/08-student-actions-414.png",
+          "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6/screenshots/09-lesson-last-call-after-swipe-375.png"
+        ],
+        "observed": {
+          "scheduled": {
+            "width_from": 320,
+            "width_to": 599,
+            "step": 1,
+            "width_count": 280,
+            "sample": {
+              "320": {
+                "width": 320,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    256,
+                    26,
+                    32,
+                    32,
+                    58,
+                    288
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      32,
+                      555,
+                      124,
+                      38,
+                      593,
+                      156
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      164,
+                      555,
+                      124,
+                      38,
+                      593,
+                      288
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Перенести",
+                    "lines": 1,
+                    "rect": [
+                      32,
+                      599,
+                      89.53125,
+                      38,
+                      637,
+                      121.53125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Отменить",
+                    "lines": 1,
+                    "rect": [
+                      127.53125,
+                      599,
+                      82.75,
+                      38,
+                      637,
+                      210.28125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      216.28125,
+                      599,
+                      71.71875,
+                      38,
+                      637,
+                      288
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    288,
+                    478,
+                    546,
+                    304
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 615,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  288,
+                  105,
+                  651,
+                  304
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  288,
+                  635,
+                  651,
+                  304
+                ]
+              },
+              "359": {
+                "width": 359,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    295,
+                    26,
+                    32,
+                    32,
+                    58,
+                    327
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      32,
+                      555,
+                      143.5,
+                      38,
+                      593,
+                      175.5
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      183.5,
+                      555,
+                      143.5,
+                      38,
+                      593,
+                      327
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Перенести",
+                    "lines": 1,
+                    "rect": [
+                      32,
+                      599,
+                      102.53125,
+                      38,
+                      637,
+                      134.53125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Отменить",
+                    "lines": 1,
+                    "rect": [
+                      140.53125,
+                      599,
+                      95.75,
+                      38,
+                      637,
+                      236.28125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      242.28125,
+                      599,
+                      84.71875,
+                      38,
+                      637,
+                      327
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    327,
+                    478,
+                    546,
+                    343
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 576,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  327,
+                  105,
+                  651,
+                  343
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  327,
+                  635,
+                  651,
+                  343
+                ]
+              },
+              "360": {
+                "width": 360,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    296,
+                    26,
+                    32,
+                    32,
+                    58,
+                    328
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      140,
+                      38,
+                      593,
+                      176
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      184,
+                      555,
+                      140,
+                      38,
+                      593,
+                      324
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Перенести",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      98.859375,
+                      38,
+                      637,
+                      134.859375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Отменить",
+                    "lines": 1,
+                    "rect": [
+                      142.859375,
+                      599,
+                      92.078125,
+                      38,
+                      637,
+                      234.9375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      242.9375,
+                      599,
+                      81.046875,
+                      38,
+                      637,
+                      323.984375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    328,
+                    478,
+                    546,
+                    344
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 576,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  328,
+                  105,
+                  651,
+                  344
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  328,
+                  635,
+                  651,
+                  344
+                ]
+              },
+              "361": {
+                "width": 361,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    297,
+                    26,
+                    32,
+                    32,
+                    58,
+                    329
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      140.5,
+                      38,
+                      593,
+                      176.5
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      184.5,
+                      555,
+                      140.5,
+                      38,
+                      593,
+                      325
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Перенести",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      99.203125,
+                      38,
+                      637,
+                      135.203125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Отменить",
+                    "lines": 1,
+                    "rect": [
+                      143.203125,
+                      599,
+                      92.421875,
+                      38,
+                      637,
+                      235.625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      243.625,
+                      599,
+                      81.390625,
+                      38,
+                      637,
+                      325.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    329,
+                    478,
+                    546,
+                    345
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 576,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  329,
+                  105,
+                  651,
+                  345
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  329,
+                  635,
+                  651,
+                  345
+                ]
+              },
+              "374": {
+                "width": 374,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    310,
+                    26,
+                    32,
+                    32,
+                    58,
+                    342
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      147,
+                      38,
+                      593,
+                      183
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      191,
+                      555,
+                      147,
+                      38,
+                      593,
+                      338
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Перенести",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      103.53125,
+                      38,
+                      637,
+                      139.53125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Отменить",
+                    "lines": 1,
+                    "rect": [
+                      147.53125,
+                      599,
+                      96.75,
+                      38,
+                      637,
+                      244.28125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      252.28125,
+                      599,
+                      85.71875,
+                      38,
+                      637,
+                      338
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    342,
+                    478,
+                    546,
+                    358
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 557,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  342,
+                  105,
+                  651,
+                  358
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  342,
+                  635,
+                  651,
+                  358
+                ]
+              },
+              "375": {
+                "width": 375,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    311,
+                    26,
+                    32,
+                    32,
+                    58,
+                    343
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      147.5,
+                      38,
+                      593,
+                      183.5
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      191.5,
+                      555,
+                      147.5,
+                      38,
+                      593,
+                      339
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Перенести",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      103.859375,
+                      38,
+                      637,
+                      139.859375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Отменить",
+                    "lines": 1,
+                    "rect": [
+                      147.859375,
+                      599,
+                      97.078125,
+                      38,
+                      637,
+                      244.9375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      252.9375,
+                      599,
+                      86.046875,
+                      38,
+                      637,
+                      338.984375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    343,
+                    478,
+                    546,
+                    359
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 557,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  343,
+                  105,
+                  651,
+                  359
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  343,
+                  635,
+                  651,
+                  359
+                ]
+              },
+              "414": {
+                "width": 414,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    350,
+                    26,
+                    32,
+                    32,
+                    58,
+                    382
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      167,
+                      38,
+                      593,
+                      203
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      211,
+                      555,
+                      167,
+                      38,
+                      593,
+                      378
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Перенести",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      116.859375,
+                      38,
+                      637,
+                      152.859375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Отменить",
+                    "lines": 1,
+                    "rect": [
+                      160.859375,
+                      599,
+                      110.078125,
+                      38,
+                      637,
+                      270.9375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      278.9375,
+                      599,
+                      99.046875,
+                      38,
+                      637,
+                      377.984375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    382,
+                    478,
+                    546,
+                    398
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 557,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  382,
+                  105,
+                  651,
+                  398
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  382,
+                  635,
+                  651,
+                  398
+                ]
+              },
+              "599": {
+                "width": 599,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    535,
+                    26,
+                    32,
+                    32,
+                    58,
+                    567
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      259.5,
+                      38,
+                      593,
+                      295.5
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      303.5,
+                      555,
+                      259.5,
+                      38,
+                      593,
+                      563
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Перенести",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      178.53125,
+                      38,
+                      637,
+                      214.53125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Отменить",
+                    "lines": 1,
+                    "rect": [
+                      222.53125,
+                      599,
+                      171.75,
+                      38,
+                      637,
+                      394.28125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      402.28125,
+                      599,
+                      160.71875,
+                      38,
+                      637,
+                      563
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    567,
+                    478,
+                    546,
+                    583
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 478,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  567,
+                  105,
+                  651,
+                  583
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  567,
+                  635,
+                  651,
+                  583
+                ]
+              }
+            },
+            "panelHeights": [
+              105
+            ],
+            "actionHeights": [
+              38
+            ],
+            "textLineCounts": [
+              1
+            ]
+          },
+          "cancelled": {
+            "width_from": 320,
+            "width_to": 599,
+            "step": 1,
+            "width_count": 280,
+            "sample": {
+              "320": {
+                "width": 320,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    256,
+                    26,
+                    32,
+                    32,
+                    58,
+                    288
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      32,
+                      555,
+                      124,
+                      38,
+                      593,
+                      156
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      164,
+                      555,
+                      124,
+                      38,
+                      593,
+                      288
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Восстановить",
+                    "lines": 1,
+                    "rect": [
+                      32,
+                      599,
+                      144.609375,
+                      38,
+                      637,
+                      176.609375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      182.609375,
+                      599,
+                      105.40625,
+                      38,
+                      637,
+                      288.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    288,
+                    478,
+                    546,
+                    304
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 478,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  288,
+                  105,
+                  651,
+                  304
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  288,
+                  635,
+                  651,
+                  304
+                ]
+              },
+              "359": {
+                "width": 359,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    295,
+                    26,
+                    32,
+                    32,
+                    58,
+                    327
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      32,
+                      555,
+                      143.5,
+                      38,
+                      593,
+                      175.5
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      183.5,
+                      555,
+                      143.5,
+                      38,
+                      593,
+                      327
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Восстановить",
+                    "lines": 1,
+                    "rect": [
+                      32,
+                      599,
+                      164.109375,
+                      38,
+                      637,
+                      196.109375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      202.109375,
+                      599,
+                      124.90625,
+                      38,
+                      637,
+                      327.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    327,
+                    478,
+                    546,
+                    343
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 478,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  327,
+                  105,
+                  651,
+                  343
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  327,
+                  635,
+                  651,
+                  343
+                ]
+              },
+              "360": {
+                "width": 360,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    296,
+                    26,
+                    32,
+                    32,
+                    58,
+                    328
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      140,
+                      38,
+                      593,
+                      176
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      184,
+                      555,
+                      140,
+                      38,
+                      593,
+                      324
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Восстановить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      159.609375,
+                      38,
+                      637,
+                      195.609375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      203.609375,
+                      599,
+                      120.40625,
+                      38,
+                      637,
+                      324.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    328,
+                    478,
+                    546,
+                    344
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 478,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  328,
+                  105,
+                  651,
+                  344
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  328,
+                  635,
+                  651,
+                  344
+                ]
+              },
+              "361": {
+                "width": 361,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    297,
+                    26,
+                    32,
+                    32,
+                    58,
+                    329
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      140.5,
+                      38,
+                      593,
+                      176.5
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      184.5,
+                      555,
+                      140.5,
+                      38,
+                      593,
+                      325
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Восстановить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      160.109375,
+                      38,
+                      637,
+                      196.109375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      204.109375,
+                      599,
+                      120.90625,
+                      38,
+                      637,
+                      325.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    329,
+                    478,
+                    546,
+                    345
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 478,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  329,
+                  105,
+                  651,
+                  345
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  329,
+                  635,
+                  651,
+                  345
+                ]
+              },
+              "374": {
+                "width": 374,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    310,
+                    26,
+                    32,
+                    32,
+                    58,
+                    342
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      147,
+                      38,
+                      593,
+                      183
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      191,
+                      555,
+                      147,
+                      38,
+                      593,
+                      338
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Восстановить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      166.609375,
+                      38,
+                      637,
+                      202.609375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      210.609375,
+                      599,
+                      127.40625,
+                      38,
+                      637,
+                      338.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    342,
+                    478,
+                    546,
+                    358
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 478,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  342,
+                  105,
+                  651,
+                  358
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  342,
+                  635,
+                  651,
+                  358
+                ]
+              },
+              "375": {
+                "width": 375,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    311,
+                    26,
+                    32,
+                    32,
+                    58,
+                    343
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      147.5,
+                      38,
+                      593,
+                      183.5
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      191.5,
+                      555,
+                      147.5,
+                      38,
+                      593,
+                      339
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Восстановить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      167.109375,
+                      38,
+                      637,
+                      203.109375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      211.109375,
+                      599,
+                      127.90625,
+                      38,
+                      637,
+                      339.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    343,
+                    478,
+                    546,
+                    359
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 478,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  343,
+                  105,
+                  651,
+                  359
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  343,
+                  635,
+                  651,
+                  359
+                ]
+              },
+              "414": {
+                "width": 414,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    350,
+                    26,
+                    32,
+                    32,
+                    58,
+                    382
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      167,
+                      38,
+                      593,
+                      203
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      211,
+                      555,
+                      167,
+                      38,
+                      593,
+                      378
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Восстановить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      186.609375,
+                      38,
+                      637,
+                      222.609375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      230.609375,
+                      599,
+                      147.40625,
+                      38,
+                      637,
+                      378.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    382,
+                    478,
+                    546,
+                    398
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 478,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  382,
+                  105,
+                  651,
+                  398
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  382,
+                  635,
+                  651,
+                  398
+                ]
+              },
+              "599": {
+                "width": 599,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    535,
+                    26,
+                    32,
+                    32,
+                    58,
+                    567
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Позвонить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      555,
+                      259.5,
+                      38,
+                      593,
+                      295.5
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      303.5,
+                      555,
+                      259.5,
+                      38,
+                      593,
+                      563
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Восстановить",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      599,
+                      279.109375,
+                      38,
+                      637,
+                      315.109375
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      323.109375,
+                      599,
+                      239.90625,
+                      38,
+                      637,
+                      563.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    68,
+                    567,
+                    478,
+                    546,
+                    583
+                  ],
+                  "clientHeight": 478,
+                  "scrollHeight": 478,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  546,
+                  567,
+                  105,
+                  651,
+                  583
+                ],
+                "dialog": [
+                  16,
+                  16,
+                  567,
+                  635,
+                  651,
+                  583
+                ]
+              }
+            },
+            "panelHeights": [
+              105
+            ],
+            "actionHeights": [
+              38
+            ],
+            "textLineCounts": [
+              1
+            ]
+          },
+          "student": {
+            "widths": [
+              320,
+              361,
+              375,
+              414
+            ],
+            "sample": {
+              "320": {
+                "width": 320,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    256,
+                    10,
+                    32,
+                    32,
+                    42,
+                    288
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Видеозвонок",
+                    "lines": 1,
+                    "rect": [
+                      32,
+                      571,
+                      124,
+                      38,
+                      609,
+                      156
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      164,
+                      571,
+                      124,
+                      38,
+                      609,
+                      288
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "В архив",
+                    "lines": 1,
+                    "rect": [
+                      32,
+                      615,
+                      122.625,
+                      38,
+                      653,
+                      154.625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      160.625,
+                      615,
+                      127.390625,
+                      38,
+                      653,
+                      288.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    52,
+                    288,
+                    510,
+                    562,
+                    304
+                  ],
+                  "clientHeight": 509,
+                  "scrollHeight": 1306,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  562,
+                  288,
+                  105,
+                  667,
+                  304
+                ],
+                "dialog": [
+                  16,
+                  0,
+                  288,
+                  667,
+                  667,
+                  304
+                ]
+              },
+              "361": {
+                "width": 361,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    297,
+                    10,
+                    32,
+                    32,
+                    42,
+                    329
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Видеозвонок",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      571,
+                      140.5,
+                      38,
+                      609,
+                      176.5
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      184.5,
+                      571,
+                      140.5,
+                      38,
+                      609,
+                      325
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "В архив",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      615,
+                      138.125,
+                      38,
+                      653,
+                      174.125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      182.125,
+                      615,
+                      142.890625,
+                      38,
+                      653,
+                      325.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    52,
+                    329,
+                    510,
+                    562,
+                    345
+                  ],
+                  "clientHeight": 509,
+                  "scrollHeight": 1171,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  562,
+                  329,
+                  105,
+                  667,
+                  345
+                ],
+                "dialog": [
+                  16,
+                  0,
+                  329,
+                  667,
+                  667,
+                  345
+                ]
+              },
+              "375": {
+                "width": 375,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    311,
+                    10,
+                    32,
+                    32,
+                    42,
+                    343
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Видеозвонок",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      571,
+                      147.5,
+                      38,
+                      609,
+                      183.5
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      191.5,
+                      571,
+                      147.5,
+                      38,
+                      609,
+                      339
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "В архив",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      615,
+                      145.125,
+                      38,
+                      653,
+                      181.125
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      189.125,
+                      615,
+                      149.890625,
+                      38,
+                      653,
+                      339.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    52,
+                    343,
+                    510,
+                    562,
+                    359
+                  ],
+                  "clientHeight": 509,
+                  "scrollHeight": 1115,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  562,
+                  343,
+                  105,
+                  667,
+                  359
+                ],
+                "dialog": [
+                  16,
+                  0,
+                  343,
+                  667,
+                  667,
+                  359
+                ]
+              },
+              "414": {
+                "width": 414,
+                "height": 667,
+                "close": {
+                  "label": "Закрыть",
+                  "lines": 0,
+                  "rect": [
+                    350,
+                    10,
+                    32,
+                    32,
+                    42,
+                    382
+                  ],
+                  "fullyVisible": true,
+                  "hit": true
+                },
+                "buttons": [
+                  {
+                    "label": "Видеозвонок",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      571,
+                      167,
+                      38,
+                      609,
+                      203
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Редактировать",
+                    "lines": 1,
+                    "rect": [
+                      211,
+                      571,
+                      167,
+                      38,
+                      609,
+                      378
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "В архив",
+                    "lines": 1,
+                    "rect": [
+                      36,
+                      615,
+                      164.625,
+                      38,
+                      653,
+                      200.625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  },
+                  {
+                    "label": "Удалить",
+                    "lines": 1,
+                    "rect": [
+                      208.625,
+                      615,
+                      169.390625,
+                      38,
+                      653,
+                      378.015625
+                    ],
+                    "fullyVisible": true,
+                    "hit": true
+                  }
+                ],
+                "details": {
+                  "rect": [
+                    16,
+                    52,
+                    382,
+                    510,
+                    562,
+                    398
+                  ],
+                  "clientHeight": 509,
+                  "scrollHeight": 1057,
+                  "scrollTop": 0
+                },
+                "panel": [
+                  16,
+                  562,
+                  382,
+                  105,
+                  667,
+                  398
+                ],
+                "dialog": [
+                  16,
+                  0,
+                  382,
+                  667,
+                  667,
+                  398
+                ]
+              }
+            },
+            "panelHeights": [
+              105
+            ],
+            "actionHeights": [
+              38
+            ],
+            "textLineCounts": [
+              1
+            ]
+          },
+          "scroll": {
+            "before": {
+              "rect": [
+                16,
+                68,
+                343,
+                478,
+                546,
+                359
+              ],
+              "clientHeight": 478,
+              "scrollHeight": 557,
+              "scrollTop": 0
+            },
+            "after": {
+              "rect": [
+                16,
+                68,
+                343,
+                478,
+                546,
+                359
+              ],
+              "clientHeight": 478,
+              "scrollHeight": 557,
+              "scrollTop": 79
+            },
+            "panelBefore": [
+              16,
+              546,
+              343,
+              105,
+              651,
+              359
+            ],
+            "panelAfter": [
+              16,
+              546,
+              343,
+              105,
+              651,
+              359
+            ]
+          }
+        }
+      }
+    ],
+    "untested": []
+  },
+  "recheck_results": [
+    {
+      "finding_title": "Переносится последняя буква в подписи «Перенести» при ширине 361 px",
+      "status": "fixed",
+      "screenshot": "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6/screenshots/01-lesson-reschedule-label-361.png",
+      "note": "При 361×667 и 375×667 подпись «Перенести» в одну строку. Оба ряда по 38 px, панель высотой 105 px.",
+      "screenshots": [
+        "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6/screenshots/01-lesson-reschedule-label-361.png",
+        "docs/manual-qa-reports/2026-12-07-codex-fix-mobile-lesson-actions-96-6/screenshots/02-lesson-reschedule-label-375.png"
+      ],
+      "observed": {
+        "361": {
+          "width": 361,
+          "height": 667,
+          "close": {
+            "label": "Закрыть",
+            "lines": 0,
+            "rect": [
+              297,
+              26,
+              32,
+              32,
+              58,
+              329
+            ],
+            "fullyVisible": true,
+            "hit": true
+          },
+          "buttons": [
+            {
+              "label": "Позвонить",
+              "lines": 1,
+              "rect": [
+                36,
+                555,
+                140.5,
+                38,
+                593,
+                176.5
+              ],
+              "fullyVisible": true,
+              "hit": true
+            },
+            {
+              "label": "Редактировать",
+              "lines": 1,
+              "rect": [
+                184.5,
+                555,
+                140.5,
+                38,
+                593,
+                325
+              ],
+              "fullyVisible": true,
+              "hit": true
+            },
+            {
+              "label": "Перенести",
+              "lines": 1,
+              "rect": [
+                36,
+                599,
+                99.828125,
+                38,
+                637,
+                135.828125
+              ],
+              "fullyVisible": true,
+              "hit": true
+            },
+            {
+              "label": "Отменить",
+              "lines": 1,
+              "rect": [
+                143.828125,
+                599,
+                92.625,
+                38,
+                637,
+                236.453125
+              ],
+              "fullyVisible": true,
+              "hit": true
+            },
+            {
+              "label": "Удалить",
+              "lines": 1,
+              "rect": [
+                244.453125,
+                599,
+                80.546875,
+                38,
+                637,
+                325
+              ],
+              "fullyVisible": true,
+              "hit": true
+            }
+          ],
+          "details": {
+            "rect": [
+              16,
+              68,
+              329,
+              478,
+              546,
+              345
+            ],
+            "clientHeight": 478,
+            "scrollHeight": 576,
+            "scrollTop": 0
+          },
+          "panel": [
+            16,
+            546,
+            329,
+            105,
+            651,
+            345
+          ],
+          "dialog": [
+            16,
+            16,
+            329,
+            635,
+            651,
+            345
+          ]
+        },
+        "375": {
+          "width": 375,
+          "height": 667,
+          "close": {
+            "label": "Закрыть",
+            "lines": 0,
+            "rect": [
+              311,
+              26,
+              32,
+              32,
+              58,
+              343
+            ],
+            "fullyVisible": true,
+            "hit": true
+          },
+          "buttons": [
+            {
+              "label": "Позвонить",
+              "lines": 1,
+              "rect": [
+                36,
+                555,
+                147.5,
+                38,
+                593,
+                183.5
+              ],
+              "fullyVisible": true,
+              "hit": true
+            },
+            {
+              "label": "Редактировать",
+              "lines": 1,
+              "rect": [
+                191.5,
+                555,
+                147.5,
+                38,
+                593,
+                339
+              ],
+              "fullyVisible": true,
+              "hit": true
+            },
+            {
+              "label": "Перенести",
+              "lines": 1,
+              "rect": [
+                36,
+                599,
+                103.859375,
+                38,
+                637,
+                139.859375
+              ],
+              "fullyVisible": true,
+              "hit": true
+            },
+            {
+              "label": "Отменить",
+              "lines": 1,
+              "rect": [
+                147.859375,
+                599,
+                97.078125,
+                38,
+                637,
+                244.9375
+              ],
+              "fullyVisible": true,
+              "hit": true
+            },
+            {
+              "label": "Удалить",
+              "lines": 1,
+              "rect": [
+                252.9375,
+                599,
+                86.046875,
+                38,
+                637,
+                338.984375
+              ],
+              "fullyVisible": true,
+              "hit": true
+            }
+          ],
+          "details": {
+            "rect": [
+              16,
+              68,
+              343,
+              478,
+              546,
+              359
+            ],
+            "clientHeight": 478,
+            "scrollHeight": 557,
+            "scrollTop": 0
+          },
+          "panel": [
+            16,
+            546,
+            343,
+            105,
+            651,
+            359
+          ],
+          "dialog": [
+            16,
+            16,
+            343,
+            635,
+            651,
+            359
+          ]
+        }
+      }
+    }
+  ],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}
