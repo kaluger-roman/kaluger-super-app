@@ -1,5 +1,5 @@
 import { InfoOutlined } from "@mui/icons-material";
-import { Alert, Box, Paper, TextField, Typography } from "@mui/material";
+import { Alert, Box, Pagination, Paper, TextField, Typography } from "@mui/material";
 
 import { styled } from "@shared";
 
@@ -13,6 +13,12 @@ export const StyledControls = styled(Box)({
 
 export const StyledFilesWrapper = styled(Box)({
   marginTop: "24px",
+});
+
+export const StyledFilesPagination = styled(Pagination)({
+  display: "flex",
+  justifyContent: "center",
+  marginTop: "16px",
 });
 
 export const StyledFileCard = styled(Paper)(({ theme }) => ({

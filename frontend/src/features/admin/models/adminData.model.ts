@@ -1,10 +1,10 @@
-import { createStore, createEvent, createEffect, sample } from "effector";
+import { combine, createStore, createEvent, createEffect, sample } from "effector";
 
 import { adminApiMethods, notificationsModel } from "@shared";
 import type { BackupSettingsFullResponse, BackupSettingsData, BackupFileData } from "@shared";
 
 import * as adminAuthModel from "./adminAuth.model";
-import { ADMIN_TAB } from "./adminData.constants";
+import { ADMIN_TAB, BACKUP_FILES_PAGE_SIZE } from "./adminData.constants";
 import { isBackupSettingsValid, prepareBackupSettings } from "./adminData.helpers";
 import * as adminOverviewModel from "./adminOverview.model";
 
@@ -20,6 +20,14 @@ export {
 export const $tabIndex = createStore<number>(ADMIN_TAB.overview);
 export const $backupSettings = createStore<BackupSettingsData | null>(null);
 export const $backupFiles = createStore<BackupFileData[]>([]);
+export const $backupFilesPage = createStore(1);
+export const $backupFilesPageCount = $backupFiles.map((files) =>
+  Math.max(1, Math.ceil(files.length / BACKUP_FILES_PAGE_SIZE))
+);
+export const $visibleBackupFiles = combine($backupFiles, $backupFilesPage, (files, page) => {
+  const start = (page - 1) * BACKUP_FILES_PAGE_SIZE;
+  return files.slice(start, start + BACKUP_FILES_PAGE_SIZE);
+});
 export const $totalSizeMb = createStore<number>(0);
 export const $intervalHours = createStore<string>("");
 export const $maxStorageMb = createStore<string>("");
@@ -30,6 +38,7 @@ export const backupSettingsRequested = createEvent();
 export const backupToggled = createEvent();
 export const backupSettingsSaved = createEvent();
 export const backupCreated = createEvent();
+export const backupFilesPageChanged = createEvent<number>();
 export const intervalHoursChanged = createEvent<string>();
 export const maxStorageMbChanged = createEvent<string>();
 
@@ -72,6 +81,32 @@ sample({
   clock: getBackupSettingsFx.doneData,
   fn: (data: BackupSettingsFullResponse) => data.files,
   target: $backupFiles,
+});
+
+sample({
+  clock: backupFilesPageChanged,
+  source: $backupFilesPageCount,
+  filter: (pageCount, page) => Number.isInteger(page) && page >= 1 && page <= pageCount,
+  fn: (_, page) => page,
+  target: $backupFilesPage,
+});
+
+sample({
+  clock: $backupFilesPageCount.updates,
+  source: $backupFilesPage,
+  filter: (page, pageCount) => page > pageCount,
+  fn: (_, pageCount) => pageCount,
+  target: $backupFilesPage,
+});
+
+sample({
+  clock: [
+    createBackupFx.done,
+    adminOverviewModel.AdminPageGate.close,
+    adminAuthModel.$adminToken.updates,
+  ],
+  fn: () => 1,
+  target: $backupFilesPage,
 });
 
 sample({

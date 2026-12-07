@@ -2,6 +2,9 @@
 
 ## 2026-12-07
 
+### Added
+- Paginate the admin backup list in groups of 10 and show the total storage usage on every page.
+
 ### Fixed
 - Explain when browser settings block notifications after a tutor tries to enable lesson reminders (#147).
 - Show seven-day TURN relay usage, protocols and directional bitrate in the admin overview, with optional coturn capacity and allocation-rejection alerts (#203).
