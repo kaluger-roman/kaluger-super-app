@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-account-session-215",
+  "feature_id": "codex/fix-account-session-215",
+  "spec_path": null,
+  "base_url": "http://localhost:59660",
+  "run_at": "2026-12-06T19:40:35.951Z",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-06-fix-account-session-215.md",
+  "readiness": "green",
+  "revision": {
+    "head": "a5a37fca500a8bd44b870420b5615d095aa0bb0f",
+    "working_tree_included": true,
+    "bundle": "/static/js/main.24a7f964.js"
+  },
+  "browser": {
+    "name": "Chromium",
+    "playwright_version": "1.57.0",
+    "desktop_viewport": "1360×900",
+    "mobile_viewport": "393×852"
+  },
+  "coverage": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "P1.1",
+        "title": "Смена роли в соседней вкладке",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Войти репетитором в одной вкладке.",
+          "Войти учеником в соседней вкладке и вернуться в кабинет репетитора.",
+          "Снова войти репетитором и вернуться на вкладку ученика."
+        ],
+        "expected": "Вытесненная вкладка открывает вход. В действующей вкладке доступен кабинет вошедшей роли.",
+        "actual": "После смены роли в каждом направлении прежняя вкладка открыла форму входа. В действующей вкладке были доступны расписание ученика и, после обратной смены, кабинет репетитора.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-06-fix-account-session-215/screenshots/05-sign-in-after-role-change.png",
+          "docs/manual-qa-reports/2026-12-06-fix-account-session-215/screenshots/06-active-student.png"
+        ]
+      },
+      {
+        "id": "P1.2",
+        "title": "Настройки двух репетиторов и перезагрузка вытесненной вкладки",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Открыть настройки уведомлений первого репетитора.",
+          "Войти вторым репетитором в соседней вкладке.",
+          "Вернуться в первую вкладку и перезагрузить её. Открыть настройки второго репетитора."
+        ],
+        "expected": "В каждой действующей сессии видны её настройки. Вытесненная вкладка остаётся на форме входа после перезагрузки.",
+        "actual": "У первого репетитора был выбран интервал 5 минут, режим «Не беспокоить во время урока» выключен. У второго выбран интервал 30 минут и режим включён. Первая вкладка осталась на входе после перезагрузки.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-06-fix-account-session-215/screenshots/02-first-tutor-reminders.png",
+          "docs/manual-qa-reports/2026-12-06-fix-account-session-215/screenshots/03-displaced-tutor-sign-in.png",
+          "docs/manual-qa-reports/2026-12-06-fix-account-session-215/screenshots/04-second-tutor-reminders.png"
+        ]
+      },
+      {
+        "id": "P1.3",
+        "title": "Возврат к действующей сессии",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Войти репетитором и открыть главную страницу.",
+          "Переключиться в соседнюю вкладку и вернуться без выхода или смены аккаунта."
+        ],
+        "expected": "Главная страница и рабочие данные доступны.",
+        "actual": "После возврата открыта главная страница с ближайшим уроком и списком учеников.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-06-fix-account-session-215/screenshots/01-active-tutor.png"
+        ]
+      },
+      {
+        "id": "P1.4",
+        "title": "Выход из двух открытых кабинетов и следующий вход",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Открыть кабинет второго репетитора в двух вкладках.",
+          "Подтвердить выход в одной вкладке и проверить обе.",
+          "Войти первым репетитором и открыть настройки уведомлений."
+        ],
+        "expected": "Обе вкладки открывают форму входа. После нового входа видны настройки выбранного аккаунта.",
+        "actual": "Обе вкладки открыли форму входа. После входа первым репетитором снова показались его интервал 5 минут и выключенный режим «Не беспокоить во время урока».",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-06-fix-account-session-215/screenshots/07-reminders-after-sign-out.png"
+        ]
+      },
+      {
+        "id": "P2.1",
+        "title": "Форма входа вытесненной вкладки на узком экране",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "Установить область просмотра 393×852 для вытесненной вкладки."
+        ],
+        "expected": "Все основные поля и кнопка входа видны.",
+        "actual": "Переключатель роли, поля и кнопка входа доступны при ширине 393 пикселя.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-06-fix-account-session-215/screenshots/08-mobile-sign-in.png"
+        ]
+      },
+      {
+        "id": "P2.2",
+        "title": "Защищённые страницы в гостевом браузере",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "Открыть новый профиль Chromium без сохранённого входа.",
+          "По очереди открыть профиль репетитора и расписание ученика."
+        ],
+        "expected": "Оба защищённых маршрута открывают форму входа.",
+        "actual": "При каждом переходе открылась форма входа.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-06-fix-account-session-215/screenshots/09-guest-protected-routes.png"
+        ]
+      }
+    ],
+    "untested": [
+      {
+        "id": "P2.3",
+        "title": "Отмена запоздалого ответа при смене сессии",
+        "priority": "P2",
+        "reason": "Гонку воспроизводят автоматические проверки HTTP-клиента с отложенным ответом. Браузерный прогон использовал штатную сеть."
+      },
+      {
+        "id": "P2.4",
+        "title": "Доставка системных push-уведомлений",
+        "priority": "P2",
+        "reason": "Уведомления были запрещены в новом контексте Chromium. Сценарии #215 проверяют отображение настроек и привязку к аккаунту."
+      }
+    ]
+  },
+  "recheck_results": [],
+  "observations": {
+    "uncaught_page_errors": 0,
+    "browser_console_errors_or_warnings": 0,
+    "api_responses_4xx_or_5xx": 0,
+    "push_permission_note": "В начале прогона Chromium показал тост об отказе подписки. В кабинете отображалась подсказка о запрете уведомлений в разрешениях браузера."
+  },
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}

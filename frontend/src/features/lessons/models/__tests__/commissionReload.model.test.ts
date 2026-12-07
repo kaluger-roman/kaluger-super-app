@@ -1,4 +1,5 @@
 import { allSettled, fork } from "effector";
+import type { EffectResult } from "effector";
 import { describe, it, expect, vi } from "vitest";
 
 import { lessonModel, studentModel } from "@entities";
@@ -31,6 +32,13 @@ const lesson = {
   updatedAt: "2026-01-01T00:00:00.000Z",
   studentId: "student-1",
 };
+
+const loadEmptyLessonPage = async (): Promise<
+  EffectResult<typeof lessonModel.loadUpcomingLessonsFx>
+> => ({
+  lessons: [],
+  pagination: { total: 0, page: 1, limit: 10, totalPages: 1 },
+});
 
 describe("commissionReload.model", () => {
   it("should reload students after a lesson update when a commission student exists", async () => {
@@ -75,7 +83,7 @@ describe("commissionReload.model", () => {
 
   it("should reload the weekly list after deleting a lesson for a commission student", async () => {
     const removeLessonFn = vi.fn(() => Promise.resolve("lesson-1"));
-    const loadWeeklyFn = vi.fn(() => Promise.resolve({ lessons: [] }));
+    const loadWeeklyFn = vi.fn(loadEmptyLessonPage);
     const scope = fork({
       handlers: [
         ...lessonListLoadHandlers(),
@@ -102,7 +110,7 @@ describe("commissionReload.model", () => {
   // (It used to pass only when lessonsReload happened not to be loaded.)
   it("should not reload the weekly list on a lesson update", async () => {
     const updateLessonFn = vi.fn(() => Promise.resolve(lesson));
-    const loadWeeklyFn = vi.fn(() => Promise.resolve({ lessons: [] }));
+    const loadWeeklyFn = vi.fn(loadEmptyLessonPage);
     const scope = fork({
       handlers: [
         ...lessonListLoadHandlers(),
@@ -129,7 +137,7 @@ describe("commissionReload.model", () => {
 
   it("should not reload the weekly list without commission students", async () => {
     const removeLessonFn = vi.fn(() => Promise.resolve("lesson-1"));
-    const loadWeeklyFn = vi.fn(() => Promise.resolve({ lessons: [] }));
+    const loadWeeklyFn = vi.fn(loadEmptyLessonPage);
     const scope = fork({
       handlers: [
         ...lessonListLoadHandlers(),
@@ -149,7 +157,7 @@ describe("commissionReload.model", () => {
 
   it("should reload the schedule list after adding a lesson for a commission student", async () => {
     const addLessonFn = vi.fn(() => Promise.resolve(lesson));
-    const loadScheduleFn = vi.fn(() => Promise.resolve({ lessons: [] }));
+    const loadScheduleFn = vi.fn(loadEmptyLessonPage);
     const scope = fork({
       handlers: [
         ...lessonListLoadHandlers(),
@@ -159,7 +167,6 @@ describe("commissionReload.model", () => {
           studentModel.refreshStudentsSilentlyFx,
           vi.fn(() => Promise.resolve({ active: [], archived: [] })),
         ],
-        [lessonModel.loadUpcomingLessonsFx, vi.fn(() => Promise.resolve({ lessons: [] }))],
       ],
       values: [
         [studentModel.$students, [student(3000)]],

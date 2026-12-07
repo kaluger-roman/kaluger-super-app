@@ -6,6 +6,7 @@ import { lessonListLoadHandlers } from "@entities/lesson/testSeams.helpers";
 import { browserSessionModel, expireTutorSession } from "@shared";
 import type { BrowserSession } from "@shared";
 
+import { setTabRequestSession } from "../../../shared/auth/testSeams.helpers";
 import type { SocketOpenParams } from "../socketConnection.types";
 import { WS_RECONNECT_DELAY_MS } from "../webSocket.constants";
 import {
@@ -31,6 +32,7 @@ const saveToken = (token: string) =>
 
 beforeEach(() => {
   saveToken(tutorSession.token);
+  setTabRequestSession(tutorSession);
   vi.mocked(expireTutorSession).mockClear();
   vi.useFakeTimers();
 });

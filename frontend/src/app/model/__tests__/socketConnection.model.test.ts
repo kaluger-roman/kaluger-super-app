@@ -120,6 +120,29 @@ describe("app/model/socketConnection.model — handshake", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "lesson_deleted" });
   });
 
+  it("ignores messages on a socket after its session is no longer available", async () => {
+    const socket = await connectReady(fork());
+    token = null;
+    socket.onmessage?.({ data: '{"type":"lesson_deleted"}' });
+
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("stops sending ordinary messages after the socket's session is lost", async () => {
+    const scope = fork({ values: [[callPresenceModel.$isVisible, true]] });
+    const socket = await connectReady(scope);
+    socket.send.mockClear();
+
+    await launch(() => allSettled(callPresenceModel.visibilityChanged, { scope, params: false }));
+    expect(socket.send).toHaveBeenCalledOnce();
+
+    socket.send.mockClear();
+    token = null;
+    await launch(() => allSettled(callPresenceModel.visibilityChanged, { scope, params: true }));
+
+    expect(socket.send).not.toHaveBeenCalled();
+  });
+
   it("should keep the elsewhere state steady while a retry is refused", async () => {
     const scope = fork();
     const first = await connectReady(scope);
@@ -360,16 +383,19 @@ describe("app/model/socketConnection.model — held elsewhere", () => {
     expect(sockets).toHaveLength(1);
   });
 
-  it("should retry at once when the token changes while the connection is held elsewhere", async () => {
+  it("retries an unanswered socket when the user returns again to a tab held elsewhere", async () => {
     const scope = fork();
     const first = await connectReady(scope);
     await closeSocket(first, 4000);
-    token = "token-2";
-
-    await launch(() => allSettled(connection.tokenRenewed, { scope }));
+    await launch(() => allSettled(resumed, { scope }));
 
     expect(sockets).toHaveLength(2);
-    expect(sockets[1].query.get("resume")).toBe("1");
+
+    await launch(() => allSettled(resumed, { scope }));
+
+    expect(sockets).toHaveLength(3);
+    expect(sockets[1].close).toHaveBeenCalledOnce();
+    expect(sockets[2].query.get("resume")).toBe("1");
   });
 
   it("should retry when the user comes back to a tab held elsewhere", async () => {

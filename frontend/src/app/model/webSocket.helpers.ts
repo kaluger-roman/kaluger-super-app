@@ -1,5 +1,5 @@
 import { dispatchCallSignal, parseCallSignal } from "@features/videoCall";
-import { expireTutorSession, getTutorToken, isRecord } from "@shared";
+import { browserSessionModel, expireTutorSession, isRecord } from "@shared";
 
 import type { LessonStatusUpdate } from "./webSocket.types";
 
@@ -25,7 +25,9 @@ export const dispatchTutorMessage = (
 // A socket closed for a revoked token reconnects only if this tab got a new token meanwhile;
 // otherwise the session is over.
 export const resumeTutorSession = (revokedToken: string | null): boolean => {
-  if (revokedToken === null || getTutorToken() !== revokedToken) return true;
+  const token = browserSessionModel.getTabSessionToken("tutor");
+  if (!token) return false;
+  if (revokedToken === null || token !== revokedToken) return true;
   void expireTutorSession(revokedToken);
   return false;
 };

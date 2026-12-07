@@ -1,11 +1,10 @@
 import { ThemeProvider } from "@mui/material";
-import { render, screen, within } from "@testing-library/react";
-import { fork } from "effector";
+import { act, render, screen, within } from "@testing-library/react";
+import { allSettled, fork } from "effector";
 import type { Scope } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { lessonCallsModel } from "@entities";
 import type { CallHistoryRecord } from "@entities";
 import { getLessonCalls } from "@entities/callRecord/api";
 import { theme } from "@shared";
@@ -49,15 +48,13 @@ const renderList = (scope: Scope = fork()) =>
     </EffectorProvider>
   );
 
-const waitForLoadSettled = (scope: Scope) =>
-  vi.waitFor(() => {
-    expect(mockedGetLessonCalls).toHaveBeenCalled();
-    expect(scope.getState(lessonCallsModel.loadLessonCallsFx.inFlight)).toBe(0);
-  });
-
 describe("LessonCallList", () => {
   beforeEach(() => {
     mockedGetLessonCalls.mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("should list the calls of the lesson with direction, time, outcome and duration", async () => {
@@ -78,12 +75,18 @@ describe("LessonCallList", () => {
   });
 
   it("should render nothing for a lesson without calls", async () => {
+    const consoleError = vi.spyOn(console, "error");
     mockedGetLessonCalls.mockResolvedValue([]);
     const scope = fork();
     const { container } = renderList(scope);
 
-    await waitForLoadSettled(scope);
+    await act(() => allSettled(scope));
+
+    expect(mockedGetLessonCalls).toHaveBeenCalledWith("lesson-1");
     expect(container).toBeEmptyDOMElement();
+    expect(consoleError.mock.calls.map(([message]) => message)).not.toContainEqual(
+      expect.stringContaining("inside a test was not wrapped in act")
+    );
   });
 
   it("should render nothing when the calls cannot be loaded", async () => {
@@ -91,7 +94,9 @@ describe("LessonCallList", () => {
     const scope = fork();
     const { container } = renderList(scope);
 
-    await waitForLoadSettled(scope);
+    await act(() => allSettled(scope));
+
+    expect(mockedGetLessonCalls).toHaveBeenCalledWith("lesson-1");
     expect(container).toBeEmptyDOMElement();
   });
 

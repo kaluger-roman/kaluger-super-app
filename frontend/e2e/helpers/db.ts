@@ -196,6 +196,7 @@ export const getScheduledReminders = async (
   reminders: Array<{
     id: string;
     intervalMinutes: number;
+    scheduledAt: string;
     status: string;
     lessonId: string;
   }>;

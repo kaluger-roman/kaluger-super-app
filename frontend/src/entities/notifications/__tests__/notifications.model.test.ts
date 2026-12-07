@@ -3,8 +3,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { userModel } from "@entities/user";
 import { notificationsApi, showNotification } from "@shared";
-import type { User } from "@shared";
+import type { ReminderSettingsResponse, User } from "@shared";
 
+import { DEFAULT_REMINDER_SETTINGS } from "../notifications.constants";
 import * as notificationsModel from "../notifications.model";
 import { $autoSubscribeAttempted, autoSubscribePushFx } from "../notificationsSubscription.model";
 import "../index";
@@ -32,8 +33,12 @@ const mockedUpdateSettings = vi.mocked(notificationsApi.updateSettings);
 
 describe("notifications.model", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(notificationsApi.subscribe).mockReset();
+    vi.resetAllMocks();
+    mockedGetSettings.mockResolvedValue(DEFAULT_REMINDER_SETTINGS);
+    mockedUpdateSettings.mockImplementation(async (update): Promise<ReminderSettingsResponse> => ({
+      ...DEFAULT_REMINDER_SETTINGS,
+      ...update,
+    }));
   });
 
   describe("VAPID key loading", () => {
@@ -406,10 +411,7 @@ describe("notifications.model", () => {
 
       const scope = fork({
         values: [
-          [
-            notificationsModel.$reminderSettings,
-            { enabled: true, intervals: [], muteWhenInLesson: false },
-          ],
+          [notificationsModel.$reminderSettings, { ...DEFAULT_REMINDER_SETTINGS, enabled: true }],
           [notificationsModel.$isPushSupported, true],
           [notificationsModel.$isPushSubscribed, false],
           [notificationsModel.$vapidKey, "vapid-key"],
@@ -577,6 +579,7 @@ describe("notifications.model", () => {
     it("should reset $autoSubscribeAttempted on logoutUser", async () => {
       const scope = fork({
         values: [[$autoSubscribeAttempted, true]],
+        handlers: [[userModel.redirectToLoginFx, () => undefined]],
       });
 
       await allSettled(userModel.logoutUser, { scope });
@@ -591,10 +594,7 @@ describe("notifications.model", () => {
 
       const scope = fork({
         values: [
-          [
-            notificationsModel.$reminderSettings,
-            { enabled: true, intervals: [], muteWhenInLesson: false },
-          ],
+          [notificationsModel.$reminderSettings, { ...DEFAULT_REMINDER_SETTINGS, enabled: true }],
           [notificationsModel.$isPushSupported, true],
           [notificationsModel.$isPushSubscribed, false],
           [notificationsModel.$vapidKey, "vapid-key"],

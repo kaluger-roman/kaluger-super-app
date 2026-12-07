@@ -1,30 +1,23 @@
-/* eslint-disable import/order */
 import { ThemeProvider } from "@mui/material";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { fork } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
-import { theme } from "@shared";
 import { notificationsModel } from "@entities";
+import { theme } from "@shared";
+import type { ReminderSettingsResponse } from "@shared";
 
 import { ReminderSettings } from "../ReminderSettings";
 
-vi.mock("@shared", async () => {
-  const actual = await vi.importActual("@shared");
-  return {
-    ...actual,
-    notificationsApi: {
-      getVapidKey: vi.fn(),
-      subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
-      getSubscriptions: vi.fn(),
-      getSettings: vi.fn(),
-      updateSettings: vi.fn(),
-    },
-  };
-});
+const activeReminders: ReminderSettingsResponse = {
+  enabled: true,
+  intervals: [30],
+  muteWhenInLesson: false,
+  callNotificationsEnabled: true,
+};
+const disabledReminders = { ...activeReminders, enabled: false, intervals: [] };
 
 const renderWithProviders = (ui: React.ReactElement, scope: ReturnType<typeof fork>) =>
   render(
@@ -34,18 +27,11 @@ const renderWithProviders = (ui: React.ReactElement, scope: ReturnType<typeof fo
   );
 
 describe("ReminderSettings", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   it("should render title", () => {
     const scope = fork({
       values: [
         [notificationsModel.$isPushSupported, true],
-        [
-          notificationsModel.$reminderSettings,
-          { enabled: false, intervals: [], muteWhenInLesson: false },
-        ],
+        [notificationsModel.$reminderSettings, disabledReminders],
         [notificationsModel.$pushPermission, "default"],
         [notificationsModel.$isPushSubscribed, false],
         [notificationsModel.$vapidKey, null],
@@ -65,10 +51,7 @@ describe("ReminderSettings", () => {
         values: [
           [notificationsModel.$hasPushSubscriptionApis, false],
           [notificationsModel.$isPushSupported, false],
-          [
-            notificationsModel.$reminderSettings,
-            { enabled, intervals: [30], muteWhenInLesson: false, callNotificationsEnabled: true },
-          ],
+          [notificationsModel.$reminderSettings, { ...activeReminders, enabled }],
         ],
       });
 
@@ -82,13 +65,11 @@ describe("ReminderSettings", () => {
 
   it("should let tutors manage active reminders in a tab that exposes the APIs but cannot subscribe", async () => {
     const user = userEvent.setup();
-    const settings = {
-      enabled: true,
-      intervals: [30],
-      muteWhenInLesson: false,
-      callNotificationsEnabled: false,
-    };
-    const updateSettings = vi.fn().mockResolvedValue({ ...settings, enabled: false });
+    const settings = { ...activeReminders, callNotificationsEnabled: false };
+    const updateSettings = vi.fn(async (): Promise<ReminderSettingsResponse> => ({
+      ...settings,
+      enabled: false,
+    }));
     const unsubscribe = vi.fn();
     const scope = fork({
       values: [
@@ -120,10 +101,7 @@ describe("ReminderSettings", () => {
     const scope = fork({
       values: [
         [notificationsModel.$isPushSupported, true],
-        [
-          notificationsModel.$reminderSettings,
-          { enabled: false, intervals: [], muteWhenInLesson: false },
-        ],
+        [notificationsModel.$reminderSettings, disabledReminders],
         [notificationsModel.$pushPermission, "default"],
         [notificationsModel.$isPushSubscribed, false],
         [notificationsModel.$vapidKey, null],
@@ -141,10 +119,7 @@ describe("ReminderSettings", () => {
     const scope = fork({
       values: [
         [notificationsModel.$isPushSupported, true],
-        [
-          notificationsModel.$reminderSettings,
-          { enabled: true, intervals: [5, 30], muteWhenInLesson: false },
-        ],
+        [notificationsModel.$reminderSettings, { ...activeReminders, intervals: [5, 30] }],
         [notificationsModel.$pushPermission, "granted"],
         [notificationsModel.$isPushSubscribed, true],
         [notificationsModel.$vapidKey, "key"],
@@ -166,10 +141,7 @@ describe("ReminderSettings", () => {
     const scope = fork({
       values: [
         [notificationsModel.$isPushSupported, true],
-        [
-          notificationsModel.$reminderSettings,
-          { enabled: true, intervals: [30], muteWhenInLesson: false },
-        ],
+        [notificationsModel.$reminderSettings, activeReminders],
         [notificationsModel.$pushPermission, "granted"],
         [notificationsModel.$isPushSubscribed, true],
         [notificationsModel.$vapidKey, "key"],
@@ -186,10 +158,7 @@ describe("ReminderSettings", () => {
     const scope = fork({
       values: [
         [notificationsModel.$isPushSupported, true],
-        [
-          notificationsModel.$reminderSettings,
-          { enabled: false, intervals: [], muteWhenInLesson: false },
-        ],
+        [notificationsModel.$reminderSettings, disabledReminders],
         [notificationsModel.$pushPermission, "default"],
         [notificationsModel.$isPushSubscribed, false],
         [notificationsModel.$vapidKey, null],
@@ -207,10 +176,7 @@ describe("ReminderSettings", () => {
     const scope = fork({
       values: [
         [notificationsModel.$isPushSupported, true],
-        [
-          notificationsModel.$reminderSettings,
-          { enabled: false, intervals: [], muteWhenInLesson: false },
-        ],
+        [notificationsModel.$reminderSettings, disabledReminders],
         [notificationsModel.$pushPermission, "denied"],
         [notificationsModel.$isPushSubscribed, false],
         [notificationsModel.$vapidKey, null],
@@ -228,14 +194,16 @@ describe("ReminderSettings", () => {
     const user = userEvent.setup();
     const mockSwRegistration = {} as ServiceWorkerRegistration;
     const unsubscribeMock = vi.fn();
+    const settings = { ...activeReminders, callNotificationsEnabled: false };
+    const updateSettings = vi.fn(async (): Promise<ReminderSettingsResponse> => ({
+      ...settings,
+      enabled: false,
+    }));
 
     const scope = fork({
       values: [
         [notificationsModel.$isPushSupported, true],
-        [
-          notificationsModel.$reminderSettings,
-          { enabled: true, intervals: [30], muteWhenInLesson: false },
-        ],
+        [notificationsModel.$reminderSettings, settings],
         [notificationsModel.$pushPermission, "granted"],
         [notificationsModel.$isPushSubscribed, true],
         [notificationsModel.$vapidKey, "key"],
@@ -243,44 +211,43 @@ describe("ReminderSettings", () => {
       ],
       handlers: [
         [notificationsModel.unsubscribePushFx, unsubscribeMock],
-        [
-          notificationsModel.updateSettingsFx,
-          vi.fn().mockResolvedValue({ enabled: false, intervals: [30], muteWhenInLesson: false }),
-        ],
+        [notificationsModel.updateSettingsFx, updateSettings],
       ],
     });
 
     renderWithProviders(<ReminderSettings />, scope);
 
-    const toggles = screen.getAllByRole("checkbox");
-    // First toggle is "Включить напоминания"
-    await user.click(toggles[0]);
+    await user.click(screen.getByRole("checkbox", { name: "Включить напоминания", checked: true }));
 
     expect(unsubscribeMock).toHaveBeenCalledWith(mockSwRegistration);
+    expect(updateSettings).toHaveBeenCalledWith({
+      enabled: false,
+      callNotificationsEnabled: false,
+    });
+    expect(screen.getByRole("checkbox", { name: "Включить напоминания" })).not.toBeChecked();
   });
 
   it("should handle interval chip click", async () => {
     const user = userEvent.setup();
+    const updatedSettings = { ...activeReminders, intervals: [30, 5] };
+    const updateSettings = vi.fn(async (): Promise<ReminderSettingsResponse> => updatedSettings);
     const scope = fork({
       values: [
         [notificationsModel.$isPushSupported, true],
-        [
-          notificationsModel.$reminderSettings,
-          { enabled: true, intervals: [30], muteWhenInLesson: false },
-        ],
+        [notificationsModel.$reminderSettings, activeReminders],
         [notificationsModel.$pushPermission, "granted"],
         [notificationsModel.$isPushSubscribed, true],
         [notificationsModel.$vapidKey, "key"],
         [notificationsModel.$serviceWorkerRegistration, null],
       ],
+      handlers: [[notificationsModel.updateSettingsFx, updateSettings]],
     });
 
     renderWithProviders(<ReminderSettings />, scope);
 
-    const chip5min = screen.getByText("5 мин");
-    await user.click(chip5min);
+    await user.click(screen.getByRole("button", { name: "5 мин" }));
 
-    // The click should trigger settingsUpdated
-    expect(chip5min).toBeInTheDocument();
+    expect(updateSettings).toHaveBeenCalledWith({ intervals: [30, 5] });
+    expect(scope.getState(notificationsModel.$reminderSettings)).toEqual(updatedSettings);
   });
 });

@@ -67,7 +67,9 @@ npm run test:scripts
 npm run check -- --full
 ```
 
-`check` охватывает только затронутые frontend/backend. Для landing отдельно:
+`check` охватывает затронутые frontend/backend и запускает весь `test:scripts`,
+когда меняются скрипты, хуки, Spec Kit, корневой npm-пакет или конфигурация,
+которую проверяют тесты скриптов. Флаг `--all` включает все три части. Для landing отдельно:
 `npm --prefix landing run lint`, `npm --prefix landing test`,
 `npm --prefix landing run build`. Для E2E сначала установить Chromium:
 `cd frontend && npx playwright install chromium`.

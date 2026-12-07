@@ -1,8 +1,13 @@
 import { test, expect } from "../fixtures";
 import { seedAuthInBrowser } from "../helpers/auth";
-import { callTutorFromLesson, confirmCall, connectTutorStudentCall } from "../helpers/call";
+import {
+  callTutorFromLesson,
+  confirmCall,
+  connectTutorStudentCall,
+  expectPeerAudioPlaying,
+} from "../helpers/call";
 import { createLesson, createStudentFor } from "../helpers/db";
-import { FAKE_MEDIA_ARGS } from "../helpers/media";
+import { FAKE_MEDIA_ARGS, installToneMicrophone } from "../helpers/media";
 import {
   currentWeekSlot,
   isStudentOnline,
@@ -18,13 +23,17 @@ test.use({
 });
 
 test.describe("Видеозвонок ученику", { tag: ["@regression", "@students"] }, () => {
-  test("учитель звонит ученику из карточки, ученик принимает, звонок завершается и попадает в историю", async ({
+  test("учитель звонит ученику из карточки, оба слышат друг друга, завершённый звонок попадает в историю", async ({
     page,
     tutor,
     browser,
   }) => {
     const studentContext = await browser.newContext({ permissions: ["camera", "microphone"] });
     try {
+      const tutorTone = 650;
+      const studentTone = 1130;
+      await installToneMicrophone(page, tutorTone);
+      await installToneMicrophone(studentContext, studentTone);
       const { studentPage } = await connectTutorStudentCall(
         page,
         studentContext,
@@ -32,6 +41,10 @@ test.describe("Видеозвонок ученику", { tag: ["@regression", "@
         "Иван Звонков",
         "student-call"
       );
+
+      await test.step("Учитель слышит ученика", () => expectPeerAudioPlaying(page, studentTone));
+      await test.step("Ученик слышит учителя", () =>
+        expectPeerAudioPlaying(studentPage, tutorTone));
 
       await page.getByRole("button", { name: "Завершить звонок" }).click();
       await expect(studentPage.getByRole("button", { name: "Завершить звонок" })).toBeHidden();

@@ -1,5 +1,9 @@
-import { removeDevice } from "@entities";
-import { notificationsApi, studentPushApi } from "@shared";
+import {
+  matchesSession,
+  notificationsApi,
+  readRequestBrowserSession,
+  studentPushApi,
+} from "@shared";
 
 import type { CleanupParams } from "./sessionCleanup.types";
 
@@ -18,13 +22,29 @@ export const withTimeout = <T>(promise: Promise<T>, timeoutMs: number): Promise<
     );
   });
 
-// FR-024: the device stops receiving this account's notifications. Any server error is ignored
-// (not this account's device or the server is unreachable): the logout goes on.
+// FR-024: stop receiving this account's notifications even if the request times out.
 export const removeDeviceSubscription = async ({
   role,
   registration,
+  session,
 }: CleanupParams): Promise<void> => {
-  if (!registration) return;
+  const isCurrent = () => {
+    const stored = readRequestBrowserSession();
+    return session ? matchesSession(session, stored) : stored === null;
+  };
+  if (!registration || !isCurrent()) return;
+  const subscription = await registration.pushManager.getSubscription();
+  if (!subscription) return;
+  const canSend = isCurrent();
+  if (!canSend && readRequestBrowserSession() !== null) return;
+
+  // The lookup can finish after the logout timeout while the old document is still alive.
+  const localCleanup = subscription.unsubscribe();
+  if (!canSend) {
+    await localCleanup;
+    return;
+  }
+
   const api = role === "tutor" ? notificationsApi : studentPushApi;
-  await removeDevice(registration, api.unsubscribe, () => true);
+  await Promise.allSettled([localCleanup, api.unsubscribe(subscription.endpoint)]);
 };

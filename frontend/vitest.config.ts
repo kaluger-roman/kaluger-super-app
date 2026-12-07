@@ -3,19 +3,21 @@ import react from "@vitejs/plugin-react";
 import path from "path";
 
 import { splitTestFiles } from "./vitest.isolation";
+import { SharedFileSequencer } from "./vitest.sequencer";
 
 const testFiles = splitTestFiles(__dirname);
-// The shared project runs its files in a random order; a failure there is reproduced with
-// VITEST_SEED=<the printed seed>.
-const shuffleSeed = Number(process.env.VITEST_SEED) || Date.now();
-console.log(`vitest: shared project file order seed ${shuffleSeed}`);
+const seedFromEnv = process.env.VITEST_SEED?.trim();
+const shuffleSeed = seedFromEnv ? Number(seedFromEnv) : undefined;
 
 export default defineConfig({
   plugins: [react()],
   test: {
-    // Files that mock modules run isolated; the rest share a module graph per worker and run in
-    // a random order, so a test that leaks state into the next file fails early (see
-    // docs/conventions/frontend-testing.md, "Test isolation").
+    // Vitest uses the root sequencer to order files, even when running one project.
+    sequence: {
+      sequencer: SharedFileSequencer,
+      seed: Number.isSafeInteger(shuffleSeed) ? shuffleSeed : undefined,
+    },
+    // See docs/conventions/frontend-testing.md, "Test isolation".
     projects: [
       { extends: true, test: { name: "isolated", include: testFiles.isolated } },
       {
@@ -26,7 +28,6 @@ export default defineConfig({
           isolate: false,
           // Added to the root setupFiles (`extends: true` concatenates them).
           setupFiles: [path.resolve(__dirname, "./src/__tests__/sharedModels.setup.ts")],
-          sequence: { shuffle: { files: true, tests: false }, seed: shuffleSeed },
         },
       },
     ],
