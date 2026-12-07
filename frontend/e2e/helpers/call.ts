@@ -105,6 +105,57 @@ export const connectTutorStudentCall = async (
   return { studentPage, studentUserId: studentUser.id };
 };
 
+export const expectPeerAudioPlaying = async (page: Page, frequency: number): Promise<void> => {
+  const peerAudio = page.getByTestId("peer-audio");
+  await expect
+    .poll(() =>
+      peerAudio.evaluate((audio: HTMLAudioElement) => ({
+        hasCurrentData: audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
+        paused: audio.paused,
+        muted: audio.muted,
+        hasVolume: audio.volume > 0,
+        hasPlayed: audio.currentTime > 0,
+      }))
+    )
+    .toEqual({
+      hasCurrentData: true,
+      paused: false,
+      muted: false,
+      hasVolume: true,
+      hasPlayed: true,
+    });
+
+  const probe = await peerAudio.evaluateHandle((audio: HTMLAudioElement) => {
+    if (!(audio.srcObject instanceof MediaStream)) {
+      throw new Error("У элемента звука собеседника отсутствует медиапоток");
+    }
+    const context = new AudioContext();
+    const source = context.createMediaStreamSource(audio.srcObject);
+    const analyser = context.createAnalyser();
+    // Sample the received stream without changing playback in the audio element.
+    source.connect(analyser);
+    return { context, source, analyser };
+  });
+
+  try {
+    await expect
+      .poll(
+        () =>
+          probe.evaluate(({ context, analyser }, toneFrequency) => {
+            const spectrum = new Float32Array(analyser.frequencyBinCount);
+            analyser.getFloatFrequencyData(spectrum);
+            const bin = Math.round((toneFrequency * analyser.fftSize) / context.sampleRate);
+            return spectrum[bin];
+          }, frequency),
+        { message: `В полученном потоке слышен тон собеседника на частоте ${frequency} Гц` }
+      )
+      .toBeGreaterThan(-40);
+  } finally {
+    await probe.evaluate(({ context }) => context.close());
+    await probe.dispose();
+  }
+};
+
 export type SinkPush = {
   ttl: string | null;
   urgency: string | null;

@@ -1,10 +1,13 @@
 import fs from "fs";
 import path from "path";
 
-// A module mock (vi.mock / vi.doMock) replaces the module for the whole worker, so a file that
-// mocks needs a module graph of its own. Every other test file shares one module graph per worker
-// and loads MUI and the rest only once. `// @vitest-isolate` opts a file into isolation by hand.
-const NEEDS_ISOLATION = /\bvi\.(mock|doMock)\(|@vitest-isolate/;
+// Module mocks, module resets and direct global property overrides can survive into the next
+// shared file. Only the files that use them or explicitly opt in need their own environment.
+const ISOLATION_TRIGGERS = [
+  /@vitest-isolate/,
+  /\bvi\s*\.\s*(?:mock|doMock|resetModules)\s*\(/,
+  /\bObject\s*\.\s*definePropert(?:y|ies)\s*\(\s*(?:window|globalThis|global|document|navigator)\s*(?:,|\.|\[)/,
+];
 const TEST_FILE = /\.test\.tsx?$/;
 
 const listTestFiles = (dir: string): string[] =>
@@ -21,9 +24,10 @@ export const splitTestFiles = (root: string): { isolated: string[]; shared: stri
   const files = TEST_ROOTS.flatMap((dir) => listTestFiles(path.join(root, dir))).map((file) =>
     path.relative(root, file)
   );
-  const isolated = files.filter((file) =>
-    NEEDS_ISOLATION.test(fs.readFileSync(path.join(root, file), "utf8"))
-  );
+  const isolated = files.filter((file) => {
+    const source = fs.readFileSync(path.join(root, file), "utf8");
+    return ISOLATION_TRIGGERS.some((pattern) => pattern.test(source));
+  });
   const shared = files.filter((file) => !isolated.includes(file));
   return { isolated, shared };
 };

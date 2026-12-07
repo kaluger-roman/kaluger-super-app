@@ -58,6 +58,7 @@ const renderHistory = (scope: Scope) =>
     </EffectorProvider>
   );
 
+// Rendering the receipt and merge dialogs can exceed 15s while local checks run in parallel.
 describe("IncomeHistory receipt interactions", () => {
   it("should count a receipt once and open only existing lessons from its details", async () => {
     const user = userEvent.setup();
@@ -259,4 +260,4 @@ describe("IncomeHistory receipt interactions", () => {
     expect(reloadUpcoming).toHaveBeenCalledTimes(1);
     expect(merge.mock.calls[0][0]).toEqual(merge.mock.calls[1][0]);
   });
-});
+}, 30_000);

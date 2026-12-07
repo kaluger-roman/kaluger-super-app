@@ -35,6 +35,25 @@ test("detectParts keeps only the parts the changes touch", () => {
   assert.deepEqual(detectParts(["CHANGELOG.md"]), []);
 });
 
+test("detectParts includes script tooling, hooks, and Spec Kit changes", () => {
+  for (const file of [
+    "scripts/check.mjs",
+    ".githooks/pre-commit",
+    ".specify/scripts/bash/create-new-feature.sh",
+    ".specify/templates/plan-template.md",
+    ".claude/hooks/pre-tool-use.sh",
+    ".codex/hooks.json",
+    ".github/workflows/ci.yml",
+    "infra/production/example.yml",
+    "docker-compose.qa.yml",
+    ".nvmrc",
+    "package.json",
+  ]) {
+    assert.deepEqual(detectParts([file]), ["scripts"], file);
+  }
+  assert.deepEqual(detectParts(["frontend/src/a.ts", "scripts/check.mjs"]), ["frontend", "scripts"]);
+});
+
 test("planTests runs related tests for source changes and the full suite for config changes", () => {
   assert.deepEqual(planTests("frontend", ["frontend/src/app/a.ts", "backend/src/b.ts"], false), {
     scope: "related",
@@ -92,6 +111,15 @@ test("planChecks with --full checks everything with npm tests", () => {
   const tests = checks.find((check) => check.name === "backend:tests (full)");
   assert.deepEqual(tests, { name: "backend:tests (full)", cwd: "backend", cmd: "npm", args: ["test", "--"] });
   assert.deepEqual(checks.find((check) => check.name === "backend:prettier").args.slice(-1), ["src"]);
+});
+
+test("planChecks runs the complete scripts suite in both check modes", () => {
+  for (const full of [false, true]) {
+    assert.deepEqual(
+      planChecks({ parts: ["scripts"], changed: [".githooks/pre-commit"], full, backendTests: "dev-stack" }),
+      [{ name: "scripts:tests", cwd: ".", cmd: "npm", args: ["run", "test:scripts"] }],
+    );
+  }
 });
 
 test("runChecks runs the checks at the same time and reports each result", async () => {

@@ -18,11 +18,31 @@ console.log('non-json diagnostic');console.log(JSON.stringify({method:'notificat
 console.log(JSON.stringify({id:m.id,result:{method:m.method,params:m.params}}));});`;
 const client = () => new RpcClient({command:process.execPath,args:['-e',server],timeout:2000});
 
+const assertRequestTimesOut = async (rpc) => {
+  const normalTimeout = rpc.timeout;
+  try {
+    rpc.timeout = 50;
+    await assert.rejects(rpc.request('never'), /timeout/);
+    assert.equal(rpc.pending.size, 0);
+  } finally {
+    rpc.timeout = normalTimeout;
+  }
+};
+
 test('RPC initializes and matches concurrent responses while ignoring notifications',async()=>{
  const rpc=client();try{await rpc.connect();const results=await Promise.all([rpc.request('first',{n:1}),rpc.request('second',{n:2})]);assert.deepEqual(results.map(r=>r.params.n),[1,2]);}finally{rpc.close()}
 });
 test('RPC errors, timeout and disconnect reject without orphaned requests',async()=>{
- const rpc=client();try{await rpc.connect();await assert.rejects(rpc.request('failure'),/fixture denied/);rpc.timeout=50;await assert.rejects(rpc.request('never'),/timeout/);assert.equal(rpc.pending.size,0);await assert.rejects(rpc.request('disconnect'),/disconnected/);}finally{rpc.close()}
+  const rpc = client();
+  try {
+    await rpc.connect();
+    await assert.rejects(rpc.request('failure'), /fixture denied/);
+    await assertRequestTimesOut(rpc);
+    await assert.rejects(rpc.request('disconnect'), /disconnected/);
+    assert.equal(rpc.pending.size, 0);
+  } finally {
+    rpc.close();
+  }
 });
 test('closing proxy rejects pending requests and does not spawn a replacement',async()=>{
  const rpc=client();await rpc.connect();const pending=rpc.request('never');rpc.close();await assert.rejects(pending,/closed/);assert.equal(rpc.process,null);await assert.rejects(rpc.request('later'),/not connected/);
@@ -91,7 +111,7 @@ test('WebSocket RPC errors, timeout and disconnect reject and clear pending requ
  try{
   await rpc.connect();
   await assert.rejects(rpc.request('failure'),/fixture denied/);
-  rpc.timeout=50;await assert.rejects(rpc.request('never'),/timeout/);assert.equal(rpc.pending.size,0);
+  await assertRequestTimesOut(rpc);
   const waiting=rpc.request('never');
   await assert.rejects(rpc.request('disconnect'),/disconnected/);
   await assert.rejects(waiting,/disconnected/);assert.equal(rpc.pending.size,0);

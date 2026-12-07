@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-07
+
+### Fixed
+- Use complete reminder and lesson-list responses in frontend tests and scope each WebSocket call scenario independently (#126, #133, #150).
+- Isolate fullscreen controls tests and advance their fake timers inside React `act()` to stop timeouts from cascading to other files (#236).
+
+### Infrastructure
+- Shuffle shared Vitest files reproducibly by seed and isolate tests that reset modules or directly overwrite browser globals (#148, #149).
+- Run repository script tests from `npm run check` when the branch changes tooling, hooks, or their configuration. Keep RPC disconnect assertions on the normal request timeout during parallel checks (#182).
+- Supply a default localhost frontend URL for Jest on fresh worktrees while preserving configured URLs (#237).
+- Exercise tutor reminder subscription and scheduling in Playwright and verify that both sides receive and play audio in a video call (#128, #143).
+
 ## 2026-12-06
 
 ### Fixed

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Runs the pre-commit checks of the branch in parallel: TypeScript, ESLint, Prettier and tests of
-// the frontend and the backend, each into its own log, and prints a summary.
+// Runs the branch's frontend and backend checks and repository script tests in parallel,
+// each into its own log, and prints a summary.
 //
 // Usage:
 //   node scripts/check.mjs                # the parts the branch touches; tests related to the changes
 //   node scripts/check.mjs --full         # all tests of the touched parts (run once before a commit)
-//   node scripts/check.mjs --all          # both parts, even one the branch does not touch
+//   node scripts/check.mjs --all          # include parts the branch does not touch
 //   node scripts/check.mjs --base <ref>   # what "changed" is compared to (default origin/main)
 //   node scripts/check.mjs --backend-tests npm|dev-stack
 //
@@ -65,10 +65,27 @@ export const parseArgs = (argv) => {
   return args;
 };
 
-const PARTS = ["frontend", "backend"];
+const CHECK_PATHS = {
+  frontend: [/^frontend\//],
+  backend: [/^backend\//],
+  scripts: [
+    /^scripts\//,
+    /^\.githooks\//,
+    /^\.specify\//,
+    /^\.claude\/hooks\//,
+    /^\.codex\/hooks\.json$/,
+    /^\.github\/workflows\/(?:ci|deploy)\.yml$/,
+    /^infra\/production\//,
+    /^docker-compose[^/]*\.yml$/,
+    /^\.nvmrc$/,
+    /^package(?:-lock)?\.json$/,
+  ],
+};
+const PARTS = Object.keys(CHECK_PATHS);
 
 // Which parts the changed files touch.
-export const detectParts = (changed) => PARTS.filter((part) => changed.some((file) => file.startsWith(`${part}/`)));
+export const detectParts = (changed) =>
+  PARTS.filter((part) => changed.some((file) => CHECK_PATHS[part].some((pattern) => pattern.test(file))));
 
 const inPart = (part, files, pattern) =>
   files.filter((file) => file.startsWith(`${part}/`) && pattern.test(file)).map((file) => file.slice(part.length + 1));
@@ -97,6 +114,10 @@ const testCommand = (part, tests, backendTests) => {
 // Every check to run, as { name, cwd, cmd, args } with cwd relative to the repo root.
 export const planChecks = ({ parts, changed, full, backendTests }) =>
   parts.flatMap((part) => {
+    if (part === "scripts") {
+      return [{ name: "scripts:tests", cwd: ".", cmd: "npm", args: ["run", "test:scripts"] }];
+    }
+
     const checks = [];
     const add = (name, command) =>
       checks.push({ name: `${part}:${name}`, cwd: command.cwd ?? part, cmd: command.cmd, args: command.args });
@@ -129,7 +150,8 @@ export const formatDuration = (ms) => `${(ms / 1000).toFixed(1)}s`;
 
 export const tailLines = (text, count = TAIL_LINES) => text.trimEnd().split("\n").slice(-count).join("\n");
 
-const git = (...args) => execFileSync("git", args, { cwd: REPO_ROOT, encoding: "utf8" }).trim();
+const gitPaths = (...args) =>
+  execFileSync("git", args, { cwd: REPO_ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
 const lines = (text) => text.split("\n").filter(Boolean);
 
 const redactUrl = (url) => url.replace(/\/\/([^:@/]+):[^@/]*@/, "//$1:***@");
@@ -178,12 +200,11 @@ const checkTestDb = async (backendDir) => {
 
 const changedFiles = (base) => {
   const files = new Set([
-    ...lines(git("diff", "--name-only", `${base}...HEAD`)),
-    ...lines(git("diff", "--name-only", "HEAD")),
-    ...lines(git("ls-files", "--others", "--exclude-standard")),
+    ...gitPaths("diff", "--name-only", "--no-renames", "-z", `${base}...HEAD`),
+    ...gitPaths("diff", "--name-only", "--no-renames", "-z", "HEAD"),
+    ...gitPaths("ls-files", "--others", "--exclude-standard", "-z"),
   ]);
-  // Deleted files have nothing to format or test.
-  return [...files].filter((file) => existsSync(join(REPO_ROOT, file))).sort();
+  return [...files].sort();
 };
 
 // Runs every check at once; resolves to [{ name, ok, ms, log }] in the order they finished.
@@ -229,7 +250,9 @@ const main = async () => {
     return 1;
   }
   const backendTests = args.backendTests ?? "dev-stack";
-  const checks = planChecks({ parts, changed, full: args.full, backendTests });
+  // Deletions can select a suite, but Prettier and related test commands need existing files.
+  const existingFiles = changed.filter((file) => existsSync(join(REPO_ROOT, file)));
+  const checks = planChecks({ parts, changed: existingFiles, full: args.full, backendTests });
   const logDir = join(tmpdir(), `check-${stackContext(REPO_ROOT).id}`);
   mkdirSync(logDir, { recursive: true });
   const testDb =

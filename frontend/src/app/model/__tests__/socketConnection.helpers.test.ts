@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   buildSocketUrl,
@@ -15,11 +15,6 @@ const REVOKED = new Set([1008, 4001]);
 const closeWith = (code: number) => ({ ws: {} as WebSocket, code, token: "t-1" });
 
 describe("app/model/socketConnection.helpers buildSocketUrl", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.resetModules();
-  });
-
   it("should send the token, a stable tab id and resume only when asked", () => {
     const first = new URL(buildSocketUrl("/ws", "a b", true));
     const second = new URL(buildSocketUrl("/ws", "a b", false));
@@ -33,6 +28,7 @@ describe("app/model/socketConnection.helpers buildSocketUrl", () => {
   });
 
   it("should build a valid tab id without crypto.randomUUID (plain http on a LAN)", async () => {
+    vi.resetModules();
     vi.stubGlobal("crypto", {});
     const helpers = await import("../socketConnection.helpers");
 
