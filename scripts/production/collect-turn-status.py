@@ -7,12 +7,18 @@ import argparse
 import http.client
 import json
 import os
+import time
 import re
 import stat
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+MAX_STATUS_BYTES = 4_096
+MAX_LINK_HISTORY = 5
+MAX_LINK_SAMPLE_GAP_MS = 90_000
+MIN_LINK_WINDOW_MS = 150_000
+MAX_LINK_WINDOW_MS = 240_000
 MAX_METRICS_BYTES = 64 * 1024
 MAX_CONFIG_BYTES = 64 * 1024
 MAX_LOG_BYTES = 2 * 1024 * 1024
@@ -205,6 +211,84 @@ def count_rejections(
     return None
 
 
+def read_link_sample(interface: str) -> tuple[str, list[int]] | None:
+    device = Path("/sys/class/net") / interface
+    try:
+        boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        index = (device / "ifindex").read_text().strip()
+        rx = int((device / "statistics/rx_bytes").read_text())
+        tx = int((device / "statistics/tx_bytes").read_text())
+    except (OSError, ValueError):
+        return None
+    if not boot_id or not index or min(rx, tx) < 0:
+        return None
+    return f"{boot_id}:{index}:{interface}", [time.monotonic_ns() // 1_000_000, rx, tx]
+
+
+def read_link_history(output: Path, key: str) -> list[list[int]]:
+    try:
+        with open_regular_file(output) as source:
+            payload = source.read(MAX_STATUS_BYTES + 1)
+        if len(payload) > MAX_STATUS_BYTES:
+            return []
+        snapshot = json.loads(payload)
+    except (OSError, ValueError):
+        return []
+    history = snapshot.get("linkHistory") if isinstance(snapshot, dict) else None
+    if not isinstance(history, dict) or history.get("key") != key:
+        return []
+    samples = history.get("samples")
+    if not isinstance(samples, list):
+        return []
+    tail = samples[-MAX_LINK_HISTORY:]
+    if not all(
+        isinstance(sample, list)
+        and len(sample) == 3
+        and all(type(value) is int and value >= 0 for value in sample)
+        for sample in tail
+    ):
+        return []
+    return tail
+
+
+def collect_link_traffic(output: Path, interface: str, rx_capacity: int, tx_capacity: int) -> dict:
+    observation = read_link_sample(interface)
+    if observation is None:
+        return {"linkTraffic": None}
+    key, current = observation
+    samples = [current]
+    baseline = None
+    for previous in reversed(read_link_history(output, key)):
+        newer = samples[-1]
+        age_ms = current[0] - previous[0]
+        if (
+            not 0 < newer[0] - previous[0] <= MAX_LINK_SAMPLE_GAP_MS
+            or age_ms > MAX_LINK_WINDOW_MS
+            or previous[1] > newer[1]
+            or previous[2] > newer[2]
+        ):
+            break
+        samples.append(previous)
+        if age_ms >= MIN_LINK_WINDOW_MS:
+            baseline = previous
+            break
+    if baseline:
+        duration_ms = current[0] - baseline[0]
+        traffic = {
+            "rxBps": (current[1] - baseline[1]) * 8_000 // duration_ms,
+            "txBps": (current[2] - baseline[2]) * 8_000 // duration_ms,
+            "rxCapacityBps": rx_capacity,
+            "txCapacityBps": tx_capacity,
+            "windowSeconds": duration_ms // 1_000,
+        }
+    else:
+        traffic = None
+    return {
+        "linkTraffic": traffic,
+        "linkHistory": {"key": key, "samples": list(reversed(samples[:MAX_LINK_HISTORY]))},
+    }
+
+
 def write_status(path: Path, snapshot: dict) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".turn-status-", dir=path.parent)
     try:
@@ -226,9 +310,28 @@ def main() -> None:
     parser.add_argument("--log-file", type=Path)
     parser.add_argument("--coturn-started-at", type=parse_started_at)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--link-interface")
+    parser.add_argument("--link-rx-capacity-bps", type=int)
+    parser.add_argument("--link-tx-capacity-bps", type=int)
     args = parser.parse_args()
     if not 1 <= args.metrics_port <= 65_535:
         parser.error("--metrics-port должен быть в диапазоне от 1 до 65535")
+
+    link_options = (args.link_interface, args.link_rx_capacity_bps, args.link_tx_capacity_bps)
+    link = {}
+    if any(option is not None for option in link_options):
+        if not (
+            args.link_interface
+            and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,14}", args.link_interface)
+            and args.link_rx_capacity_bps
+            and 0 < args.link_rx_capacity_bps <= MAX_SAFE_INTEGER
+            and args.link_tx_capacity_bps
+            and 0 < args.link_tx_capacity_bps <= MAX_SAFE_INTEGER
+        ):
+            parser.error("укажите сетевой интерфейс и обе положительные ёмкости канала в бит/с")
+        link = collect_link_traffic(
+            args.output, args.link_interface, args.link_rx_capacity_bps, args.link_tx_capacity_bps
+        )
 
     allocations = fetch_allocations(args.metrics_port)
     limits, verbose = read_configuration(args.config, args.coturn_started_at)
@@ -238,6 +341,7 @@ def main() -> None:
         "collectedAt": now.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "activeAllocations": allocations,
         **limits,
+        **link,
         "rejectedAllocations486": count_rejections(
             args.log_file, now, verbose, args.coturn_started_at
         ),

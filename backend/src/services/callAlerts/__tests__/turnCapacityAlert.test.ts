@@ -9,18 +9,28 @@ import {
 import { prisma } from "../../../lib/prisma";
 import { findActiveAlert, runAlertChecks } from "../../adminAlerts";
 import { ALERT_DEFINITIONS } from "../../alertRegistry";
-import { TURN_CAPACITY_ALERT } from "../definitions";
+import { TURN_CAPACITY_ALERT, TURN_LINK_LOAD_ALERT } from "../definitions";
 
 const NOW = new Date("2026-12-06T12:00:00.000Z");
 const TYPE = TURN_CAPACITY_ALERT.type;
+const LINK_LOAD = TURN_LINK_LOAD_ALERT.type;
+const CALL_ALERTS = [TURN_CAPACITY_ALERT, TURN_LINK_LOAD_ALERT];
+const NORMAL_LINK_TRAFFIC = {
+  rxBps: 1_100_000,
+  txBps: 1_200_000,
+  rxCapacityBps: 5_000_000,
+  txCapacityBps: 7_000_000,
+  windowSeconds: 180,
+};
 
-describe("turn_capacity alert", () => {
+describe("TURN alert checks", () => {
   const originalPath = process.env.TURN_STATUS_FILE;
   let releaseLock: () => Promise<void>;
   let directory: string;
   let path: string;
 
   const check = () => TURN_CAPACITY_ALERT.check!({ now: NOW, activeAlert: null });
+  const checkLink = () => TURN_LINK_LOAD_ALERT.check!({ now: NOW, activeAlert: null });
   const writeStatus = (overrides: Record<string, unknown> = {}) =>
     writeFile(
       path,
@@ -50,7 +60,7 @@ describe("turn_capacity alert", () => {
     if (originalPath === undefined) delete process.env.TURN_STATUS_FILE;
     else process.env.TURN_STATUS_FILE = originalPath;
     await rm(directory, { recursive: true, force: true });
-    await prisma.adminAlert.deleteMany({ where: { type: TYPE } });
+    await prisma.adminAlert.deleteMany({ where: { type: { in: [TYPE, LINK_LOAD] } } });
   });
 
   afterAll(async () => {
@@ -66,18 +76,60 @@ describe("turn_capacity alert", () => {
   });
 
   it.each([
-    ["bandwidth reservations", { activeAllocations: 6 }, "резерву полосы (6 из 8)"],
-    [
-      "bandwidth reservations above the rounded boundary",
-      { activeAllocations: 64, totalQuota: 0, bpsCapacity: 94_371_840 },
-      "резерву полосы (64 из 90)",
-    ],
     ["total quota", { activeAllocations: 64, totalQuota: 90, bpsCapacity: 0 }, "общей квоты"],
     ["confirmed rejections", { activeAllocations: null, rejectedAllocations486: 2 }, "код 486"],
   ] as const)("should warn on %s", async (_, overrides, reason) => {
     await writeStatus(overrides);
     expect(await check()).toEqual({ active: true, description: expect.stringContaining(reason) });
   });
+
+  it("should keep an ordinary call quiet at nine allocations and normal link traffic", async () => {
+    await writeStatus({ activeAllocations: 9, linkTraffic: NORMAL_LINK_TRAFFIC });
+    await runAlertChecks(CALL_ALERTS, NOW);
+    expect(await findActiveAlert(TYPE)).toBeNull();
+    expect(await findActiveAlert(LINK_LOAD)).toBeNull();
+  });
+
+  it("should open and resolve a link warning independently of TURN quota data", async () => {
+    expect(ALERT_DEFINITIONS).toContain(TURN_LINK_LOAD_ALERT);
+    await writeStatus({
+      activeAllocations: null,
+      totalQuota: null,
+      rejectedAllocations486: null,
+      linkTraffic: { ...NORMAL_LINK_TRAFFIC, rxBps: 4_000_000, txBps: 5_300_000 },
+    });
+    await runAlertChecks(CALL_ALERTS, NOW);
+    const alert = await findActiveAlert(LINK_LOAD);
+    expect(alert).toMatchObject({
+      activeType: LINK_LOAD,
+      description: expect.stringContaining("Входящий трафик: 4 из 5 Мбит/с."),
+    });
+    expect(alert?.description).toContain("Исходящий трафик: 5,3 из 7 Мбит/с.");
+    expect(await findActiveAlert(TYPE)).toBeNull();
+
+    await writeStatus({ linkTraffic: { ...NORMAL_LINK_TRAFFIC, windowSeconds: 60 } });
+    await runAlertChecks(CALL_ALERTS, NOW);
+    expect(await findActiveAlert(LINK_LOAD)).toMatchObject({ id: alert?.id, resolvedAt: null });
+
+    await writeStatus({ linkTraffic: { ...NORMAL_LINK_TRAFFIC, rxBps: 3_500_000 } });
+    await runAlertChecks(CALL_ALERTS, NOW);
+    expect(await findActiveAlert(LINK_LOAD)).toBeNull();
+  });
+
+  it.each([{ txCapacityBps: 0 }, { rxBps: -1 }, { windowSeconds: 241 }])(
+    "should skip malformed link telemetry while reporting quota refusals (%j)",
+    async (invalid) => {
+      await writeStatus({
+        rejectedAllocations486: 1,
+        linkTraffic: { ...NORMAL_LINK_TRAFFIC, ...invalid },
+      });
+      expect(await checkLink()).toBeNull();
+      expect(await check()).toMatchObject({
+        active: true,
+        description: expect.stringContaining("486"),
+      });
+    }
+  );
 
   it("should keep an open alert until fresh, complete status confirms recovery", async () => {
     await writeStatus({ rejectedAllocations486: 1 });

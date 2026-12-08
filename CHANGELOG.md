@@ -6,6 +6,7 @@
 - Paginate the admin backup list in groups of 10 and show the total storage usage on every page.
 
 ### Fixed
+- Count TURN allocations independently of measured server link usage so a normal video-call startup fits the TURN quotas with UDP, TCP and TLS.
 - Explain when browser settings block notifications after a tutor tries to enable lesson reminders (#147).
 - Show seven-day TURN relay usage, protocols and directional bitrate in the admin overview, with optional coturn capacity and allocation-rejection alerts (#203).
 - Keep mobile lesson and student details readable with compact, fixed action panels and a close button in the header. Place both rescheduling actions on one row ([#96](https://github.com/kaluger-roman/kaluger-super-app/issues/96)).
