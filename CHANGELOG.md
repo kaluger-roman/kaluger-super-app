@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-08
+
+### Fixed
+- Play the outgoing ringback and incoming ringtone in the foreground on iPhone when silent mode is on and media volume is audible.
+
 ## 2026-12-07
 
 ### Added

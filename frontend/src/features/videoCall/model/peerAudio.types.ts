@@ -1,6 +1,4 @@
-// `navigator.audioSession` (Safari 16.4+): "play-and-record" keeps the call's sound going with the
-// microphone, "auto" gives the device back to the system.
-export type AudioSessionType = "play-and-record" | "auto";
+export type AudioSessionType = "auto" | "playback" | "play-and-record";
 
 export type PeerAudioSync = {
   remote: MediaStream;

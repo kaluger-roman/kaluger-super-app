@@ -2,14 +2,18 @@ import { allSettled, fork } from "effector";
 import type { Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { OUTGOING_REVEAL_DELAY_MS } from "../call.constants";
 import * as callModel from "../call.model";
 import type { CallPhase } from "../call.types";
+import * as callEntryModel from "../callEntry.model";
 import * as callPresenceModel from "../callPresence.model";
 import "../index";
 import { setAudioSessionType } from "../peerAudio.helpers";
 import * as peerAudioModel from "../peerAudio.model";
 import * as peerSessionModel from "../peerSession.model";
+import { resetCallTransportsForTests } from "../transport.helpers";
 import { resetWebRtcAdapter, setWebRtcAdapter } from "../webrtc.helpers";
+import { installTransport } from "./callFlow";
 import { createFakeAdapter, createFakeStream, createFakeTrack } from "./fakeWebrtc";
 import type { FakeStream } from "./fakeWebrtc";
 
@@ -268,6 +272,69 @@ describe("features/videoCall/model/peerAudio.model — the peer's voice", () => 
 });
 
 describe("features/videoCall/model/peerAudio.model — audio session", () => {
+  beforeEach(() => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+  });
+
+  afterEach(() => {
+    resetCallTransportsForTests();
+    vi.useRealTimers();
+  });
+
+  it("should use media playback for a visible outgoing ringback and release it on cancel", async () => {
+    vi.useFakeTimers();
+    installTransport();
+    const session = { type: "auto" };
+    Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
+    const scope = fork({ values: [[callPresenceModel.$isVisible, true]] });
+
+    const started = allSettled(callEntryModel.startRequested, {
+      scope,
+      params: { studentId: "student-1", peerName: "Иван", lesson: null },
+    });
+    expect(session.type).toBe("auto");
+
+    const ringing = allSettled(callModel.callRinging, { scope, params: "call-1" });
+    const ringingType = session.type;
+    const canceled = allSettled(callModel.cancelCall, { scope });
+    await vi.advanceTimersByTimeAsync(OUTGOING_REVEAL_DELAY_MS);
+    await Promise.all([started, ringing, canceled]);
+
+    expect(ringingType).toBe("playback");
+    expect(session.type).toBe("auto");
+  });
+
+  it("should use media playback for the incoming ringtone only while the page is visible", async () => {
+    installTransport();
+    const session = { type: "auto" };
+    Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
+    const scope = fork({ values: [[callPresenceModel.$isVisible, true]] });
+
+    await allSettled(callModel.incomingCallReceived, {
+      scope,
+      params: { callId: "call-1", callerName: "Иван", role: "student", lesson: null },
+    });
+    expect(session.type).toBe("playback");
+
+    await allSettled(callPresenceModel.visibilityChanged, { scope, params: false });
+    expect(session.type).toBe("auto");
+
+    await allSettled(callPresenceModel.visibilityChanged, { scope, params: true });
+    expect(session.type).toBe("playback");
+
+    await allSettled(callEntryModel.answerRequested, { scope });
+    expect(session.type).toBe("auto");
+
+    await attachMedia(scope, createFakeStream(["audio"]));
+    expect(session.type).toBe("play-and-record");
+
+    await allSettled(callPresenceModel.visibilityChanged, { scope, params: false });
+    expect(session.type).toBe("play-and-record");
+
+    await allSettled(callModel.callEndedLocally, { scope });
+    expect(session.type).toBe("auto");
+  });
+
   it("should hold the device's audio for the call and give it back after", async () => {
     const session = { type: "auto" };
     Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
