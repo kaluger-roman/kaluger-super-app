@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-08
+
+### Fixed
+- Show the allowed whole-number range next to each invalid field in the admin backup settings (#156).
+
 ## 2026-12-07
 
 ### Added
