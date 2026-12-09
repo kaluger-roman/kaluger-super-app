@@ -4,7 +4,7 @@ import { Button, Switch, FormControlLabel, Typography } from "@mui/material";
 import { ruRU } from "@mui/material/locale";
 import { useUnit } from "effector-react";
 
-import { adminDataModel, backupStatusModel } from "@features/admin";
+import { adminDataModel, backupStatusModel, BACKUP_SETTING_LIMITS } from "@features/admin";
 import { formatDateTime } from "@shared";
 
 import * as Styled from "./BackupSection.styled";
@@ -18,6 +18,8 @@ export const BackupSection: FC = () => {
   const totalSizeMb = useUnit(adminDataModel.$totalSizeMb);
   const intervalHours = useUnit(adminDataModel.$intervalHours);
   const maxStorageMb = useUnit(adminDataModel.$maxStorageMb);
+  const intervalHoursError = useUnit(adminDataModel.$intervalHoursError);
+  const maxStorageMbError = useUnit(adminDataModel.$maxStorageMbError);
   const minRetentionDays = useUnit(backupStatusModel.$minRetentionDays);
   const isStorageLimitExceeded = useUnit(backupStatusModel.$storageLimitExceeded);
 
@@ -49,20 +51,26 @@ export const BackupSection: FC = () => {
           label="Интервал (часы)"
           type="number"
           value={intervalHours}
+          error={intervalHoursError !== null}
+          helperText={intervalHoursError}
           onChange={(e) => actions.changeInterval(e.target.value)}
           slotProps={{
             inputLabel: { shrink: true },
-            htmlInput: { min: 1, max: 168 },
+            htmlInput: BACKUP_SETTING_LIMITS.intervalHours,
+            formHelperText: { role: "alert" },
           }}
         />
         <Styled.StyledSettingsField
           label="Макс. размер (МБ)"
           type="number"
           value={maxStorageMb}
+          error={maxStorageMbError !== null}
+          helperText={maxStorageMbError}
           onChange={(e) => actions.changeMaxStorage(e.target.value)}
           slotProps={{
             inputLabel: { shrink: true },
-            htmlInput: { min: 10, max: 10000 },
+            htmlInput: BACKUP_SETTING_LIMITS.maxStorageMb,
+            formHelperText: { role: "alert" },
           }}
         />
         <Button variant="outlined" onClick={() => actions.save()}>

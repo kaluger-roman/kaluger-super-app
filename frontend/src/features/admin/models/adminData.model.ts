@@ -4,8 +4,12 @@ import { adminApiMethods, notificationsModel } from "@shared";
 import type { BackupSettingsFullResponse, BackupSettingsData, BackupFileData } from "@shared";
 
 import * as adminAuthModel from "./adminAuth.model";
-import { ADMIN_TAB, BACKUP_FILES_PAGE_SIZE } from "./adminData.constants";
-import { isBackupSettingsValid, prepareBackupSettings } from "./adminData.helpers";
+import { ADMIN_TAB, BACKUP_FILES_PAGE_SIZE, BACKUP_SETTING_LIMITS } from "./adminData.constants";
+import {
+  getBackupSettingError,
+  isBackupSettingsValid,
+  prepareBackupSettings,
+} from "./adminData.helpers";
 import * as adminOverviewModel from "./adminOverview.model";
 
 export {
@@ -31,6 +35,19 @@ export const $visibleBackupFiles = combine($backupFiles, $backupFilesPage, (file
 export const $totalSizeMb = createStore<number>(0);
 export const $intervalHours = createStore<string>("");
 export const $maxStorageMb = createStore<string>("");
+const $backupSettingsSubmitted = createStore(false);
+export const $intervalHoursError = combine(
+  $intervalHours,
+  $backupSettingsSubmitted,
+  (value, submitted) =>
+    submitted ? getBackupSettingError(value, BACKUP_SETTING_LIMITS.intervalHours) : null
+);
+export const $maxStorageMbError = combine(
+  $maxStorageMb,
+  $backupSettingsSubmitted,
+  (value, submitted) =>
+    submitted ? getBackupSettingError(value, BACKUP_SETTING_LIMITS.maxStorageMb) : null
+);
 
 // Events
 export const tabChanged = createEvent<number>();
@@ -137,6 +154,22 @@ sample({
   filter: Boolean,
   fn: (settings) => ({ enabled: !settings.enabled }),
   target: updateBackupSettingsFx,
+});
+
+sample({
+  clock: backupSettingsSaved,
+  fn: () => true,
+  target: $backupSettingsSubmitted,
+});
+
+sample({
+  clock: [
+    getBackupSettingsFx.done,
+    adminOverviewModel.AdminPageGate.close,
+    adminAuthModel.$adminToken.updates,
+  ],
+  fn: () => false,
+  target: $backupSettingsSubmitted,
 });
 
 sample({

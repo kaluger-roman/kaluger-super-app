@@ -3,6 +3,7 @@
 ## 2026-12-08
 
 ### Fixed
+- Show the allowed whole-number range next to each invalid field in the admin backup settings (#156).
 - Play the outgoing ringback and incoming ringtone in the foreground on iPhone when silent mode is on and media volume is audible.
 
 ## 2026-12-07

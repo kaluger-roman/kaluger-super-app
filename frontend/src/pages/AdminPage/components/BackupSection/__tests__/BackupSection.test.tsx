@@ -3,16 +3,22 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { fork } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 import { adminDataModel, backupStatusModel } from "@features/admin";
-import type { BackupFileData } from "@shared";
+import type { BackupFileData, BackupSettingsData } from "@shared";
 import { theme } from "@shared";
 
 import { BackupSection } from "../BackupSection";
 
 const LIMIT_TEXT = "Лимит превышен: бэкапы младше 30 дней не удаляются. Увеличьте лимит.";
 const PAGINATION_LABEL = "Страницы списка бэкапов";
+const BACKUP_SETTINGS: BackupSettingsData = {
+  enabled: true,
+  intervalHours: 6,
+  maxStorageMb: 10,
+  lastBackupAt: null,
+};
 const BACKUP_FILE: BackupFileData = {
   name: "backup-2026-10-16T14-00-00-058Z.sql.gz",
   sizeMb: 14.4,
@@ -27,28 +33,70 @@ const makeBackupFiles = (count: number) =>
   }));
 
 const renderSection = (storageLimitExceeded: boolean, files = [BACKUP_FILE]) => {
+  const updateSettings = vi.fn(async (changes: Partial<BackupSettingsData>) => ({
+    ...BACKUP_SETTINGS,
+    ...changes,
+  }));
   const scope = fork({
     values: [
-      [
-        adminDataModel.$backupSettings,
-        { enabled: true, intervalHours: 6, maxStorageMb: 10, lastBackupAt: null },
-      ],
+      [adminDataModel.$backupSettings, BACKUP_SETTINGS],
+      [adminDataModel.$intervalHours, String(BACKUP_SETTINGS.intervalHours)],
+      [adminDataModel.$maxStorageMb, String(BACKUP_SETTINGS.maxStorageMb)],
       [adminDataModel.$backupFiles, files],
       [adminDataModel.$totalSizeMb, files.reduce((total, file) => total + file.sizeMb, 0)],
       [backupStatusModel.$storageLimitExceeded, storageLimitExceeded],
     ],
+    handlers: [[adminDataModel.updateBackupSettingsFx, updateSettings]],
   });
 
-  return render(
+  render(
     <EffectorProvider value={scope}>
       <ThemeProvider theme={theme}>
         <BackupSection />
       </ThemeProvider>
     </EffectorProvider>
   );
+
+  return { updateSettings };
 };
 
 describe("BackupSection", () => {
+  it("should explain each invalid setting and save only after both are corrected", async () => {
+    const user = userEvent.setup();
+    const { updateSettings } = renderSection(false);
+    const interval = screen.getByRole("spinbutton", { name: "Интервал (часы)" });
+    const size = screen.getByRole("spinbutton", { name: "Макс. размер (МБ)" });
+    const save = screen.getByRole("button", { name: "Сохранить" });
+
+    await user.clear(interval);
+    await user.type(interval, "200");
+    await user.clear(size);
+    await user.type(size, "2");
+    await user.click(save);
+
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(interval).toHaveAccessibleDescription("Введите целое число от 1 до 168");
+    expect(size).toHaveAccessibleDescription("Введите целое число от 10 до 10000");
+
+    await user.clear(size);
+    await user.type(size, "10000");
+    await user.click(save);
+
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(size).toBeValid();
+    expect(interval).toBeInvalid();
+
+    await user.clear(interval);
+    await user.type(interval, "168");
+    await user.click(save);
+
+    expect(interval).toBeValid();
+    expect(updateSettings).toHaveBeenCalledExactlyOnceWith({
+      intervalHours: 168,
+      maxStorageMb: 10000,
+    });
+  });
+
   it("should explain that backups younger than the retention floor are kept", () => {
     renderSection(false);
 

@@ -27,6 +27,19 @@ describe("features/admin/models/adminData.helpers", () => {
     it("should return false for non-numeric input", () => {
       expect(isBackupSettingsValid({ intervalHours: "abc", maxStorageMb: "300" })).toBe(false);
     });
+
+    it.each([
+      { intervalHours: "", maxStorageMb: "300" },
+      { intervalHours: "1.5", maxStorageMb: "300" },
+      { intervalHours: "6", maxStorageMb: "10000.5" },
+      { intervalHours: "1e3", maxStorageMb: "300" },
+    ])("should reject invalid number inputs (%j)", (input) => {
+      expect(isBackupSettingsValid(input)).toBe(false);
+    });
+
+    it("should accept the inclusive lower limits", () => {
+      expect(isBackupSettingsValid({ intervalHours: "1", maxStorageMb: "10" })).toBe(true);
+    });
   });
 
   describe("prepareBackupSettings", () => {
@@ -37,6 +50,13 @@ describe("features/admin/models/adminData.helpers", () => {
       });
 
       expect(result).toEqual({ intervalHours: 12, maxStorageMb: 500 });
+    });
+
+    it("should keep the numeric value of exponential notation", () => {
+      expect(prepareBackupSettings({ intervalHours: "1e2", maxStorageMb: "3e2" })).toEqual({
+        intervalHours: 100,
+        maxStorageMb: 300,
+      });
     });
   });
 });
