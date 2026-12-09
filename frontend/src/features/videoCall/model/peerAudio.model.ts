@@ -1,7 +1,10 @@
-import { attach, createEffect, createEvent, createStore, sample } from "effector";
+import { attach, combine, createEffect, createEvent, createStore, sample } from "effector";
+
+import { isIos } from "@shared";
 
 import * as callModel from "./call.model";
 import * as callPresenceModel from "./callPresence.model";
+import * as callScreenModel from "./callScreen.model";
 import {
   isPlaybackBlocked,
   playPeerAudio,
@@ -16,6 +19,18 @@ export const $peerAudioStream = createStore<MediaStream | null>(null);
 export const $peerAudioElement = createStore<HTMLAudioElement | null>(null);
 // The browser wants a tap before the peer can be heard (FR-009).
 export const $peerAudioBlocked = createStore(false);
+
+const $audioSessionType = combine(
+  callScreenModel.$shownCallPhase,
+  callPresenceModel.$isVisible,
+  callModel.$localMediaReady,
+  (phase, visible, mediaReady): AudioSessionType => {
+    if (mediaReady) return "play-and-record";
+    // iOS can mute Web Audio in the default session when the Ring/Silent switch is set to silent.
+    if (visible && (phase === "outgoing" || phase === "incoming") && isIos()) return "playback";
+    return "auto";
+  }
+);
 
 export const peerAudioBlocked = createEvent();
 export const peerAudioPlaying = createEvent();
@@ -82,12 +97,7 @@ sample({
 });
 
 sample({
-  clock: callModel.localMediaAttached,
-  fn: (): AudioSessionType => "play-and-record",
-  target: setAudioSessionFx,
-});
-sample({
-  clock: callModel.callTerminated,
-  fn: (): AudioSessionType => "auto",
+  clock: [$audioSessionType.updates, callModel.localMediaAttached, callModel.callTerminated],
+  source: $audioSessionType,
   target: setAudioSessionFx,
 });
