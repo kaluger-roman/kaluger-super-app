@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13
+
+### Changed
+- Review changes to existing tests and snapshots against requirements and record which regressions each check still catches.
+
 ## 2026-12-08
 
 ### Fixed

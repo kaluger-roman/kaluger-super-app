@@ -440,7 +440,9 @@ Steps:
 3. **Run tests** for the changed code:
    - Backend: `bash scripts/dev-stack.sh test-backend --testPathPatterns=<relevant-path>` (per current conventions).
    - Frontend: `npm --prefix frontend test -- <relevant-path>` (vitest, per current conventions).
-   - Fix what fails.
+   - Diagnose failures before editing tests. Follow docs/codex-workflow.md § «Изменения существующих тестов».
+     In test_changes list each existing check changed, its original expectation and observed failure (if any),
+     the new expectation, supporting requirement or contract and remaining regression coverage. Use [] if none.
 
 4. **Run lint & types:**
    - `npm --prefix frontend run lint` (fix violations).
@@ -455,6 +457,7 @@ Return JSON ONLY:
   "tasks_done": N, "tasks_skipped": [<ids with reason>],
   "files_created": [...], "files_modified": [...], "migrations_added": [...],
   "tests_added": [...],
+  "test_changes": [],
   "lint_clean": true,
   "tsc_clean": true,
   "test_results": { "backend": "passed|failed", "frontend": "passed|failed" },
@@ -470,14 +473,19 @@ On failure: { "error": "...", "step_failed": "implement|wiring|tests|lint|tsc|ch
 1. Если `error` — записать blocked, остановить, сообщить пользователю с указанием шага и хвостом ошибки.
 2. Если `todo_markers_remaining > 0` — записать warning в state, но продолжить.
 3. Если тесты не прошли — записать blocked. Дальше идти нельзя — сначала фиксы.
-4. Записать артефакты, перейти к Фазе 5.
+4. Сохранить артефакты и `test_changes` исполнителя в текущей фазе state.json.
+   Перейти к Фазе 5.
 
 ---
 
 ### Фаза 5. Code-review loop
 
 Перед циклом определите [базу ревью](../../../../docs/codex-workflow.md#база-ревью).
-Передавайте `<base-ref>` в каждый раунд. Main исправляет подтверждённые находки до
+Передайте на ревью согласованную спецификацию, уточнения пользователя
+и сведения о падениях тестов. Сопоставьте объяснения исполнителя с независимым
+`coverage.test_changes` по всему diff. Пропуски и `unverified` означают неполное
+покрытие. Подтверждённую подгонку исправляйте восстановлением проверки и устранением
+причины сбоя. Передавайте `<base-ref>` в каждый раунд. Main исправляет подтверждённые находки до
 пустого результата или сходимости. Лимит — пять итераций.
 
 > **БЕЗ КОММИТОВ между итерациями.** `$code-review-local` рассматривает объединение
@@ -494,7 +502,8 @@ while iter <= 5:
   1. Main dispatch → $code-review-local --base-ref <base-ref> --silent --threshold 50 --iter <iter>
      → возвращает путь к JSON
   2. Main: Read JSON
-  3. Если findings.length === 0 и review coverage complete → BREAK (success); иначе записать incomplete coverage warning, не считать clean
+  3. Если findings.length === 0, покрытие полное и все изменения тестов обоснованы → BREAK (success)
+     При неполном покрытии записать warning. Не считать его чистым результатом.
   4. Compute signatures = sorted list of "<category>:<file>:<line_start>:<title-first-30-chars>"
   5. Если signatures == prev_signatures (или overlap ≥80%; определение ниже) → BREAK (convergence)
      записать в state.json `convergence_detected: true`
@@ -646,7 +655,9 @@ On failure: { "error": "...", "details": "..." }
 
 Main делает:
 
-1. Прочитать актуальный state.json.
+1. Прочитать актуальный state.json. Перед каждым коммитом, включая исправления CI,
+   сверить итоговые изменения тестов с отчётом и [перепроверить поздние правки](../../../../docs/codex-workflow.md#изменения-существующих-тестов).
+   В итогах сообщить причины изменений и оставшиеся пробелы, в том числе при достижении лимита раундов.
 2. **Commit + push** (внутри worktree): `git add` код фичи, тесты, миграции, `specs/<slug>/`, CHANGELOG.md, `docs/code-reviews/<slug>/` и md-отчёты manual-qa; НЕ добавлять `.codex/workflow/auto-feature/`, скриншоты (`docs/**/screenshots/`) и `.playwright-mcp/`. Коммит в стиле `feat(<область>): <суть>` (тело — что сделано). Pre-commit хук упал — исправить причину и закоммитить снова, `--no-verify` не использовать. Затем `git push origin <branch>`.
 Перед финальным commit выполнить все затронутые checks: для frontend/backend кода `npm run check -- --full`; для scripts/tooling — `npm run test:scripts`, для landing — lint/test/build в landing, для изменённых E2E — соответствующий Playwright scope. Не называть их пройденными без результата. Обновить changelog по конечному diff (включая review/QA fixes).
 3. [Дождаться CI и разобрать падения](../../../../docs/codex-workflow.md#сбои-ci).
