@@ -3,6 +3,7 @@
 ## 2026-12-13
 
 ### Changed
+- Ask about consequential product choices before drafting specs and present each UI mockup revision in an interactive offline gallery.
 - Review changes to existing tests and snapshots against requirements and record which regressions each check still catches.
 
 ## 2026-12-08
