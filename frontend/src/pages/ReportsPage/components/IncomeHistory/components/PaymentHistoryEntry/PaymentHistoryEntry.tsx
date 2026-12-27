@@ -5,7 +5,7 @@ import { ExpandLess, ExpandMore } from "@mui/icons-material";
 import { Box, Checkbox, Chip, Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
-import { paymentReceiptsModel, RefundConfirmation } from "@features";
+import { paymentReceiptsModel, RefundAction } from "@features";
 import { formatCurrency, formatDay, isPaymentDateMissing, pluralize } from "@shared";
 import type { IncomeHistoryItem } from "@shared";
 
@@ -105,7 +105,7 @@ export const PaymentHistoryEntry: FC<PaymentHistoryEntryProps> = ({ entry, date 
         </Styled.ReceiptButton>
       </Styled.Header>
       {entry.kind === "receipt" && !selecting && (
-        <RefundConfirmation location="history" id={entry.id} />
+        <RefundAction location="history" payment={entry} />
       )}
       {entry.kind === "receipt" && !selecting && expanded && (
         <Styled.Breakdown id={breakdownId}>

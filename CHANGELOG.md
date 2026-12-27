@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-27
+
+### Fixed
+- Show the refund action directly on grouped lesson payments in income history, including collapsed receipts, while a refundable balance remains.
+
 ## 2026-12-13
 
 ### Added
