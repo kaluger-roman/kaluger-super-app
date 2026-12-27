@@ -2,6 +2,7 @@ import request from "supertest";
 import { faker } from "@faker-js/faker";
 import { app } from "../../../index";
 import { prisma } from "../../../lib/prisma";
+import * as paymentLedger from "../../../services/paymentLedger";
 import { generateToken } from "../../../utils/auth";
 import { uniqueEmail } from "../../../__tests__/helpers";
 
@@ -333,14 +334,47 @@ describe("GET /api/lessons/:id/cancellation-info", () => {
       },
     });
 
-    const originalFindFirst = prisma.lesson.findFirst;
-    prisma.lesson.findFirst = jest.fn().mockRejectedValueOnce(new Error("DB error"));
+    const snapshot = paymentLedger.withPaymentSnapshot;
+    let findCalls = 0;
+    const read = jest
+      .spyOn(paymentLedger, "withPaymentSnapshot")
+      .mockImplementationOnce((callback) =>
+        snapshot(async (tx) => {
+          const find = jest
+            .spyOn(tx.lesson, "findFirst")
+            .mockRejectedValueOnce(new Error("DB error"));
+          try {
+            return await callback(tx);
+          } finally {
+            findCalls = find.mock.calls.length;
+            find.mockRestore();
+          }
+        })
+      );
+    try {
+      await request(app)
+        .get(`/api/lessons/${lesson.id}/cancellation-info`)
+        .set("Authorization", `Bearer ${authToken}`)
+        .expect(500, { error: "Внутренняя ошибка сервера" });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(findCalls).toBe(1);
+    } finally {
+      read.mockRestore();
+    }
+  });
 
-    await request(app)
-      .get(`/api/lessons/${lesson.id}/cancellation-info`)
-      .set("Authorization", `Bearer ${authToken}`)
-      .expect(500);
-
-    prisma.lesson.findFirst = originalFindFirst;
+  it("handles a failure to acquire the cancellation snapshot gracefully", async () => {
+    const read = jest
+      .spyOn(paymentLedger, "withPaymentSnapshot")
+      .mockRejectedValueOnce(new Error("DB error"));
+    try {
+      await request(app)
+        .get("/api/lessons/non-existent-id/cancellation-info")
+        .set("Authorization", `Bearer ${authToken}`)
+        .expect(500, { error: "Внутренняя ошибка сервера" });
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      read.mockRestore();
+    }
   });
 });

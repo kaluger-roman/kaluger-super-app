@@ -1,1 +1,1 @@
-export { lessonModel } from "./models";
+export { canApplyLessonUpdate, lessonModel } from "./models";

@@ -10,8 +10,8 @@ import type {
 } from "../../types";
 import { toDateKeyInTimezone } from "../../utils";
 import type { StudentCommissionAllocation } from "../commission";
-import { allocationLesson, sumMoney } from "../paymentLedger";
-import type { PaymentReceiptRow } from "../paymentLedger";
+import { allocationLesson, movementTotals, paymentBalances, sumMoney } from "../paymentLedger";
+import type { PaymentReceiptRow, PaymentRefundRow } from "../paymentLedger";
 import { makePaymentReceiptRevision } from "../paymentReceipts";
 import type { TaxUser } from "../statistics";
 import { toTaxPeriodDtos } from "../statistics";
@@ -27,13 +27,17 @@ import type {
 const compareCodeUnits = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const entryName = (entry: IncomeHistoryEntryDto) =>
-  entry.kind === "receipt" ? entry.studentName : (entry.student?.name ?? entry.prospectName ?? "");
+  entry.kind === "single" ? (entry.student?.name ?? entry.prospectName ?? "") : entry.studentName;
 
 // Namesakes stay apart by student id; each trial or deleted learner's receipt is its own group.
 const entryGroup = (entry: IncomeHistoryEntryDto) => entry.studentId ?? `no-student:${entry.id}`;
 
-const entryLessonStart = (entry: IncomeHistoryEntryDto) =>
-  entry.kind === "receipt" ? (entry.allocations[0]?.lessonStartTime ?? "") : entry.lessonStartTime;
+const entryLessonStart = (entry: IncomeHistoryEntryDto) => {
+  if (entry.kind === "refund") return entry.date;
+  return entry.kind === "receipt"
+    ? (entry.allocations[0]?.lessonStartTime ?? "")
+    : entry.lessonStartTime;
+};
 
 export const compareEntriesWithinDay = (a: IncomeHistoryEntryDto, b: IncomeHistoryEntryDto) =>
   entryName(a).localeCompare(entryName(b), "ru", { sensitivity: "base" }) ||
@@ -125,28 +129,31 @@ export const toReceiptEntry = (
   timezone: string,
   context: IncomeHistoryContext
 ): IncomeHistoryReceiptDto => {
-  const allocations = receipt.allocations.map((allocation): IncomeHistoryAllocationDto => {
-    const lesson = allocationLesson(allocation);
-    const receivedAmount = allocation.amount.toNumber();
-    const commissionCredit = allocation.lessonId
-      ? context.commissionCredits?.get(allocation.lessonId)
-      : context.deletedCommissionCredits.get(allocation.id);
+  const allocations = paymentBalances(receipt).map(
+    ({ allocation, refundedAmount, balance }): IncomeHistoryAllocationDto => {
+      const lesson = allocationLesson(allocation);
+      const receivedAmount = allocation.amount.toNumber();
+      const commissionCredit = allocation.lessonId
+        ? context.commissionCredits?.get(allocation.lessonId)
+        : context.deletedCommissionCredits.get(allocation.id);
 
-    return {
-      ...lessonFields(lesson),
-      allocationId: allocation.id,
-      lessonId: allocation.lessonId,
-      receivedAmount,
-      hasPaymentDate: allocation.hasPaymentDate,
-      tax: resolveEntryTax(
-        lesson.isTaxExempt,
+      return {
+        ...lessonFields(lesson),
+        allocationId: allocation.id,
+        refundedAmount,
+        lessonId: allocation.lessonId,
         receivedAmount,
-        allocation.sourcePaymentDate ?? receipt.receivedAt,
-        context.taxPeriods
-      ),
-      commissionCredit: commissionCredit ?? null,
-    };
-  });
+        hasPaymentDate: allocation.hasPaymentDate,
+        tax: resolveEntryTax(
+          lesson.isTaxExempt,
+          balance.toNumber(),
+          allocation.sourcePaymentDate ?? receipt.receivedAt,
+          context.taxPeriods
+        ),
+        commissionCredit: commissionCredit ?? null,
+      };
+    }
+  );
 
   allocations.sort(
     (a, b) =>
@@ -163,6 +170,17 @@ export const toReceiptEntry = (
     studentName: receipt.student?.name ?? receipt.prospectName ?? "Ученик удалён",
     date: toDateKeyInTimezone(receipt.receivedAt, timezone),
     receivedAmount: receipt.amount.toNumber(),
+    isStandalone:
+      receipt.isStandalone && allocations.length === 1 && allocations[0].lessonId !== null,
+    refunds: receipt.refunds.map(({ id, refundedAt, amount, allocations }) => ({
+      id,
+      date: toDateKeyInTimezone(refundedAt, timezone),
+      amount: amount.toNumber(),
+      allocations: allocations.map(({ allocationId, amount }) => ({
+        allocationId,
+        amount: amount.toNumber(),
+      })),
+    })),
     allocations,
   };
 };
@@ -170,7 +188,7 @@ export const toReceiptEntry = (
 const paymentDetails = (
   entry: IncomeHistoryEntryDto
 ): Array<IncomeHistorySingleDto | IncomeHistoryAllocationDto> =>
-  entry.kind === "receipt" ? entry.allocations : [entry];
+  entry.kind === "refund" ? [] : entry.kind === "receipt" ? entry.allocations : [entry];
 
 const getTaxAmount = ({ tax }: IncomeHistorySingleDto | IncomeHistoryAllocationDto) =>
   tax?.kind === "TAXED" ? tax.amount : 0;
@@ -179,7 +197,8 @@ export const groupIntoDays = (
   rows: IncomeHistoryLessonRow[],
   timezone: string,
   context: IncomeHistoryContext,
-  receipts: PaymentReceiptRow[] = []
+  receipts: PaymentReceiptRow[] = [],
+  refunds: PaymentRefundRow[] = []
 ): IncomeHistoryDayDto[] => {
   const byDay = new Map<string, IncomeHistoryEntryDto[]>();
 
@@ -198,11 +217,26 @@ export const groupIntoDays = (
     addEntry(entry.date, entry);
   }
 
+  for (const { id, receiptId, refundedAt, amount, receipt } of refunds) {
+    const date = toDateKeyInTimezone(refundedAt, timezone);
+    addEntry(date, {
+      kind: "refund",
+      id,
+      receiptId,
+      date,
+      amount: amount.toNumber(),
+      studentId: receipt.studentId,
+      studentName: receipt.student?.name ?? receipt.prospectName ?? "Ученик удалён",
+    });
+  }
+
   return [...byDay.entries()]
     .sort(([a], [b]) => compareCodeUnits(b, a))
     .map(([date, entries]) => ({
       date,
-      total: sumMoney(entries.map((entry) => entry.receivedAmount)),
+      total: sumMoney(
+        entries.map((entry) => (entry.kind === "refund" ? -entry.amount : entry.receivedAmount))
+      ),
       taxTotal: context.taxPeriods
         ? sumMoney(entries.flatMap(paymentDetails).map(getTaxAmount))
         : null,
@@ -221,8 +255,10 @@ export const buildSummary = (
     .map((entry) => entry.receivedAmount);
 
   return {
-    total: sumMoney(days.map((day) => day.total)),
-    count: entries.length,
+    ...movementTotals(
+      entries.filter((entry) => entry.kind !== "refund").map((entry) => entry.receivedAmount),
+      entries.filter((entry) => entry.kind === "refund").map((entry) => entry.amount)
+    ),
     taxTotal: taxPeriods ? sumMoney(details.map(getTaxAmount)) : null,
     taxExemptTotal: taxPeriods ? sumMoney(exemptAmounts) : null,
     commissionTotal: commissionCredits

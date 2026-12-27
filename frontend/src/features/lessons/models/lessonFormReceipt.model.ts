@@ -1,7 +1,6 @@
-import { isAxiosError } from "axios";
 import { createEffect, createEvent, createStore, sample } from "effector";
 
-import { lessonModel } from "@entities";
+import { canApplyLessonUpdate, lessonModel } from "@entities";
 import { extractAxiosError, lessonsApi } from "@shared";
 import type { CreatePaymentReceiptDto, Lesson, UpdateLessonDto } from "@shared";
 
@@ -11,6 +10,7 @@ import * as lessonFormDraftModel from "./lessonFormDraft.model";
 import * as lessonsEditDialogModel from "./lessonsEditDialog.model";
 import { resolvePaymentAttempt } from "./paymentAttempt.helpers";
 import type { PaymentAttempt } from "./paymentAttempt.helpers";
+import { isPaymentReceiptConflict } from "./paymentReceiptEditor.helpers";
 import * as paymentReceiptsModel from "./paymentReceipts.model";
 import * as paymentWizardSubmitModel from "./paymentWizardSubmit.model";
 import type { LessonFormData } from "../ui/LessonForm/LessonForm.types";
@@ -43,8 +43,7 @@ export const saveLessonWithReceiptFx = createEffect(
 const refreshedEditorPayment = sample({
   clock: paymentReceiptsModel.receiptLessonRefreshed,
   source: { previous: $editingLesson, form: $formData },
-  filter: ({ previous }, updated) =>
-    previous !== undefined && previous.id === updated.id && previous.updatedAt <= updated.updatedAt,
+  filter: ({ previous }, updated) => canApplyLessonUpdate(previous, updated),
   fn: ({ previous, form }, lesson) => ({
     lesson,
     form: rebaseLessonFormData(form, previous ?? lesson, lesson),
@@ -169,11 +168,6 @@ sample({
   fn: () => null,
   target: $error,
 });
-const isPaymentConflict = (error: unknown) =>
-  isAxiosError<{ code?: string }>(error) &&
-  error.response?.status === 409 &&
-  error.response.data?.code === "PAYMENT_RECEIPT_CONFLICT";
-
 const activeSaveFailure = sample({
   clock: saveLessonWithReceiptFx.fail,
   source: lessonsEditDialogModel.$editingLesson,
@@ -183,14 +177,14 @@ const activeSaveFailure = sample({
 sample({
   clock: activeSaveFailure,
   fn: ({ error }) =>
-    isPaymentConflict(error)
+    isPaymentReceiptConflict(error)
       ? "Данные уроков изменились. Добавьте уроки заново и проверьте распределение."
       : extractAxiosError(error, "Не удалось обновить урок и записать поступление"),
   target: $error,
 });
 sample({
   clock: activeSaveFailure,
-  filter: ({ error }) => isPaymentConflict(error),
+  filter: ({ error }) => isPaymentReceiptConflict(error),
   fn: ({ params }) => params.lesson.id,
   target: paymentReceiptsModel.receiptLessonRefreshRequested,
 });

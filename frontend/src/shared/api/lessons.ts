@@ -2,6 +2,7 @@ import { api } from "./base";
 import type {
   Lesson,
   CreatedLesson,
+  LessonCancellationInfo,
   CreateLessonDto,
   UpdateLessonDto,
   Statistics,
@@ -177,7 +178,9 @@ export const lessonsApi = {
   },
 
   getCancellationInfo: async (id: string) => {
-    const response = await api.get(`/lessons/${id}/cancellation-info`);
+    const response = await api.get<{ cancellationInfo: LessonCancellationInfo }>(
+      `/lessons/${id}/cancellation-info`
+    );
     return response.data.cancellationInfo || null;
   },
 };

@@ -22,6 +22,10 @@ const statistics: Statistics = {
   upcomingLessons: 3,
   totalLessons: 14,
   earnings: 50000,
+  averageLessonPrice: 5000,
+  refundsInRangeSum: 0,
+  refundsInRangeCount: 0,
+  netPaymentsInRangeSum: 0,
   lastMonthEarnings: 40000,
   lostEarnings: 2000,
   upcomingIncome: 10000,
@@ -39,7 +43,16 @@ const statistics: Statistics = {
 };
 
 const emptyHistory: IncomeHistory = {
-  summary: { total: 0, count: 0, taxTotal: null, taxExemptTotal: null, commissionTotal: null },
+  summary: {
+    total: 0,
+    count: 0,
+    refundCount: 0,
+    refundTotal: 0,
+    netTotal: 0,
+    taxTotal: null,
+    taxExemptTotal: null,
+    commissionTotal: null,
+  },
   days: [],
   page: { nextCursor: null, remainingCount: 0 },
 };

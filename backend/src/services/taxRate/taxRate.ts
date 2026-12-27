@@ -1,24 +1,8 @@
-import type { TaxBreakdownEntry, TaxRatePeriodDto } from "../types";
-
-type LessonForTax = { price: number | null; paymentDate: Date | null };
-
-type FilterRange = { start: Date; end: Date };
-
-type RateInRange = { rate: number; isOutsidePeriods: boolean };
-
-type LessonTax = RateInRange & { tax: number };
-
-const sortPeriodsByStartAsc = (periods: TaxRatePeriodDto[]): TaxRatePeriodDto[] =>
-  [...periods].sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
-
-const bucketKey = (rate: number, isOutside: boolean): string =>
-  `${rate}|${isOutside ? "out" : "in"}`;
-
-const compareBucketEntries = (a: TaxBreakdownEntry, b: TaxBreakdownEntry): number => {
-  if (a.rate !== b.rate) return a.rate - b.rate;
-  // outside-of-periods entry comes before in-period entry of the same rate
-  return Number(b.isOutsidePeriods ?? false) - Number(a.isOutsidePeriods ?? false);
-};
+import { Prisma } from "@prisma/client";
+import type { TaxBreakdownEntry, TaxRatePeriodDto } from "../../types";
+import { sumMoney } from "../paymentLedger";
+import { bucketKey, compareBucketEntries, sortPeriodsByStartAsc } from "./taxRate.helpers";
+import type { FilterRange, LessonForTax, LessonTax, RateInRange } from "./taxRate.types";
 
 export const resolveRate = (paymentDate: Date, periods: TaxRatePeriodDto[]): number => {
   if (periods.length === 0) return 0;
@@ -36,7 +20,7 @@ export const resolveRate = (paymentDate: Date, periods: TaxRatePeriodDto[]): num
 };
 
 export const calcLessonTax = (price: number, rate: number): number =>
-  Math.round((price * rate) / 100);
+  new Prisma.Decimal(price).mul(rate).div(100).round().toNumber();
 
 // A payment before the earliest period (or with no periods at all) is taxed at
 // 0% and flagged, so the tutor sees it was not covered by any configured rate.
@@ -103,7 +87,7 @@ export const buildTaxBreakdown = (
     const key = bucketKey(rate, isOutside);
     const existing = buckets.get(key);
     if (existing) {
-      existing.earnings += lesson.price;
+      existing.earnings = sumMoney([existing.earnings, lesson.price]);
       existing.tax += tax;
     } else {
       const entry: TaxBreakdownEntry = { rate, earnings: lesson.price, tax };

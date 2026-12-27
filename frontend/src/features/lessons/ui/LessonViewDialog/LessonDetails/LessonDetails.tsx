@@ -17,6 +17,7 @@ import * as Styled from "./LessonDetails.styled";
 import { LessonCallList } from "../../../../videoCall";
 import { HomeworkSentStatus } from "../../HomeworkSentStatus";
 import { PaymentLessonDetails } from "../../PaymentLessonDetails";
+import { LessonRefundSummary } from "../../PaymentRefund";
 import { PaymentStatus } from "../../PaymentStatus";
 import { TaxExemptStatus } from "../../TaxExemptStatus";
 
@@ -25,6 +26,7 @@ type LessonDetailsProps = {
 };
 
 export const LessonDetails: FC<LessonDetailsProps> = ({ lesson }) => {
+  const hasRefund = Boolean(lesson.refundedAmount);
   return (
     <Styled.Container>
       <Box>
@@ -39,15 +41,17 @@ export const LessonDetails: FC<LessonDetailsProps> = ({ lesson }) => {
           <Typography variant="body1">
             💰 {lesson.price ? `${lesson.price} ₽` : "Бесплатно"}
           </Typography>
-          {lesson.isPaid && (
+          {lesson.isPaid && !hasRefund && (
             <ReceivedAmountHint
               receivedAmount={lesson.receivedAmount}
               price={lesson.price}
               variant="full"
+              linkedPayment={Boolean(lesson.paymentReceiptId)}
             />
           )}
           <CommissionBadge credit={lesson.commissionCredit} variant="full" />
         </Styled.PriceGroup>
+        {hasRefund && <LessonRefundSummary lesson={lesson} />}
         <Styled.PaymentStatusBox>
           {lesson.paymentReceiptId ? (
             <PaymentLessonDetails lesson={lesson} />

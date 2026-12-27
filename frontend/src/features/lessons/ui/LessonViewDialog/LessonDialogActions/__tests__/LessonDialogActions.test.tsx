@@ -1,5 +1,5 @@
 import { ThemeProvider } from "@mui/material";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { allSettled, fork } from "effector";
 import { Provider } from "effector-react";
@@ -9,7 +9,7 @@ import type { Lesson } from "@shared";
 
 import { theme } from "../../../../../../shared/ui/themeConfig";
 import { callConfirmModel } from "../../../../../videoCall";
-import { lessonsModel } from "../../../../models";
+import { lessonCancellationModel, lessonsModel } from "../../../../models";
 import { LessonDialogActions } from "../LessonDialogActions";
 
 const renderWithTheme = (ui: React.ReactElement, scope = fork()) =>
@@ -143,7 +143,10 @@ describe("LessonDialogActions", () => {
     });
 
     it("should call openCancelConfirmForLesson with lesson when cancel button is clicked", async () => {
-      const scope = fork();
+      const fetchCancellation = vi.fn().mockResolvedValue(null);
+      const scope = fork({
+        handlers: [[lessonCancellationModel.getCancellationInfoFx, fetchCancellation]],
+      });
       const lesson = createMockLesson({ status: "SCHEDULED" });
 
       renderWithTheme(<LessonDialogActions lesson={lesson} isMobile={false} />, scope);
@@ -151,10 +154,9 @@ describe("LessonDialogActions", () => {
       const cancelButton = screen.getByRole("button", { name: /отменить/i });
       await userEvent.click(cancelButton);
 
-      await allSettled(lessonsModel.openCancelConfirmForLesson, { scope, params: lesson });
-
-      const confirmDialog = scope.getState(lessonsModel.$confirmDialog);
-      expect(confirmDialog.open).toBe(true);
+      await waitFor(() => expect(scope.getState(lessonsModel.$confirmDialog).open).toBe(true));
+      expect(fetchCancellation).toHaveBeenCalledExactlyOnceWith({ lesson, origin: "view" });
+      expect(scope.getState(lessonCancellationModel.$cancellingLesson)).toEqual(lesson);
     });
 
     it("should call openRestoreConfirmForLesson with lesson when restore button is clicked", async () => {
@@ -275,7 +277,10 @@ describe("LessonDialogActions", () => {
     });
 
     it("should pass correct lesson to openCancelConfirmForLesson", async () => {
-      const scope = fork();
+      const fetchCancellation = vi.fn().mockResolvedValue(null);
+      const scope = fork({
+        handlers: [[lessonCancellationModel.getCancellationInfoFx, fetchCancellation]],
+      });
       const lesson = createMockLesson({ id: "test-lesson-456", status: "SCHEDULED" });
 
       renderWithTheme(<LessonDialogActions lesson={lesson} isMobile={false} />, scope);
@@ -283,10 +288,9 @@ describe("LessonDialogActions", () => {
       const cancelButton = screen.getByRole("button", { name: /отменить/i });
       await userEvent.click(cancelButton);
 
-      await allSettled(lessonsModel.openCancelConfirmForLesson, { scope, params: lesson });
-
-      const confirmDialog = scope.getState(lessonsModel.$confirmDialog);
-      expect(confirmDialog.open).toBe(true);
+      await waitFor(() => expect(scope.getState(lessonsModel.$confirmDialog).open).toBe(true));
+      expect(fetchCancellation).toHaveBeenCalledExactlyOnceWith({ lesson, origin: "view" });
+      expect(scope.getState(lessonCancellationModel.$cancellingLesson)).toEqual(lesson);
     });
 
     it("should pass correct lesson to openRestoreConfirmForLesson", async () => {

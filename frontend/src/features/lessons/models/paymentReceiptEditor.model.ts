@@ -17,6 +17,7 @@ export const $addedCandidates = createStore<PaymentCandidate[]>([]);
 export const $pickedCandidates = createStore<PaymentCandidate[]>([]);
 export const $splitDates = createStore<Record<string, string>>({});
 export const $confirmedNoMoney = createStore(false);
+export const $confirmDate = createStore(false);
 export const $saving = combine(
   paymentReceiptsModel.updateReceiptFx.pending,
   paymentReceiptsModel.splitReceiptFx.pending,
@@ -28,6 +29,7 @@ export const editorStageChanged = createEvent<EditorStage>();
 export const editDraftChanged = createEvent<PaymentDraft>();
 export const splitDateChanged = createEvent<{ allocationId: string; date: string }>();
 export const noMoneyConfirmed = createEvent<boolean>();
+export const dateConfirmationChanged = createEvent<boolean>();
 export const addAllocationRequested = createEvent();
 export const candidateChosen = createEvent<PaymentCandidate>();
 export const pickedCandidatesApplied = createEvent();
@@ -43,6 +45,7 @@ sample({
 });
 sample({ clock: editDraftChanged, target: $editDraft });
 sample({ clock: noMoneyConfirmed, target: $confirmedNoMoney });
+sample({ clock: dateConfirmationChanged, target: $confirmDate });
 sample({
   clock: editorStageChanged,
   filter: (stage) => stage === "void",
@@ -57,6 +60,16 @@ const openEdit = sample({
 });
 sample({ clock: openEdit, fn: (receipt) => receiptToDraft(receipt!), target: $editDraft });
 sample({ clock: openEdit, fn: () => [], target: [$addedCandidates, $pickedCandidates] });
+sample({
+  clock: [
+    openEdit,
+    paymentReceiptsModel.receiptDialogOpened,
+    paymentReceiptsModel.receiptDialogClosed,
+    paymentReceiptsModel.receiptReloadRequested,
+  ],
+  fn: () => false,
+  target: $confirmDate,
+});
 
 sample({
   clock: editorStageChanged,

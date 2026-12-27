@@ -24,6 +24,9 @@ import {
   lessonsModel,
   paymentCandidatesModel,
   paymentReceiptsModel,
+  paymentRefundsModel,
+  refundDraftModel,
+  refundDetailsModel,
   receiptLessonNavigationModel,
 } from "@features/lessons";
 import { sessionCleanupModel } from "@features/logoutConfirmation";
@@ -73,6 +76,9 @@ export const $isBlocking = combine(
     loadPaymentCandidates: paymentCandidatesModel.loadCandidatesFx.pending,
     refreshReceiptLesson: lessonsModel.refreshPaidLessonFx.pending,
     loadReceipt: paymentReceiptsModel.loadReceiptFx.pending,
+    loadRefundSource: paymentRefundsModel.loadRefundSourceFx.pending,
+    createRefund: refundDraftModel.createRefundFx.pending,
+    voidRefund: refundDetailsModel.voidRefundFx.pending,
     openReceiptLesson: receiptLessonNavigationModel.loadReceiptLessonFx.pending,
     createReceipt: paymentReceiptsModel.createReceiptFx.pending,
     saveLessonWithReceipt: lessonFormReceiptModel.saveLessonWithReceiptFx.pending,

@@ -16,6 +16,8 @@ import { PaymentReceiptDialog } from "../PaymentReceiptDialog";
 
 const receipt: PaymentReceipt = {
   kind: "receipt",
+  isStandalone: false,
+  refunds: [],
   id: "receipt-1",
   revision: "opaque-version",
   studentId: "pupil",
@@ -26,6 +28,7 @@ const receipt: PaymentReceipt = {
   allocations: [
     {
       allocationId: "share-1",
+      refundedAmount: 0,
       lessonId: null,
       subject: "MATHEMATICS",
       lessonType: "SCHOOL",
@@ -39,6 +42,7 @@ const receipt: PaymentReceipt = {
     },
     {
       allocationId: "share-2",
+      refundedAmount: 0,
       lessonId: "live-lesson",
       subject: "PHYSICS",
       lessonType: "SCHOOL",
@@ -85,6 +89,96 @@ describe("PaymentReceiptDialog", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Изменить поступление" }));
     const edit = screen.getByRole("dialog", { name: "Изменить поступление" });
     expect(within(edit).getByText("Дата оплаты не указана. Показан день из отчёта.")).toBeVisible();
+  });
+
+  it.each([false, true])(
+    "передаёт подтверждение исходного дня оплаты только по явному выбору (%s)",
+    async (confirm) => {
+      const allocation = { ...receipt.allocations[1], hasPaymentDate: false, refundedAmount: 300 };
+      const savedPayment = {
+        ...receipt,
+        isStandalone: true,
+        receivedAmount: allocation.receivedAmount,
+        allocations: [allocation],
+        refunds: [
+          {
+            id: "refund-1",
+            date: "2026-12-05",
+            amount: 300,
+            allocations: [{ allocationId: allocation.allocationId, amount: 300 }],
+          },
+        ],
+      };
+      const update = vi.fn().mockResolvedValue({ receiptId: receipt.id, affectedLessonIds: [] });
+      const scope = fork({
+        handlers: [
+          ...lessonListLoadHandlers(),
+          [paymentReceiptsModel.loadReceiptFx, () => savedPayment],
+          [paymentReceiptsModel.updateReceiptFx, update],
+        ],
+      });
+      const user = userEvent.setup();
+      await renderReceipt(scope);
+      await user.click(screen.getByRole("button", { name: "Изменить поступление" }));
+      const edit = screen.getByRole("dialog", { name: "Изменить поступление" });
+      const confirmation = within(edit).getByRole("checkbox", { name: "Подтвердить дату оплаты" });
+      expect(confirmation).not.toBeChecked();
+      if (confirm) await user.click(confirmation);
+      await user.click(within(edit).getByRole("button", { name: "Сохранить изменения" }));
+      expect(update).toHaveBeenCalledExactlyOnceWith({
+        id: receipt.id,
+        input: {
+          requestId: expect.any(String),
+          expectedRevision: receipt.revision,
+          date: receipt.date,
+          amountKopecks: 180000,
+          allocations: [{ allocationId: allocation.allocationId, amountKopecks: 180000 }],
+          ...(confirm && { confirmDate: true }),
+        },
+      });
+    }
+  );
+
+  it("разрешает сохранить нулевую отдельную оплату после исключения возвратов", async () => {
+    const allocation = receipt.allocations[1];
+    const savedPayment = {
+      ...receipt,
+      isStandalone: true,
+      receivedAmount: allocation.receivedAmount,
+      allocations: [allocation],
+    };
+    const update = vi.fn().mockResolvedValue({ receiptId: receipt.id, affectedLessonIds: [] });
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentReceiptsModel.loadReceiptFx, () => savedPayment],
+        [paymentReceiptsModel.updateReceiptFx, update],
+      ],
+    });
+    const user = userEvent.setup();
+    await renderReceipt(scope);
+    await user.click(screen.getByRole("button", { name: "Изменить поступление" }));
+    const edit = screen.getByRole("dialog", { name: "Изменить поступление" });
+    const total = within(edit).getByRole("textbox", { name: "Получено" });
+    const share = within(edit).getByRole("textbox", { name: /Зачтено за/ });
+    const save = within(edit).getByRole("button", { name: "Сохранить изменения" });
+    await user.clear(total);
+    await user.clear(share);
+    expect(save).toBeDisabled();
+    await user.type(total, "0");
+    await user.type(share, "0");
+    expect(save).toBeEnabled();
+    await user.click(save);
+    expect(update).toHaveBeenCalledExactlyOnceWith({
+      id: receipt.id,
+      input: {
+        requestId: expect.any(String),
+        expectedRevision: receipt.revision,
+        date: receipt.date,
+        amountKopecks: 0,
+        allocations: [{ allocationId: allocation.allocationId, amountKopecks: 0 }],
+      },
+    });
   });
 
   it("оставляет ошибку в диалоге и повторяет правку с тем же ключом", async () => {

@@ -34,6 +34,7 @@ export const lessonsModel = {
 };
 
 export const lessonFormModel = { ...lessonFormDraftModel, ...lessonFormActionsModel };
+export { isStudentChangeRestrictedByPayment } from "./lessonForm.helpers";
 export * as lessonCallModel from "./lessonCall.model";
 export { lessonCancellationModel };
 export { hasCallableStudent } from "./lessonCall.helpers";
@@ -52,3 +53,14 @@ export * as lessonFormReceiptModel from "./lessonFormReceipt.model";
 export * as paymentReceiptEditorModel from "./paymentReceiptEditor.model";
 export * as paymentReceiptEditorSubmitModel from "./paymentReceiptEditorSubmit.model";
 export * as receiptLessonNavigationModel from "./receiptLessonNavigation.model";
+export * as paymentRefundsModel from "./paymentRefunds.model";
+export * as refundDraftModel from "./refundDraft.model";
+export * as refundDetailsModel from "./refundDetails.model";
+export {
+  lessonBalance,
+  getRefundBalance,
+  historyPayment,
+  refundDay,
+  lessonTitle,
+} from "./paymentRefunds.helpers";
+export type { RefundPart, RefundShare, RefundShareChange } from "./paymentRefunds.types";

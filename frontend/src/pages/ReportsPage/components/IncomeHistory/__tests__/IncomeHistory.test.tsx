@@ -25,7 +25,7 @@ import { IncomeHistory } from "../IncomeHistory";
 const LOAD_ERROR =
   "Не удалось загрузить историю поступлений. Нажмите «Обновить», чтобы попробовать ещё раз";
 const NEXT_PAGE_ERROR =
-  "Не удалось загрузить следующие оплаты. Уже показанные оплаты остались на месте";
+  "Не удалось загрузить следующие операции. Уже показанные операции остались на месте";
 
 const FILLED = makeHistory([makeDay("2026-09-25"), makeDay("2026-09-20")], {
   nextCursor: "2026-09-20",
@@ -72,7 +72,7 @@ describe("IncomeHistory", () => {
     renderHistory(createScope({ error: LOAD_ERROR }));
 
     expect(screen.getByText(LOAD_ERROR)).toBeInTheDocument();
-    expect(screen.queryByText("Поступило за период")).toBeNull();
+    expect(screen.queryByText("Поступило")).toBeNull();
   });
 
   it("should let the tutor start recording a payment in an empty period", async () => {
@@ -82,8 +82,8 @@ describe("IncomeHistory", () => {
     createWatch({ unit: paymentReceiptsModel.recordDialogOpened, fn: opened, scope });
     renderHistory(scope);
 
-    expect(screen.getByText("За выбранный период поступлений нет")).toBeInTheDocument();
-    expect(screen.queryByText("Поступило за период")).toBeNull();
+    expect(screen.getByText("За этот период нет оплат и возвратов")).toBeInTheDocument();
+    expect(screen.queryByText("Поступило")).toBeNull();
     expect(screen.queryByRole("list")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Записать поступление" }));
@@ -98,11 +98,11 @@ describe("IncomeHistory", () => {
     expect(
       screen.getByText(
         new RegExp(
-          `Поступления за ${formatWeekRange(APPLIED_RANGE.startDate, APPLIED_RANGE.endDate)}`
+          `Оплаты и возвраты за ${formatWeekRange(APPLIED_RANGE.startDate, APPLIED_RANGE.endDate)}`
         )
       )
     ).toBeInTheDocument();
-    expect(screen.getByText("Поступило за период")).toBeInTheDocument();
+    expect(screen.getByText("Поступило")).toBeInTheDocument();
     expect(screen.getByTestId("income-history-total")).toHaveTextContent(
       money(FILLED.summary.total)
     );
@@ -138,7 +138,7 @@ describe("IncomeHistory", () => {
     const requested = watchNextPage(scope);
     renderHistory(scope);
 
-    const button = screen.getByRole("button", { name: /Загружаем оплаты…/ });
+    const button = screen.getByRole("button", { name: /Загружаем операции…/ });
     expect(button).toHaveAttribute("aria-busy", "true");
 
     await userEvent.click(button);

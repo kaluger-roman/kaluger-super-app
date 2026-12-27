@@ -21,6 +21,7 @@ export type IncomeLessonFields = {
 export type PaymentReceiptAllocation = IncomeLessonFields & {
   allocationId: string;
   hasPaymentDate?: boolean;
+  refundedAmount: number;
 };
 
 export type PaymentReceipt = {
@@ -33,6 +34,8 @@ export type PaymentReceipt = {
   date: string;
   receivedAmount: number;
   allocations: PaymentReceiptAllocation[];
+  isStandalone: boolean;
+  refunds: PaymentRefund[];
 };
 
 export type PaymentCandidate = {
@@ -96,6 +99,7 @@ export type ReceiptVersionedCommand = {
 
 export type UpdatePaymentReceiptDto = ReceiptVersionedCommand & {
   date: string;
+  confirmDate?: boolean;
   amountKopecks: number;
   allocations: (NewPaymentAllocationDto | { allocationId: string; amountKopecks: number })[];
 };
@@ -109,3 +113,21 @@ export type VoidPaymentReceiptDto = ReceiptVersionedCommand & { confirmedNoMoney
 export type PaymentReceiptMutationResult = { receiptId: string; affectedLessonIds: string[] };
 
 export type SplitPaymentReceiptResult = { receiptIds: string[]; affectedLessonIds: string[] };
+
+export type PaymentRefund = {
+  id: string;
+  date: string;
+  amount: number;
+  allocations: { allocationId: string; amount: number }[];
+};
+
+export type CreatePaymentRefundDto = ReceiptVersionedCommand & {
+  kind: "single" | "receipt";
+  id: string;
+  lessonId?: string;
+  date: string;
+  amountKopecks: number;
+  allocations: { allocationId: string; amountKopecks: number }[];
+};
+
+export type VoidPaymentRefundDto = ReceiptVersionedCommand & { confirmed: true };

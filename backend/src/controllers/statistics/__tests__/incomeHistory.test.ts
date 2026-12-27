@@ -167,6 +167,9 @@ describe("GET /api/statistics/income-history", () => {
     expect(res.body.summary).toEqual({
       total: 5000,
       count: 3,
+      refundTotal: 0,
+      refundCount: 0,
+      netTotal: 5000,
       taxTotal: null,
       taxExemptTotal: null,
       commissionTotal: null,
@@ -315,7 +318,16 @@ describe("GET /api/statistics/income-history", () => {
     const res = await getHistory(SEPTEMBER).expect(200);
 
     expect(res.body).toEqual({
-      summary: { total: 0, count: 0, taxTotal: null, taxExemptTotal: null, commissionTotal: null },
+      summary: {
+        total: 0,
+        count: 0,
+        refundTotal: 0,
+        refundCount: 0,
+        netTotal: 0,
+        taxTotal: null,
+        taxExemptTotal: null,
+        commissionTotal: null,
+      },
       days: [],
       page: { nextCursor: null, remainingCount: 0 },
     });
@@ -433,6 +445,9 @@ describe("GET /api/statistics/income-history", () => {
       expect(history.summary).toEqual({
         total: 4500,
         count: 3,
+        refundTotal: 0,
+        refundCount: 0,
+        netTotal: 4500,
         taxTotal: 150,
         taxExemptTotal: 2000,
         commissionTotal: 1500,
@@ -649,6 +664,9 @@ describe("GET /api/statistics/income-history", () => {
             statistics: {
               total: statistics.paymentsInRangeSum,
               count: statistics.paymentsInRangeCount,
+              refundTotal: statistics.refundsInRangeSum,
+              refundCount: statistics.refundsInRangeCount,
+              netTotal: statistics.netPaymentsInRangeSum,
               taxTotal: statistics.taxAmount,
               taxExemptTotal: statistics.taxExemptIncome,
               commissionTotal: statistics.commissionWrittenOffSum,
@@ -671,6 +689,9 @@ describe("GET /api/statistics/income-history", () => {
       const expected = {
         total: 3010.25,
         count: 3,
+        refundTotal: 0,
+        refundCount: 0,
+        netTotal: 3010.25,
         taxTotal: 89,
         taxExemptTotal: 1000,
         commissionTotal: 1360.25,
@@ -808,6 +829,9 @@ describe("GET /api/statistics/income-history", () => {
       expect(history.summary).toEqual({
         total: 3518,
         count: 2,
+        refundTotal: 0,
+        refundCount: 0,
+        netTotal: 3518,
         taxTotal: 80,
         taxExemptTotal: 1500,
         commissionTotal: 1500,
@@ -1003,6 +1027,9 @@ describe("GET /api/statistics/income-history", () => {
         expect(history.summary).toEqual({
           total: 2018,
           count: 1,
+          refundTotal: 0,
+          refundCount: 0,
+          netTotal: 2018,
           taxTotal,
           taxExemptTotal,
           commissionTotal: 1500,

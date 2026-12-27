@@ -40,6 +40,9 @@ export const makeHistory = (
 ): IncomeHistory => ({
   summary: {
     total,
+    refundCount: 0,
+    refundTotal: 0,
+    netTotal: total,
     count: dates.length + page.remainingCount,
     taxTotal: null,
     taxExemptTotal: null,

@@ -20,16 +20,29 @@ export type IncomeHistoryReceipt = PaymentReceipt;
 export type IncomeHistoryAllocation = PaymentReceiptAllocation;
 export type IncomeHistoryItem = IncomeHistoryEntry | IncomeHistoryReceipt;
 
+export type IncomeHistoryRefund = {
+  kind: "refund";
+  id: string;
+  receiptId: string;
+  date: string;
+  amount: number;
+  studentId: string | null;
+  studentName: string;
+};
+
 export type IncomeHistoryDay = {
   date: string;
   total: number;
   taxTotal: number | null;
-  entries: IncomeHistoryItem[];
+  entries: (IncomeHistoryItem | IncomeHistoryRefund)[];
 };
 
 export type IncomeHistorySummary = {
   total: number;
   count: number;
+  refundCount: number;
+  refundTotal: number;
+  netTotal: number;
   taxTotal: number | null;
   taxExemptTotal: number | null;
   commissionTotal: number | null;

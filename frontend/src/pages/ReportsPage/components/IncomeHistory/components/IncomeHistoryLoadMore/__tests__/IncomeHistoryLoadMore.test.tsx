@@ -44,7 +44,7 @@ describe("IncomeHistoryLoadMore", () => {
     const onLoadMore = vi.fn();
     renderLoadMore({ isLoading: true, onLoadMore });
 
-    const button = screen.getByRole("button", { name: /Загружаем оплаты…/ });
+    const button = screen.getByRole("button", { name: /Загружаем операции…/ });
     expect(button).toHaveAttribute("aria-busy", "true");
     expect(button).toHaveAttribute("aria-disabled", "true");
 

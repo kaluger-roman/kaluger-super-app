@@ -1,4 +1,4 @@
-import { TextField } from "@mui/material";
+import { Alert, TextField } from "@mui/material";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { ru } from "date-fns/locale";
@@ -15,6 +15,7 @@ import { PriceInput } from "./PriceInput";
 import { RecurringCheckbox } from "./RecurringCheckbox";
 import { SubjectTypeSelector } from "./SubjectTypeSelector";
 import { PaymentLessonDetails } from "../../PaymentLessonDetails";
+import { LessonRefundSummary } from "../../PaymentRefund";
 import type { LessonFormData } from "../LessonForm.types";
 import { LessonTaxModeField, useLessonFormTax } from "../LessonTaxModeField";
 
@@ -96,6 +97,13 @@ export const LessonFormContent = ({
             onChange={handleChange}
           />
 
+          {Boolean(lesson?.refundedAmount) && (
+            <Alert severity="info">
+              Снять отметку об оплате нельзя. С оплатой связан возврат. Его можно открыть в
+              поступлении.
+            </Alert>
+          )}
+          {lesson && <LessonRefundSummary lesson={lesson} />}
           {lesson?.paymentReceiptId && <PaymentLessonDetails lesson={lesson} />}
           {formData.isPaid && !lesson?.paymentReceiptId && (
             <PaidDetailsFields

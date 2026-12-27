@@ -64,6 +64,35 @@ describe("LessonFormContent", () => {
   });
 
   describe("Rendering", () => {
+    it("shows original and retained receipt amounts in the lesson editor after a refund", () => {
+      const lesson = {
+        ...mockLesson,
+        isPaid: true,
+        price: 1000,
+        receivedAmount: 1200,
+        refundedAmount: 300,
+        paymentReceiptId: "group",
+      };
+      renderWithTheme(
+        <LessonFormContent
+          lesson={lesson}
+          formData={{ ...mockFormData, isPaid: true, price: "1000", receivedAmount: "1200" }}
+          errors={{}}
+          isLoading={false}
+          isMobile={false}
+          handleChange={mockHandleChange}
+          handleDateChange={mockHandleDateChange}
+          setFormData={mockSetFormData}
+        />
+      );
+      expect(screen.getByText(/^Получено/)).toHaveTextContent(
+        /^Получено\s*1\s*200\s*₽\s*· Возвращено\s*300\s*₽$/
+      );
+      expect(screen.getByText(/^Осталось за урок/)).toHaveTextContent(
+        /^Осталось за урок\s*900\s*₽$/
+      );
+      expect(screen.getByRole("button", { name: "Открыть поступление" })).toBeVisible();
+    });
     it("should render all form fields", () => {
       renderWithTheme(
         <LessonFormContent

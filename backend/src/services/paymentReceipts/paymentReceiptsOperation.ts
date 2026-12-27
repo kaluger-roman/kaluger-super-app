@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { withLessonWriteTransaction } from "../../lib/lessonWriteTransaction";
 import type { Prisma } from "@prisma/client";
 import { PaymentReceiptError } from "../../utils";
 import type { PaymentReceiptResult, SplitPaymentReceiptResult } from "../../types";
@@ -33,6 +34,18 @@ export const rememberPaymentOperation = (
   identity: PaymentOperationIdentity,
   result: SplitPaymentReceiptResult
 ) => tx.paymentOperation.create({ data: { ...identity, ...result } });
+
+export const runPaymentOperation = (
+  identity: PaymentOperationIdentity,
+  execute: (tx: Prisma.TransactionClient) => Promise<SplitPaymentReceiptResult>
+) =>
+  withLessonWriteTransaction(identity.tutorId, async (tx) => {
+    const recorded = await findRecordedPaymentOperation(tx, identity);
+    if (recorded) return recorded;
+    const result = await execute(tx);
+    await rememberPaymentOperation(tx, identity, result);
+    return result;
+  });
 
 export const singlePaymentResult = ({
   receiptIds,

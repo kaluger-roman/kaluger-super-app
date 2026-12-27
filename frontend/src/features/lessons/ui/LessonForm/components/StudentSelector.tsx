@@ -8,6 +8,7 @@ import type { Lesson, Student } from "@shared";
 
 import { filterStudents, getStudentLabel, isSameStudent } from "./StudentSelector.helpers";
 import * as Styled from "./StudentSelector.styled";
+import { isStudentChangeRestrictedByPayment } from "../../../models";
 import type { LessonFormData } from "../LessonForm.types";
 
 type StudentSelectorProps = {
@@ -35,7 +36,8 @@ export const StudentSelector: FC<StudentSelectorProps> = ({
   const availableStudents = isCompletedLesson
     ? [...activeStudents, ...archivedStudents]
     : activeStudents;
-  const isFieldDisabled = isLoading || isCompletedLesson || Boolean(lesson?.paymentReceiptId);
+  const isFieldDisabled =
+    isLoading || isCompletedLesson || isStudentChangeRestrictedByPayment(lesson);
 
   const selectedStudent =
     availableStudents.find((student) => student.id === formData.studentId) ?? null;

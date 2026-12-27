@@ -6,3 +6,5 @@ export const RECEIVED_MISMATCH_REASON =
   "При оплате указана другая сумма или стоимость урока изменили после оплаты.";
 export const RECEIVED_MISMATCH_FIX_HINT =
   "Поправить полученную сумму можно в форме редактирования урока, поле «Получено».";
+export const RECEIVED_RECEIPT_MISMATCH_FIX_HINT =
+  "Поправить полученную сумму можно через «Открыть поступление» → «Изменить поступление».";

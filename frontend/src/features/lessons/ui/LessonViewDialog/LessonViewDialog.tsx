@@ -15,7 +15,8 @@ import {
 import { LessonDetails } from "./LessonDetails";
 import { LessonDialogActions } from "./LessonDialogActions";
 import * as Styled from "./LessonViewDialog.styled";
-import { lessonsModel } from "../../models";
+import { lessonsModel, paymentRefundsModel, lessonBalance } from "../../models";
+import { RefundConfirmation } from "../PaymentRefund";
 
 export const LessonViewDialog: FC = () => {
   const open = useUnit(lessonsModel.$isViewDialogOpen);
@@ -26,27 +27,27 @@ export const LessonViewDialog: FC = () => {
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   const actions = useUnit({
-    viewDialogClosed: lessonsModel.viewDialogClosed,
+    close: lessonsModel.viewDialogClosed,
+    refund: paymentRefundsModel.lessonRefundOpened,
     confirmDialogClosed: lessonsModel.confirmDialogClosed,
   });
 
   if (!lesson) return null;
+  const { retained } = lessonBalance(lesson);
+  const close = actions.close;
+  const openRefund = () => actions.refund(lesson);
 
   return (
     <Styled.Dialog
       open={open}
-      onClose={() => actions.viewDialogClosed()}
+      onClose={close}
       maxWidth="sm"
       fullWidth
       fullScreen={isMobile}
       $isMobile={isMobile}
     >
       {isMobile && (
-        <CompactDialogActions.CloseButton
-          ref={closeButtonRef}
-          aria-label="Закрыть"
-          onClick={() => actions.viewDialogClosed()}
-        >
+        <CompactDialogActions.CloseButton ref={closeButtonRef} aria-label="Закрыть" onClick={close}>
           <CloseIcon fontSize="small" />
         </CompactDialogActions.CloseButton>
       )}
@@ -63,15 +64,22 @@ export const LessonViewDialog: FC = () => {
       </Styled.Title>
 
       <Styled.Content $isMobile={isMobile}>
+        <RefundConfirmation location="lesson" id={lesson.id} />
         <LessonDetails lesson={lesson} />
       </Styled.Content>
 
       <Styled.ActionsBox $isMobile={isMobile}>
-        <LessonDialogActions lesson={lesson} isMobile={isMobile} closeButtonRef={closeButtonRef} />
+        <LessonDialogActions
+          onClose={close}
+          onRefund={retained > 0 ? openRefund : undefined}
+          lesson={lesson}
+          isMobile={isMobile}
+          closeButtonRef={closeButtonRef}
+        />
       </Styled.ActionsBox>
 
       <ConfirmDialog
-        open={confirmDialog.open}
+        open={open && confirmDialog.open}
         onClose={actions.confirmDialogClosed}
         onConfirm={confirmDialog.action}
         title={confirmDialog.title}

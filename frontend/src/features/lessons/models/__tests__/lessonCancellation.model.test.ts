@@ -1,16 +1,15 @@
-import { allSettled, fork, scopeBind } from "effector";
+import { allSettled, createWatch, fork, scopeBind } from "effector";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import { lessonModel } from "@entities";
-import type { Lesson } from "@shared";
-import { lessonsApi } from "@shared";
+import type { Lesson, LessonCancellationInfo } from "@shared";
+import { lessonsApi, notificationsModel } from "@shared";
 
 import {
   $cancellingLesson,
   $cancellationInfo,
   lessonCancelRequested,
   lessonCancellationConfirmed,
-  type CancellationInfo,
 } from "../lessonCancellation.model";
 import { $confirmDialog } from "../lessonsConfirmDialog.model";
 
@@ -47,9 +46,12 @@ const createMockLesson = (overrides: Partial<Lesson> = {}): Lesson => ({
 describe("lessonCancellation.model", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(lessonsApi.update).mockReset();
+    vi.mocked(lessonsApi.getCancellationInfo).mockReset();
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.clearAllMocks();
   });
 
@@ -108,7 +110,7 @@ describe("lessonCancellation.model", () => {
       const scope = fork();
       const lesson = createMockLesson();
 
-      const cancellationInfo: CancellationInfo = {
+      const cancellationInfo: LessonCancellationInfo = {
         nextLessonId: "lesson-2",
         nextLessonStartTime: "2026-01-20T14:00:00.000Z",
         nextLessonStudentName: "Иван Иванов",
@@ -130,7 +132,7 @@ describe("lessonCancellation.model", () => {
       const scope = fork();
       const lesson = createMockLesson();
 
-      const cancellationInfo: CancellationInfo = {
+      const cancellationInfo: LessonCancellationInfo = {
         nextLessonId: "lesson-2",
         nextLessonStartTime: "2026-01-20T14:00:00.000Z",
         nextLessonStudentName: "Иван Иванов",
@@ -146,20 +148,43 @@ describe("lessonCancellation.model", () => {
       expect(storedInfo).toEqual(cancellationInfo);
     });
 
-    it("should handle API error gracefully", async () => {
+    it.each([
+      {
+        kind: "Axios error",
+        error: {
+          isAxiosError: true,
+          config: { headers: { Authorization: "synthetic-credential" } },
+          response: { status: 500, data: { error: "API Error" } },
+        },
+        message: "API Error",
+      },
+      {
+        kind: "ordinary error without an HTTP response",
+        error: new Error("API Error"),
+        message: "Не удалось проверить оплату. Повторите отмену урока.",
+      },
+    ])("should handle $kind gracefully", async ({ error, message }) => {
       const scope = fork();
       const lesson = createMockLesson();
+      const notify = vi.fn();
+      createWatch({ unit: notificationsModel.showErrorEvent, scope, fn: notify });
       const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {
         // Suppress console errors for this test
       });
 
-      vi.mocked(lessonsApi.getCancellationInfo).mockRejectedValue(new Error("API Error"));
+      vi.mocked(lessonsApi.getCancellationInfo).mockRejectedValue(error);
 
       await allSettled(lessonCancelRequested, { scope, params: lesson });
 
       const cancellationInfo = scope.getState($cancellationInfo);
       expect(cancellationInfo).toBeNull();
+      expect(scope.getState($cancellingLesson)).toBeNull();
+      expect(scope.getState($confirmDialog).open).toBe(false);
+      expect(notify).toHaveBeenCalledExactlyOnceWith(message);
+      await allSettled(lessonCancellationConfirmed, { scope });
+      expect(lessonsApi.update).not.toHaveBeenCalled();
       expect(consoleErrorSpy).toHaveBeenCalled();
+      expect(JSON.stringify(consoleErrorSpy.mock.calls)).not.toContain("synthetic-credential");
 
       consoleErrorSpy.mockRestore();
     });
@@ -173,11 +198,12 @@ describe("lessonCancellation.model", () => {
       vi.mocked(lessonsApi.getCancellationInfo).mockResolvedValue(null);
 
       await allSettled(lessonCancelRequested, { scope, params: lesson });
-      await allSettled(lessonCancellationConfirmed, { scope });
-
-      // Check that cancelling lesson is set
-      const cancellingLesson = scope.getState($cancellingLesson);
-      expect(cancellingLesson).toEqual(lesson);
+      vi.mocked(lessonsApi.update).mockResolvedValueOnce({ ...lesson, status: "CANCELLED" });
+      const confirmed = allSettled(lessonCancellationConfirmed, { scope });
+      expect(scope.getState($cancellingLesson)).toEqual(lesson);
+      await confirmed;
+      expect(lessonsApi.update).toHaveBeenCalledWith(lesson.id, { status: "CANCELLED" });
+      expect(scope.getState($cancellingLesson)).toBeNull();
     });
 
     it("should not update if no lesson is being cancelled", async () => {
@@ -197,7 +223,7 @@ describe("lessonCancellation.model", () => {
       const scope = fork();
       const lesson = createMockLesson();
 
-      const cancellationInfo: CancellationInfo = {
+      const cancellationInfo: LessonCancellationInfo = {
         nextLessonId: "lesson-2",
         nextLessonStartTime: "2026-01-20T14:00:00.000Z",
         nextLessonStudentName: "Иван Иванов",
@@ -268,14 +294,14 @@ describe("lessonCancellation.model", () => {
       const lessonA = createMockLesson({ id: "lesson-A" });
       const lessonB = createMockLesson({ id: "lesson-B" });
 
-      const infoA: CancellationInfo = {
+      const infoA: LessonCancellationInfo = {
         nextLessonId: "next-A",
         nextLessonStartTime: "2026-02-01T10:00:00.000Z",
         nextLessonStudentName: "A-Student",
         transferAmount: 1111,
         transferDate: "2026-01-30T00:00:00.000Z",
       };
-      const infoB: CancellationInfo = {
+      const infoB: LessonCancellationInfo = {
         nextLessonId: "next-B",
         nextLessonStartTime: "2026-02-02T10:00:00.000Z",
         nextLessonStudentName: "B-Student",
@@ -283,8 +309,8 @@ describe("lessonCancellation.model", () => {
         transferDate: "2026-01-31T00:00:00.000Z",
       };
 
-      let resolveA: ((value: CancellationInfo) => void) | undefined;
-      const promiseA = new Promise<CancellationInfo>((resolve) => {
+      let resolveA: ((value: LessonCancellationInfo) => void) | undefined;
+      const promiseA = new Promise<LessonCancellationInfo>((resolve) => {
         resolveA = resolve;
       });
 

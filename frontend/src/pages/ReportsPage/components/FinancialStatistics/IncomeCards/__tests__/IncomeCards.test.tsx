@@ -17,6 +17,10 @@ const statistics: Statistics = {
   upcomingLessons: 3,
   totalLessons: 14,
   earnings: 50000,
+  averageLessonPrice: 5000,
+  refundsInRangeSum: 0,
+  refundsInRangeCount: 0,
+  netPaymentsInRangeSum: 25000,
   lastMonthEarnings: 40000,
   lostEarnings: 2000,
   upcomingIncome: 10000,
@@ -72,6 +76,7 @@ describe("IncomeCards", () => {
       ...statistics,
       paymentsInRangeSum: undefined,
       paymentsInRangeCount: undefined,
+      netPaymentsInRangeSum: 0,
     });
 
     expect(screen.getByText(/0 поступлений по дате получения денег/)).toBeInTheDocument();
@@ -94,7 +99,7 @@ describe("IncomeCards", () => {
   });
 
   it("should show payments with kopecks like the income history total", () => {
-    renderCards({ ...statistics, paymentsInRangeSum: 1500.5 });
+    renderCards({ ...statistics, paymentsInRangeSum: 1500.5, netPaymentsInRangeSum: 1500.5 });
 
     expect(screen.getByTestId("payments-in-range").textContent?.replace(/\s/g, " ")).toBe(
       "1 500,50 ₽"

@@ -3,6 +3,7 @@ import type { StudentCommissionAllocation } from "../commission";
 import type {
   LEGACY_PAYMENT_SELECT,
   PAYMENT_RECEIPT_SELECT,
+  PAYMENT_REFUND_SELECT,
   TAX_USER_SELECT,
 } from "./paymentLedger.constants";
 
@@ -10,6 +11,10 @@ export type LegacyPaymentRow = Prisma.LessonGetPayload<{ select: typeof LEGACY_P
 
 export type PaymentReceiptRow = Prisma.PaymentReceiptGetPayload<{
   select: typeof PAYMENT_RECEIPT_SELECT;
+}>;
+
+export type PaymentRefundRow = Prisma.PaymentRefundGetPayload<{
+  select: typeof PAYMENT_REFUND_SELECT;
 }>;
 
 export type PaymentAllocationRow = PaymentReceiptRow["allocations"][number];

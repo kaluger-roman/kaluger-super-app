@@ -54,11 +54,11 @@ export const DayLabel = styled(Typography)(({ theme }) => ({
   },
 }));
 
-export const DayTotal = styled(Typography)({
+export const DayTotal = styled(Typography)<{ $negative: boolean }>(({ $negative }) => ({
   fontWeight: 700,
-  color: "#00695c",
+  color: $negative ? "#983e36" : "#00695c",
   whiteSpace: "nowrap",
-});
+}));
 
 export const Muted = styled(Typography)({
   color: "rgba(0, 0, 0, 0.6)",

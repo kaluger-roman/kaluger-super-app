@@ -1,0 +1,1797 @@
+{
+  "schema_version": 1,
+  "branch": "codex/044-lesson-payment-refunds",
+  "feature_id": "044-lesson-payment-refunds",
+  "spec_path": "specs/044-lesson-payment-refunds/spec.md",
+  "base_url": "http://localhost:61923",
+  "run_at": "2026-12-27T11:00:46.126Z",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds.md",
+  "readiness": "green",
+  "revision": "3a5d439f517738f2f6b05f5a235964a94dbc8f0f",
+  "dirty_snapshot_sha256": "c08231748451040261c1de05fa61e84cd2bb1304b4a1283ef7f660e7e2386994",
+  "snapshot_context_file_sha256": "8f1dc0612d05455053ae368f0afa8bfba1a77e991493c639dfa4ae83f1b8c9d7",
+  "context_iteration": 1,
+  "coverage": {
+    "total": 49,
+    "passed": 49,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "R5.1",
+        "title": "Оформление ошибки в сумме возврата и редактирования",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Создать поступление 2 000 ₽ за уроки 20 и 22 декабря (1 200/800) из истории",
+          "Открыть возврат, ввести 1 200,01 ₽ в первую долю, проверить фокус, потерю фокуса и hover, исправить на 100+400 при общей сумме 500",
+          "Вернуть 300 ₽ из отдельной оплаты 1 000 ₽ за 24 декабря, открыть редактирование исходной оплаты, ввести 1000,001, проверить три состояния, вернуть 1000, сохранить"
+        ],
+        "expected": "Красная рамка сохраняется, предупреждение конкретно, сохранение блокируется и восстанавливается после исправления.",
+        "actual": "Обе рамки rgb(211,47,47) и aria-invalid=true в фокусе, вне фокуса и hover. Тексты предупреждений корректны, исправление возвращает обычную рамку и активную кнопку. Групповое поступление и отдельный возврат успешно сохранены UI.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/01-group-record-before.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/02-group-recorded.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/03-refund-invalid-focus.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/04-refund-invalid-blur.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/05-refund-invalid-hover.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/06-refund-invalid-corrected.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/07-standalone-refund-confirmed.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/08-receipt-edit-invalid-focus.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/09-receipt-edit-invalid-blur.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/10-receipt-edit-invalid-hover.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/11-receipt-edit-corrected.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 33
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "PATCH",
+              "path": "/api/payment-receipts/:id",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "R5.2",
+        "title": "Налоговый режим ученика после возврата отдельной оплаты",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У Галины Групповой после записей R5.1 открыть карточку ученика, выбрать Без налога",
+          "Включить применение к существующим и оплаченным урокам, вкладка Прошедшие",
+          "Навести на три суммы, отметить Все даты"
+        ],
+        "expected": "Подсказка отдельной оплаты Уже оплачен, общей оплаты Доля общего перевода, затронуты 2 поступления.",
+        "actual": "В DOM на наведённых суммах 1 000, 1 200 и 800 ₽ атрибуты title соответственно Уже оплачен, Доля общего перевода, Доля общего перевода. Итог 3 выбрано, 3 изменятся, 2 затронутых поступления. Изменение правила отменено.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/12-tax-preview-1000.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/13-tax-preview-1200.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/14-tax-preview-800.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/15-tax-preview-three-lessons.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 11
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "R5.3",
+        "title": "Действия и распределение в окнах возврата на телефоне",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Открыть возврат общей оплаты 2 000 ₽ в истории на 1280×900, изменить сумму и доли, нажать Весь остаток",
+          "Повторить на 320×667, открыть возврат из первого урока и распределение",
+          "Открыть будущий оплаченный урок ученицы с кабинетом, вернуть 300 ₽, открыть детали и отмену, выбрать Оставить 700 ₽, вернуться Назад"
+        ],
+        "expected": "Компактный Весь остаток, заполнение всех долей, доступные действия и отсутствие горизонтальной прокрутки.",
+        "actual": "В обоих размерах полная сумма 2 000, доли 1 200/800. Ширина/scrollWidth формы 520/520 и 296/296; распределение из урока и отмена 296/296. Видны и кликабельны шесть действий урока, детали и оба варианта отмены, снимки визуально подтверждают отсутствие горизонтального обрезания. Остаток 700 ₽, получатель 03.01.2027 в 12:00. Отмена урока не подтверждалась.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/16-group-entire-balance-desktop.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/17-group-entire-balance-mobile.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/18-group-lesson-distribution-mobile.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/19-mobile-paid-lesson-actions.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/20-mobile-paid-lesson-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/21-mobile-payment-details.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/22-mobile-cancel-choice.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/23-mobile-cancel-choice-selected.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 37
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "R5.4",
+        "title": "Суммы отдельных финансовых карточек по датам движения",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У отдельного репетитора с единственным проведённым уроком 25 ноября за 1 000 ₽ открыть ноябрьскую историю, записать возврат 300 ₽ от 5 декабря",
+          "Сравнить Сводку ноября, декабря, обоих месяцев",
+          "На отдельном авансе за будущий урок 4 января записать возврат 300 ₽ от 5 декабря и переключить месяцы"
+        ],
+        "expected": "Поступления, возвраты, после возвратов, заработок, средний урок и потенциальный доход соответствуют FR-007, FR-019, FR-020, SC-008. Предоплата независима от периода.",
+        "actual": "В порядке Поступления/Возвраты/После возвратов/Заработок/Средний урок/Потенциальный доход: ноябрь 1000/0/1000/1000/1000/1000 ₽, декабрь 0/300/−300/−300/0/−300 ₽, оба 1000/300/700/700/700/700 ₽. Возврат записан через UI, ноябрьская история сохраняет период, налог 28 ₽ вместо 40 ₽. Во втором аккаунте Предоплата 700 ₽ и Заработок 0 ₽ в декабре, Предоплата 700 ₽ в ноябре.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/24-november-refund-december-date.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/25-november-history-after-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/26-november-summary.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/27-december-summary.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/28-combined-summary.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/29-advance-november-refund-outside-period.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/30-advance-prepaid-november.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/31-advance-prepaid-december.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 38
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 2
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.1",
+        "title": "Полный возврат отдельной оплаты из истории на телефоне",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Выбрать декабрьскую историю у репетитора single на 375×812",
+          "Открыть Возврат у оплаты 1 000 ₽ Фаины Полной от 15 декабря",
+          "Подтвердить 1 000 ₽, открыть строку исходной оплаты"
+        ],
+        "expected": "Исходная сумма/дата сохраняются, отдельная строка −1 000 ₽ за 27 декабря, остаток 0 ₽, нет нового действия, исходная строка открывает урок.",
+        "actual": "В истории исходная оплата +1 000 ₽, Возвращено 1 000 ₽ и Остаток 0 ₽, отдельная строка −1 000 ₽ в дне возврата. Карточка строки открыла завершённый урок с остатком 0 ₽, кнопки Возврат нет. Строка возврата при прокрутке занимает x=45..330 при ширине 375.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/32-full-refund-from-history-mobile.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/33-full-refund-history-mobile.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/34-full-refund-lesson-zero-balance.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/35-negative-row-full-refund.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 29
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.8",
+        "title": "Возврат из просмотра урока в двух режимах списка (US1.8–9)",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "В режиме Постранично открыть урок Павла Частичного от 16 декабря, открыть возврат на 1000, закрыть без сохранения",
+          "Открыть снова, записать 300 ₽, проверить уведомление, остаток и повторное предложение 700 ₽, закрыть урок",
+          "В режиме Понедельно перейти на неделю 14–20 декабря, открыть тот же урок и возврат, закрыть оба окна"
+        ],
+        "expected": "На карточке нет кнопки возврата; в просмотре предложен остаток, после закрытия без сохранения деньги не меняются, подтверждение при записи, список и неделя сохраняются.",
+        "actual": "В обоих режимах Возврат открывается только из Урока, сначала 1000, после записи 700 ₽. Подтверждение Записан возврат 300 ₽ от 27.12.2026 и остаток 700. После закрытия desktop scrollY=1417 до и после. Клавиатурный фокус знака ! показал 700, не открыл окно. Неделя 14–20 декабря после закрытия сохранена.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/36-partial-refund-from-lesson.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/37-lesson-hint-keyboard.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/38-weekly-lesson-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/39-weekly-position-restored.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 18
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.2",
+        "title": "Два частичных возврата с копейками и предел остатка",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "После возврата Павла Частичного 300 ₽ открыть его оплату 1 000 ₽ в истории",
+          "Записать ещё 200,01 ₽, открыть новый возврат и ввести 500 ₽"
+        ],
+        "expected": "Две записи, остаток 499,99 ₽, возврат 500 ₽ отклонён.",
+        "actual": "На исходной оплате две записи −300 и −200,01, Возвращено 500,01 ₽, Остаток 499,99 ₽. Новая форма предложила 499,99, при вводе 500 показано Максимум 499,99 ₽, сохранение недоступно.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/40-partial-refund-two-movements.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/41-refund-over-balance.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 15
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.6",
+        "title": "Неверные суммы, даты, предел доли и минимальная копейка",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У Павла с остатком 499,99 ₽ вводить 0, −1, 1,001 и 500 ₽; затем 0,01 ₽ с датами 28 и 15 декабря",
+          "Указать дату поступления 16 декабря и сохранить 0,01 ₽",
+          "Проверки распределения с превышением доли и несовпадающей суммой выполнены в R5.1"
+        ],
+        "expected": "Недопустимые поля блокируют сохранение с конкретным пояснением, минимальный возврат 0,01 ₽ в день оплаты допустим.",
+        "actual": "Первые шесть комбинаций заблокированы; подсказки Укажите сумму от 0,01 ₽ с точностью до копейки, Максимум 499,99 ₽, С 16.12.2026 по сегодня. С даты 16 декабря зарегистрировано −0,01 ₽, остаток 499,98 ₽. R5.1 подтверждает ошибку распределения и восстановление сохранения при равенстве суммы.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/42-invalid-amount-0.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/43-invalid-amount-1-negative.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/44-invalid-amount-1001.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/45-invalid-amount-500.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/46-invalid-refund-date-2026-12-28.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/47-invalid-refund-date-2026-12-15.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/48-minimum-kopeck-refund.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 4
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.11",
+        "title": "Доступность возврата в зависимости от остатка, цены, статуса, даты",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Открыть по очереди завершённый урок с нулевой полученной суммой, неоплаченный, полностью возвращённый, недоплату и переплату, старую оплату без даты",
+          "На вкладке Отмененные открыть бесплатный урок с остатком 500 ₽; на Запланированные старую оплату без даты с будущим днём"
+        ],
+        "expected": "Кнопка только при положительном остатке; цена 0 и отмена не блокируют; старая оплата показывает день из истории; будущая требует уточнения.",
+        "actual": "В первых трёх уроках 0 кнопок, у недо/переплаты и старой оплаты 1. Старая оплата предложила 1000 и день 21.12, указала отсутствие даты. Отменённый урок с ценой 0 предложил 500 ₽. Будущий без даты предложил 1000, день 02.01.2027, предупреждение Сначала уточните дату оплаты, Сохранить недоступно. Будущий с явной датой успешно возвращён в R5.3.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/49-refund-availability-zero.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/50-refund-availability-unpaid.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/51-refund-availability-full.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/52-refund-availability-under.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/53-refund-availability-over.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/54-refund-availability-obsolete.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/55-refund-available-obsolete.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/56-refund-zero-price-cancelled.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/57-future-legacy-date-requires-correction.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 26
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.12",
+        "title": "Подсказки о фактически зачтённых суммах на карточке урока",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "В режиме Постранично на desktop навести знак ! у недоплаты 700, переплаты 1200 и полностью возвращённой оплаты 0, проверить отсутствие открытого окна",
+          "Вернуть 200 ₽ из переплаты 1200, сверить карточку с зачётом ровно 1000 и неоплаченную карточку",
+          "В touch-контексте 375×812 коснуться ! у недоплаты"
+        ],
+        "expected": "Подсказки точны, не открывают урок и не меняют оплату; при точном зачёте и неоплаченном уроке знак отсутствует.",
+        "actual": "В подсказках по hover 700, 1200 и 0 ₽; фокус с клавиатуры 700 ₽ проверен в P1.8. После возврата 200 ₽ урок с ценой 1000 показал остаток 1000 и знак исчез; у неоплаченного знака нет. Касание показало Стоимость урока 1000 / Получено 700, открытых диалогов 0. На мобильном отдельно появился прежний tooltip Оплачено, без изменения статуса.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/58-hint-hover-under.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/59-hint-hover-over.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/60-hint-hover-full.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/61-hint-exact-after-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/62-hint-touch-under.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 22
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.10",
+        "title": "Полный возврат второй доли и исключение ошибочного возврата",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Открыть физику от 22 декабря у общей оплаты 2 000, вернуть предложенные 800 ₽",
+          "В истории открыть строку −800, проверить остаток 1 200, выбрать Исключить запись и подтвердить",
+          "Открыть второй урок заново и возврат"
+        ],
+        "expected": "Второй урок больше не может возвращать, первый сохраняет 1200; исключение восстанавливает вторую долю.",
+        "actual": "В уроке физики получено 800, возвращено 800, Осталось 0 ₽, кнопки Возврат нет. Детали одного движения −800 показывают Можно вернуть 1200, подтверждение исключения предупреждает о пересчёте, после успеха Можно вернуть 2000. Форма второго урока снова предлагает 800 ₽.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/63-second-share-returned.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/64-group-other-share-remains.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/65-refund-exclusion-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/66-refund-excluded.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/67-second-share-restored.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 42
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/:id/refunds/:id/void",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.13",
+        "title": "Перераспределение частичного возврата из окна первого урока",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Открыть математику 20 декабря с долей 1 200 ₽, ввести 500 ₽, нажать Распределить по урокам",
+          "Проверить 500+0, изменить на 100+400, сохранить",
+          "Вернуться в историю, открыть детали исходного поступления"
+        ],
+        "expected": "Предварительные остатки 700/800, затем 1100/400; одно движение −500, исходные доли 1200/800 сохранены.",
+        "actual": "В форме значения 500/0 и остатки 700/800; после перераспределения 100/400, остатки 1100/400, ровно 500. В уроке подтверждение 500 ₽, за этот урок 100 ₽, Осталось 1100. Детали поступления 2000, исходные доли 1200/800, Возвращено 500, Остаток 1500 и одна запись −500.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/68-group-lesson-default-allocation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/69-group-lesson-redistributed.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/70-group-lesson-redistribution-saved.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/71-group-receipt-original-shares.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 26
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.14",
+        "title": "Повторный возврат из истории с ограничением второй доли",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Из деталей той же оплаты с предыдущим возвратом 500 ₽ открыть Возврат",
+          "Ввести общую сумму 500, распределить 0+500, затем 500+0, сохранить"
+        ],
+        "expected": "Начальное предложение 1500, доли 1100/400; превысить 400 второй доли нельзя; сохраняются остатки 600/400 и предыдущий возврат.",
+        "actual": "В форме предложено 1500, поля 1100 и 400. Распределение 0+500 заблокировано конкретным предупреждением. При 500+0 остатки 600/400, кнопка доступна. Подтверждение второго возврата 500 ₽, детали содержат две отдельные записи −500 за 27 декабря, общая оплата 2000 и доли 1200/800 неизменны, остаток 1000 ₽.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/72-group-history-second-share-invalid.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/73-group-history-second-return-valid.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/74-group-history-two-refunds.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 5
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.3",
+        "title": "Возврат общей оплаты с удалённой долей и денежная сводка (US1.3, US2.8)",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У отдельного репетитора открыть подготовленное поступление 2 000 ₽ от 12 декабря, доли 1 200 живой урок 11 декабря и 800 удалённый 10 декабря",
+          "В форме задать 1100, распределить 800 удалённой доле и 300 живой, сохранить",
+          "Открыть историю, детали возврата и Сводку; снова форму возврата"
+        ],
+        "expected": "Одно движение −1100, детали обеих долей и пометка удаления, остатки 900/0, удалённая доля больше не допускает возврат; сводка Возвраты 1100, Заработок/Средний/Потенциальный 900.",
+        "actual": "В форме видно Урок удалён и доступно 800, после распределения останется 0/900. Детали одного возврата −1 100 ₽ содержат удалённую долю 800 и живую 300, исходное 2 000, Можно вернуть 900. Сводка 2000 поступления, 1100 возвраты, 900 после, заработок, средний и потенциал 900 ₽, проведён 1 урок. При повторном возврате поле удалённой доли disabled=0, живое 900.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/75-deleted-share-distribution.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/76-deleted-share-refund-details.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/77-deleted-share-summary.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/78-deleted-share-zero-disabled.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 20
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.4",
+        "title": "Полные возвраты за удалённый урок, полностью удалённую группу и ученика",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У подготовленных трёх поступлений 1000, 2000, 500 ₽ открыть детали из истории",
+          "Подтвердить по одному полному возврату, в групповой форме оставить предложенные 1200+800",
+          "Открыть три отрицательные строки и проверить исходные оплаты"
+        ],
+        "expected": "Три самостоятельных движения, даты и суммы источников сохранены, остатки нулевые, у группы подтверждение сразу за все доли.",
+        "actual": "В форме отдельного удалённого урока 1000, группы оба Урок удалён и 1200+800, удалённого ученика 500. В деталях возвратов дата источника 05.12/06.12/08.12 и сумма 1000/2000/500, остаток 0; группа содержит обе удалённые доли. Итог истории 3 поступления 3500, 3 возврата 3500, После возвратов 0 ₽.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/79-all-deleted-single-form.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/80-all-deleted-group-form.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/81-all-deleted-student-form.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/82-deleted-origin-1000.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/83-deleted-origin-2000.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/84-deleted-origin-500.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 33
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 3
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.5",
+        "title": "Конкурентные возвраты, устаревшие данные и повтор подтверждения",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Для отдельной оплаты 1000 с подготовленным возвратом 500 открыть форму из урока и из истории в двух контекстах с одной авторизацией",
+          "В обоих ввести 300 ₽, почти одновременно нажать Сохранить",
+          "Во второй форме с обновлённым остатком выбрать 1 ₽, дважды нажать; дополнительно повторить точное тело и ключ успешного запроса через браузерный HTTP-контекст, открыть историю"
+        ],
+        "expected": "Только один из двух возвратов 300, отказ объяснён и остаток 200; повтор успешного подтверждения идемпотентен.",
+        "actual": "В форме урока подтверждён 300 ₽ и остаток 200; во второй форме предупреждение Данные об оплате изменились. Обновите данные и повторите действие, Можно вернуть 200 и поле 200. Новый возврат 1 ₽ и его HTTP replay вернули 200, история содержит исходные 500, одну запись 300 и одну 1, всего 801 ₽, остаток 199. Контексты независимые, авторизация скопирована из реально выполненного логина.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/85-race-before-lesson.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/86-race-before-history.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/87-race-result-lesson.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/88-race-result-history.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/89-race-replayed-one-record.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 45,
+            "409": 1
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 2
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 409,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.7",
+        "title": "Изоляция чужих поступлений и роли преподавателя/ученика",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Во втором репетиторе stats открыть свою историю, запросить чужое поступление и повторить чужую команду возврата по ID из P1.5 через его браузерный HTTP-контекст",
+          "В анонимном контексте открыть /reports, проверить GET и POST",
+          "Войти учеником Марины Мобильной, открыть /reports, проверить GET и POST с токеном ученического сеанса"
+        ],
+        "expected": "Чужой репетитор не видит и не меняет чужую оплату, аноним и ученик не получают доступ к отчётам и возврату.",
+        "actual": "В истории другого репетитора только свои данные. GET и POST чужого поступления 404 Поступление не найдено. Аноним /reports → /login, GET/POST 401 Токен доступа обязателен. Ученик вошёл в Кабинет ученика / Расписание, /reports → /login без вкладки истории; GET/POST 401 Недействительный или истекший токен. Проверки HTTP дополняют реальные входы и переходы; токены не сохранялись в отчёте.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/90-other-tutor-own-history.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/91-anonymous-reports-blocked.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/92-student-cabinet.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/93-student-reports-blocked.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/94-student-cabinet-loaded.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 20
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.15",
+        "title": "Декабрьская история, открытие исходной оплаты вне периода и мобильная читаемость (US2.1–2)",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Выбрать только декабрь у stats (единственная оплата в ноябре, возврат 300 от 5 декабря), уменьшить экран до 375×812",
+          "Открыть отрицательную строку, затем исходное поступление, закрыть",
+          "Сравнить общий период с ноябрём из R5.4 и сводкой"
+        ],
+        "expected": "Месяц с одними возвратами не пуст; строка −300 и назначение помещаются, исходная дата/сумма, период и позиция сохранены, итоги истории и сводки одинаковы.",
+        "actual": "В декабре 0 поступлений и 1 возврат 300, После возвратов −300, строка x45..330 при ширине375. Детали 05.12 −300, исходное 25.11 1000, остаток 700. После закрытия scrollY 187 до/после и декабрьский итог прежний. Общий период 1000/300/700, налог28; ноябрь 1000/0/1000 по R5.4. Карточка Заработок декабря поясняет минус от прошлых уроков.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/95-december-only-refund-mobile.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/96-cross-month-refund-mobile.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/97-cross-month-source-mobile.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/98-combined-history-mobile.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 14
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.17",
+        "title": "Полный возврат остатка проведённого урока и пересчёт трёх периодов (US2.7)",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У stats в истории обоих месяцев открыть ноябрьскую оплату 1000, вернуть предложенные оставшиеся 700 ₽ текущей декабрьской датой",
+          "Проверить сводку обоих месяцев, декабря, ноября"
+        ],
+        "expected": "В декабре возвраты1000, после−1000, заработок−1000; в ноябре заработок1000; за оба после0, заработок0. Исходный урок остаётся проведённым.",
+        "actual": "В истории за оба месяца 1 поступление 1000, 2 возврата 1000, после0, налог0. В Сводке ноябрь 1000/0/1000/1000, декабрь 0/1000/−1000/−1000, оба 1000/1000/0/0 (Поступления/Возвраты/После/Заработок). Средний и потенциальный 1000/1000, 0/−1000, 0/0 соответственно.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/99-completed-lesson-full-refund-history.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/100-full-refund-combined-summary.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/101-full-refund-december-summary.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/102-full-refund-november-summary.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 19
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.16",
+        "title": "Возврат аванса, предоплата и фильтр валовых оплат (US2.5–6)",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "В отдельном аккаунте advance использовать частичный возврат 300 ₽ от 5 декабря из ноябрьского аванса за будущий урок 4 января (R5.4)",
+          "Вернуть оставшиеся 700 ₽, проверить Предоплату, исключить последний возврат",
+          "Открыть список уроков, в фильтре Оплата выбрать Пр. месяц"
+        ],
+        "expected": "Ноябрьская история показывает возврат у источника, но Возвращено за ноябрь 0; предоплата700 для любого периода, после полного0, после исключения700; заработок авансом не уменьшается; фильтр показывает валовые1000 и 1 урок.",
+        "actual": "В R5.4 подтверждение от 05.12, ноябрьская история 1000/0/1000, у источника Возвращено 300, предоплата 700 в ноябре и декабре, Заработок декабря 0. После возврата остатка Предоплата 0, после исключения 700 ₽. Фильтр оплаты 01–30.11 показывает Оплачено за период 1 000 ₽, 1 уроков и карточку будущего урока с датой оплаты 25.11.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/103-advance-full-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/104-refund-exclusion-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/105-refund-excluded.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/106-advance-prepaid-restored.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/107-advance-payment-date-filter-gross.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 29
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/:id/refunds/:id/void",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.18",
+        "title": "Смешанный день и средний урок при возврате за прошлый месяц (US2.3, US2.9)",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У mixedStats открыть декабрьскую историю с поступлением 800 ₽ за декабрьский урок и возвратом 300 за ноябрьский урок в тот же день 05.12",
+          "Открыть Сводку"
+        ],
+        "expected": "Два движения со знаками, итог дня 500, счётчик одного поступления; заработок и потенциальный доход 500, средний урок 800.",
+        "actual": "В истории 5 декабря видно +800, −300, итог 500 ₽; 1 поступление и 1 возврат. В сводке Поступления 800, Возвраты 300, После возвратов, Заработок и Потенциальный доход по 500 ₽, Средний урок 800 ₽. Для смешанного дня использованы числа US2.9 (800/300 вместо 700/200), итог и счётчики соответствуют US2.3.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/108-mixed-day-net-history.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/109-mixed-month-average-and-earnings.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 12
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.19",
+        "title": "Возврат аванса до проведённого урока (разные месяцы)",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У advanceBefore подготовлены оплата 1000 от 10 ноября, возврат 300 от 20 ноября, урок проведён 10 декабря",
+          "Открыть Сводку ноября, декабря, обоих месяцев"
+        ],
+        "expected": "Ноябрь денежный итог700, заработок0; декабрь денежный итог0, заработок700; оба итога700.",
+        "actual": "В ноябре Поступления1000, Возвраты300, После700, Заработок0; в декабре 0/0/0/700; оба 1000/300/700/700. Средний урок декабря и обоих периодов 700 ₽. Все суммы считаны из карточек живой Сводки.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/110-refund-before-lesson-november.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/111-refund-before-lesson-december.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/112-refund-before-lesson-combined.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 16
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.20",
+        "title": "Возврат в последний календарный день месяца",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У advanceBefore открыть ноябрьскую оплату и записать 1 ₽ с датой 30.11.2026 в часовом поясе отчёта Europe/Moscow",
+          "Проверить ноябрь, затем декабрь"
+        ],
+        "expected": "Возврат за последний день входит только в первый месяц, при отсутствии движений соседний месяц пуст.",
+        "actual": "В ноябре отдельный день 30 ноября и одно движение −1 ₽, суммарные возвраты 301 и после699. Декабрьская история показывает За этот период нет оплат и возвратов, повторной строки нет.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/113-last-day-november-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/114-next-month-no-boundary-refund.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 17
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P1.21",
+        "title": "Пагинация периода только с возвратами и сохранение глубины загрузки",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "Подготовлено отдельное октябрьское поступление 3000 ₽ с 53 возвратами по 20 ₽ в декабре, открыть декабрьскую историю",
+          "Нажать Показать ещё (осталось 4), прокрутить к последней строке, открыть детали и исходную оплату за другой месяц, закрыть"
+        ],
+        "expected": "Итог включает все53 до загрузки; кнопка загружает оставшиеся только возвраты; источник доступен, глубина и прокрутка сохранены.",
+        "actual": "До загрузки видны49 строк целых дней, итог 0 поступлений/53 возврата 1060/после−1060, Показать ещё осталось4. После клика 53 строки, кнопки больше нет, итог прежний. Из последней строки открыт источник 01.10.2026 3000 ₽; после закрытия 53 строки, scrollY=5508 до и после. Налоговые показатели скрыты у аккаунта с выключенным налогом.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/115-refund-only-page-one.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/116-refund-only-page-more.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/117-refund-only-page-last.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/118-paging-outside-period-source.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 14
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P2.5",
+        "title": "Отмена будущего урока с оставлением остатка",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У cancelstay оплату1000 от 21 декабря за урок 29 декабря частично вернуть на 300 ₽",
+          "В окне урока нажать Отменить, выбрать Оставить 700 за этим уроком, подтвердить",
+          "Открыть отменённый и будущий урок-получатель, проверить сводку и историю"
+        ],
+        "expected": "До подтверждения сумма700 и получатель 03.01.2027 12:00; остаток остаётся у отменённого, следующий неоплачен, предоплата0 и два исходных денежных движения.",
+        "actual": "В форме доступны оба варианта, без выбора Отменить урок disabled. После оставления урок Отменен, Осталось за урок 700 и Возврат доступен; следующий 3 января Не оплачено, Возврат нет. Предоплата0, история +1000 от21.12, −300 от27.12, остаток700 и действие Возврат. Дат и сумм движения не изменилось.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/119-cancelstay-choice.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/120-cancelstay-after-cancel.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/121-cancelstay-original-cancelled.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/122-cancelstay-candidate-lesson.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/123-cancelstay-prepaid.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/124-cancelstay-history.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 33
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "PUT",
+              "path": "/api/lessons/:id",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P2.6",
+        "title": "Отмена будущего урока с переносом остатка и дальнейший заработок",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У canceltransfer вернуть 300 из 1000, при отмене урока 29 декабря выбрать Перенести 700 на 3 января",
+          "Открыть отменённый и получателя, проверить историю и предоплату",
+          "Через обычное Редактировать урок изменить время получателя на уже прошедшее 27.12 12–13, подтвердить автоматический статус Завершён; проверить заработок, затем записать ещё 200 ₽ и повторить сводку"
+        ],
+        "expected": "Исходный урок без возврата, получатель оплачен с остатком 700, Предоплата700, история +1000 и −300 без новых движений; после проведения заработок700, после ещё 200 —500.",
+        "actual": "В отменённом уроке Возврат отсутствует и отметка снята, в получателе Получено1000 / Возвращено300 / Осталось700 и действие доступно. История сохранила +1000 от21.12, −300 от27.12, источник открывает получателя; Предоплата700. Для продолжения использован обычный пользовательский редактор даты, предупреждение будущего статуса Завершён подтверждено; после обновления заработок700, средний700, предоплата0. Дополнительный возврат 200 через историю в тот же календарный день уменьшил заработок до500. Естественное наступление даты 03.01 и отдельный более поздний календарный день возврата после переноса не моделировались.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/125-canceltransfer-choice.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/126-canceltransfer-after-cancel.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/127-canceltransfer-original-cancelled.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/128-canceltransfer-candidate-lesson.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/129-canceltransfer-prepaid.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/130-canceltransfer-history.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/131-transfer-recipient-edit.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/132-transfer-recipient-time-edit.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/133-transfer-completed-700.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/134-transfer-after-additional-200.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 44
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 2
+            },
+            {
+              "method": "PUT",
+              "path": "/api/lessons/:id",
+              "status": 200,
+              "count": 2
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P2.7",
+        "title": "Отмена без получателя и после полного возврата",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У cancelnoTarget вернуть 300 из 1000, открыть отмену без следующего урока и подтвердить",
+          "У cancelfull вернуть полностью 1000 при присутствующем следующем уроке, открыть отмену, подтвердить, открыть список запланированных"
+        ],
+        "expected": "Без получателя 700 остаётся на отменённом; после полного возврата перенос недоступен даже при кандидате.",
+        "actual": "В первом окне Подходящего урока нет. За отменённым уроком останется 700 ₽, после подтверждения статус Отменен, остаток700 и Возврат доступны. Во втором Вся сумма уже возвращена. Переносить нечего, остаток0, радиокнопок нет. После отмены исходная оплата с остатком0 сохранена, следующий урок 3.01 не оплачен.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/135-cancelnoTarget-no-transfer.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/136-cancel-no-target-result.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/137-cancelfull-no-transfer.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/138-cancel-full-refund-result.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/139-cancel-full-next-unpaid.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 36
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 2
+            },
+            {
+              "method": "PUT",
+              "path": "/api/lessons/:id",
+              "status": 200,
+              "count": 2
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P2.9",
+        "title": "Изменение остатка и кандидата между выбором и подтверждением отмены",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "В первом окне cancelconflict вернуть 300, открыть отмену и выбрать перенос700",
+          "Во втором отдельно авторизованном контексте вернуть ещё200, в первом подтвердить прежний выбор",
+          "Выбрать перенос500; во втором окне оплатить будущего кандидата 1000; в первом повторно подтвердить прежний выбор, затем явную отмену с оставлением"
+        ],
+        "expected": "Устаревший выбор отклоняется без частичного переноса/отмены, показываются актуальный остаток или отсутствие получателя; нужна новая явная команда.",
+        "actual": "Первая попытка показывает Проверьте остаток оплаты и подтвердите отмену урока, Возвращено500, Остаток500, обе радиокнопки сброшены и подтверждение disabled. После оплаты кандидата в другом окне — то же предупреждение и Подходящего урока нет. За отменённым уроком останется 500 ₽. Только новая команда отменяет урок, в нём сохранён остаток500; кандидат независимо оплачен датой27.12, лишнего переноса нет.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/140-cancel-conflict-before.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/141-cancel-conflict-second-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/142-cancel-conflict-updated.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/143-cancel-candidate-paid-other-window.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/144-cancel-candidate-vanished.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/145-cancel-conflict-confirmed-stay.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/146-cancel-conflict-candidate-paid-confirmed.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 46,
+            "409": 2
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 2
+            },
+            {
+              "method": "PUT",
+              "path": "/api/lessons/:id",
+              "status": 409,
+              "count": 2
+            },
+            {
+              "method": "PUT",
+              "path": "/api/lessons/:id",
+              "status": 200,
+              "count": 2
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E1",
+        "title": "Старая оплата без даты после переноса и пробный урок без ученика",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У Ирины Старой оплаченный урок 21 декабря без даты оплаты, записать100 ₽",
+          "Через Перенести урок изменить дату завершённого занятия на 26.12, открыть историю и повторную форму",
+          "У пробного урока без карточки ученика оплатой500 открыть возврат и записать100"
+        ],
+        "expected": "Дата учёта старой оплаты закрепляется на прежнем дне, пометка отсутствия даты сохраняется. Пробный сохраняет обозначение и допускает возврат.",
+        "actual": "В истории Ирина остаётся в разделе Понедельник, 21 декабря, строка показывает урок 26 дек., дата оплаты не указана, возврат100 остаток900. Новая форма сообщает Оплата 21.12, Дата оплаты не указана. Показан день из истории. Пробный отображён с меткой Пробный урок, возврат100 подтверждён, остаток400. Будущий день старой оплаты блокируется в P1.11.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/147-legacy-lesson-reschedule.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/148-legacy-payment-date-preserved.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/149-legacy-refund-date-retained.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/150-trial-refund.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 33
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 2
+            },
+            {
+              "method": "PUT",
+              "path": "/api/lessons/:id",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P2.10",
+        "title": "Автоматический перенос оплаты без возвратов и устаревшая форма возврата",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "Открыть форму возврата200 за оплаченный первый урок cancellegacyTransfer, не сохранять",
+          "Во втором контексте отменить этот урок по прежнему автоматическому сценарию переноса1000 на 3.01",
+          "В первом сохранить устаревшую форму; проверить получателя и историю"
+        ],
+        "expected": "Перенос сохраняет прежние правила, возврат остался доступен только у получателя, старая форма не записывает возврат.",
+        "actual": "В обычном окне отмены указан автоматический перенос1000 от21.12, подтверждён. Исходный урок Отменен без Возврат. В старой форме после попытки сохранения За этот урок можно вернуть 0 ₽, доступно только Закрыть. Получатель оплачен прежней датой21.12 и имеет Возврат. В истории одно поступление1000, 0 возвратов, итог1000.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/151-legacy-transfer-stale-form.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/152-legacy-transfer-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/153-legacy-transfer-original.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/154-legacy-transfer-old-refund-rejected.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/155-legacy-transfer-recipient.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/156-legacy-transfer-history-unchanged.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 39,
+            "409": 1
+          },
+          "mutations": [
+            {
+              "method": "PUT",
+              "path": "/api/lessons/:id",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 409,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "T1",
+        "title": "Возврат всей оплаты по прежней налоговой ставке (US3.1)",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "Сравнить ноябрьскую оплату 1000 по ставке4% и возвраты суммарно1000 в декабре, где ставка6%, из R5.4 и P1.17",
+          "Открыть Сводку ноября, декабря, общий итог истории"
+        ],
+        "expected": "Налог 40 ₽ до возвратов, затем0 в ноябре, 0 в декабре и за оба месяца.",
+        "actual": "В исходной ноябрьской истории (R5.4) 40 ₽ по ставке4%, после 300 сумма28. После полного возврата в истории обоих месяцев налог0 (P1.17), в Сводках ноября и декабря карточка Налоги0 ₽ с подписью Оценка с остатка оплат за период после всех возвратов. Дата возврата не дала отдельной налоговой поправки.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/157-tax-full-refund-original-month.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 13
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P2.1",
+        "title": "Исключение только ошибочного возврата и пересчёт истории, заработка, налога",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У stats исключить предыдущий тестовый возврат700, оставить действительный300, записать ошибочный200",
+          "Проверить общий и декабрьский итог, открыть детали −200, начать исключение и выбрать Назад",
+          "Повторить и подтвердить исключение, проверить три периода и налог"
+        ],
+        "expected": "До исключения общий заработок500, декабрь−500, налог20; отказ сохраняет обе записи. После исключения ноябрьский заработок1000, декабрь−300, общий700, налог28, остаток700.",
+        "actual": "В форме исключения дата27.12, сумма200, исходное 25.11 1000, остаток после исключения700. После Назад в истории 2 возврата500. После подтверждения уведомление Из истории исключён возврат 200 ₽ от 27.12.2026. Сводка декабрь−300 и возвраты300, ноябрь1000/0, оба700/300; налог ноября и обоих28 вместо20.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/158-refund-exclusion-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/159-refund-excluded.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/160-wrong-refund-before-exclusion.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/161-wrong-refund-december-before-exclusion.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/162-wrong-refund-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/163-wrong-refund-cancel-exclusion.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/164-refund-exclusion-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/165-refund-excluded.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/166-wrong-refund-december-after-exclusion.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/167-wrong-refund-november-after-exclusion.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/168-wrong-refund-combined-after-exclusion.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 32
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/:id/refunds/:id/void",
+              "status": 200,
+              "count": 2
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P2.2",
+        "title": "Исправление оплаты при действующих возвратах",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У stats после действительного возврата300 записать ещё100 (всего400), открыть исходную оплату1000",
+          "В редакторе изменить Получено и долю на900 и сохранить, вновь открыть редактор",
+          "Попробовать350, затем восстановить900 и дату06.12 после первого возврата05.12, нажать Назад"
+        ],
+        "expected": "Правка до900 разрешена, остаток500; уменьшение до350 и поздняя дата недопустимы; последняя допустимая сумма и связь сохранены.",
+        "actual": "После сохранения урок показывает Получено900, Возвращено400 и Осталось500, цена1000 и дата25.11 прежние. При350 Сумма за урок не может быть меньше уже возвращённой, при дате06.12 Дата оплаты не может быть позже возврата, кнопка disabled в обоих случаях. Детали после Назад 900, дата25.11, две прежние записи300 и100, остаток500. Удаление активной доли дополнительно проверяется в P2.4.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/169-receipt-correct-to-900.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/170-receipt-corrected-remaining-500.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/171-receipt-edit-below-refunds.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/172-receipt-edit-date-after-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/173-receipt-last-valid-state.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 13
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "PATCH",
+              "path": "/api/payment-receipts/:id",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "T2",
+        "title": "Налог по облагаемой и необлагаемой долям при возврате в следующем месяце",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У tax в ноябре открыть оплату 2000, облагаемая доля1200 по4%, необлагаемая800, плюс отдельная100 с налогом4",
+          "Вернуть 300 и 800 из долей датой05.12, проверить ноябрьскую историю, Сводку и Подробности расчёта налога, декабрьскую историю"
+        ],
+        "expected": "Налог группы 48→36 с остатка900, валовая необлагаемая сумма800, денежный декабрьский итог−1100.",
+        "actual": "До возврата налог группы48, общий52 (ещё4 за отдельную100). После группа36, общий40 в истории и Сводке, tooltip 4% × 1000 =40 (900+100), Не облагается налогом 800, Сумма до возвратов. Декабрь 0 поступлений, 1 возврат1100, после−1100, налог0.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/174-tax-mixed-before.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/175-tax-mixed-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/176-tax-mixed-november-history.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/177-tax-mixed-rate-breakdown.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/178-tax-mixed-december-cash.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 20
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "T3",
+        "title": "Округление налога с остатка и стабильность налога при пагинации",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У tax вернуть дважды10 ₽ из отдельной ноябрьской оплаты100 по4%, проверить строку и Сводку",
+          "Исключить обе записи, вернуть один раз20, повторить",
+          "Подготовить в отдельном QA-аккаунте paging ставку4%, открыть октябрь–декабрь и загрузить оставшиеся движения"
+        ],
+        "expected": "Налог с 80 ₽ равен3 независимо от двух операций или одной; общий налог одинаков до/после загрузки.",
+        "actual": "В обеих конфигурациях Татьяны остаток80, налог3 ₽ по4%, общая карточка налог39 с налогом36 от группы. В paging после подготовки налоговой ставки, Поступило3000, 53 возврата1060, После1940, налог78 до и после Показать ещё. Сравнение по реальным строкам истории и Сводке.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/179-tax-rounding-two-returns.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/180-tax-rounding-two-summary.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/181-tax-rounding-single-20.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/182-tax-rounding-single-summary.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/183-tax-pagination-before.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/184-tax-pagination-after.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 46
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 3
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/:id/refunds/:id/void",
+              "status": 200,
+              "count": 2
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "T4",
+        "title": "Возвраты без применимой ставки и при выключенном налоге",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У tax открыть октябрьскую оплату1000 до первой ставки, записать100 в декабре, открыть октябрьскую Сводку",
+          "Сверить старую оплату без явной даты из E1 и выключенный налог из P1.21"
+        ],
+        "expected": "Прежняя отметка отсутствующей ставки и налог0 сохраняются, старая оплата привязана к дню урока до уточнения, при выключенном налоге денежные движения доступны и налог скрыт.",
+        "actual": "В октябрьской строке до и после возврата налог 0 ₽ · вне настроенных периодов, Сводка налог0; на оплате возвращено100, остаток900. E1 показывает закреплённый день 21.12, а P1.21 у аккаунта без налога — денежные итоги 53 возвратов без налоговых полей.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/185-tax-before-first-rate.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/186-tax-before-first-rate-summary.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 15
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P2.3",
+        "title": "Запрет снять оплату и сохранение движений после редактирования и удаления урока",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "На карточке Фаины Полной с возвратом1000 нажать значок Оплачено",
+          "Открыть редактор урока, проверить блокировку оплаты, изменить заметку, сохранить",
+          "Удалить урок через оба штатных подтверждения, открыть отрицательную строку и Сводку"
+        ],
+        "expected": "Запрет пояснён и связанные возвраты доступны; редактирование и удаление сохраняют исходную оплату и возврат, новый долг не возникает.",
+        "actual": "Значок открыл исходное поступление с предупреждением Снять отметку об оплате нельзя. С оплатой связан возврат, связанным −1000 и остатком0. В редакторе то же объяснение, нет доступного снятия; заметка сохранилась, цена1000 и дата15.12 прежние. После реального удаления в деталях возврата −1000 от27.12, Урок удалён, исходное 1000 от15.12 и остаток0. Задолженность до и после удаления 1 урок на1000 (другой исходно неоплаченный). Ненулевая комиссия в этом наборе не задана; отдельно её зачёт не проверялся.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/187-full-refund-block-unmark.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/188-full-refund-edit-unmark-restriction.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/189-delete-lesson-with-refund-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/190-delete-lesson-after-confirm.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/191-deleted-live-lesson-refund-still-present.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 47
+          },
+          "mutations": [
+            {
+              "method": "PUT",
+              "path": "/api/lessons/:id",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "DELETE",
+              "path": "/api/lessons/:id",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P2.4",
+        "title": "Ограничения объединения, разделения, исключения и удаления возвращённой доли",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У single открыть Объединить оплаты, проверить строки возврата и оплаты с возвратами",
+          "У group открыть детали общей оплаты с двумя возвратами по500, редактор, нажать Исключить урок 20 декабря с действующим возвратом, затем Назад",
+          "У нового QA-поступления без возвратов открыть Исключить ошибочную запись"
+        ],
+        "expected": "Возвраты нельзя выбрать, исходные оплаты с возвратами нельзя объединить, разделить или исключить, нельзя убрать возвращённую долю; оплата без возвратов требует прежнее подтверждение фактического отсутствия денег.",
+        "actual": "В режиме объединения у отрицательных строк нет чекбоксов, у оплат с возвратами checkbox disabled и У оплаты есть возврат. В общей оплате предупреждение У поступления есть возврат. Его нельзя объединить, разделить или исключить, кнопок разделения и исключения нет, видны два возврата. Удаление активной доли в черновике даёт Нельзя убрать урок, за который уже вернули деньги и Сохранить изменения disabled. Назад сохраняет 2000, доли1200/800, два возврата. Без возврата Исключить поступление disabled до отметки Деньги по этому поступлению не приходили. Удаление не подтверждалось.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/192-merge-selection-refunds-blocked.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/193-group-receipt-operations-blocked.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/194-group-active-allocation-removal-blocked.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/195-group-active-share-remove-attempt.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/196-no-refund-payment-exclusion-confirmation.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 25
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "P2.8",
+        "title": "Исключение ошибочного возврата после переноса доли общей оплаты (US4.8)",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У нового аккаунта cancelgroup подготовлена общая оплата 2 000 ₽ от21.12, две доли по1000 за уроки 29 и 30 декабря, третий неоплаченный 3 января",
+          "Вернуть300 из первого урока, в меню карточки Отменить урок выбрать перенос700 на 3.01, проверить получателя",
+          "Из истории открыть −300, подтвердить исключение, проверить три урока и фильтр валовой оплаты"
+        ],
+        "expected": "Получателю восстановлено1000, второй урок остаётся1000, первый без возврата, в истории одно поступление2000, фильтр учитывает сумму однократно.",
+        "actual": "В форме из меню карточки доступны оба варианта, получатель 03.01 и 700. После переноса в третьем уроке Получено1000, Возвращено300, Осталось700. В деталях возврата указана текущая доля 3.01, исходное 2000 от21.12, общий остаток1700. После исключения итог истории 1 поступление 2000, 0 возвратов, после2000. Просмотр и формы второго (30.12) и третьего (3.01) уроков показывают по1000, первый Отменен без Возврат. Фильтр оплаты Месяц — 2000 ₽, 2 уроков.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/197-group-transfer-card-menu-choice.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/198-group-transfer-recipient-card.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/199-group-transfer-700-recipient.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/200-refund-exclusion-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/201-refund-excluded.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/202-group-transfer-void-history.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/203-group-transfer-restored-0.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/204-group-transfer-restored-1.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/205-group-transfer-original-no-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/206-group-transfer-gross-once.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 50
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "PUT",
+              "path": "/api/lessons/:id",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/:id/refunds/:id/void",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E2",
+        "title": "Отмена из редактора и обычная отмена без получателя",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У Марины Мобильной с авансом1000−300 открыть Редактировать и Отменить урок, выбрать Оставить700, подтвердить",
+          "У cancelgroup после исключения всех возвратов отменить второй оплаченный урок без подходящего неоплаченного получателя, подтвердить обычную форму"
+        ],
+        "expected": "Выбор одинаков во всех точках входа; при отсутствии получателя по прежним правилам оплата и возврат остаются у отменённого урока.",
+        "actual": "В редакторе обе радиокнопки и дата3.01 12:00 те же, без выбора disabled. После оставления следующий неоплачен, отменённый остаток700 и Возврат доступны. Во втором случае обычное окно Отменить урок поясняет, что следующего неоплаченного урока с той же стоимостью нет. После подтверждения второй урок Отменен, Зачтено1000 и Возврат доступен. Точки входа просмотра и меню карточки пройдены в P2.5/6/8.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/207-cancel-from-editor-choices.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/208-cancel-from-editor-result.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/209-cancel-from-editor-retained-700.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/210-legacy-no-target-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/211-legacy-no-target-refund-remains.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 31
+          },
+          "mutations": [
+            {
+              "method": "PUT",
+              "path": "/api/lessons/:id",
+              "status": 200,
+              "count": 2
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E3",
+        "title": "Устаревшая форма после исправления даты и суммы источника",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У Галины из отдельной оплаты 1000 от24.12 с возвратом300 открыть возврат100 в первом контексте",
+          "Во втором контексте изменить сумму оплаты и доли на1100 и дату25.12, сохранить",
+          "В первом попытаться сохранить прежнюю форму"
+        ],
+        "expected": "Прежние данные отклоняются, текущая сумма/дата/остаток показаны, нужно новое подтверждение.",
+        "actual": "Вторая вкладка показывает Получено1100, Возвращено300, Осталось800, дата25.12. После попытки в первой предупреждение Данные об оплате изменились. Обновите данные и повторите действие, Оплата25.12, 1100, уже300, Можно вернуть800, поле суммы800. Прежняя команда не записалась; новая должна быть подтверждена отдельно.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/212-stale-refund-date-amount-before.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/213-stale-refund-other-window-edited.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/214-stale-refund-date-amount-reloaded.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 34,
+            "409": 1
+          },
+          "mutations": [
+            {
+              "method": "PATCH",
+              "path": "/api/payment-receipts/:id",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 409,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E4",
+        "title": "Отклонение распределения возврата на долю другого поступления",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У group открыть историю и взять подтверждённые в UI идентификаторы общей оплаты и отдельной оплаты того же репетитора",
+          "Из авторизованного браузерного HTTP-контекста прочитать актуальные ревизии, отправить команду возврата100 копеек к общей оплате с ID доли отдельной оплаты",
+          "Повторно открыть историю"
+        ],
+        "expected": "Доля чужого поступления недоступна для распределения; ни одной дополнительной денежной записи.",
+        "actual": "В обычной форме общей оплаты видны только две её доли (R5.1/P1.13). Дополнительно прямой запрос с актуальной ревизией и долей отдельного поступления отклонён HTTP409 Данные об оплате изменились. Обновите данные и повторите действие. В истории прежние 3 поступления4100, 4 возврата1600, после2500 ₽. Никакой дополнительной строки.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/215-cross-allocation-rejected-history.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 22
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E5",
+        "title": "Повтор уже выполненной команды переноса",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "После прогона группового переноса и исключения P2.8 повторить точное тело ранее выполненного запроса отмены исходного урока через авторизованный браузерный HTTP-контекст",
+          "Открыть историю и получателя"
+        ],
+        "expected": "Повтор переноса не создаёт второго зачёта или денежного движения.",
+        "actual": "Повтор запроса PUT получил HTTP409. История по-прежнему одно поступление2000, 0 возвратов, После2000, налог120. Получатель 3 января показывает Зачтено за урок1000, дата21.12, без дополнительного начисления.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/216-repeat-cancellation-history.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/217-repeat-cancellation-recipient.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 31
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E6",
+        "title": "Клавиатурное и сенсорное открытие формы из окна урока",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "На desktop в просмотре оплаченного урока с остатком сфокусировать Возврат, нажать Enter, закрыть; повторить Space",
+          "В отдельном Chromium touch-контексте 375×812 открыть карточку тапом, тапнуть Возврат и Отмена"
+        ],
+        "expected": "Каждый способ открывает одну форму, мобильная форма без горизонтальной прокрутки, закрытие возвращает к уроку.",
+        "actual": "Enter и Space каждый открыли ровно один диалог Возврат. Сенсорное касание также открыло один диалог, ширина клиентская/прокрутки 351/351, x12..363, overflow нет. Отмена вернула к просмотру урока; мышь и состояние списка проверены R5.3/P1.8.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/218-refund-keyboard-enter.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/219-refund-keyboard-space.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/220-refund-touch-button.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 23
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E7",
+        "title": "Ненулевой зачёт комиссии при записи и исключении полного возврата",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У Нины Недоплата в обычном редакторе ученика установить комиссию500, открыть оплаченный урок с полученными700 и ценой1000",
+          "Вернуть все700 из просмотра урока, проверить бейдж комиссии, историю и Сводку",
+          "Исключить возврат700, проверить исходную строку"
+        ],
+        "expected": "Запись возврата не меняет отметку оплаты, цену, статус и зачёт комиссии; исключение также сохраняет зачёт.",
+        "actual": "До возврата бейдж Зачтено в счёт комиссии:500 ₽. После полного возврата700 остаток0, цена1000 и статус Завершен прежние, бейдж500 в уроке и истории, Сводка Списано в счёт комиссий500. После исключения восстановлен остаток700, налог42, бейдж комиссии500 прежний. Это дополняет P2.3 с проверкой задолженности.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/221-commission-before-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/222-commission-after-full-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/223-commission-history-after-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/224-commission-summary-after-refund.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/225-refund-exclusion-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/226-refund-excluded.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/227-commission-after-exclusion.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 45
+          },
+          "mutations": [
+            {
+              "method": "PUT",
+              "path": "/api/students/:id",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/:id/refunds/:id/void",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E8",
+        "title": "Уточнение отсутствующей даты оплаты и нулевое исправление после исключения возврата",
+        "priority": "P2",
+        "status": "pass",
+        "steps": [
+          "У Ирины Старой после переноса E1 открыть редактор оплаты с датой учёта21.12, без флага Подтвердить дату оплаты изменить сумму/долю1000→900, сохранить",
+          "Открыть редактор снова и явно отметить Подтвердить дату оплаты на том же дне, сохранить",
+          "Исключить возврат100, исправить отдельное поступление900→0, сохранить"
+        ],
+        "expected": "Правка суммы сохраняет отсутствие явной даты; явное подтверждение закрепляет дату; после исключения всех возвратов нулевая оплата исчезает из истории, отметка урока остаётся.",
+        "actual": "После правки900 урок Оплачено без даты, редактор по-прежнему показывает Дата оплаты не указана и unchecked флаг с днем21.12. После подтверждения урок Оплачено:21.12.2026. После исключения и ввода0 пояснение Отметка об оплате урока сохранится, поступление исчезнет из истории; после сохранения в уроке Получено0 ₽, isPaid визуально checked, дата21.12 прежняя, Возврат нет, строк Ирины в истории 0.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/228-legacy-amount-edit-no-date.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/229-legacy-confirm-date.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/230-legacy-date-confirmed.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/231-refund-exclusion-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/232-refund-excluded.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/233-legacy-correct-zero.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/234-legacy-amount-zero-paid-lesson.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/235-legacy-zero-history-removed.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 46
+          },
+          "mutations": [
+            {
+              "method": "PATCH",
+              "path": "/api/payment-receipts/:id",
+              "status": 200,
+              "count": 3
+            },
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/:id/refunds/:id/void",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E9",
+        "title": "Восстановление исходных отчётов после исключения последнего возврата (SC-008)",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У stats после проверки исправлений исключить тестовый возврат100, вернуть исходную сумму оплаты1000, оставить возврат300 от05.12",
+          "Подтвердить исключение последнего возврата и сравнить Сводки за ноябрь, декабрь, оба месяца"
+        ],
+        "expected": "Декабрьские заработок и возвраты0; за ноябрь и оба заработок1000, налог исходного периода40.",
+        "actual": "В форме исключения остаток1000 после подтверждения. Сводка обоих 1000 поступления,0 возвраты,1000 после/заработок/средний. Декабрь все денежные карточки0; ноябрь 1000/0/1000/1000, налог40 ₽, предоплата0.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/236-refund-exclusion-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/237-refund-excluded.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/238-refund-exclusion-confirmation.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/239-refund-excluded.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/240-excluded-300-both-restored.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/241-excluded-300-december-restored.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/242-excluded-300-november-restored.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 33
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/:id/refunds/:id/void",
+              "status": 200,
+              "count": 2
+            },
+            {
+              "method": "PATCH",
+              "path": "/api/payment-receipts/:id",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E10",
+        "title": "Блокировка суммы распределения при двух допустимых по отдельности долях",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У Галины в общей оплате после P1.14 остатки600/400 открыть возврат, уменьшить общую сумму до500 без изменения долей",
+          "Указать по100 в обеих долях, проверить предупреждение, закрыть без сохранения"
+        ],
+        "expected": "При расхождении общей суммы и суммы долей возврат не сохраняется; видны точные превышение/недостаток.",
+        "actual": "В первом варианте Распределено 1000 из500, Сумма превышена на500, Сохранить disabled. Во втором Распределено200 из500, Осталось распределить300, Сохранить disabled. Каждая доля отдельно в допустимых пределах. Форма закрыта, запись не создана.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/243-distribution-sum-over.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/244-distribution-sum-under.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 12
+          },
+          "mutations": [],
+          "expected_transport_failure": false,
+          "page_errors": 0
+        }
+      },
+      {
+        "id": "E11",
+        "title": "Повтор сохранения после потерянного HTTP-ответа от реально выполненной операции",
+        "priority": "P1",
+        "status": "pass",
+        "steps": [
+          "У Галины отдельное поступление1100, остаток800; открыть возврат100",
+          "В тестовом Chromium единожды пропустить реальный POST до backend, дождаться ответа200, затем прервать доставку ответа браузеру (без подмены запроса/данных)",
+          "После видимого сообщения об ошибке повторно нажать Сохранить; сравнить ключ запроса и историю"
+        ],
+        "expected": "Повтор одного подтверждения после сбоя возвращает тот же результат, создаётся одна запись.",
+        "actual": "Первый фактический запрос выполнен сервером с HTTP200, ответ намеренно потерян транспортом. В форме Не удалось сохранить изменения. Повторите попытку, поле100 и кнопка сохранения доступны. Повторная команда HTTP200 с тем же requestId, форма закрылась. История содержит одну новую строку −100, на исходном поступлении возвращено400 (прежние300 +100), остаток700; итоги 5 возвратов1700 вместо4/1600. Запросы к реальному backend, данные и ключ не подменялись.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/245-refund-response-lost.png",
+          "docs/manual-qa-reports/2026-12-27-codex-044-lesson-payment-refunds/screenshots/246-refund-response-retry.png"
+        ],
+        "network": {
+          "page_api_status_counts": {
+            "200": 15
+          },
+          "mutations": [
+            {
+              "method": "POST",
+              "path": "/api/payment-receipts/refunds",
+              "status": 200,
+              "count": 1
+            }
+          ],
+          "expected_transport_failure": true,
+          "page_errors": 0
+        }
+      }
+    ],
+    "untested": []
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": [],
+  "limitations": [
+    "Chrome/Chromium 143.0.7499.4, macOS, desktop 1280×900, narrow 320×667 and mobile touch 375×812. Физические телефоны и другие браузеры не использовались.",
+    "P2.6. Завершение будущего урока-получателя смоделировано штатной правкой его времени на уже прошедшее 27.12. Дополнительный возврат 200 ₽ записан в тот же календарный день. Зачисление в разные календарные дни проверено отдельно в R5.4, P1.17, P1.19.",
+    "UI конкуренция проверена в независимых контекстах с авторизацией, полученной через реальный вход. Прямые проверки HTTP выполнялись в браузерных контекстах на этом же backend. Сетевой сбой E11 имитировал только потерю ответа после реальной успешной операции."
+  ]
+}

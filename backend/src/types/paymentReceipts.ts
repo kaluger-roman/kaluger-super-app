@@ -24,6 +24,7 @@ export type VersionedPaymentReceipt = {
 
 export type EditPaymentReceipt = Omit<CreatePaymentReceipt, "studentId" | "allocations"> &
   VersionedPaymentReceipt & {
+    confirmDate?: boolean;
     allocations: Array<NewPaymentAllocation | ExistingPaymentAllocation>;
   };
 
@@ -41,6 +42,24 @@ export type SplitPaymentReceipt = VersionedPaymentReceipt & {
 };
 
 export type VoidPaymentReceipt = VersionedPaymentReceipt & { confirmedNoMoney: true };
+
+export type CreatePaymentRefund = VersionedPaymentReceipt & {
+  kind: "single" | "receipt";
+  id: string;
+  lessonId?: string;
+  date: string;
+  amountKopecks: number;
+  allocations: ExistingPaymentAllocation[];
+};
+
+export type VoidPaymentRefund = VersionedPaymentReceipt & {
+  confirmed: true;
+};
+
+export type RefundCancellation = {
+  choice: "stay" | "transfer";
+  expectedRevision: string;
+};
 
 export type PaymentReceiptResult = {
   receiptId: string;
