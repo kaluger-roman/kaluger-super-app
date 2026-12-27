@@ -1,4 +1,4 @@
-import { allSettled, fork } from "effector";
+import { allSettled, createWatch, fork } from "effector";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { lessonModel } from "@entities";
@@ -27,7 +27,11 @@ import {
   restoreFromViewRequested,
   viewDialogOpened,
 } from "../lessonsViewDialog.model";
-import { receiptMutationSucceeded } from "../paymentReceipts.model";
+import {
+  receiptDataRefreshRequested,
+  receiptLessonRefreshed,
+  receiptMutationSucceeded,
+} from "../paymentReceipts.model";
 
 const createMockLesson = (overrides: Partial<Lesson> = {}): Lesson => ({
   id: "lesson-1",
@@ -95,6 +99,127 @@ describe("lessonActions.model", () => {
       isPaid: false,
       receivedAmount: "",
     });
+  });
+
+  it.each(["card", "editor"] as const)(
+    "refreshes an obsolete payment after a removal conflict from the %s",
+    async (entry) => {
+      const initial = createMockLesson({
+        paymentReceiptId: null,
+        receivedAmount: 1500,
+        refundRevision: 0,
+      });
+      const refunded = {
+        ...initial,
+        paymentReceiptId: "receipt-1",
+        refundedAmount: 300,
+        refundRevision: 1,
+      };
+      const refresh = vi.fn().mockResolvedValue(refunded);
+      const loadList = vi.fn().mockResolvedValue({
+        lessons: [refunded],
+        pagination: { total: 1, page: 1, limit: 10, totalPages: 1 },
+      });
+      const save = vi.fn().mockRejectedValue({
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: { code: "PAYMENT_RECEIPT_CONFLICT", error: "Нельзя снять оплату с возвратами" },
+        },
+      });
+      const scope = fork({
+        values: [[lessonModel.$upcomingLessons, [initial]]],
+        handlers: [
+          ...lessonListLoadHandlers(),
+          [lessonModel.loadUpcomingLessonsFx, loadList],
+          [lessonModel.updateLessonFx, save],
+          [refreshPaidLessonFx, refresh],
+        ],
+      });
+      expect(scope.getState(lessonModel.$upcomingLessons)).toEqual([initial]);
+      const changed = vi.fn();
+      createWatch({ unit: receiptDataRefreshRequested, scope, fn: changed });
+      const originalForm = scope.getState(lessonFormModel.$formData);
+      if (entry === "editor") {
+        await allSettled(viewDialogOpened, { scope, params: initial });
+        await allSettled(dialogOpened, { scope, params: initial });
+        await allSettled(lessonFormModel.formOpened, {
+          scope,
+          params: { open: true, lesson: initial },
+        });
+        await allSettled(lessonFormModel.fieldChanged, {
+          scope,
+          params: { field: "description", value: "Несохранённое описание" },
+        });
+        await allSettled(lessonModel.updateLesson, {
+          scope,
+          params: {
+            id: initial.id,
+            data: { isPaid: false, description: "Несохранённое описание" },
+          },
+        });
+      } else {
+        await allSettled(lessonPaymentChanged, {
+          scope,
+          params: { lessonId: initial.id, isPaid: false },
+        });
+      }
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          id: initial.id,
+          data: expect.objectContaining({ isPaid: false }),
+        })
+      );
+      expect(changed).toHaveBeenCalledExactlyOnceWith({ affectedLessonIds: [initial.id] });
+      expect(loadList).toHaveBeenCalledTimes(1);
+      expect(scope.getState(lessonModel.$upcomingLessons)).toEqual([refunded]);
+      expect(refresh.mock.calls).toEqual(entry === "editor" ? [[initial.id]] : []);
+      expect(scope.getState($viewingLesson)).toEqual(entry === "editor" ? refunded : undefined);
+      expect(scope.getState(lessonFormModel.$editingLesson)).toEqual(
+        entry === "editor" ? refunded : undefined
+      );
+      expect(scope.getState(lessonFormModel.$formData)).toMatchObject(
+        entry === "editor"
+          ? {
+              description: "Несохранённое описание",
+              isPaid: true,
+              receivedAmount: "1500",
+            }
+          : originalForm
+      );
+    }
+  );
+
+  it("keeps a refund and its exclusion when older lesson responses have the same updatedAt", async () => {
+    const initial = createMockLesson({ receivedAmount: 1500, refundRevision: 0 });
+    const refunded = {
+      ...initial,
+      paymentReceiptId: "receipt-1",
+      refundedAmount: 1500,
+      refundRevision: 1,
+    };
+    const excluded = { ...refunded, refundedAmount: 0, refundRevision: 2 };
+    const refresh = vi
+      .fn()
+      .mockResolvedValueOnce(refunded)
+      .mockResolvedValueOnce(excluded)
+      .mockResolvedValueOnce(refunded);
+    const scope = fork({ handlers: [...lessonListLoadHandlers(), [refreshPaidLessonFx, refresh]] });
+    await allSettled(viewDialogOpened, { scope, params: initial });
+    await allSettled(lessonFormModel.formOpened, {
+      scope,
+      params: { open: true, lesson: initial },
+    });
+    await allSettled(refreshPaidLessonFx, { scope, params: initial.id });
+    await allSettled(lessonModel.lessonChanged, { scope, params: initial });
+    await allSettled(receiptLessonRefreshed, { scope, params: initial });
+    expect(scope.getState($viewingLesson)).toEqual(refunded);
+    expect(scope.getState(lessonFormModel.$editingLesson)).toEqual(refunded);
+    await allSettled(refreshPaidLessonFx, { scope, params: initial.id });
+    await allSettled(refreshPaidLessonFx, { scope, params: initial.id });
+    await allSettled(lessonModel.lessonChanged, { scope, params: refunded });
+    expect(scope.getState($viewingLesson)).toEqual(excluded);
+    expect(scope.getState(lessonFormModel.$editingLesson)).toEqual(excluded);
   });
 
   describe("$isLoading store", () => {

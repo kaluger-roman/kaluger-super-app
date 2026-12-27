@@ -49,6 +49,9 @@ export type {
 export type {
   IncomeHistoryTaxDto,
   IncomeHistoryEntryDto,
+  IncomeHistoryPaymentDto,
+  IncomeHistoryRefundDto,
+  IncomeHistoryRefundRowDto,
   IncomeHistorySingleDto,
   IncomeHistoryAllocationDto,
   IncomeHistoryReceiptDto,
@@ -134,6 +137,9 @@ export type {
 } from "./call";
 export type {
   CreatePaymentReceipt,
+  CreatePaymentRefund,
+  RefundCancellation,
+  VoidPaymentRefund,
   EditPaymentReceipt,
   ExistingPaymentAllocation,
   MergePaymentReceipts,

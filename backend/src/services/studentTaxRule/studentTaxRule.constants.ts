@@ -30,6 +30,7 @@ export const TAX_RULE_LESSON_SELECT = {
       receipt: {
         select: {
           id: true,
+          isStandalone: true,
           tutorId: true,
           studentId: true,
           amount: true,

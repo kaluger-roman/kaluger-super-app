@@ -17,6 +17,8 @@ import {
 } from "../../utils";
 import { parseCreatePaymentReceipt } from "../paymentReceipts";
 
+import { readRefundCancellation } from "./updateLesson.validators";
+
 const LESSON_EDIT_FIELDS = [
   "subject",
   "lessonType",
@@ -51,6 +53,7 @@ const readLessonEdit = (body: unknown) => {
   );
   return {
     updateData,
+    refundCancellation: readRefundCancellation(fields),
     paymentReceipt:
       fields.paymentReceipt === undefined
         ? undefined
@@ -62,12 +65,13 @@ export const updateLesson = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const userId = req.user!.userId;
-    const { updateData, paymentReceipt } = readLessonEdit(req.body);
+    const { updateData, paymentReceipt, refundCancellation } = readLessonEdit(req.body);
     const updated = await applyLessonUpdate({
       id,
       userId,
       updateData,
       paymentReceipt,
+      refundCancellation,
       timezone: paymentTimezone(req.headers["x-timezone"]),
     });
     if (!updated.replayed) {

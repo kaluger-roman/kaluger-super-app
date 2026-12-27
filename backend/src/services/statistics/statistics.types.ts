@@ -24,6 +24,7 @@ export type TaxUser = {
 
 export type PaidLessonForTax = {
   receivedAmount: Prisma.Decimal | null;
+  taxableBalance?: Prisma.Decimal;
   paymentDate: Date | null;
   startTime: Date;
   isTaxExempt: boolean;
@@ -46,6 +47,10 @@ export type LessonStatistics = TaxSummary & {
   unpaidDebtOver24hCount: number;
   paymentsInRangeSum: number;
   paymentsInRangeCount: number;
+  refundsInRangeSum: number;
+  refundsInRangeCount: number;
+  netPaymentsInRangeSum: number;
+  averageLessonPrice: number;
   hasCommissionStudents: boolean;
   commissionWrittenOffSum: number;
   commissionRemainingTotal: number;

@@ -83,7 +83,7 @@ const reloadRequested = sample({
     reportsReloadRequested,
     lessonModel.updateLessonFx.done,
     lessonModel.removeLessonFx.done,
-    paymentReceiptsModel.receiptMutationSucceeded,
+    paymentReceiptsModel.receiptDataRefreshRequested,
     studentLessonsTaxChanged,
   ],
   source: statisticsModel.ReportsPageGate.status,

@@ -21,6 +21,7 @@ const makeAllocation = (
   overrides: Partial<IncomeHistoryAllocation> = {}
 ): IncomeHistoryAllocation => ({
   allocationId: "allocation-1",
+  refundedAmount: 0,
   lessonId: "linked-lesson",
   subject: "MATHEMATICS",
   lessonType: "EGE",
@@ -36,6 +37,8 @@ const makeAllocation = (
 
 const makeReceipt = (overrides: Partial<IncomeHistoryReceipt> = {}): IncomeHistoryReceipt => ({
   kind: "receipt",
+  isStandalone: false,
+  refunds: [],
   id: "receipt-1",
   revision: "receipt-revision",
   studentId: "anna",

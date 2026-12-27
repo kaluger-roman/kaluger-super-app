@@ -8,6 +8,7 @@ import type { PaymentReceipt } from "@shared";
 import * as Styled from "./PaymentReceiptDialog.styled";
 import { paymentReceiptEditorModel } from "../../models";
 import { PaymentReceiptBreakdown } from "../PaymentReceiptBreakdown";
+import { RefundAction } from "../PaymentRefund";
 
 type Props = {
   receipt: PaymentReceipt;
@@ -15,6 +16,7 @@ type Props = {
 };
 
 export const PaymentReceiptDetails: FC<Props> = ({ receipt, confirmingVoid }) => {
+  const hasRefunds = receipt.refunds.length > 0;
   const confirmed = useUnit(paymentReceiptEditorModel.$confirmedNoMoney);
   const actions = useUnit({
     changeStage: paymentReceiptEditorModel.editorStageChanged,
@@ -40,19 +42,26 @@ export const PaymentReceiptDetails: FC<Props> = ({ receipt, confirmingVoid }) =>
         </>
       ) : (
         <>
+          <RefundAction location="receipt" payment={receipt} />
           <Styled.Controls>
             <Button variant="outlined" onClick={() => actions.changeStage("edit")}>
               Изменить поступление
             </Button>
-            {receipt.allocations.length > 1 && (
+            {receipt.allocations.length > 1 && !hasRefunds && (
               <Button variant="outlined" onClick={() => actions.changeStage("split")}>
                 Разделить
               </Button>
             )}
           </Styled.Controls>
-          <Button color="error" onClick={() => actions.changeStage("void")}>
-            Исключить ошибочную запись
-          </Button>
+          {hasRefunds ? (
+            <Alert severity="info">
+              У поступления есть возврат. Его нельзя объединить, разделить или исключить.
+            </Alert>
+          ) : (
+            <Button color="error" onClick={() => actions.changeStage("void")}>
+              Исключить ошибочную запись
+            </Button>
+          )}
         </>
       )}
     </>

@@ -9,4 +9,5 @@ export { formatWeekRange } from "./LessonsList";
 export { LessonPaymentDialog } from "./LessonPaymentDialog";
 export * from "./PaymentDistribution";
 export { PaymentDateField } from "./PaymentDateField";
+export * from "./PaymentRefund";
 export { PaymentLessonDetails } from "./PaymentLessonDetails";

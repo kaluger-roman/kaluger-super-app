@@ -15,14 +15,14 @@ import {
 import { invalid, readDay, readInstant, readObject, readString } from "./paymentReceipts.helpers";
 import type { JsonObject } from "./paymentReceipts.helpers";
 
-const readKopecks = (value: unknown, maximum: number): number =>
+export const readKopecks = (value: unknown, maximum: number): number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= maximum
     ? value
     : invalid("Укажите положительную сумму в копейках");
 
 const MAX_RECEIPT_ITEMS = 500;
 
-const readItems = (value: unknown, minimum = 1): JsonObject[] => {
+export const readItems = (value: unknown, minimum = 1): JsonObject[] => {
   if (!Array.isArray(value) || value.length < minimum) return invalid("Выберите доли поступления");
   if (value.length > MAX_RECEIPT_ITEMS) {
     return invalid(`В одном поступлении можно распределить до ${MAX_RECEIPT_ITEMS} уроков`);
@@ -58,13 +58,16 @@ const readRequestId = (value: unknown) => {
   return requestId.length <= 128 ? requestId : invalid("Слишком длинный ключ операции");
 };
 
-const readAmounts = (body: JsonObject) => ({
+const readAmounts = (body: JsonObject, allowZero = false) => ({
   requestId: readRequestId(body.requestId),
   date: readDay(body.date),
-  amountKopecks: readKopecks(body.amountKopecks, MAX_RECEIPT_KOPECKS),
+  amountKopecks:
+    allowZero && body.amountKopecks === 0
+      ? 0
+      : readKopecks(body.amountKopecks, MAX_RECEIPT_KOPECKS),
 });
 
-const readVersion = (body: JsonObject): VersionedPaymentReceipt => ({
+export const readVersion = (body: JsonObject): VersionedPaymentReceipt => ({
   requestId: readRequestId(body.requestId),
   expectedRevision: readString(body.expectedRevision),
 });
@@ -82,18 +85,25 @@ export const parseCreatePaymentReceipt = (input: unknown): CreatePaymentReceipt 
 
 export const parseEditPaymentReceipt = (input: unknown): EditPaymentReceipt => {
   const body = readObject(input);
-  const fields = readAmounts(body);
+  if (body.confirmDate !== undefined && typeof body.confirmDate !== "boolean") {
+    return invalid("Некорректное подтверждение даты оплаты");
+  }
+  const fields = readAmounts(body, true);
   const allocations = readItems(body.allocations).map((item) => {
     if (!("allocationId" in item)) return readNewShare(item);
     if ("lessonId" in item || "expectedUpdatedAt" in item) return invalid();
     return {
       allocationId: readString(item.allocationId),
-      amountKopecks: readKopecks(item.amountKopecks, MAX_ALLOCATION_KOPECKS),
+      amountKopecks:
+        fields.amountKopecks === 0 && item.amountKopecks === 0
+          ? 0
+          : readKopecks(item.amountKopecks, MAX_ALLOCATION_KOPECKS),
     };
   });
   return {
     ...fields,
     ...readVersion(body),
+    ...(body.confirmDate === true && { confirmDate: true }),
     allocations: checkDistribution(allocations, fields.amountKopecks, (item) =>
       "allocationId" in item ? `allocation:${item.allocationId}` : `lesson:${item.lessonId}`
     ),

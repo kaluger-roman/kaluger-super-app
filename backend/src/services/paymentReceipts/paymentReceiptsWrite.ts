@@ -1,5 +1,4 @@
 import type { PaymentAllocation, Prisma } from "@prisma/client";
-import { withLessonWriteTransaction } from "../../lib/lessonWriteTransaction";
 import type {
   CreatePaymentReceipt,
   EditPaymentReceipt,
@@ -9,6 +8,7 @@ import type {
   VoidPaymentReceipt,
 } from "../../types";
 import { PaymentReceiptError, toDateKeyInTimezone } from "../../utils";
+import type { ReceiptForMutation } from "./paymentReceipts.types";
 import { PAYMENT_CONFLICT } from "./paymentReceipts.constants";
 import { requireOwnedStudent } from "./paymentReceiptsCandidates";
 import { receiptInstant, sourceDateOnUnchangedDay } from "./paymentReceiptsDates";
@@ -21,14 +21,11 @@ import {
   loadNewAllocations,
   loadOwnedLessonsForPayment,
   loadVersionedReceipt,
+  refundedKopecks,
   requireMatchingAllocationSum,
   setProjectedPayment,
 } from "./paymentReceipts.helpers";
-import {
-  findRecordedPaymentOperation,
-  makePaymentOperationIdentity,
-  rememberPaymentOperation,
-} from "./paymentReceiptsOperation";
+import { makePaymentOperationIdentity, runPaymentOperation } from "./paymentReceiptsOperation";
 
 type PaymentAction =
   | { kind: "create"; payload: CreatePaymentReceipt }
@@ -49,12 +46,13 @@ const reviseAllocationDate = (
   day: string,
   timezone: string,
   receiptDate: Date,
-  allocation: Pick<PaymentAllocation, "sourcePaymentDate" | "hasPaymentDate">
+  allocation: Pick<PaymentAllocation, "sourcePaymentDate" | "hasPaymentDate">,
+  confirmDate = false
 ) => {
   const sameDay = toDateKeyInTimezone(receiptDate, timezone) === day;
   return {
     sourcePaymentDate: sameDay ? allocation.sourcePaymentDate : null,
-    hasPaymentDate: !sameDay || allocation.hasPaymentDate,
+    hasPaymentDate: confirmDate || !sameDay || allocation.hasPaymentDate,
   };
 };
 
@@ -100,6 +98,15 @@ export const insertNewReceipt = async (
   }
 
   return { receiptIds: [receipt.id], affectedLessonIds: liveLessonIds(allocations) };
+};
+
+const requireNoRefunds = (receipt: ReceiptForMutation) => {
+  if (receipt.allocations.some((item) => item.refundAllocations.length > 0)) {
+    throw new PaymentReceiptError(
+      409,
+      "У поступления есть действующие возвраты. Проверьте их в деталях поступления"
+    );
+  }
 };
 
 const mergeReceipts = async (
@@ -156,6 +163,7 @@ const mergeReceipts = async (
   for (const { kind, id, revision, amountKopecks } of command.sources) {
     if (kind === "single") continue;
     const source = await loadVersionedReceipt(tx, tutorId, id, revision);
+    requireNoRefunds(source);
     if (source.allocations.length !== 1) {
       throw new PaymentReceiptError(409, "Выберите самостоятельные оплаты одного ученика");
     }
@@ -170,6 +178,7 @@ const mergeReceipts = async (
       amount,
       ...reviseAllocationDate(command.date, timezone, source.receivedAt, {
         ...share,
+        hasPaymentDate: share.hasPaymentDate || share.lessonId !== null,
         sourcePaymentDate: share.sourcePaymentDate ?? source.receivedAt,
       }),
       deletedCommissionCredit: capDeletedCredit(share.deletedCommissionCredit, amount),
@@ -212,8 +221,8 @@ const mergeReceipts = async (
     });
   }
   const sources = [...newShares, ...storedShares];
-  for (const { lessonId, amount } of sources) {
-    await setProjectedPayment(tx, tutorId, lessonId, receipt.receivedAt, amount);
+  for (const share of sources) {
+    await setProjectedPayment(tx, tutorId, share.lessonId, receipt.receivedAt, share.amount);
   }
   if (storedShares.length > 0) {
     await tx.paymentReceipt.deleteMany({
@@ -248,6 +257,23 @@ const editReceipt = async (
     throw new PaymentReceiptError(409, PAYMENT_CONFLICT);
   }
 
+  for (const share of receipt.allocations) {
+    if (!share.refundAllocations.length) continue;
+    if ((retained.get(share.id) ?? 0) < refundedKopecks(share.refundAllocations)) {
+      throw new PaymentReceiptError(
+        409,
+        "Нельзя удалить долю с возвратами или уменьшить её ниже возвращённой суммы"
+      );
+    }
+    if (
+      share.refundAllocations.some(
+        ({ refund }) => command.date > toDateKeyInTimezone(refund.refundedAt, timezone)
+      )
+    ) {
+      throw new PaymentReceiptError(409, "Дата поступления не может быть позже даты возврата");
+    }
+  }
+
   const additions = command.allocations.flatMap((item) => ("lessonId" in item ? [item] : []));
   if (additions.length > 0 && !receipt.studentId) {
     throw new PaymentReceiptError(409, "Нельзя добавить уроки к поступлению удалённого ученика");
@@ -257,11 +283,56 @@ const editReceipt = async (
     : [];
   const removed = receipt.allocations.filter((item) => !retained.has(item.id));
   const removedIds = liveLessonIds(removed);
-  const date = receiptInstant(command.date, timezone, [receipt.receivedAt]);
+  // The chosen local day can contain a refund before the preferred UTC instant.
+  const refundDates = receipt.allocations.flatMap(({ refundAllocations }) =>
+    refundAllocations.map(({ refund }) => refund.refundedAt)
+  );
+  const date = refundDates.reduce(
+    (instant, refundedAt) => (refundedAt < instant ? refundedAt : instant),
+    receiptInstant(command.date, timezone, [receipt.receivedAt])
+  );
+
+  if (command.amountKopecks === 0) {
+    const [item] = receipt.allocations;
+    if (
+      !receipt.isStandalone ||
+      receipt.allocations.length !== 1 ||
+      !item.lessonId ||
+      command.allocations.length !== 1 ||
+      retained.get(item.id) !== 0
+    ) {
+      throw new PaymentReceiptError(
+        400,
+        "Нулевая сумма допустима только для отдельной оплаты урока"
+      );
+    }
+    requireNoRefunds(receipt);
+    const revised = reviseAllocationDate(
+      command.date,
+      timezone,
+      receipt.receivedAt,
+      item,
+      command.confirmDate
+    );
+    await setProjectedPayment(
+      tx,
+      tutorId,
+      item.lessonId,
+      revised.hasPaymentDate || item.lesson?.paymentDate ? date : null,
+      fromKopecks(0)
+    );
+    // A paid lesson can have receivedAmount=0; a receipt must represent positive cash.
+    await tx.paymentReceipt.delete({ where: { id, tutorId } });
+    return { receiptIds: [id], affectedLessonIds: [item.lessonId] };
+  }
 
   await tx.paymentReceipt.update({
     where: { id, tutorId },
-    data: { amount: fromKopecks(command.amountKopecks), receivedAt: date },
+    data: {
+      amount: fromKopecks(command.amountKopecks),
+      receivedAt: date,
+      isStandalone: receipt.isStandalone && !newShares.length,
+    },
   });
   if (removed.length > 0) {
     await tx.paymentAllocation.deleteMany({
@@ -274,15 +345,28 @@ const editReceipt = async (
     const retainedKopecks = retained.get(item.id);
     if (retainedKopecks === undefined) continue;
     const amount = fromKopecks(retainedKopecks);
+    const revised = reviseAllocationDate(
+      command.date,
+      timezone,
+      receipt.receivedAt,
+      item,
+      command.confirmDate
+    );
     await tx.paymentAllocation.update({
       where: { id: item.id },
       data: {
         amount,
-        ...reviseAllocationDate(command.date, timezone, receipt.receivedAt, item),
+        ...revised,
         deletedCommissionCredit: capDeletedCredit(item.deletedCommissionCredit, amount),
       },
     });
-    await setProjectedPayment(tx, tutorId, item.lessonId, date, amount);
+    await setProjectedPayment(
+      tx,
+      tutorId,
+      item.lessonId,
+      revised.hasPaymentDate || item.lesson?.paymentDate ? date : null,
+      amount
+    );
   }
 
   if (newShares.length > 0) {
@@ -308,6 +392,7 @@ const splitReceipt = async (
   command: SplitPaymentReceipt
 ): Promise<SplitPaymentReceiptResult> => {
   const receipt = await loadVersionedReceipt(tx, tutorId, id, command.expectedRevision);
+  requireNoRefunds(receipt);
   const days = new Map(command.dates.map(({ allocationId, date }) => [allocationId, date]));
   if (
     receipt.allocations.length !== days.size ||
@@ -325,12 +410,14 @@ const splitReceipt = async (
   for (const item of receipt.allocations) {
     const day = days.get(item.id)!;
     const date = dates.get(day)!;
+    const revised = reviseAllocationDate(day, timezone, receipt.receivedAt, item);
     const next = await createReceiptHeader(tx, tutorId, receipt.studentId, date, item.amount);
     await tx.paymentAllocation.update({
       where: { id: item.id },
       data: {
         receiptId: next.id,
-        ...reviseAllocationDate(day, timezone, receipt.receivedAt, item),
+        ...revised,
+        hasPaymentDate: revised.hasPaymentDate || item.lessonId !== null,
       },
     });
     await setProjectedPayment(tx, tutorId, item.lessonId, date, item.amount);
@@ -364,6 +451,7 @@ const executePayment = async (
         action.id,
         action.payload.expectedRevision
       );
+      requireNoRefunds(receipt);
       const lessonIds = liveLessonIds(receipt.allocations);
       await clearProjectedPayments(tx, tutorId, lessonIds);
       await tx.paymentReceipt.delete({ where: { id: receipt.id, tutorId } });
@@ -377,16 +465,7 @@ export const runPaymentReceiptOperation = (
   timezone: string,
   action: PaymentAction
 ) =>
-  withLessonWriteTransaction(tutorId, async (tx) => {
-    const identity = makePaymentOperationIdentity(
-      tutorId,
-      action.payload.requestId,
-      action,
-      timezone
-    );
-    const recorded = await findRecordedPaymentOperation(tx, identity);
-    if (recorded) return recorded;
-    const result = await executePayment(tx, tutorId, timezone, action);
-    await rememberPaymentOperation(tx, identity, result);
-    return result;
-  });
+  runPaymentOperation(
+    makePaymentOperationIdentity(tutorId, action.payload.requestId, action, timezone),
+    (tx) => executePayment(tx, tutorId, timezone, action)
+  );

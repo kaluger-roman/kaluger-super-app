@@ -15,6 +15,6 @@ export type {
   PreparedLessonUpdate,
   UpdatedLesson,
 } from "./lessonUpdate.types";
-export { findNextUnpaidLesson } from "./lessonCancellation";
+export { findNextUnpaidLesson, loadCancellationInfo } from "./lessonCancellation";
 export { validateUpdateData } from "./lessonUpdate.validators";
 export { deleteLessons } from "./lessonDeletion";

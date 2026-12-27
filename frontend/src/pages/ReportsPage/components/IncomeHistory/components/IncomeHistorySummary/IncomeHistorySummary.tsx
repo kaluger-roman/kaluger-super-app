@@ -1,6 +1,6 @@
 import type { FC } from "react";
 
-import { formatCurrency } from "@shared";
+import { formatCurrency, pluralize } from "@shared";
 import type { IncomeHistorySummary as IncomeHistorySummaryData } from "@shared";
 
 import * as Styled from "./IncomeHistorySummary.styled";
@@ -10,42 +10,61 @@ type IncomeHistorySummaryProps = {
   summary: IncomeHistorySummaryData;
 };
 
-export const IncomeHistorySummary: FC<IncomeHistorySummaryProps> = ({ summary }) => (
-  <Styled.Tiles role="group" aria-label="Итог за период">
-    <Styled.Tile $tone="income">
-      <Styled.Label variant="caption">Поступило за период</Styled.Label>
-      <Styled.Value variant="h6" data-testid="income-history-total">
-        {formatCurrency(summary.total, { withKopecks: true })}
-      </Styled.Value>
-      <Styled.Hint variant="caption">{formatPaymentsCount(summary.count)}</Styled.Hint>
-    </Styled.Tile>
-
-    {summary.taxTotal !== null && (
-      <Styled.Tile $tone="tax">
-        <Styled.Label variant="caption">Налог</Styled.Label>
-        <Styled.Value variant="h6">{formatCurrency(summary.taxTotal)}</Styled.Value>
-        <Styled.Hint variant="caption">по ставке на дату оплаты</Styled.Hint>
-      </Styled.Tile>
-    )}
-
-    {summary.taxExemptTotal !== null && summary.taxExemptTotal > 0 && (
-      <Styled.Tile $tone="exempt">
-        <Styled.Label variant="caption">Не облагается налогом</Styled.Label>
-        <Styled.Value variant="h6">
-          {formatCurrency(summary.taxExemptTotal, { withKopecks: true })}
+export const IncomeHistorySummary: FC<IncomeHistorySummaryProps> = ({ summary }) => {
+  return (
+    <Styled.Tiles role="group" aria-label="Итог за период">
+      <Styled.Tile $tone="income">
+        <Styled.Label variant="caption">Поступило</Styled.Label>
+        <Styled.Value variant="h6" data-testid="income-history-total">
+          {formatCurrency(summary.total, { withKopecks: true })}
         </Styled.Value>
-        <Styled.Hint variant="caption">не входит в налог</Styled.Hint>
+        <Styled.Hint variant="caption">{formatPaymentsCount(summary.count)}</Styled.Hint>
       </Styled.Tile>
-    )}
 
-    {summary.commissionTotal !== null && (
-      <Styled.Tile $tone="commission">
-        <Styled.Label variant="caption">В счёт комиссий</Styled.Label>
+      <Styled.Tile $tone="refund">
+        <Styled.Label variant="caption">Возвращено</Styled.Label>
         <Styled.Value variant="h6">
-          {formatCurrency(summary.commissionTotal, { withKopecks: true })}
+          {formatCurrency(summary.refundTotal, { withKopecks: true })}
         </Styled.Value>
-        <Styled.Hint variant="caption">из полученных сумм</Styled.Hint>
+        <Styled.Hint variant="caption">
+          {pluralize(summary.refundCount, ["возврат", "возврата", "возвратов"])}
+        </Styled.Hint>
       </Styled.Tile>
-    )}
-  </Styled.Tiles>
-);
+      <Styled.Tile $tone="net">
+        <Styled.Label variant="caption">После возвратов</Styled.Label>
+        <Styled.Value variant="h6">
+          {formatCurrency(summary.netTotal, { withKopecks: true }).replace("-", "−")}
+        </Styled.Value>
+        <Styled.Hint variant="caption">за период</Styled.Hint>
+      </Styled.Tile>
+
+      {summary.taxTotal !== null && (
+        <Styled.Tile $tone="tax">
+          <Styled.Label variant="caption">Налог</Styled.Label>
+          <Styled.Value variant="h6">{formatCurrency(summary.taxTotal)}</Styled.Value>
+          <Styled.Hint variant="caption">с остатка оплат</Styled.Hint>
+        </Styled.Tile>
+      )}
+
+      {summary.taxExemptTotal !== null && summary.taxExemptTotal > 0 && (
+        <Styled.Tile $tone="exempt">
+          <Styled.Label variant="caption">Не облагается налогом</Styled.Label>
+          <Styled.Value variant="h6">
+            {formatCurrency(summary.taxExemptTotal, { withKopecks: true })}
+          </Styled.Value>
+          <Styled.Hint variant="caption">до возвратов</Styled.Hint>
+        </Styled.Tile>
+      )}
+
+      {summary.commissionTotal !== null && (
+        <Styled.Tile $tone="commission">
+          <Styled.Label variant="caption">В счёт комиссий</Styled.Label>
+          <Styled.Value variant="h6">
+            {formatCurrency(summary.commissionTotal, { withKopecks: true })}
+          </Styled.Value>
+          <Styled.Hint variant="caption">из полученных сумм</Styled.Hint>
+        </Styled.Tile>
+      )}
+    </Styled.Tiles>
+  );
+};

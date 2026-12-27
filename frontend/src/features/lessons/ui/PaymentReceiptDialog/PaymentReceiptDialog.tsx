@@ -3,15 +3,16 @@ import type { FC } from "react";
 import { Alert, Button, Dialog, DialogTitle, Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
-import { isPaymentDateMissing, pluralize } from "@shared";
+import { pluralize } from "@shared";
 
 import { PaymentReceiptDetails } from "./PaymentReceiptDetails";
+import { PaymentReceiptEditContent } from "./PaymentReceiptEditContent";
 import {
   paymentReceiptEditorModel,
   paymentReceiptEditorSubmitModel,
   paymentReceiptsModel,
 } from "../../models";
-import { PaymentDialogLayout, PaymentDistribution } from "../PaymentDistribution";
+import { PaymentDialogLayout } from "../PaymentDistribution";
 import { PaymentLessonPicker } from "../PaymentLessonPicker";
 import { PaymentSplitDialog } from "../PaymentSplitDialog";
 
@@ -20,7 +21,6 @@ export const PaymentReceiptDialog: FC = () => {
   const receipt = useUnit(paymentReceiptsModel.$receipt);
   const loadError = useUnit(paymentReceiptsModel.$receiptError);
   const stage = useUnit(paymentReceiptEditorModel.$stage);
-  const draft = useUnit(paymentReceiptEditorModel.$editDraft);
   const picked = useUnit(paymentReceiptEditorModel.$pickedCandidates);
   const canEdit = useUnit(paymentReceiptEditorSubmitModel.$canEdit);
   const canVoid = useUnit(paymentReceiptEditorSubmitModel.$canVoid);
@@ -30,8 +30,6 @@ export const PaymentReceiptDialog: FC = () => {
     close: paymentReceiptsModel.receiptDialogClosed,
     reload: paymentReceiptsModel.receiptReloadRequested,
     changeStage: paymentReceiptEditorModel.editorStageChanged,
-    changeDraft: paymentReceiptEditorModel.editDraftChanged,
-    addAllocation: paymentReceiptEditorModel.addAllocationRequested,
     toggleCandidate: paymentReceiptEditorModel.candidateChosen,
     applyCandidates: paymentReceiptEditorModel.pickedCandidatesApplied,
     backToEdit: paymentReceiptEditorModel.backToEdit,
@@ -50,10 +48,6 @@ export const PaymentReceiptDialog: FC = () => {
     split: "Разделить поступление",
     void: "Исключить ошибочное поступление",
   }[stage];
-  const excluded = receipt?.allocations.some(
-    ({ allocationId }) => !draft.allocations.some(({ lesson }) => lesson.id === allocationId)
-  );
-
   return (
     <Dialog open fullWidth maxWidth="sm" onClose={close} aria-labelledby="receipt-details-title">
       <DialogTitle id="receipt-details-title">{heading}</DialogTitle>
@@ -69,24 +63,7 @@ export const PaymentReceiptDialog: FC = () => {
             {pluralize(receipt.allocations.length, ["урок", "урока", "уроков"])}
           </Typography>
         )}
-        {receipt && stage === "edit" && (
-          <>
-            {draft.date === receipt.date && isPaymentDateMissing(receipt) && (
-              <Typography component="p" variant="caption" color="text.secondary">
-                Дата оплаты не указана. Показан день из отчёта.
-              </Typography>
-            )}
-            <PaymentDistribution draft={draft} onChange={actions.changeDraft} canRemoveLesson />
-            {receipt.studentId && (
-              <Button variant="outlined" onClick={actions.addAllocation}>
-                Добавить уроки
-              </Button>
-            )}
-            {excluded && (
-              <Alert severity="info">У исключённого урока будет снята отметка об оплате.</Alert>
-            )}
-          </>
-        )}
+        {receipt && stage === "edit" && <PaymentReceiptEditContent receipt={receipt} />}
         {receipt && stage === "pick" && (
           <PaymentLessonPicker
             studentName={receipt.studentName}

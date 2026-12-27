@@ -15,6 +15,15 @@ import {
 } from "./receivedAmount.helpers";
 import type { LessonFormData } from "../ui/LessonForm/LessonForm.types";
 
+export const isStudentChangeRestrictedByPayment = (lesson?: Lesson): boolean =>
+  Boolean(
+    lesson?.paymentReceiptId &&
+    !(
+      lesson.paymentReceiptStandalone === true &&
+      (!lesson.studentId || lesson.refundedAmount === 0)
+    )
+  );
+
 export const prepareFormData = (lesson?: Lesson): LessonFormData => {
   if (lesson) {
     return {

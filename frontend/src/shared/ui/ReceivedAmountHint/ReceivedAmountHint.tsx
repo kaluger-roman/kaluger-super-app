@@ -5,6 +5,7 @@ import { ClickAwayListener, Tooltip } from "@mui/material";
 
 import {
   RECEIVED_MISMATCH_FIX_HINT,
+  RECEIVED_RECEIPT_MISMATCH_FIX_HINT,
   RECEIVED_MISMATCH_REASON,
 } from "./ReceivedAmountHint.constants";
 import {
@@ -20,12 +21,14 @@ type ReceivedAmountHintProps = {
   receivedAmount?: number | null;
   price?: number | null;
   variant?: "icon" | "full";
+  linkedPayment?: boolean;
 };
 
 export const ReceivedAmountHint: FC<ReceivedAmountHintProps> = ({
   receivedAmount,
   price,
   variant = "icon",
+  linkedPayment = false,
 }) => {
   const { isOpen, open, close, handleClick, handlePointerEnter, handlePointerLeave } =
     useTooltipTrigger();
@@ -50,7 +53,9 @@ export const ReceivedAmountHint: FC<ReceivedAmountHintProps> = ({
           <Styled.TooltipContent>
             <Styled.TooltipTitle>{title}</Styled.TooltipTitle>
             <span>{RECEIVED_MISMATCH_REASON}</span>
-            <span>{RECEIVED_MISMATCH_FIX_HINT}</span>
+            <span>
+              {linkedPayment ? RECEIVED_RECEIPT_MISMATCH_FIX_HINT : RECEIVED_MISMATCH_FIX_HINT}
+            </span>
           </Styled.TooltipContent>
         }
       >

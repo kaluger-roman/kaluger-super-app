@@ -17,20 +17,21 @@ export const panelStyles = (theme: Theme): CSSObject => ({
   },
 });
 
-export const rowStyles = (theme: Theme, secondary = false): CSSObject => ({
+export const rowStyles = (theme: Theme, secondary = false, compact = false): CSSObject => ({
   display: "flex",
   columnGap: theme.spacing(1),
   rowGap: 6,
   flexWrap: "wrap",
   [`& > .${buttonClasses.root}`]: {
-    flex: secondary ? "1 1 max-content" : "1 1 0",
-    ...(secondary && { width: "auto" }),
+    flex: secondary || compact ? "1 1 max-content" : "1 1 0",
+    ...((secondary || compact) && { width: "auto" }),
     minWidth: 44,
     maxWidth: "100%",
     minHeight: 38,
     lineHeight: 1.5,
     paddingBlock: 6,
-    paddingInline: 7,
+    paddingInline: compact ? 4 : 7,
+    ...(compact && { fontSize: "0.8125rem" }),
     overflowWrap: "anywhere",
     "&::after": {
       content: '""',
@@ -42,13 +43,15 @@ export const rowStyles = (theme: Theme, secondary = false): CSSObject => ({
   [`& > .${buttonClasses.outlined}::after`]: {
     inset: "-4px -1px",
   },
-  [`& .${buttonClasses.startIcon}`]: secondary
-    ? { display: "none" }
-    : { [theme.breakpoints.down(375)]: { display: "none" } },
+  [`& .${buttonClasses.startIcon}`]:
+    secondary || compact
+      ? { display: "none" }
+      : { [theme.breakpoints.down(375)]: { display: "none" } },
   [theme.breakpoints.down(360)]: {
     columnGap: 6,
     [`& > .${buttonClasses.root}`]: {
-      paddingInline: 5,
+      paddingInline: compact ? 2 : 5,
+      ...(compact && { fontSize: "0.75rem" }),
     },
   },
 });

@@ -1,5 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { TaxRatePeriodDto } from "../../types";
+import { allocationLesson, paymentBalances } from "../paymentLedger";
+import type { PaymentReceiptRow } from "../paymentLedger";
 import { buildTaxBreakdown } from "../taxRate";
 import type { DateRange, PaidLessonForTax, TaxSummary, TaxUser } from "./statistics.types";
 
@@ -19,6 +21,18 @@ export const toTaxPeriodDtos = (periods: TaxUser["taxRatePeriods"]): TaxRatePeri
     rate: period.rate.toNumber(),
   }));
 
+export const receiptTaxInputs = (receipt: PaymentReceiptRow): PaidLessonForTax[] =>
+  paymentBalances(receipt).map(({ allocation, balance }) => {
+    const lesson = allocationLesson(allocation);
+    return {
+      receivedAmount: allocation.amount,
+      taxableBalance: balance,
+      paymentDate: allocation.sourcePaymentDate ?? receipt.receivedAt,
+      startTime: lesson.startTime,
+      isTaxExempt: lesson.isTaxExempt,
+    };
+  });
+
 export const computeTaxSummary = (
   user: TaxUser | null,
   paidLessons: PaidLessonForTax[] | null,
@@ -35,7 +49,7 @@ export const computeTaxSummary = (
   // Pass the effective date (paymentDate ?? startTime) so legacy paid
   // lessons without a paymentDate still get a rate assigned.
   const lessonsForTax = taxableLessons.map((lesson) => ({
-    price: lesson.receivedAmount === null ? null : lesson.receivedAmount.toNumber(),
+    price: (lesson.taxableBalance ?? lesson.receivedAmount)?.toNumber() ?? null,
     paymentDate: lesson.paymentDate ?? lesson.startTime,
   }));
 

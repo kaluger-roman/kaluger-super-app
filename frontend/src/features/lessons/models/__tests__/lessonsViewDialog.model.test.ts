@@ -18,6 +18,7 @@ vi.mock("@shared", async () => {
     ...actual,
     lessonsApi: {
       update: vi.fn(),
+      getCancellationInfo: vi.fn().mockResolvedValue(null),
       remove: vi.fn(),
     },
   };

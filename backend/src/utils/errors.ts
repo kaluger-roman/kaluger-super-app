@@ -122,7 +122,7 @@ export class PaymentReceiptError extends Error {
 
 export class LessonUpdateError extends Error {
   constructor(
-    public readonly statusCode: 400 | 404,
+    public readonly statusCode: 400 | 404 | 409,
     message: string
   ) {
     super(message);

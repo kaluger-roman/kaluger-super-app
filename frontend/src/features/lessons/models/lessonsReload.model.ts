@@ -36,7 +36,7 @@ sample({
 const refreshedByLessonChange = sample({
   clock: [
     lessonModel.lessonChanged,
-    paymentReceiptsModel.receiptMutationSucceeded,
+    paymentReceiptsModel.receiptDataRefreshRequested,
     lessonTaxSyncModel.lessonsAffectedByTaxRule,
   ],
 });

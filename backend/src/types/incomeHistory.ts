@@ -33,8 +33,26 @@ export type IncomeHistorySingleDto = IncomeLessonFieldsDto & {
 
 export type IncomeHistoryAllocationDto = IncomeLessonFieldsDto & {
   allocationId: string;
+  refundedAmount: number;
   lessonId: string | null;
   hasPaymentDate: boolean;
+};
+
+export type IncomeHistoryRefundDto = {
+  id: string;
+  date: string;
+  amount: number;
+  allocations: Array<{ allocationId: string; amount: number }>;
+};
+
+export type IncomeHistoryRefundRowDto = {
+  kind: "refund";
+  id: string;
+  receiptId: string;
+  date: string;
+  amount: number;
+  studentId: string | null;
+  studentName: string;
 };
 
 export type IncomeHistoryReceiptDto = {
@@ -46,10 +64,14 @@ export type IncomeHistoryReceiptDto = {
   studentName: string;
   date: string;
   receivedAmount: number;
+  isStandalone: boolean;
+  refunds: IncomeHistoryRefundDto[];
   allocations: IncomeHistoryAllocationDto[];
 };
 
-export type IncomeHistoryEntryDto = IncomeHistorySingleDto | IncomeHistoryReceiptDto;
+export type IncomeHistoryPaymentDto = IncomeHistorySingleDto | IncomeHistoryReceiptDto;
+
+export type IncomeHistoryEntryDto = IncomeHistoryPaymentDto | IncomeHistoryRefundRowDto;
 
 export type IncomeHistoryDayDto = {
   date: string;
@@ -61,6 +83,9 @@ export type IncomeHistoryDayDto = {
 export type IncomeHistorySummaryDto = {
   total: number;
   count: number;
+  refundCount: number;
+  refundTotal: number;
+  netTotal: number;
   taxTotal: number | null;
   taxExemptTotal: number | null;
   commissionTotal: number | null;

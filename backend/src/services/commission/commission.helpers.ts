@@ -19,7 +19,9 @@ const LESSON_SELECT = {
   status: true,
   isPaid: true,
   paymentDate: true,
-  paymentAllocation: { select: { sourcePaymentDate: true } },
+  paymentAllocation: {
+    select: { sourcePaymentDate: true, receipt: { select: { receivedAt: true } } },
+  },
 } as const;
 
 const toAmount = (value: { toNumber: () => number } | null) => value?.toNumber() ?? null;
@@ -143,13 +145,9 @@ export const loadStudentAllocations = async (
   });
 };
 
-// A lesson can be flagged paid without a paymentDate (older rows, and the
-// manual "оплачено" toggle). Falling back to startTime keeps such a lesson in
-// the period it belongs to instead of dropping it out of the figure entirely —
-// the same fallback the tax and "поступления за период" helpers already use
-// (statistics.helpers.ts: paidInRangeWhere, computeTaxSummary).
 export const isWithinPeriod = (lesson: CommissionLessonRow, period: CommissionPeriod) => {
-  const effectiveDate = lesson.paymentDate ?? lesson.startTime;
+  const effectiveDate =
+    lesson.paymentAllocation?.receipt.receivedAt ?? lesson.paymentDate ?? lesson.startTime;
 
   return effectiveDate >= period.gte && effectiveDate <= period.lte;
 };

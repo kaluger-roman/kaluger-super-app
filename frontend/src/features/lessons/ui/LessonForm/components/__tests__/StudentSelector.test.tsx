@@ -155,6 +155,88 @@ describe("StudentSelector", () => {
   });
 
   it.each([
+    { studentId: null, standalone: true, disabled: false },
+    { studentId: "s-1", standalone: true, disabled: true },
+    { studentId: null, standalone: false, disabled: true },
+    { studentId: null, standalone: undefined, disabled: true },
+  ])(
+    "allows the first student link only for a standalone refund ($studentId, $standalone)",
+    async ({ studentId, standalone, disabled }) => {
+      const inner = vi.fn();
+      const onChange = vi.fn().mockReturnValue(inner);
+      renderWith([makeStudent()], [], {
+        onChange,
+        lesson: {
+          id: "trial",
+          status: "SCHEDULED",
+          subject: "MATHEMATICS",
+          lessonType: "EGE",
+          studentId,
+          startTime: "2090-10-10T10:00:00Z",
+          endTime: "2090-10-10T11:00:00Z",
+          createdAt: "2026-01-01T10:00:00Z",
+          updatedAt: "2026-01-01T10:00:00Z",
+          isPaid: true,
+          paymentReceiptId: "trial-receipt",
+          paymentReceiptStandalone: standalone,
+          refundedAmount: 300,
+          receivedAmount: 1000,
+        },
+      });
+      const input = screen.getByRole("combobox", { name: /ученик/i });
+      expect(input).toHaveProperty("disabled", disabled);
+      if (!disabled) {
+        const user = userEvent.setup();
+        await user.click(input);
+        await user.click(screen.getByRole("option", { name: /Иван Иванов/i }));
+      }
+      expect(onChange.mock.calls).toEqual(disabled ? [] : [["studentId"]]);
+      expect(inner.mock.calls).toEqual(disabled ? [] : [[{ target: { value: "s-1" } }]]);
+    }
+  );
+
+  it.each([
+    { standalone: true, refunded: 0, disabled: false },
+    { standalone: true, refunded: 300, disabled: true },
+    { standalone: false, refunded: 0, disabled: true },
+    { standalone: undefined, refunded: 0, disabled: true },
+  ])(
+    "allows reassignment only after all standalone refunds are excluded ($standalone, $refunded)",
+    async ({ standalone, refunded, disabled }) => {
+      const inner = vi.fn();
+      const onChange = vi.fn().mockReturnValue(inner);
+      renderWith([makeStudent(), makeStudent({ id: "s-2", name: "Другой ученик" })], [], {
+        onChange,
+        formData: { ...baseFormData, studentId: "s-1" },
+        lesson: {
+          id: "paid",
+          status: "SCHEDULED",
+          subject: "MATHEMATICS",
+          lessonType: "EGE",
+          studentId: "s-1",
+          startTime: "2090-10-10T10:00:00Z",
+          endTime: "2090-10-10T11:00:00Z",
+          createdAt: "2026-01-01T10:00:00Z",
+          updatedAt: "2026-01-01T10:00:00Z",
+          isPaid: true,
+          paymentReceiptId: "receipt",
+          paymentReceiptStandalone: standalone,
+          refundedAmount: refunded,
+          receivedAmount: 1000,
+        },
+      });
+      const input = screen.getByRole("combobox", { name: /ученик/i });
+      expect(input).toHaveProperty("disabled", disabled);
+      if (!disabled) {
+        await userEvent.click(input);
+        await userEvent.click(screen.getByRole("option", { name: /Другой ученик/ }));
+      }
+      expect(onChange.mock.calls).toEqual(disabled ? [] : [["studentId"]]);
+      expect(inner.mock.calls).toEqual(disabled ? [] : [[{ target: { value: "s-2" } }]]);
+    }
+  );
+
+  it.each([
     ["an active", "active-1", "Активный"],
     ["an archived", "arch-1", "Архивный"],
   ])("should show %s student of a completed lesson", (_, studentId, name) => {

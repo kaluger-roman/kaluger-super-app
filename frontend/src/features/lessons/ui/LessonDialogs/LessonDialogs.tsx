@@ -9,10 +9,12 @@ import { LessonForm } from "../LessonForm";
 import { LessonPaymentDialog } from "../LessonPaymentDialog";
 import { LessonViewDialog } from "../LessonViewDialog";
 import { PaymentReceiptDialog } from "../PaymentReceiptDialog";
+import { RefundDialogs, RefundCancellation } from "../PaymentRefund";
 
 export const LessonDialogs: FC = () => {
   useGate(PaymentDialogsGate);
   const confirmDialog = useUnit(lessonsModel.$confirmDialog);
+  const viewing = useUnit(lessonsModel.$isViewDialogOpen);
   const isRescheduling = useUnit(lessonsModel.$isRescheduling);
   const actions = useUnit({
     confirmDialogClosed: lessonsModel.confirmDialogClosed,
@@ -30,8 +32,11 @@ export const LessonDialogs: FC = () => {
 
       <PaymentReceiptDialog />
 
+      <RefundDialogs />
+      <RefundCancellation />
+
       <ConfirmDialog
-        open={confirmDialog.open}
+        open={!viewing && confirmDialog.open}
         onClose={actions.confirmDialogClosed}
         onConfirm={confirmDialog.action}
         title={confirmDialog.title}

@@ -1,9 +1,10 @@
 import { createStore, createEvent, sample } from "effector";
 
-import { lessonModel, userModel } from "@entities";
+import { canApplyLessonUpdate, lessonModel, userModel } from "@entities";
 import type { Lesson } from "@shared";
 import { lessonDeleteDialogModel } from "@shared/ui";
 
+import * as lessonCancellationModel from "./lessonCancellation.model";
 import * as lessonsConfirmDialogModel from "./lessonsConfirmDialog.model";
 import * as lessonsDeleteDialogModel from "./lessonsDeleteDialog.model";
 import * as lessonsEditDialogModel from "./lessonsEditDialog.model";
@@ -141,19 +142,32 @@ sample({
 // Logic - Confirm Dialog ($confirmDialog open/close is owned by lessonsConfirmDialog.model)
 sample({
   clock: openCancelConfirmForLesson,
-  fn: (lesson): ConfirmDialogState => ({
-    open: true,
-    title: "Отменить урок",
-    message: "Вы уверены, что хотите отменить этот урок?",
-    action: () => {
-      lessonModel.updateLesson({
-        id: lesson.id,
-        data: { status: "CANCELLED" },
-      });
-    },
-    severity: "warning",
-  }),
-  target: lessonsConfirmDialogModel.confirmDialogOpened,
+  fn: (lesson) => ({ lesson, origin: "view" as const }),
+  target: lessonCancellationModel.dialogCancellationRequested,
+});
+
+sample({
+  clock: viewDialogOpened,
+  fn: () => "all" as const,
+  target: lessonCancellationModel.cancellationContextDismissed,
+});
+sample({
+  clock: [
+    viewDialogClosed,
+    editFromViewRequested,
+    cancelFromViewRequested,
+    restoreFromViewRequested,
+    rescheduleFromViewRequested,
+    deleteFromViewRequested,
+    lessonsDeleteDialogModel.rescheduleDialogOpened,
+  ],
+  fn: () => "view" as const,
+  target: lessonCancellationModel.cancellationContextDismissed,
+});
+sample({
+  clock: [openDeleteConfirmForLesson, openRestoreConfirmForLesson],
+  fn: () => "view" as const,
+  target: lessonCancellationModel.cancellationContextReplaced,
 });
 
 sample({
@@ -196,8 +210,7 @@ sample({
 sample({
   clock: lessonModel.lessonChanged,
   source: $viewingLesson,
-  filter: (viewing, updated): viewing is Lesson =>
-    Boolean(viewing && viewing.id === updated.id && viewing.updatedAt <= updated.updatedAt),
+  filter: (viewing, updated): viewing is Lesson => canApplyLessonUpdate(viewing, updated),
   fn: (_viewing, updated) => updated,
   target: $viewingLesson,
 });

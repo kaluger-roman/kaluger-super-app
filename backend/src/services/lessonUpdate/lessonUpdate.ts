@@ -1,7 +1,7 @@
 import type { Lesson, Prisma, StudentTaxRuleMode } from "@prisma/client";
 import { lockLessons, withLessonWriteTransaction } from "../../lib/lessonWriteTransaction";
 import { getWebSocketManager } from "../../lib/wsManager";
-import type { ShiftResult, UpdateLessonDto } from "../../types";
+import type { RefundCancellation, ShiftResult, UpdateLessonDto } from "../../types";
 import {
   LessonUpdateError,
   PaymentReceiptError,
@@ -22,14 +22,13 @@ import {
   insertNewReceipt,
   loadNewAllocations,
   makePaymentOperationIdentity,
-  movePaymentAllocation,
   rememberPaymentOperation,
   singlePaymentResult,
   stageReceiptCreation,
 } from "../paymentReceipts";
 import { scheduleRemindersForLesson } from "../reminderScheduler";
 import { broadcastStudentLessonUpdated } from "../studentLessonBroadcast";
-import { findNextUnpaidLesson } from "./lessonCancellation";
+import { transferCancelledPayment } from "./lessonCancellation";
 import { UPDATED_LESSON_INCLUDE } from "./lessonUpdate.constants";
 import {
   buildLessonUpdateData,
@@ -44,13 +43,25 @@ import type {
 } from "./lessonUpdate.types";
 import { validateUpdateData } from "./lessonUpdate.validators";
 
+const isStandaloneTrial = (lesson: UpdatedLesson) =>
+  lesson.studentId === null &&
+  lesson.paymentAllocation?.receipt.isStandalone === true &&
+  lesson.paymentAllocation.receipt.studentId === null;
+
+const canChangeStandaloneStudent = (lesson: UpdatedLesson) =>
+  isStandaloneTrial(lesson) ||
+  (lesson.paymentAllocation?.receipt.isStandalone === true &&
+    lesson.paymentAllocation.refundAllocations.length === 0);
+
 const linkedPaymentWouldChange = (lesson: UpdatedLesson, update: UpdateLessonDto) =>
   (update.isPaid !== undefined && update.isPaid !== lesson.isPaid) ||
   (update.paymentDate !== undefined &&
     (update.paymentDate === null ? null : new Date(update.paymentDate).getTime()) !==
       (lesson.paymentDate?.getTime() ?? null)) ||
   (update.receivedAmount !== undefined && !lesson.receivedAmount?.equals(update.receivedAmount)) ||
-  (update.studentId !== undefined && update.studentId !== lesson.studentId);
+  (update.studentId !== undefined &&
+    update.studentId !== lesson.studentId &&
+    !canChangeStandaloneStudent(lesson));
 
 const withoutPaymentFields = ({
   isPaid: _isPaid,
@@ -70,6 +81,12 @@ const assertCanUpdateLesson = async (
     throw new LessonUpdateError(400, validation.error || "Некорректные данные урока");
   }
   if (lesson.paymentAllocation && linkedPaymentWouldChange(lesson, data)) {
+    if (lesson.paymentAllocation.refundAllocations.length > 0 && data.isPaid === false) {
+      throw new PaymentReceiptError(
+        409,
+        "Нельзя снять отметку об оплате урока с возвратами. Проверьте возвраты в поступлении"
+      );
+    }
     throw new PaymentReceiptError(409, LINKED_PAYMENT_CONFLICT);
   }
 
@@ -110,7 +127,8 @@ const changeLesson = async (
   userId: string,
   existingLesson: UpdatedLesson,
   updateData: UpdateLessonDto,
-  studentTaxRule: StudentTaxRuleMode | null
+  studentTaxRule: StudentTaxRuleMode | null,
+  refundCancellation?: RefundCancellation
 ) => {
   const { id } = existingLesson;
   const isLinkingStudent = !!updateData.studentId && !existingLesson.studentId;
@@ -143,34 +161,37 @@ const changeLesson = async (
     }
   }
 
-  if (
+  const transferred =
     updateData.status === "CANCELLED" &&
-    existingLesson.isPaid &&
-    existingLesson.paymentDate &&
-    existingLesson.studentId
+    (await transferCancelledPayment(tx, existingLesson, refundCancellation));
+  if (transferred) {
+    dataToUpdate.isPaid = false;
+    dataToUpdate.paymentDate = null;
+    dataToUpdate.receivedAmount = null;
+  }
+
+  const studentChanged =
+    updateData.studentId !== undefined && updateData.studentId !== existingLesson.studentId;
+  if (
+    !transferred &&
+    existingLesson.paymentAllocation &&
+    canChangeStandaloneStudent(existingLesson) &&
+    (studentChanged ||
+      (isStandaloneTrial(existingLesson) &&
+        updateData.prospectName !== undefined &&
+        updateData.prospectName.trim() !== existingLesson.prospectName))
   ) {
-    const next = await findNextUnpaidLesson(userId, existingLesson, tx);
-    if (next) {
-      const transfer = await tx.lesson.updateMany({
-        where: {
-          id: next.id,
-          tutorId: userId,
-          isPaid: false,
-          status: { in: ["SCHEDULED", "RESCHEDULED"] },
-        },
-        data: {
-          isPaid: true,
-          paymentDate: existingLesson.paymentDate,
-          receivedAmount: existingLesson.receivedAmount ?? existingLesson.price ?? 0,
-        },
-      });
-      if (transfer.count > 0) {
-        if (existingLesson.paymentAllocation) await movePaymentAllocation(tx, id, next);
-        dataToUpdate.isPaid = false;
-        dataToUpdate.paymentDate = null;
-        dataToUpdate.receivedAmount = null;
-      }
-    }
+    await tx.paymentReceipt.update({
+      where: {
+        id: existingLesson.paymentAllocation.receiptId,
+        tutorId: userId,
+        studentId: existingLesson.studentId,
+        isStandalone: true,
+      },
+      data: studentChanged
+        ? { studentId: updateData.studentId, prospectName: null }
+        : { prospectName: updateData.prospectName?.trim() },
+    });
   }
 
   const lesson = await tx.lesson.update({
@@ -200,6 +221,7 @@ export const applyLessonUpdate = ({
   userId,
   updateData,
   paymentReceipt,
+  refundCancellation,
   timezone = "UTC",
 }: ApplyLessonUpdateParams): Promise<LessonUpdateResult> =>
   withLessonWriteTransaction(userId, async (tx) => {
@@ -235,6 +257,17 @@ export const applyLessonUpdate = ({
     }
 
     const studentTaxRule = await assertCanUpdateLesson(tx, userId, existingLesson, edit);
+    if (
+      refundCancellation?.choice === "transfer" &&
+      ((edit.price !== undefined && edit.price !== (existingLesson.price?.toNumber() ?? null)) ||
+        (edit.studentId !== undefined && edit.studentId !== existingLesson.studentId) ||
+        shouldShiftRecurringSeries(edit, existingLesson))
+    ) {
+      throw new PaymentReceiptError(
+        409,
+        "Сначала сохраните изменения урока, затем подтвердите перенос оплаты"
+      );
+    }
     if (paymentReceipt) await stageReceiptCreation(tx, userId, paymentReceipt, id);
 
     const change = await changeLesson(
@@ -242,7 +275,8 @@ export const applyLessonUpdate = ({
       userId,
       existingLesson,
       existingLesson.paymentAllocation ? withoutPaymentFields(edit) : edit,
-      studentTaxRule
+      studentTaxRule,
+      refundCancellation
     );
     if (!paymentReceipt || !identity) return { existingLesson, ...change };
 

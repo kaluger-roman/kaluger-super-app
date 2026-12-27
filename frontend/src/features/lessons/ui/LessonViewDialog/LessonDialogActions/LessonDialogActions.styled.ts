@@ -1,11 +1,12 @@
-import { Box } from "@mui/material";
+import { Box, buttonClasses } from "@mui/material";
 
 import { CompactDialogActions, styled } from "@shared";
 
-export const Root = styled(Box)<{ $isMobile: boolean; $hasCall: boolean }>(({
+export const Root = styled(Box)<{ $isMobile: boolean; $hasCall: boolean; $hasRefund: boolean }>(({
   theme,
   $isMobile,
   $hasCall,
+  $hasRefund,
 }) => {
   const mobileAreas = $hasCall
     ? '"call primary" "management management"'
@@ -14,7 +15,10 @@ export const Root = styled(Box)<{ $isMobile: boolean; $hasCall: boolean }>(({
 
   return {
     display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    gridTemplateColumns:
+      $isMobile && $hasCall && $hasRefund
+        ? "minmax(0, 1fr) minmax(0, 2fr)"
+        : "repeat(2, minmax(0, 1fr))",
     gridTemplateAreas: $isMobile ? mobileAreas : desktopAreas,
     columnGap: theme.spacing(1),
     rowGap: $isMobile ? 6 : theme.spacing(1),
@@ -22,16 +26,30 @@ export const Root = styled(Box)<{ $isMobile: boolean; $hasCall: boolean }>(({
   };
 });
 
-export const CallAction = styled(Box)<{ $isMobile: boolean }>(({ theme, $isMobile }) => ({
-  gridArea: "call",
-  ...($isMobile ? CompactDialogActions.rowStyles(theme) : { marginBottom: theme.spacing(1) }),
-}));
+const desktopCompactStyles = (compact: boolean) =>
+  compact ? { [`& > .${buttonClasses.root}`]: { minHeight: 42, paddingBlock: 6 } } : {};
 
-export const ActionsGroup = styled(Box)<{ $isMobile: boolean; $management?: boolean }>(
-  ({ theme, $isMobile, $management }) => ({
-    gridArea: $management ? "management" : "primary",
+export const CallAction = styled(Box)<{ $isMobile: boolean; $compact: boolean }>(
+  ({ theme, $isMobile, $compact }) => ({
+    gridArea: "call",
     ...($isMobile
-      ? CompactDialogActions.rowStyles(theme, $management)
-      : { display: "flex", flexDirection: "column", gap: theme.spacing(1) }),
+      ? CompactDialogActions.rowStyles(theme, false, $compact)
+      : { marginBottom: theme.spacing(1), ...desktopCompactStyles($compact) }),
   })
 );
+
+export const ActionsGroup = styled(Box)<{
+  $isMobile: boolean;
+  $management?: boolean;
+  $compact: boolean;
+}>(({ theme, $isMobile, $management, $compact }) => ({
+  gridArea: $management ? "management" : "primary",
+  ...($isMobile
+    ? CompactDialogActions.rowStyles(theme, $management, $compact)
+    : {
+        display: "flex",
+        flexDirection: "column",
+        gap: theme.spacing(1),
+        ...desktopCompactStyles($compact),
+      }),
+}));

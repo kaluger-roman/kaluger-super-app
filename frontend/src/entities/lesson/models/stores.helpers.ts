@@ -66,10 +66,25 @@ export const removeLessonFromSchedule = (
   return newState;
 };
 
+export const canApplyLessonUpdate = (known: Lesson | undefined, incoming: Lesson): boolean => {
+  if (!known || known.id !== incoming.id) return false;
+  if (known.updatedAt !== incoming.updatedAt) return known.updatedAt < incoming.updatedAt;
+  // The counter belongs to one receipt. A first refund can also materialize an individual payment.
+  if (
+    known.paymentReceiptId &&
+    incoming.paymentReceiptId &&
+    known.paymentReceiptId !== incoming.paymentReceiptId
+  ) {
+    return true;
+  }
+  return (known.refundRevision ?? 0) <= (incoming.refundRevision ?? 0);
+};
+
 export const keepLatestLessonState = (incoming: Lesson, known?: Lesson | null): Lesson => {
   if (!known || known.id !== incoming.id) return incoming;
-  const [base, other] =
-    incoming.updatedAt < known.updatedAt ? [known, incoming] : [incoming, known];
+  const [base, other] = canApplyLessonUpdate(known, incoming)
+    ? [incoming, known]
+    : [known, incoming];
   const otherTaxAt = other.taxUpdatedAt ?? other.updatedAt;
   const otherHasNewerTax = other.tax && otherTaxAt > (base.taxUpdatedAt ?? base.updatedAt);
   const otherHasNewerRule =

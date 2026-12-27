@@ -1,0 +1,491 @@
+openapi: 3.1.0
+info:
+  title: Возвраты оплаты уроков
+  version: 1.0.0
+  description: |
+    Новые операции и поля действующих ответов. Незатронутые поля и параметры
+    существующих маршрутов сохраняются. Суммы в командах передаются в целых
+    копейках, ответы содержат рубли. Владелец определяется по токену репетитора.
+    Исправление исходной оплаты остаётся в PATCH /payment-receipts/{id}.
+    В нём сохраняются доли с возвратами, сумма каждой покрывает всё возвращённое,
+    дата не позднее первого действующего возврата. При нарушении вернуть 409.
+    То же ограничение с 409 действует для merge, split и void при активных возвратах.
+servers:
+  - url: /api
+security:
+  - tutor: []
+paths:
+  /payment-receipts/refunds:
+    post:
+      summary: Записать один возврат по одной оплате
+      parameters:
+        - { $ref: '#/components/parameters/Zone' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRefund' }
+      responses:
+        '200':
+          description: Успешная операция
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mutation' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /payment-receipts/{id}/refunds/{refundId}/void:
+    post:
+      summary: Исключить ошибочный возврат
+      parameters:
+        - { $ref: '#/components/parameters/Zone' }
+        - { $ref: '#/components/parameters/Id' }
+        - { $ref: '#/components/parameters/RefundId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoidRefund' }
+      responses:
+        '200':
+          description: Успешная операция
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mutation' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /payment-receipts/{id}:
+    get:
+      summary: Открыть поступление с активными возвратами за всё время
+      parameters:
+        - { $ref: '#/components/parameters/Zone' }
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: Успешная операция
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Receipt' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+    patch:
+      summary: Исправить исходное поступление
+      parameters:
+        - { $ref: '#/components/parameters/Zone' }
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EditReceipt' }
+      responses:
+        '200':
+          description: Исправление сохранено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mutation' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /lessons:
+    get:
+      summary: Показать суммы по долям в любом режиме списка
+      parameters:
+        - { $ref: '#/components/parameters/Zone' }
+      responses:
+        '200':
+          description: Успешная операция
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LessonList' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+  /lessons/{id}:
+    get:
+      summary: Получить урок с суммой возвратов
+      parameters:
+        - { $ref: '#/components/parameters/Zone' }
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: Успешная операция
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LessonResult' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+    put:
+      summary: Подтвердить отмену урока с возвратом
+      parameters:
+        - { $ref: '#/components/parameters/Zone' }
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelLesson' }
+      responses:
+        '200':
+          description: Успешная операция
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LessonResult' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /lessons/{id}/cancellation-info:
+    get:
+      summary: Получить актуальный выбор при отмене
+      parameters:
+        - { $ref: '#/components/parameters/Zone' }
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: Успешная операция
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancellationInfo' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+  /statistics/income-history:
+    get:
+      summary: Показать оплаты и возвраты по дням
+      parameters:
+        - { $ref: '#/components/parameters/Zone' }
+        - { $ref: '#/components/parameters/Start' }
+        - { $ref: '#/components/parameters/End' }
+        - { $ref: '#/components/parameters/Before' }
+        - { $ref: '#/components/parameters/Through' }
+      responses:
+        '200':
+          description: Успешная операция
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/History' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+  /statistics:
+    get:
+      summary: Получить сводку за тот же период
+      parameters:
+        - { $ref: '#/components/parameters/Zone' }
+        - { $ref: '#/components/parameters/Start' }
+        - { $ref: '#/components/parameters/End' }
+      responses:
+        '200':
+          description: Успешная операция
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Statistics' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+components:
+  securitySchemes:
+    tutor: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Zone: { in: header, name: X-Timezone, description: Часовой пояс IANA или UTC по умолчанию, schema: { type: string } }
+    Id: { in: path, name: id, required: true, schema: { type: string, minLength: 1 } }
+    RefundId: { in: path, name: refundId, required: true, schema: { type: string, minLength: 1 } }
+    Start: { in: query, name: startDate, schema: { type: string, format: date-time } }
+    End: { in: query, name: endDate, schema: { type: string, format: date-time } }
+    Before: { in: query, name: before, description: Ранее указанного дня, schema: { type: string, format: date } }
+    Through: { in: query, name: through, description: По указанный день включительно вместо before, schema: { type: string, format: date } }
+  responses:
+    Error400:
+      description: Нарушена валидация даты, полей или распределения
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error401:
+      description: Нет действующей сессии репетитора
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error404:
+      description: Собственный объект не найден
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error409:
+      description: Изменились версия, остаток, связь или получатель. Прочитать актуальные данные и запросить повторное подтверждение. Ключ с иным содержимым тоже отклоняется
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: Объяснение на русском языке }
+    Version:
+      type: object
+      required: [requestId, expectedRevision]
+      properties:
+        requestId: { type: string, minLength: 1, maxLength: 128, description: Один ключ на подтверждение и все его повторы }
+        expectedRevision: { type: string, minLength: 1 }
+    EditReceipt:
+      allOf:
+        - { $ref: '#/components/schemas/Version' }
+        - type: object
+          description: |
+            Явное подтверждение даты требуется для уточнения отсутствующей даты
+            оплаты в тот же календарный день. Правка только суммы сохраняет
+            отсутствие даты. Нулевой итог разрешён для отдельного поступления с
+            одной живой долей и без действующих возвратов. Поступление исчезает
+            из истории, отметка об оплате и полученная сумма 0 ₽ остаются у урока.
+          required: [date, amountKopecks, allocations]
+          properties:
+            date: { type: string, format: date }
+            confirmDate: { type: boolean }
+            amountKopecks: { type: integer, minimum: 0, maximum: 999999999999 }
+            allocations:
+              type: array
+              minItems: 1
+              maxItems: 500
+              items:
+                oneOf:
+                  - type: object
+                    required: [allocationId, amountKopecks]
+                    properties:
+                      allocationId: { type: string, minLength: 1 }
+                      amountKopecks: { type: integer, minimum: 0, maximum: 9999999999 }
+                  - type: object
+                    required: [lessonId, expectedUpdatedAt, amountKopecks]
+                    properties:
+                      lessonId: { type: string, minLength: 1 }
+                      expectedUpdatedAt: { type: string, format: date-time }
+                      amountKopecks: { type: integer, minimum: 1, maximum: 9999999999 }
+          if:
+            properties:
+              amountKopecks: { const: 0 }
+          then:
+            properties:
+              allocations:
+                maxItems: 1
+                items:
+                  required: [allocationId]
+                  properties:
+                    amountKopecks: { const: 0 }
+          else:
+            properties:
+              allocations:
+                items:
+                  properties:
+                    amountKopecks: { minimum: 1 }
+    CreateRefund:
+      allOf:
+        - { $ref: '#/components/schemas/Version' }
+        - type: object
+          description: |
+            Для single используются id урока в id и allocationId и updatedAt в expectedRevision.
+            Для receipt используются id поступления, revision и его allocationId.
+            При входе из урока дополнительно передаётся lessonId текущей живой доли
+            с положительным остатком. Дата от дня оплаты по сегодня включительно.
+            Доли уникальны, сумма равна общей, пропущенные доли означают ноль.
+          required: [kind, id, date, amountKopecks, allocations]
+          properties:
+            kind: { enum: [single, receipt] }
+            id: { type: string, minLength: 1 }
+            lessonId: { type: string, minLength: 1 }
+            date: { type: string, format: date }
+            amountKopecks: { type: integer, minimum: 1, maximum: 999999999999 }
+            allocations:
+              type: array
+              minItems: 1
+              maxItems: 500
+              items:
+                type: object
+                required: [allocationId, amountKopecks]
+                properties:
+                  allocationId: { type: string, minLength: 1 }
+                  amountKopecks: { type: integer, minimum: 0, maximum: 9999999999 }
+    VoidRefund:
+      allOf:
+        - { $ref: '#/components/schemas/Version' }
+        - type: object
+          required: [confirmed]
+          properties:
+            confirmed: { const: true }
+    Mutation:
+      type: object
+      required: [receiptId, affectedLessonIds]
+      properties:
+        receiptId: { type: string }
+        affectedLessonIds: { type: array, items: { type: string } }
+    Refund:
+      type: object
+      required: [id, date, amount, allocations]
+      properties:
+        id: { type: string }
+        date: { type: string, format: date }
+        amount: { type: number, exclusiveMinimum: 0 }
+        allocations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [allocationId, amount]
+            properties:
+              allocationId: { type: string }
+              amount: { type: number, exclusiveMinimum: 0 }
+    Receipt:
+      type: object
+      required: [kind, id, revision, studentName, date, receivedAmount, allocations, refunds, isStandalone]
+      properties:
+        kind: { const: receipt }
+        id: { type: string }
+        revision: { type: string }
+        studentName: { type: string }
+        date: { type: string, format: date }
+        receivedAmount: { type: number }
+        isStandalone: { type: boolean, description: Строка открывает единственный связанный живой урок }
+        refunds: { type: array, items: { $ref: '#/components/schemas/Refund' } }
+        allocations:
+          type: array
+          items:
+            type: object
+            required: [allocationId, lessonId, receivedAmount, refundedAmount, hasPaymentDate]
+            properties:
+              allocationId: { type: string }
+              lessonId: { type: [string, 'null'] }
+              hasPaymentDate: { type: boolean }
+              receivedAmount: { type: number }
+              refundedAmount: { type: number, minimum: 0 }
+    Lesson:
+      type: object
+      required: [id, isPaid, updatedAt, paymentReceiptId, paymentReceiptStandalone, refundedAmount, refundRevision]
+      properties:
+        id: { type: string }
+        updatedAt: { type: string, format: date-time }
+        isPaid: { type: boolean }
+        receivedAmount: { type: [number, string, 'null'] }
+        refundRevision: { type: integer, minimum: 0, description: Версия возвратов поступления при неизменной версии урока }
+        paymentReceiptId: { type: [string, 'null'] }
+        paymentReceiptStandalone: { type: boolean, description: Поступление материализовано из отдельной оплаты урока }
+        refundedAmount: { type: number, minimum: 0, description: Только по текущей доле }
+    LessonResult:
+      type: object
+      required: [lesson]
+      properties:
+        lesson: { $ref: '#/components/schemas/Lesson' }
+    LessonList:
+      type: object
+      required: [lessons]
+      properties:
+        lessons: { type: array, items: { $ref: '#/components/schemas/Lesson' } }
+    NextLesson:
+      type: object
+      required: [nextLessonId, nextLessonStartTime, nextLessonStudentName]
+      properties:
+        nextLessonId: { type: string }
+        nextLessonStartTime: { type: string, format: date-time }
+        nextLessonStudentName: { type: string }
+    CancellationInfo:
+      type: object
+      required: [cancellationInfo]
+      properties:
+        cancellationInfo:
+          oneOf:
+            - { type: 'null' }
+            - allOf:
+                - { $ref: '#/components/schemas/NextLesson' }
+                - type: object
+                  required: [transferAmount, transferDate]
+                  properties:
+                    transferAmount: { type: number }
+                    transferDate: { type: string, format: date-time }
+            - type: object
+              required: [kind, revision, receivedAmount, refundedAmount, remainingAmount, nextLesson]
+              properties:
+                kind: { const: refund }
+                revision: { type: string }
+                receivedAmount: { type: number }
+                refundedAmount: { type: number }
+                remainingAmount: { type: number }
+                nextLesson:
+                  oneOf:
+                    - { type: 'null' }
+                    - { $ref: '#/components/schemas/NextLesson' }
+    CancelLesson:
+      type: object
+      description: Только сценарий отмены с возвратом. Остальные поля и прежние команды PUT сохраняются.
+      required: [status, refundCancellation]
+      properties:
+        status: { const: CANCELLED }
+        refundCancellation:
+          type: object
+          required: [choice, expectedRevision]
+          properties:
+            choice: { enum: [stay, transfer] }
+            expectedRevision: { type: string, minLength: 1 }
+    RefundRow:
+      type: object
+      required: [kind, id, receiptId, date, amount, studentId, studentName]
+      properties:
+        kind: { const: refund }
+        id: { type: string }
+        receiptId: { type: string }
+        date: { type: string, format: date }
+        amount: { type: number, exclusiveMinimum: 0, description: В интерфейсе показывается с минусом }
+        studentId: { type: [string, 'null'] }
+        studentName: { type: string }
+    History:
+      type: object
+      required: [summary, days, page]
+      properties:
+        summary:
+          type: object
+          required: [count, total, refundCount, refundTotal, netTotal, taxTotal, taxExemptTotal]
+          properties:
+            count: { type: integer, minimum: 0, description: Только поступления }
+            total: { type: number, description: До возвратов }
+            refundCount: { type: integer, minimum: 0 }
+            refundTotal: { type: number, minimum: 0 }
+            netTotal: { type: number }
+            taxTotal: { type: [number, 'null'] }
+            taxExemptTotal: { type: [number, 'null'] }
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, total, entries]
+            properties:
+              date: { type: string, format: date }
+              total: { type: number, description: С учётом знака движения }
+              entries:
+                type: array
+                items:
+                  oneOf:
+                    - type: object
+                      required: [kind, id, revision, receivedAmount]
+                      properties:
+                        kind: { const: single }
+                        id: { type: string }
+                        revision: { type: string }
+                        receivedAmount: { type: number }
+                    - { $ref: '#/components/schemas/Receipt' }
+                    - { $ref: '#/components/schemas/RefundRow' }
+        page:
+          type: object
+          required: [nextCursor, remainingCount]
+          properties:
+            nextCursor: { type: [string, 'null'] }
+            remainingCount: { type: integer, minimum: 0, description: Все незагруженные движения }
+    Statistics:
+      type: object
+      required: [paymentsInRangeSum, paymentsInRangeCount, refundsInRangeSum, refundsInRangeCount, netPaymentsInRangeSum, averageLessonPrice, earnings, prepaidIncome]
+      properties:
+        paymentsInRangeSum: { type: number }
+        paymentsInRangeCount: { type: integer }
+        refundsInRangeSum: { type: number, minimum: 0 }
+        refundsInRangeCount: { type: integer, minimum: 0 }
+        netPaymentsInRangeSum: { type: number }
+        averageLessonPrice: { type: number, minimum: 0 }
+        earnings: { type: number }
+        prepaidIncome: { type: number }

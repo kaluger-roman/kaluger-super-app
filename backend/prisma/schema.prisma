@@ -222,9 +222,12 @@ model PaymentReceipt {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  tutor       User                @relation(fields: [tutorId], references: [id], onDelete: Cascade)
-  student     Student?            @relation(fields: [studentId], references: [id], onDelete: SetNull)
-  allocations PaymentAllocation[]
+  tutor          User                @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  student        Student?            @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  allocations    PaymentAllocation[]
+  refunds        PaymentRefund[]
+  refundRevision Int                 @default(0)
+  isStandalone   Boolean             @default(false)
 
   @@index([tutorId, receivedAt])
   @@index([studentId])
@@ -250,8 +253,39 @@ model PaymentAllocation {
   receipt PaymentReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
   lesson  Lesson?        @relation(fields: [lessonId], references: [id], onDelete: SetNull)
 
+  refundAllocations PaymentRefundAllocation[]
+
   @@index([receiptId])
   @@map("payment_allocations")
+}
+
+model PaymentRefund {
+  id         String    @id @default(cuid())
+  receiptId  String
+  refundedAt DateTime
+  amount     Decimal   @db.Decimal(12, 2)
+  createdAt  DateTime  @default(now())
+  voidedAt   DateTime?
+
+  receipt     PaymentReceipt            @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  allocations PaymentRefundAllocation[]
+
+  @@index([receiptId, voidedAt])
+  @@index([refundedAt, voidedAt])
+  @@map("payment_refunds")
+}
+
+model PaymentRefundAllocation {
+  refundId     String
+  allocationId String
+  amount       Decimal @db.Decimal(10, 2)
+
+  refund     PaymentRefund     @relation(fields: [refundId], references: [id], onDelete: Cascade)
+  allocation PaymentAllocation @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+
+  @@id([refundId, allocationId])
+  @@index([allocationId])
+  @@map("payment_refund_allocations")
 }
 
 model PaymentOperation {

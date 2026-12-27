@@ -77,3 +77,40 @@ code comments, Russian for UI and error messages, and the existing language for 
 - Generating or publishing product news, marking a PR ready, merging, pushing to
   `main`, force-pushing and deploying require explicit instructions. Tooling and
   documentation changes need no product news or database writes.
+
+<!-- SPECIFY:GENERATED:START -->
+## Spec Kit feature context
+
+Project: super-app. Last updated: 2026-12-13.
+Source: `specs/044-lesson-payment-refunds/plan.md` (`044-lesson-payment-refunds`). This generated planning context supplements
+human instructions outside this block; it does not change their authority.
+
+### Active Technologies
+
+- TypeScript 5.9 (API), TypeScript 4.9 (SPA), Node.js 20.19.5 + Express 4, Prisma 6, React 19, Effector 23, Material UI 7 (044-lesson-payment-refunds)
+- PostgreSQL 16, Prisma Migrate (044-lesson-payment-refunds)
+
+### Project Structure
+
+```text
+backend/
+frontend/
+landing/
+scripts/
+```
+
+### Commands
+
+- `bash scripts/dev-stack.sh ports` — current checkout URLs and ports
+- `bash scripts/dev-stack.sh test-backend [jest args]`
+- `npm --prefix frontend test -- [path]`
+- `npm run check` — changed frontend/backend checks
+
+### Code Style
+
+Follow AGENTS.md and the applicable docs/conventions/ file; feature plans do not override project rules.
+
+### Recent Changes
+
+- 044-lesson-payment-refunds: Added TypeScript 5.9 (API), TypeScript 4.9 (SPA), Node.js 20.19.5 + Express 4, Prisma 6, React 19, Effector 23, Material UI 7; PostgreSQL 16, Prisma Migrate
+<!-- SPECIFY:GENERATED:END -->

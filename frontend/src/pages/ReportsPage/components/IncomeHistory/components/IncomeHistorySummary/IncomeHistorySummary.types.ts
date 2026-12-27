@@ -1,1 +1,1 @@
-export type SummaryTone = "income" | "tax" | "exempt" | "commission";
+export type SummaryTone = "income" | "refund" | "net" | "tax" | "exempt" | "commission";

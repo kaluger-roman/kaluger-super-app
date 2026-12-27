@@ -37,7 +37,8 @@ export const LessonTaxApplyRow = ({
     time: formatTime(entry.startTime),
   });
   const isPaid = payment.kind !== "unpaid";
-  const paymentLabel = payment.kind === "receipt" ? "Доля общего перевода" : "Уже оплачен";
+  const paymentLabel =
+    payment.kind === "receipt" && !payment.isStandalone ? "Доля общего перевода" : "Уже оплачен";
   const reasons = [
     isPaid && "Уже оплачен",
     tax.source === "manual" && LESSON_TAX_SOURCE_LABELS.manual,
