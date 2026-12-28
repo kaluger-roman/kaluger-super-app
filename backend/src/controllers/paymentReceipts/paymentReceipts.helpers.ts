@@ -1,5 +1,22 @@
-import { isCalendarDay } from "../../services/paymentReceipts";
+import type { Response } from "express";
+import type { AuthRequest } from "../../middleware/auth";
+import { isCalendarDay, paymentTimezone } from "../../services/paymentReceipts";
 import { PaymentReceiptError } from "../../utils";
+
+export const handlePaymentRequest =
+  (read: (req: AuthRequest, tutorId: string, timezone: string) => Promise<unknown>) =>
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const data = await read(req, req.user!.userId, paymentTimezone(req.headers["x-timezone"]));
+      return res.json(data);
+    } catch (error) {
+      if (error instanceof PaymentReceiptError) {
+        return res.status(error.statusCode).json({ error: error.message });
+      }
+      console.error("Payment receipt request error:", error);
+      return res.status(500).json({ error: "Внутренняя ошибка сервера" });
+    }
+  };
 
 export type JsonObject = Record<string, unknown>;
 

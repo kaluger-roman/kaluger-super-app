@@ -1,6 +1,6 @@
 import type { FC } from "react";
 
-import { Button, Typography } from "@mui/material";
+import { Button, Stack, Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
 import { formatDate } from "@shared";
@@ -16,6 +16,24 @@ export const PaymentLessonDetails: FC<PaymentLessonDetailsProps> = ({ lesson }) 
   const openReceipt = useUnit(paymentReceiptsModel.receiptDialogOpened);
   const { paymentReceiptId, paymentDate, receivedAmount, price } = lesson;
   if (!paymentReceiptId) return null;
+
+  if (lesson.refundedAmount) {
+    return (
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        alignItems={{ xs: "stretch", sm: "center" }}
+        justifyContent="space-between"
+        gap={1}
+      >
+        <Typography variant="body2" color="success.main">
+          💳 Оплачено{paymentDate && `: ${formatDate(paymentDate)}`}
+        </Typography>
+        <Button variant="outlined" size="small" onClick={() => openReceipt(paymentReceiptId)}>
+          Открыть поступление
+        </Button>
+      </Stack>
+    );
+  }
 
   return (
     <Styled.Payment>

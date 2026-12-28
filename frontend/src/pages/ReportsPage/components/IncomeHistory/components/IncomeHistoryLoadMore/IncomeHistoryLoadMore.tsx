@@ -42,7 +42,7 @@ export const IncomeHistoryLoadMore: FC<IncomeHistoryLoadMoreProps> = ({
           $isLoading={isLoading}
           startIcon={isLoading ? <CircularProgress size={16} color="inherit" /> : undefined}
         >
-          {isLoading ? "Загружаем оплаты…" : `Показать ещё (осталось ${remainingCount})`}
+          {isLoading ? "Загружаем операции…" : `Показать ещё (осталось ${remainingCount})`}
         </Styled.LoadMoreButton>
       )}
     </Styled.Container>

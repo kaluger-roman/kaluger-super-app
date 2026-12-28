@@ -10,28 +10,30 @@ export const getPaymentKopecks = (value: string): number => {
   return amount <= MAX_RECEIPT_KOPECKS ? amount : 0;
 };
 
-export const isValidPaymentShare = (value: string): boolean => {
+const isExplicitZero = (value: string): boolean => /^0+(?:[.,]0{1,2})?$/.test(value.trim());
+
+export const isValidPaymentShare = (value: string, allowZero = false): boolean => {
   const amount = getPaymentKopecks(value);
-  return amount > 0 && amount <= MAX_SHARE_KOPECKS;
+  return (amount > 0 || (allowZero && isExplicitZero(value))) && amount <= MAX_SHARE_KOPECKS;
 };
 
 export const getAllocationTotal = (draft: PaymentDraft): number =>
   draft.allocations.reduce((total, allocation) => total + getPaymentKopecks(allocation.amount), 0);
 
-export const getPaymentDistributionBalance = (draft: PaymentDraft) => {
+export const getPaymentDistributionBalance = (draft: PaymentDraft, allowZero = false) => {
   const allocated = getAllocationTotal(draft);
   const amount = getPaymentKopecks(draft.amount);
   return {
     allocated,
     difference: amount - allocated,
     hasInvalidAmount:
-      amount <= 0 ||
-      draft.allocations.some((allocation) => !isValidPaymentShare(allocation.amount)),
+      (amount <= 0 && !(allowZero && isExplicitZero(draft.amount))) ||
+      draft.allocations.some((allocation) => !isValidPaymentShare(allocation.amount, allowZero)),
   };
 };
 
-export const isPaymentDraftComplete = (draft: PaymentDraft): boolean => {
-  const { difference, hasInvalidAmount } = getPaymentDistributionBalance(draft);
+export const isPaymentDraftComplete = (draft: PaymentDraft, allowZero = false): boolean => {
+  const { difference, hasInvalidAmount } = getPaymentDistributionBalance(draft, allowZero);
   return (
     Boolean(draft.date) && draft.allocations.length > 0 && !hasInvalidAmount && difference === 0
   );

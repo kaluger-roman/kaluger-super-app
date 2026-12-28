@@ -28,7 +28,7 @@ export const PeriodIndependentStats: FC<PeriodIndependentStatsProps> = ({ statis
                 Предоплата
               </Styled.PrepaidTitle>
               <Styled.PrepaidAmount variant="h4" data-testid="prepaid-income">
-                {formatCurrency(statistics.prepaidIncome || 0)}
+                {formatCurrency(statistics.prepaidIncome || 0, { withKopecks: true })}
               </Styled.PrepaidAmount>
               <Typography variant="body2" color="textSecondary">
                 Доход от предоплаченных уроков (остаток)

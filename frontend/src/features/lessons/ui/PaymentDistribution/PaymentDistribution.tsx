@@ -26,6 +26,7 @@ type PaymentDistributionProps = {
   draft: PaymentDraft;
   onChange: (draft: PaymentDraft) => void;
   canRemoveLesson?: boolean;
+  allowZero?: boolean;
   lockedLessonId?: string;
 };
 
@@ -33,9 +34,13 @@ export const PaymentDistribution: FC<PaymentDistributionProps> = ({
   draft,
   onChange,
   canRemoveLesson = false,
+  allowZero = false,
   lockedLessonId,
 }) => {
-  const { allocated, difference, hasInvalidAmount } = getPaymentDistributionBalance(draft);
+  const { allocated, difference, hasInvalidAmount } = getPaymentDistributionBalance(
+    draft,
+    allowZero
+  );
   const differenceLabel = difference > 0 ? "Осталось распределить" : "Доли превышают сумму на";
 
   return (
@@ -85,7 +90,7 @@ export const PaymentDistribution: FC<PaymentDistributionProps> = ({
                 size="small"
                 label="Зачтено"
                 value={amount}
-                error={Boolean(amount) && !isValidPaymentShare(amount)}
+                error={Boolean(amount) && !isValidPaymentShare(amount, allowZero)}
                 onChange={(event) =>
                   onChange({
                     ...draft,
@@ -134,7 +139,11 @@ export const PaymentDistribution: FC<PaymentDistributionProps> = ({
         </Styled.AllocationAmount>
       </Styled.AllocationBalance>
       {hasInvalidAmount ? (
-        <Alert severity="warning">Укажите положительные суммы с точностью до копейки.</Alert>
+        <Alert severity="warning">
+          {allowZero
+            ? "Укажите суммы от 0 ₽ с точностью до копейки."
+            : "Укажите положительные суммы с точностью до копейки."}
+        </Alert>
       ) : difference === 0 ? (
         <Alert severity="success">Вся сумма распределена</Alert>
       ) : (

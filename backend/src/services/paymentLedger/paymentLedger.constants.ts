@@ -31,6 +31,21 @@ export const PAYMENT_RECEIPT_SELECT = {
   receivedAt: true,
   amount: true,
   updatedAt: true,
+  refundRevision: true,
+  isStandalone: true,
+  refunds: {
+    where: { voidedAt: null },
+    orderBy: [{ refundedAt: "desc" }, { id: "desc" }],
+    select: {
+      id: true,
+      refundedAt: true,
+      amount: true,
+      allocations: {
+        select: { allocationId: true, amount: true },
+        orderBy: { allocationId: "asc" },
+      },
+    },
+  },
   allocations: {
     select: {
       ...LESSON_FIELDS,
@@ -44,6 +59,20 @@ export const PAYMENT_RECEIPT_SELECT = {
     },
   },
 } as const satisfies Prisma.PaymentReceiptSelect;
+
+export const PAYMENT_REFUND_SELECT = {
+  id: true,
+  receiptId: true,
+  refundedAt: true,
+  amount: true,
+  receipt: {
+    select: {
+      studentId: true,
+      student: { select: { name: true } },
+      prospectName: true,
+    },
+  },
+} as const satisfies Prisma.PaymentRefundSelect;
 
 export const TAX_USER_SELECT = {
   taxEnabled: true,

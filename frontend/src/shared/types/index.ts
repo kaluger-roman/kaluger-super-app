@@ -16,6 +16,9 @@ export type {
 export type {
   Lesson,
   CreatedLesson,
+  LessonCancellationInfo,
+  RefundCancellationInfo,
+  RefundCancellationChoice,
   LessonStatus,
   Subject,
   LessonType,
@@ -33,11 +36,15 @@ export type {
   IncomeHistoryReceipt,
   IncomeHistoryAllocation,
   IncomeHistoryItem,
+  IncomeHistoryRefund,
   IncomeHistoryPage,
   IncomeHistorySummary,
 } from "./incomeHistory";
 export type {
   CreatePaymentReceiptDto,
+  CreatePaymentRefundDto,
+  VoidPaymentRefundDto,
+  PaymentRefund,
   IncomeHistoryTax,
   IncomeLessonFields,
   MergePaymentReceiptDto,

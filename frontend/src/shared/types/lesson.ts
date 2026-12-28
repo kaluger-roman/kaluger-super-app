@@ -24,9 +24,12 @@ export type Lesson = {
   endTime: string;
   price?: number;
   receivedAmount?: number | null;
+  refundedAmount?: number;
+  refundRevision?: number;
   isPaid: boolean;
   paymentDate?: string;
   paymentReceiptId?: string | null;
+  paymentReceiptStandalone?: boolean;
   isTaxExempt?: boolean;
   tax?: LessonTaxSavedMode;
   // The client may know the tax change before reloading the rest of the lesson.
@@ -103,4 +106,25 @@ export type UpdateLessonDto = Partial<
     isHomeworkSentByTeacher?: boolean;
     grade?: number;
     status?: LessonStatus;
+    refundCancellation?: { choice: RefundCancellationChoice; expectedRevision: string };
   };
+
+export type RefundCancellationChoice = "stay" | "transfer";
+
+type NextLesson = {
+  nextLessonId: string;
+  nextLessonStartTime: string;
+  nextLessonStudentName: string;
+};
+
+export type RefundCancellationInfo = {
+  kind: "refund";
+  revision: string;
+  receivedAmount: number;
+  refundedAmount: number;
+  remainingAmount: number;
+  nextLesson: NextLesson | null;
+};
+
+export type LessonCancellationInfo =
+  (NextLesson & { transferAmount: number; transferDate: string }) | RefundCancellationInfo | null;

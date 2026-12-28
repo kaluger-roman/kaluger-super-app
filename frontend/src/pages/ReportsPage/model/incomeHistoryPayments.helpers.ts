@@ -18,6 +18,7 @@ export const getIncomeHistoryItemName = (entry: IncomeHistoryItem): string =>
   entry.kind === "receipt" ? entry.studentName : (entry.student?.name ?? entry.prospectName ?? "");
 
 export const getMergeSelectionHint = (entry: IncomeHistoryItem, studentId?: string | null) => {
+  if (entry.kind === "receipt" && entry.refunds.length > 0) return "У оплаты есть возврат";
   if (!entry.studentId) return "Оплата без ученика";
   if (entry.kind === "receipt" && entry.allocations.length !== 1) {
     return "В поступлении несколько уроков";

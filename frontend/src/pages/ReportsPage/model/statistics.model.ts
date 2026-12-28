@@ -31,7 +31,19 @@ const $latestRequestVersion = createStore(0);
 export const loadStatisticsFx = createEffect(
   async ({ range }: { range: ReportsPeriod; version: number }) => {
     const response = await statisticsApi.getStatistics(range);
-    return response.data as Statistics;
+    const statistics = response.data;
+    if (
+      !statistics ||
+      ![
+        statistics.refundsInRangeSum,
+        statistics.refundsInRangeCount,
+        statistics.netPaymentsInRangeSum,
+        statistics.averageLessonPrice,
+      ].every(Number.isFinite)
+    ) {
+      throw new Error("Сервер вернул неполные данные статистики");
+    }
+    return statistics;
   }
 );
 

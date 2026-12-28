@@ -20,6 +20,9 @@ export const requireMatchingAllocationSum = (total: number, shares: readonly num
 
 export const fromKopecks = (amount: number) => new Prisma.Decimal(amount).dividedBy(100);
 
+export const refundedKopecks = (parts: readonly { amount: Prisma.Decimal }[]) =>
+  parts.reduce((total, part) => total + part.amount.times(100).toNumber(), 0);
+
 export const lessonPaymentSnapshot = (lesson: Lesson) => ({
   subject: lesson.subject,
   lessonType: lesson.lessonType,
@@ -83,7 +86,7 @@ export const setProjectedPayment = (
   tx: Prisma.TransactionClient,
   tutorId: string,
   id: string | null,
-  paymentDate: Date,
+  paymentDate: Date | null,
   receivedAmount: Prisma.Decimal
 ) =>
   id

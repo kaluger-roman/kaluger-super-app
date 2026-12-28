@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13
+
+### Added
+- Record full or partial lesson payment refunds, split a refund across lessons, and correct erroneous entries. See refunds and net amounts in reports and choose whether to transfer the remaining prepayment when cancelling a lesson (#245).
+
 ## 2026-12-08
 
 ### Fixed

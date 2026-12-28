@@ -5,7 +5,16 @@ export const MAX_ALLOCATION_KOPECKS = 9_999_999_999;
 export const MAX_RECEIPT_KOPECKS = 999_999_999_999;
 
 export const RECEIPT_INCLUDE = {
-  allocations: { include: { lesson: true }, orderBy: { id: "asc" } },
+  allocations: {
+    include: {
+      lesson: true,
+      refundAllocations: {
+        where: { refund: { voidedAt: null } },
+        include: { refund: { select: { refundedAt: true } } },
+      },
+    },
+    orderBy: { id: "asc" },
+  },
 } as const satisfies Prisma.PaymentReceiptInclude;
 
 export const RECEIPT_NOT_FOUND = "Поступление не найдено";

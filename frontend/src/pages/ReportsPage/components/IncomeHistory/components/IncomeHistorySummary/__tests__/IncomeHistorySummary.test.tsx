@@ -11,6 +11,9 @@ import { IncomeHistorySummary } from "../IncomeHistorySummary";
 const baseSummary: IncomeHistorySummaryData = {
   total: 17700.5,
   count: 10,
+  refundCount: 0,
+  refundTotal: 0,
+  netTotal: 17700.5,
   taxTotal: null,
   taxExemptTotal: null,
   commissionTotal: null,
@@ -27,7 +30,7 @@ describe("IncomeHistorySummary", () => {
   it("should always show the period total and the number of payments", () => {
     renderSummary(baseSummary);
 
-    expect(screen.getByText("Поступило за период")).toBeInTheDocument();
+    expect(screen.getByText("Поступило")).toBeInTheDocument();
     expect(screen.getByTestId("income-history-total")).toHaveTextContent(money(17700.5, true));
     expect(screen.getByText("10 поступлений")).toBeInTheDocument();
     expect(screen.queryByText("Налог")).toBeNull();

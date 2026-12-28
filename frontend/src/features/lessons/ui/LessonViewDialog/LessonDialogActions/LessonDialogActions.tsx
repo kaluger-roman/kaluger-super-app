@@ -1,6 +1,7 @@
 import type { FC, Ref } from "react";
 
 import {
+  UndoRounded,
   Edit as EditIcon,
   Cancel as CancelIcon,
   Restore as RestoreIcon,
@@ -19,12 +20,16 @@ import { hasCallableStudent, lessonCallModel, lessonsModel } from "../../../mode
 type LessonDialogActionsProps = {
   lesson: Lesson;
   isMobile: boolean;
+  onClose?: () => void;
+  onRefund?: () => void;
   closeButtonRef?: Ref<HTMLButtonElement>;
 };
 
 export const LessonDialogActions: FC<LessonDialogActionsProps> = ({
   lesson,
   isMobile,
+  onRefund,
+  onClose,
   closeButtonRef,
 }) => {
   const actions = useUnit({
@@ -39,13 +44,20 @@ export const LessonDialogActions: FC<LessonDialogActionsProps> = ({
 
   const isCancelled = lesson.status === "CANCELLED";
   const canCall = hasCallableStudent(lesson);
+  const hasRefund = Boolean(onRefund);
+  const compact = hasRefund && (!isMobile || canCall);
 
   const primaryActions = (
-    <Styled.ActionsGroup key="primary" $isMobile={isMobile}>
+    <Styled.ActionsGroup key="primary" $isMobile={isMobile} $compact={compact}>
+      {onRefund && (
+        <Button onClick={onRefund} variant="outlined" startIcon={<UndoRounded />} fullWidth>
+          Возврат
+        </Button>
+      )}
       {!isMobile && (
         <Button
           ref={closeButtonRef}
-          onClick={actions.viewDialogClosed}
+          onClick={onClose ?? actions.viewDialogClosed}
           variant="outlined"
           fullWidth
         >
@@ -64,7 +76,12 @@ export const LessonDialogActions: FC<LessonDialogActionsProps> = ({
   );
 
   const managementActions = (
-    <Styled.ActionsGroup key="management" $isMobile={isMobile} $management>
+    <Styled.ActionsGroup
+      key="management"
+      $isMobile={isMobile}
+      $management
+      $compact={!isMobile && hasRefund}
+    >
       {!isCancelled && (
         <Button
           onClick={() => actions.rescheduleDialogOpened(lesson)}
@@ -114,9 +131,9 @@ export const LessonDialogActions: FC<LessonDialogActionsProps> = ({
   );
 
   return (
-    <Styled.Root $isMobile={isMobile} $hasCall={canCall}>
+    <Styled.Root $isMobile={isMobile} $hasCall={canCall} $hasRefund={hasRefund}>
       {canCall && (
-        <Styled.CallAction $isMobile={isMobile}>
+        <Styled.CallAction $isMobile={isMobile} $compact={compact}>
           <CallButton
             label="Позвонить"
             color="success"

@@ -1,0 +1,671 @@
+{
+  "schema_version": 1,
+  "branch": "codex/044-lesson-payment-refunds",
+  "base_ref": "origin/main",
+  "base_sha": "fb39ab3f804ef299093389abab34fece248abb32",
+  "merge_base": "98830bfb0bb189f3598e2b543b88f3e2527b1199",
+  "head": "3a5d439f517738f2f6b05f5a235964a94dbc8f0f",
+  "mode": "working-tree",
+  "snapshot_sha256": "88fbf57389a21c0fcc8e6ec3d778f75750ad2b31ea945f989e82bcfc20addfa5",
+  "index_sha256": "a6816626b8334988b1fa290328f7771b6f53db62664cb2e3dc5c02a91bf24d99",
+  "threshold": 50,
+  "iteration": 4,
+  "timestamp": "2026-12-26T21:15:00.468Z",
+  "diff_stats": {
+    "files_changed": 222,
+    "insertions": 10267,
+    "deletions": 753
+  },
+  "summary": {
+    "raw_findings": 6,
+    "after_dedup": 6,
+    "after_score_filter": 5,
+    "by_severity": {
+      "critical": 0,
+      "high": 2,
+      "medium": 3,
+      "low": 0
+    },
+    "by_category": {
+      "bug": 0,
+      "claude-md": 0,
+      "convention": 2,
+      "logic": 0,
+      "security": 0,
+      "type": 0,
+      "hack": 3
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "f2",
+      "agent": "claude-md",
+      "title": "Изменённый сервис налогов остался в прежней плоской структуре",
+      "category": "convention",
+      "file": "backend/src/services/taxRate.ts",
+      "line_start": 40,
+      "line_end": 41,
+      "snippet": "export const calcLessonTax = (price: number, rate: number): number =>\n  new Prisma.Decimal(price).mul(rate).div(100).round().toNumber();",
+      "rationale": "docs/conventions/backend.md:43–47 требует при изменении старого плоского сервиса переводить его в структуру с собственным подкаталогом и разделением helpers/types. Здесь изменена логика округления налога и суммирования дохода, но сервис taxRate.ts по-прежнему содержит собственные типы и вспомогательные функции рядом с публичными операциями.",
+      "fix_hint": "Вынести сервис в taxRate/ с публичным index.ts и разделить внутренние типы и вспомогательные функции по taxRate.types.ts и taxRate.helpers.ts. Сохранить публичный API существующих импортов.",
+      "score": 75,
+      "verification_note": "Подтверждённое нарушение docs/conventions/backend.md:43–47: старые плоские сервисы необходимо приводить к структуре собственного подкаталога при изменении по другой причине. В diff изменены округление налога и накопление earnings в taxRate.ts. В актуальном файле строки 5–11 содержат четыре типа, строки 13–23 три внутренние вспомогательные функции рядом с публичными операциями, выделения в соседние файлы и index.ts нет. Требование применимо к данному изменению.",
+      "severity": "high"
+    },
+    {
+      "id": "f1",
+      "agent": "claude-md",
+      "title": "Новый компонент редактирования поступления размещён без собственного каталога",
+      "category": "convention",
+      "file": "frontend/src/features/lessons/ui/PaymentReceiptDialog/PaymentReceiptEditContent.tsx",
+      "line_start": 10,
+      "line_end": 12,
+      "snippet": "type Props = { receipt: PaymentReceipt };\n\nexport const PaymentReceiptEditContent = ({ receipt }: Props) => {",
+      "rationale": "docs/conventions/frontend.md:67–69 предписывает один компонент в файле в собственном каталоге с публичным index.ts. Новый PaymentReceiptEditContent.tsx лежит непосредственно рядом с PaymentReceiptDialog.tsx и подключается напрямую по имени файла (PaymentReceiptDialog.tsx:9).",
+      "fix_hint": "Перенести PaymentReceiptEditContent.tsx в подкаталог PaymentReceiptEditContent, добавить index.ts и импортировать компонент через этот barrel.",
+      "score": 75,
+      "verification_note": "В неизменяемом diff PaymentReceiptEditContent.tsx добавлен с нуля в каталоге PaymentReceiptDialog и импортируется непосредственно из файла в PaymentReceiptDialog.tsx:9. Frontend/AGENTS.md предписывает публичные barrel-импорты, docs/conventions/frontend.md:67–69 явно требуют отдельный каталог для каждого компонента и index.ts с публичным API. Собственного каталога и index.ts у нового компонента нет. Нарушение подтверждено.",
+      "severity": "high"
+    },
+    {
+      "id": "f5",
+      "agent": "hacks",
+      "title": "Проверка нулевой доли возврата дублирует уже имеющуюся проверку денежного поля",
+      "category": "hack",
+      "file": "frontend/src/features/lessons/models/refundDraft.helpers.ts",
+      "line_start": 70,
+      "line_end": 72,
+      "snippet": "      returned: (Math.round(part.received * 100) - available) / 100,\n      remaining: (available - share) / 100,\n      invalid: share > available || (!share && !/^0+([.,]0{1,2})?$/.test(value.trim())),",
+      "rationale": "getPaymentKopecks возвращает одинаковый 0 как для явного нуля, так и для невалидного значения. В paymentAmounts.helpers.ts:13–18 уже есть обновлённый специально для этого isValidPaymentShare(value,true), который различает их, но валидатор возврата отдельно копирует буквально ту же регулярку. При изменении допустимой записи нуля или лимитов поля исправление придётся вносить в два места; FR-003 требует единых правил суммы в копейках.",
+      "fix_hint": "Использовать существующий isValidPaymentShare(value, true) в validateRefund вместе с отдельным ограничением share > available; сохранить тесты явного нуля, пустого поля и неверных форматов.",
+      "score": 50,
+      "verification_note": "Подтверждено дублирование новой проверки явного нуля: обе регулярки эквивалентны, а isValidPaymentShare(value, true) уже различает ноль и неправильный формат. Дополнительный предел MAX_SHARE_KOPECKS совпадает с MAX_ALLOCATION_KOPECKS API и Decimal(10,2) для доли и исходного одиночного урока; part.amount берётся из этих денежных значений за вычетом возвратов. Поэтому замена при сохранении share > available эквивалентна на поддерживаемых данных. Пользовательская ошибка сейчас не доказана, замечание касается сопровождения и повторного использования логики.",
+      "severity": "medium"
+    },
+    {
+      "id": "f3",
+      "agent": "hacks",
+      "title": "Общий стиль ошибки поля перекрыт через повышение специфичности только в форме возврата",
+      "category": "hack",
+      "file": "frontend/src/features/lessons/ui/PaymentRefund/RefundForm/RefundForm.styled.ts",
+      "line_start": 7,
+      "line_end": 11,
+      "snippet": "export const FormWindow = styled(Layout.Window)(({ theme }) => ({\n  \"&& .MuiOutlinedInput-root.Mui-error fieldset\": {\n    borderColor: theme.palette.error.main,\n  },\n}));",
+      "rationale": "Общий MuiTextField в frontend/src/shared/ui/themeConfig/components.constants.ts:79–94 принудительно применяет зелёную рамку в обычном, hover и focused состояниях независимо от Mui-error. Форма возврата добавляет отдельный контейнер исключительно ради более специфичного селектора &&, поэтому красная ошибка отображается лишь в этой форме, а каждое следующее место с ошибкой потребует нового каскадного обхода.",
+      "fix_hint": "Внести в общий стиль явное исключение состояния .Mui-error у правил зелёной рамки (в том числе hover/focused) либо определить error state в самом theme override. Удалить FormWindow и использовать Layout.Window; проверить ошибку обычного, hover и focused TextField.",
+      "score": 50,
+      "verification_note": "Подтверждён локальный каскадный обход: новый FormWindow отличается от Layout.Window исключительно селектором && .MuiOutlinedInput-root.Mui-error fieldset, специально повышающим специфичность относительно общих правил MuiTextField для обычного, hover и focused состояний. RefundForm действительно передаёт error при недопустимой сумме. Причина в уже существующей теме не устраняется, однако явного запрета на локальные переопределения в AGENTS и frontend conventions нет, а форма возврата получает корректную рамку. Поэтому оценка 50 за новый обход, а не за ранее существовавший дефект темы.",
+      "severity": "medium"
+    },
+    {
+      "id": "f4",
+      "agent": "hacks",
+      "title": "Проверка чистого поступления не отличает его от заработка",
+      "category": "hack",
+      "file": "frontend/src/pages/ReportsPage/components/FinancialStatistics/__tests__/RefundTax.test.tsx",
+      "line_start": 52,
+      "line_end": 56,
+      "snippet": "    expect(screen.getByText(\"Возвраты\")).toBeInTheDocument();\n    expect(screen.getByText(\"2 100,01 ₽\")).toBeInTheDocument();\n    expect(screen.getByText(\"3 возврата за период\")).toBeInTheDocument();\n    expect(screen.getByText(\"После возвратов\")).toBeInTheDocument();\n    expect(screen.getAllByText(\"−100,01 ₽\")).toHaveLength(2);",
+      "rationale": "Тест с именем «uses the supplied period totals» задаёт earnings=-100.01 и netPaymentsInRangeSum=-100.01 в одной fixture. Если в IncomeCards.tsx:97 ошибочно вывести statistics.earnings вместо netPaymentsInRangeSum, число совпадающих текстов останется 2 и проверка пройдёт. FR-007 и FR-019 рассчитывают эти показатели по разным датам; прочие существующие UI-тесты IncomeCards не проверяют значение карточки «После возвратов».",
+      "fix_hint": "В сценарии задать различные, согласованные с независимыми датами значения заработка и чистых поступлений, например earnings=700, gross=2000, returns=2100.01, net=-100.01, затем проверить точное значение в каждой подписанной карточке и скорректировать ожидаемый потенциальный доход.",
+      "score": 50,
+      "verification_note": "Подтверждено по исходному коду: RefundTax.test.tsx задаёт earnings и netPaymentsInRangeSum одним числом −100,01, проверяет заработок по testid, а чистые поступления только по общему количеству текстов (2). Замена поля на earnings в IncomeCards.tsx:97 сохраняет обе проверки. FR-007 и FR-019 прямо различают расчёты; пример аванса в spec.md:65 показывает разные итоги. IncomeCards.test.tsx имеет различающиеся суммы, но не проверяет сумму чистых поступлений в карточке. Проверка статическая, тесты не запускались.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "f6",
+      "agent": "hacks",
+      "title": "Поиск следующего урока сохраняет обход согласованной транзакции после переноса всех вызовов внутрь неё",
+      "category": "hack",
+      "file": "backend/src/services/lessonUpdate/lessonCancellation.ts",
+      "line_start": 12,
+      "line_end": 16,
+      "snippet": "export const findNextUnpaidLesson = (\n  tutorId: string,\n  cancelledLesson: Lesson,\n  client: Prisma.TransactionClient = prisma\n) =>",
+      "rationale": "Контроллер, использовавший findNextUnpaidLesson без tx на базе, заменён loadCancellationInfo. В текущем снимке два оставшихся вызова (строки 44,48) передают транзакцию; внешний экспорт из lessonUpdate/index.ts нигде больше не используется. Поэтому оставшийся необязательный client=prisma даёт неиспользуемый путь чтения вне snapshot/lock при случайном пропуске аргумента, хотя новая схема специально требует согласования остатка и кандидата.",
+      "fix_hint": "Сделать findNextUnpaidLesson локальной функцией с обязательным Prisma.TransactionClient, удалить неиспользуемый импорт глобального prisma и экспорт из barrel; loadCancellationInfo и transferCancelledPayment остаются единственными входами.",
+      "score": 0,
+      "verification_note": "В HEAD уже существуют экспорт findNextUnpaidLesson и параметр client = prisma. В текущем снимке единственные два вызова (lessonCancellation.ts:44,48) явно передают tx, прежний вызов без tx удалён из getCancellationInfo, поэтому нового обхода транзакции нет. Ставший лишним экспорт и значение по умолчанию можно удалить для упрощения API, но существующий fallback не является подтверждённым новым hack и фактического нарушения согласованности не даёт.",
+      "severity": "low",
+      "reason": "below threshold"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null,
+        "artifact": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/claude-md.json",
+        "sha256": "f1747002e533614ddb59c9b765019122363fcf946eb205209efbb3e68f365d57",
+        "findings": 2
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null,
+        "artifact": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/shallow-bug.json",
+        "sha256": "9132ede161a6258420afbd9855c3d6f6a9c04181d2d26ed8929e79595b0835a1",
+        "findings": 0
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null,
+        "artifact": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/deep-logic.json",
+        "sha256": "198ba9a5a8db64b22c03b04c39276353e7580829f6d69c5e059bea02c56b9588",
+        "findings": 0
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null,
+        "artifact": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/security.json",
+        "sha256": "66b1cb4d2df41b3cd9afc9a8bcc456ea2383f3320599aa037e097eada682bc37",
+        "findings": 0
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null,
+        "artifact": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/type-safety.json",
+        "sha256": "0aa28053bf56a2b0adc1dfe291c0f46c385700751385b1a877a6a2f419095484",
+        "findings": 0
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null,
+        "artifact": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/removed-behavior.json",
+        "sha256": "cbe36c191d64a97a98eb55bb2bba4c822362a2c27734b893726cade0c4288304",
+        "findings": 0
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null,
+        "artifact": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/cross-file.json",
+        "sha256": "cc4146e827c1100f0152b8f1e79dc76221900e437935de6c2c5c439ac623438d",
+        "findings": 0
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null,
+        "artifact": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/wrapper-proxy.json",
+        "sha256": "0ad16746eda31bb6cb780c45e86e4f8445883b4b9d21ce94d3da1ab78c2dcd12",
+        "findings": 0
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null,
+        "artifact": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/hacks.json",
+        "sha256": "2b2df25f293637f36ff26391b552ad02dee30423e0cdb89e3de7bf31d7d894d4",
+        "findings": 4
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "agent": "claude-md",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В неизменяемом diff PaymentReceiptEditContent.tsx добавлен с нуля в каталоге PaymentReceiptDialog и импортируется непосредственно из файла в PaymentReceiptDialog.tsx:9. Frontend/AGENTS.md предписывает публичные barrel-импорты, docs/conventions/frontend.md:67–69 явно требуют отдельный каталог для каждого компонента и index.ts с публичным API. Собственного каталога и index.ts у нового компонента нет. Нарушение подтверждено.",
+        "scorer": "r4_s1",
+        "dispatch_requested_at": "2026-12-26T21:12:48.256Z",
+        "started_at": "2026-12-26T21:12:59.024Z",
+        "response_at": "2026-12-26T21:13:11.199Z",
+        "deadline_seconds": 30,
+        "elapsed_seconds": 12.175644775390625,
+        "elapsed_upper_bound_seconds": 22.943644775390624,
+        "clock_source": "local response file mtime; dispatch acknowledgement (also checked upper bound from request)",
+        "path": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/scorers/f1.json",
+        "sha256": "fa1f2891312506e949b142c3a43d2115c4f1c22b4e507084fe6dae1329f8ea84"
+      },
+      {
+        "finding_id": "f2",
+        "agent": "claude-md",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждённое нарушение docs/conventions/backend.md:43–47: старые плоские сервисы необходимо приводить к структуре собственного подкаталога при изменении по другой причине. В diff изменены округление налога и накопление earnings в taxRate.ts. В актуальном файле строки 5–11 содержат четыре типа, строки 13–23 три внутренние вспомогательные функции рядом с публичными операциями, выделения в соседние файлы и index.ts нет. Требование применимо к данному изменению.",
+        "scorer": "r4_s2",
+        "dispatch_requested_at": "2026-12-26T21:12:59.024Z",
+        "started_at": "2026-12-26T21:13:09.226Z",
+        "response_at": "2026-12-26T21:13:17.925Z",
+        "deadline_seconds": 30,
+        "elapsed_seconds": 8.6992314453125,
+        "elapsed_upper_bound_seconds": 18.9012314453125,
+        "clock_source": "local response file mtime; dispatch acknowledgement (also checked upper bound from request)",
+        "path": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/scorers/f2.json",
+        "sha256": "fc41f93085a3a22cb0bf58b4bc371b59a81b9b7fef832aeeb65ac300154cdded"
+      },
+      {
+        "finding_id": "f3",
+        "agent": "hacks",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждён локальный каскадный обход: новый FormWindow отличается от Layout.Window исключительно селектором && .MuiOutlinedInput-root.Mui-error fieldset, специально повышающим специфичность относительно общих правил MuiTextField для обычного, hover и focused состояний. RefundForm действительно передаёт error при недопустимой сумме. Причина в уже существующей теме не устраняется, однако явного запрета на локальные переопределения в AGENTS и frontend conventions нет, а форма возврата получает корректную рамку. Поэтому оценка 50 за новый обход, а не за ранее существовавший дефект темы.",
+        "scorer": "r4_s3",
+        "dispatch_requested_at": "2026-12-26T21:13:09.226Z",
+        "started_at": "2026-12-26T21:13:21.449Z",
+        "response_at": "2026-12-26T21:13:34.235Z",
+        "deadline_seconds": 30,
+        "elapsed_seconds": 12.78607177734375,
+        "elapsed_upper_bound_seconds": 25.00907177734375,
+        "clock_source": "local response file mtime; dispatch acknowledgement (also checked upper bound from request)",
+        "path": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/scorers/f3.json",
+        "sha256": "d1cd6c248cf1ccb904a7cfcbcd0907f1c7fac6e3e3d93613fa8eb7ff6ad7daa9"
+      },
+      {
+        "finding_id": "f4",
+        "agent": "hacks",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждено по исходному коду: RefundTax.test.tsx задаёт earnings и netPaymentsInRangeSum одним числом −100,01, проверяет заработок по testid, а чистые поступления только по общему количеству текстов (2). Замена поля на earnings в IncomeCards.tsx:97 сохраняет обе проверки. FR-007 и FR-019 прямо различают расчёты; пример аванса в spec.md:65 показывает разные итоги. IncomeCards.test.tsx имеет различающиеся суммы, но не проверяет сумму чистых поступлений в карточке. Проверка статическая, тесты не запускались.",
+        "scorer": "r4_s4",
+        "dispatch_requested_at": "2026-12-26T21:13:27.495Z",
+        "started_at": "2026-12-26T21:13:40.052Z",
+        "response_at": "2026-12-26T21:13:54.760Z",
+        "deadline_seconds": 30,
+        "elapsed_seconds": 14.708060546875,
+        "elapsed_upper_bound_seconds": 27.265060546875,
+        "clock_source": "local response file mtime; dispatch acknowledgement (also checked upper bound from request)",
+        "path": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/scorers/f4.json",
+        "sha256": "c75dc0643ce036d49362f0ff957348dcfaa6be78f3016bdbb20a61a7371491e2"
+      },
+      {
+        "finding_id": "f5",
+        "agent": "hacks",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждено дублирование новой проверки явного нуля: обе регулярки эквивалентны, а isValidPaymentShare(value, true) уже различает ноль и неправильный формат. Дополнительный предел MAX_SHARE_KOPECKS совпадает с MAX_ALLOCATION_KOPECKS API и Decimal(10,2) для доли и исходного одиночного урока; part.amount берётся из этих денежных значений за вычетом возвратов. Поэтому замена при сохранении share > available эквивалентна на поддерживаемых данных. Пользовательская ошибка сейчас не доказана, замечание касается сопровождения и повторного использования логики.",
+        "scorer": "r4_s5",
+        "dispatch_requested_at": "2026-12-26T21:13:40.052Z",
+        "started_at": "2026-12-26T21:13:51.129Z",
+        "response_at": "2026-12-26T21:14:07.098Z",
+        "deadline_seconds": 30,
+        "elapsed_seconds": 15.969229736328124,
+        "elapsed_upper_bound_seconds": 27.046229736328126,
+        "clock_source": "local response file mtime; dispatch acknowledgement (also checked upper bound from request)",
+        "path": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/scorers/f5.json",
+        "sha256": "bf2ea01aeb154076a5e2548371be65f6af458a0986d5dc951d623a06990ae40f"
+      },
+      {
+        "finding_id": "f6",
+        "agent": "hacks",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "В HEAD уже существуют экспорт findNextUnpaidLesson и параметр client = prisma. В текущем снимке единственные два вызова (lessonCancellation.ts:44,48) явно передают tx, прежний вызов без tx удалён из getCancellationInfo, поэтому нового обхода транзакции нет. Ставший лишним экспорт и значение по умолчанию можно удалить для упрощения API, но существующий fallback не является подтверждённым новым hack и фактического нарушения согласованности не даёт.",
+        "scorer": "r4_s6",
+        "dispatch_requested_at": "2026-12-26T21:13:51.129Z",
+        "started_at": "2026-12-26T21:14:02.915Z",
+        "response_at": "2026-12-26T21:14:16.932Z",
+        "deadline_seconds": 30,
+        "elapsed_seconds": 14.0171865234375,
+        "elapsed_upper_bound_seconds": 25.8031865234375,
+        "clock_source": "local response file mtime; dispatch acknowledgement (also checked upper bound from request)",
+        "path": ".codex/workflow/auto-feature/044-lesson-payment-refunds/review-4/scorers/f6.json",
+        "sha256": "64b3c083c851a23b30064cb945b59b4d346289314d6303d5e6d72050738ee553"
+      }
+    ],
+    "test_changes": [
+      {
+        "target": "backend/src/controllers/lessons/__tests__/getCancellationInfo.test.ts · handles database errors gracefully: сбой чтения записи урока",
+        "before": "На глобальном prisma.lesson.findFirst ставили mockRejectedValueOnce и проверяли HTTP 500; не проверяли, что мок вообще вызван.",
+        "after": "Реальная транзакция через оригинальный withPaymentSnapshot, findFirst перехватывается на tx.lesson, вызов подтверждён findCalls===1 и read called once, ответ 500 и {error:\"Внутренняя ошибка сервера\"}; восстановление мока в finally.",
+        "basis": "Контроллер теперь вызывает loadCancellationInfo, тот реально читает tx.lesson.findFirst внутри withPaymentSnapshot (lessonCancellation.ts:101–103). Глобальный prisma.lesson не тот делегат; старый тест перестал бы моделировать исключение настоящего чтения. Контракт ответа сохранился.",
+        "regression": "Игнорирование исключения с ответом 200/404 либо непопадание в подменённый findFirst дают провал.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/lessons/__tests__/getCancellationInfo.test.ts · handles a failure to acquire the cancellation snapshot gracefully",
+        "before": "Отдельной проверки сбоя начала транзакции не было.",
+        "after": "withPaymentSnapshot отклоняется ровно один раз; проверяются 500 и точный JSON.",
+        "basis": "Новый путь с транзакцией; контроллер обязан отрабатывать ошибку на границе запроса.",
+        "regression": "Если отказ транзакции превратится в успех или в непонятный ответ, тест упадёт.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/statistics/__tests__/getStatistics.test.ts · handles database errors gracefully: сбой агрегирования",
+        "before": "Глобальный prisma.lesson.aggregate отклонялся один раз, проверяли 500.",
+        "after": "Отказ первого aggregate на реальном tx внутри оригинального withPaymentSnapshot; read called once, aggregateCalls>0, 500 и точный русский JSON, восстановление в finally.",
+        "basis": "statistics.ts теперь вычисляет агрегаты через tx.lesson.aggregate в readStatistics, глобальный мок не попадает в реальный вызов. Старая защита от ошибок сохранена.",
+        "regression": "Выход без чтения либо успех при отказе чтения, неправильный HTTP статус/тело отвергаются.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/statistics/__tests__/getStatistics.test.ts · invalid period / snapshot acquire failure",
+        "before": "Проверка 500 при ошибке БД; отдельных сценариев некорректной даты и сбоя начала снапшота не было.",
+        "after": "it.each startDate/endDate garbage -> 400 с ошибкой; отказ withPaymentSnapshot -> точный 500 JSON и один вызов.",
+        "basis": "Контракт валидации периода getStatistics и добавленная единая транзакция. FR-007 требует согласованного периода.",
+        "regression": "Принятие garbage либо успех при отказе начала транзакции не проходят.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/statistics/__tests__/incomeHistory.test.ts · should list payments by day from newest to oldest with day totals and a period total",
+        "before": "Точный summary (total=5000, count=3, taxTotal=null, прежние taxExemptTotal и commissionTotal).",
+        "after": "Все прежние литералы и/или параметры остались, добавлены refundTotal=0, refundCount=0, netTotal=5000; toEqual сохранён.",
+        "basis": "FR-007, FR-008, FR-012: валовые поступления и счётчик оплат прежние, при отсутствии возвратов чистая сумма равна валовой; добавлены отдельные показатели.",
+        "regression": "Изменение валовой суммы, числа оплат, налога, комиссий или ненулевые фиктивные возвраты не проходят, также неверная чистая сумма.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/statistics/__tests__/incomeHistory.test.ts · should return an empty history for a period without payments",
+        "before": "Точный summary (total=0, count=0, taxTotal=null, прежние taxExemptTotal и commissionTotal).",
+        "after": "Все прежние литералы и/или параметры остались, добавлены refundTotal=0, refundCount=0, netTotal=0; toEqual сохранён.",
+        "basis": "FR-007, FR-008, FR-012: валовые поступления и счётчик оплат прежние, при отсутствии возвратов чистая сумма равна валовой; добавлены отдельные показатели.",
+        "regression": "Изменение валовой суммы, числа оплат, налога, комиссий или ненулевые фиктивные возвраты не проходят, также неверная чистая сумма.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/statistics/__tests__/incomeHistory.test.ts · should show tax and commission per payment that match the cards",
+        "before": "Точный summary (total=4500, count=3, taxTotal=150, прежние taxExemptTotal и commissionTotal).",
+        "after": "Все прежние литералы и/или параметры остались, добавлены refundTotal=0, refundCount=0, netTotal=4500; toEqual сохранён.",
+        "basis": "FR-007, FR-008, FR-012: валовые поступления и счётчик оплат прежние, при отсутствии возвратов чистая сумма равна валовой; добавлены отдельные показатели.",
+        "regression": "Изменение валовой суммы, числа оплат, налога, комиссий или ненулевые фиктивные возвраты не проходят, также неверная чистая сумма.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/statistics/__tests__/incomeHistory.test.ts · should count a grouped receipt once and preserve tax rounding, commission and the local period",
+        "before": "Точный summary (total=3518, count=2, taxTotal=80, прежние taxExemptTotal и commissionTotal).",
+        "after": "Все прежние литералы и/или параметры остались, добавлены refundTotal=0, refundCount=0, netTotal=3518; toEqual сохранён.",
+        "basis": "FR-007, FR-008, FR-012: валовые поступления и счётчик оплат прежние, при отсутствии возвратов чистая сумма равна валовой; добавлены отдельные показатели.",
+        "regression": "Изменение валовой суммы, числа оплат, налога, комиссий или ненулевые фиктивные возвраты не проходят, также неверная чистая сумма.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/statistics/__tests__/incomeHistory.test.ts · reflects an individual change and bulk changes without rewriting the grouped receipt",
+        "before": "Точный summary (total=2018, count=1, taxTotal=taxTotal параметр, прежние taxExemptTotal и commissionTotal).",
+        "after": "Все прежние литералы и/или параметры остались, добавлены refundTotal=0, refundCount=0, netTotal=2018; toEqual сохранён.",
+        "basis": "FR-007, FR-008, FR-012: валовые поступления и счётчик оплат прежние, при отсутствии возвратов чистая сумма равна валовой; добавлены отдельные показатели.",
+        "regression": "Изменение валовой суммы, числа оплат, налога, комиссий или ненулевые фиктивные возвраты не проходят, также неверная чистая сумма.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/statistics/__tests__/incomeHistory.test.ts · should preserve both financial reports when paid lessons are deleted",
+        "before": "readReports сопоставлял общую сумму 3010.25, 3 оплаты, налог 89, необлагаемые 1000, комиссию 1360.25 до/после удаления и историю деталей; toEqual обоих summaries.",
+        "after": "В readReports добавлено read statistics.refundsInRangeSum/refundsInRangeCount/netPaymentsInRangeSum, в expected для обоих summary добавлены 0,0,3010.25. Прежние числа, toEqual, сравнение до/после и детали остались.",
+        "basis": "FR-007, FR-008, FR-012: оба отчёта включают новые показатели, удаление уроков сохраняет финансовые движения.",
+        "regression": "Несходимость двух отчётов или любое изменение прежних цифр и ложное движение при удалении по-прежнему отвергаются.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/services/__tests__/incomeHistory.helpers.test.ts · buildSummary: суммы с копейками 5000.3/3 и пустая история 0/0",
+        "before": "Два точных toEqual summary, total=5000.3 и 0, count=3 и 0, налог и комиссия null.",
+        "after": "Те же проверки и поля; refundTotal=0, refundCount=0, netTotal=5000.3 или 0.",
+        "basis": "FR-007: валовой и чистый итог без возвратов совпадают.",
+        "regression": "Неверное округление суммы, число оплат, налоговые поля или фиктивные возвраты отвергаются.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/lesson/models/__tests__/stores.helpers.test.ts · refund revision on a lesson: preserves the latest balance through stale lists at the same lesson timestamp",
+        "before": "Существующие keepLatestLessonsTax и groupLessonsByDay не изменены; для возвратов сценария не было.",
+        "after": "Добавлена последовательность single revision0 -> full revision1 -> excluded revision2, устаревшие ответы обеих сторон и снимающая отметку более новая дата, сравниваются целые массивы.",
+        "basis": "FR-015 требует актуализации карточки/списка, FR-010 исключение возвращает остаток; нельзя затирать состояние результатом менее свежей ревизии.",
+        "regression": "Возврат исчез вследствие старого запроса, исключённый возврат восстановился, новый unpaid проигнорирован — каждый ошибочный массив отличен.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/models/__tests__/lessonActions.model.test.ts · refreshes an obsolete payment after a removal conflict from the card/editor",
+        "before": "Прежние проверки действий и загрузок не удалены; отдельного сценария устаревшей оплаты с конфликтом снятия не было.",
+        "after": "Изначально single revision0; серверный 409; ожидаются запрос снятия оплаты, ровно один receiptDataRefreshRequested с ID, loadList=1, список [refunded]; для editor — refresh id, viewing/editing lesson refunded, несохранённое описание и isPaid true/receivedAmount 1500; для card — refresh editor не вызван и форма прежняя.",
+        "basis": "FR-011 запрещает вручную снять отметку при возврате, FR-015 актуализирует список и диалог без потери контекста.",
+        "regression": "Затирание свежего возврата, отсутствие обновления списка/редактора либо потеря введённого описания дают отличающиеся состояния/счётчики.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/models/__tests__/lessonActions.model.test.ts · keeps a refund and its exclusion when older lesson responses have the same updatedAt",
+        "before": "Прежние проверки не ослаблены; новой гонки одинаковых updatedAt не было.",
+        "after": "Три ответа refresh: refunded revision1, excluded revision2, снова refunded; дополнительно lessonChanged и receiptLessonRefreshed со старыми объектами. Оба стора viewing/editing сравниваются полностью с refunded и затем excluded.",
+        "basis": "FR-010/015: остатки и открытые окна должны оставаться актуальными после создания/исключения.",
+        "regression": "Принятие любой устаревшей версии с тем же timestamp меняет весь объект и тест падает.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/models/__tests__/lessonCancellation.model.test.ts · lessonCancelRequested: should handle API error gracefully",
+        "before": "Один Error(\"API Error\"); ожидали cancellationInfo=null и что console.error вызван.",
+        "after": "Два сценария HTTP Axios error и обычный Error; сохранились null + console.error, добавлены cancellingLesson=null, dialog.open=false, точное сообщение пользователю, последующая попытка confirmed не вызывает update, синтетический credential не появляется в console.error.",
+        "basis": "FR-004 и FR-016 требуют объяснить сбой/не выполнять отмену на непроверенных условиях; прежний API-ошибочный путь сохранён, усилена защита секретов.",
+        "regression": "Предложение подтверждения или обновление после сбоя, неверный текст, утечка в проверенном логгере отвергаются.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/models/__tests__/lessonCancellation.model.test.ts · lessonCancellationConfirmed: should trigger lesson update with CANCELLED status",
+        "before": "После await allSettled(confirmed) проверяли только cancellingLesson===lesson, хотя update не имел явно установленного успешного ответа.",
+        "after": "Мок update возвращает CANCELLED; до await старое утверждение сохраняется, после await дополнительно update(lesson.id,{status:\"CANCELLED\"}) и cancellingLesson=null; мок сброшен между тестами.",
+        "basis": "FR-016 сохраняет прежнюю отмену для оплаты без возврата. После успешного изменения очищается контекст, до завершения ещё доступен для идентификации запроса (lessonCancellation.model.ts doneData cleanup). Прежняя проверка не доказывала исполнение отмены.",
+        "regression": "Невызванный update, неправильный ID/статус, преждевременно очищенный контекст или оставшийся после успешного ответа не пройдут.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/models/__tests__/lessonCancellation.model.test.ts · Остальные сценарии: store/next lesson/message, unrelated CANCELLED, deferred A/B; общая изоляция",
+        "before": "CancellationInfo локальный тип; beforeEach/afterEach только clearAllMocks, реализация mock могла перетечь; утверждения о текущем уроке, информации, сообщении, очистке по ID и новом запросе.",
+        "after": "Поменялся только импорт/аннотации на shared LessonCancellationInfo; до теста обе API-функции mockReset, после restoreAllMocks. Остальные assertions сохранены; response fixtures прежние.",
+        "basis": "FR-016: единый контракт отмены для трёх входов. docs/conventions/frontend-testing.md требует независимость тестов; assert прежних сценариев неизменён.",
+        "regression": "Потеря transferAmount/nextLesson, ошибочная очистка при чужом ID, принятие позднего результата после B по-прежнему отвергаются прежними assertions. Прежний сценарий «should not update if no lesson» сам по себе содержал expect(true).toBe(true), сохранён; теперь проверка отсутствия update после отказа добавлена отдельно.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/models/__tests__/lessonsViewDialog.model.test.ts · should keep confirm dialog title and message after close (regression: duplicate $confirmDialog reset); остальные шесть view dialog сценариев",
+        "before": "Мок lessonsApi содержал только update/remove, проверяли сохранение open/title до закрытия, после open=false с прежними title/message/severity. Остальные сценарии проверяли сохранение окна, актуальный lesson, отказ, ignored other ID.",
+        "after": "Добавлен getCancellationInfo mockResolvedValue(null), остальные моки и assertions не менялись.",
+        "basis": "FR-016 требует получать условия отмены и из просмотра; новый обязательный запрос для простой отмены получает корректный null. Это не подмена тестируемой логики закрытия и текста; сценарии запроса и его ошибки в lessonCancellation.model.test.ts и LessonDialogActions.test.tsx.",
+        "regression": "Самопроизвольное закрытие/потеря title/message/severity во время анимации, неподхваченные updates либо принятие чужого lesson всё ещё приводят к падению.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/LessonForm/components/__tests__/LessonFormContent.test.tsx · shows original and retained receipt amounts in the lesson editor after a refund",
+        "before": "Прежние тесты полей формы сохранены; сценария refund не было.",
+        "after": "Реальная форма с price=1000, received=1200, refunded=300. Точная строка «Получено 1 200 ₽ · Возвращено 300 ₽», остаток 900 и видимая кнопка «Открыть поступление».",
+        "basis": "FR-011/012/015: исходная сумма сохраняется, видны возвраты и связь с оплатой.",
+        "regression": "Подстановка 900 вместо исходных 1200, отсутствие 300 или ошибочный остаток/недоступная кнопка не пройдут.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/LessonForm/components/__tests__/StudentSelector.test.tsx · allows the first student link only for a standalone refund (четыре пары studentId/standalone)",
+        "before": "Прежние проверки StudentSelector сохранены, включая ограничения доступности для существующих уроков; отдельного материализованного возврата не было.",
+        "after": "null+standalone true разрешает выбрать s-1; s-1+true, null+false, null+undefined дают disabled. Прямые проверки disabled и точных onChange/inner.mock.calls.",
+        "basis": "FR-001 и edge case пробного урока без карточки сохраняют возможность обычного оформления, а FR-011 требует сохранения привязки доли; backend refund test «should keep refunds when a trial name is corrected and the student is linked» в paymentRefunds.test.ts:65 проверяет тот же переход, обычные ограничения редактирования на базе сохраняются.",
+        "regression": "Запрет первого выбора, освобождение связанной/неидентифицированной оплаты или неверный ID при выборе дают ошибку.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/LessonForm/components/__tests__/StudentSelector.test.tsx · allows reassignment only after all standalone refunds are excluded (четыре состояния)",
+        "before": "До появления материализованной оплаты не было distinction standalone и active refund; все старые проверки без изменений.",
+        "after": "standalone=true, refunded=0 разрешает выбрать s-2; true+300, false+0, undefined+0 disabled; точные вызовы изменения поля.",
+        "basis": "FR-011 сохраняет обычные исправления при отсутствии активных возвратов; FR-012 сохраняет связь оплаты и возврата; backend refundCorrections.test.ts:187 «should allow a student correction only after the standalone refund has been voided» подтверждает возврат редактируемости.",
+        "regression": "Если кнопку разблокируют пока возврат действует, либо блокировка останется после исключения отдельной оплаты, disabled/моки расходятся.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/LessonViewDialog/LessonDialogActions/__tests__/LessonDialogActions.test.tsx · should call openCancelConfirmForLesson with lesson when cancel button is clicked; should pass correct lesson to openCancelConfirmForLesson",
+        "before": "Реальный клик, затем сам тест делал allSettled(openCancelConfirmForLesson,params:lesson), проверял confirmDialog.open. Если обработчик кнопки не работал, ручной allSettled маскировал ошибку.",
+        "after": "fork подменяет только getCancellationInfoFx с ответом null, клик, waitFor confirmDialog.open, exact once fetch({lesson,origin:\"view\"}), cancellingLesson=lesson; больше нет вызова event из теста.",
+        "basis": "FR-016 требует один путь подтверждения из окна урока. Доказательство дефекта старого теста — ручной вызов проверяемого события после клика сам открывал диалог; новая проверка непосредственно зависит от клика.",
+        "regression": "Если кнопка не вызывает отмену, неверный урок/origin, повторный запрос — тест падает.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/PaymentReceiptDialog/__tests__/PaymentReceiptDialog.test.tsx · Общая receipt fixture и прежние сценарии деталей/редактирования/повтора",
+        "before": "Групповая receipt с двумя долями (удалённый и живой урок); проверялись отсутствующая дата, действия, повтор редактирования и точный key.",
+        "after": "Добавлены isStandalone=false, refunds=[], refundedAmount=0 каждой доли; прежние поля и все прежние assertions сохранены.",
+        "basis": "FR-002/011 расширяют модель receipt; FR-011 сохраняет прежние правила для оплаты без возврата.",
+        "regression": "Ошибочная обработка исходной даты, потеря deleted/live деталей, новый idempotency key на повторе дают прежние падения.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/PaymentReceiptDialog/__tests__/PaymentReceiptDialog.test.tsx · передаёт подтверждение исходного дня оплаты только по явному выбору (false/true)",
+        "before": "Отдельной проверки отправки confirmDate не было; прежнее отображение отсутствующей даты сохранено.",
+        "after": "Standalone с отсутствующей датой, refund 300; checkbox видим и initially unchecked; два сценария сохранения отправляют точный update payload, в одном confirmDate отсутствует, во втором true; дата, сумма 180000 и доля совпадают.",
+        "basis": "Edge case о платеже без явной даты и FR-011 о допустимом исправлении исходной даты; подтверждение должно быть явным, чтобы при простой правке не изменить семантику даты.",
+        "regression": "Автоматическое подтверждение, потеря отметки при клике, изменение суммы/даты или дублированный запрос не проходят.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/PaymentReceiptDialog/__tests__/PaymentReceiptDialog.test.tsx · разрешает сохранить нулевую отдельную оплату после исключения возвратов",
+        "before": "Нулевое отдельное поступление у lesson на базе допустимо и отсутствует в истории (backend incomeHistory.test.ts «should leave out a paid lesson with a zero received amount»); отдельной receipt fixture не было.",
+        "after": "Standalone receipt с живой долей и refunds=[]; очистка обоих полей даёт disabled, ввод 0/0 enabled, строгая проверка payload amountKopecks=0 и allocations=0, дата/revision сохранены.",
+        "basis": "FR-011 для оплаты без активных возвратов сохраняет обычные правила. База уже допускает paid lesson с receivedAmount=0. Дополнительный E2E «репетитор уточняет дату старой оплаты и исправляет сумму до нуля после исключения возврата» фактически создаёт/исключает возврат, проверяет paid=true, amount=0, paymentReceiptId=null.",
+        "regression": "Если UI не принимает явный ноль либо принимает пустые поля, отправляет неверную сумму/распределение, тест падает. Переход/сохранение в БД проверяют отдельно E2E и backend refundCorrections.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/__tests__/ReportsPage.test.tsx · ReportsPage: вкладки, ARIA, совместная загрузка, сохранение сводки при ошибке",
+        "before": "statistics и emptyHistory содержали старые поля; пять проверок вкладок/панели/загрузки и ошибки.",
+        "after": "Фикстуры дополняют averageLessonPrice=5000 (=earnings 50000/10), нулевые refundCount/Total и netTotal=0, т.к. gross=0. Утверждения и моки загрузки прежние.",
+        "basis": "FR-007/020: обязательные новые поля обеих моделей; при no refunds и gross 0 баланс 0.",
+        "regression": "Неверная вкладка, пропуск запроса истории, сломанная aria association либо исчезновение сводки сохраняют прежние падения.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/FinancialStatistics/CommissionCards/__tests__/CommissionCards.test.tsx · CommissionCards: скрытие без commission, caption по дате оплаты, нулевая карточка",
+        "before": "Fixture earnings=50000/completed=10; прежние суммы/комиссионный флаг, четыре проверки.",
+        "after": "Добавлены averageLessonPrice=5000, refund sums/count=0/net=0; assertions неизменны.",
+        "basis": "FR-012: возвраты не меняют комиссию; новые поля Statistics нужны по контракту.",
+        "regression": "Неправильная видимость, сумма или подпись комиссии обнаруживаются прежними проверками.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/FinancialStatistics/DebtCard/__tests__/DebtCard.test.tsx · DebtCard: totals/overdue и fallback 0",
+        "before": "Fixture старых Statistics с gross=25000; две проверки долга/просрочки/отсутствующих полей.",
+        "after": "Добавлены averageLessonPrice=5000, refund sums/count=0, net=25000; assertions не изменены.",
+        "basis": "FR-012: возврат не меняет задолженность; расширение DTO FR-007/020.",
+        "regression": "Неверные долг/просрочка или fallback по-прежнему отвергаются.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/FinancialStatistics/IncomeCards/__tests__/IncomeCards.test.tsx · IncomeCards: заработок/поступления, ID, отсутствие независимой предоплаты, fallback, переход к истории, копейки",
+        "before": "Fixture gross 25000; проверки карточек сохранены. Missing gross/count -> 0; gross=1500.5 -> \"1 500,50 ₽\" по ID payments-in-range.",
+        "after": "averageLessonPrice=5000, refund sums/count=0, net=25000; отсутствующий gross получает net=0; при gross=1500.5 net=1500.5. То же точное сравнение с ID, остальные проверки неизменны.",
+        "basis": "FR-007 gross и net отдельны, при отсутствии refund равны. Fixture согласована; отдельный RefundTax.test.tsx «uses the supplied period totals and keeps past lessons out of the average» проверяет различающиеся gross/refunds/net.",
+        "regression": "Неверные валовые поступления, копейки, старые карточки или переход к истории не проходят. В новом сценарии отрицательное net и отличающиеся суммы проверяются раздельно.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/FinancialStatistics/PeriodIndependentStats/__tests__/PeriodIndependentStats.test.tsx · PeriodIndependentStats: caption, prepaid value/0, remaining commission visibility/caption",
+        "before": "Старые 6 проверок на группу/предоплату/комиссию.",
+        "after": "Добавлены averageLessonPrice=5000, нулевые refund sums/count/net. Остальная fixture и assertions прежние.",
+        "basis": "FR-017 сохранение независимой предоплаты, FR-012 сохранение комиссии, расширение DTO.",
+        "regression": "Неправильный prepaid, fallback, скрытие/подпись комиссии всё ещё приводят к падению.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/FinancialStatistics/__tests__/FinancialStatistics.test.tsx · FinancialStatistics: single-rate tax label/caption и прочие сценарии",
+        "before": "«Налоги (6%)» и «Сумма налога по оплатам за период»; другие тесты суммы и видимости.",
+        "after": "Новые поля statistics; точный label ставки сохранён, подпись заменена на «Оценка с остатка оплат за период после всех возвратов»; остальные asserts не менялись.",
+        "basis": "FR-008 прямо требует оценку по остатку после всех возвратов исходного платежа.",
+        "regression": "Старая вводящая в заблуждение подпись, порча ставки или суммы выявляется. Новый тест RefundTax проверяет реальный новый налоговый текст и валовое exempt.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/IncomeHistory/__tests__/IncomeHistory.test.tsx · IncomeHistory: load error, empty with create action, range heading/summary, next-page loading/error",
+        "before": "Проверки error/absence «Поступило за период», empty «За выбранный период поступлений нет», кнопка записи, нет list; заголовок «Поступления за [range]», summary, total; loading button «Загружаем оплаты…» и error следующие оплаты.",
+        "after": "«Поступило», «За этот период нет оплат и возвратов», «Оплаты и возвраты за [range]», «Загружаем операции…» и error про операции; остальные assert структуры, суммы, событий и aria сохранены.",
+        "basis": "FR-006/007: истории включают возвраты, пустая только без обоих видов, стандартные labels по spec. FR-007 прямо называет «Поступило».",
+        "regression": "Неправильно показанный пустой summary, отсутствие создания, неверный диапазон, пропуск загрузки/ошибки по-прежнему отвергается. RefundHistory.test.tsx отдельно проверяет refund-only период и следующую страницу.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/IncomeHistory/__tests__/IncomeHistoryPayments.test.tsx · IncomeHistoryPayments: grouped receipt count/lesson details, inferred date of deleted trial, missing date merge preview, merge retry",
+        "before": "Фабрики receipt/allocation имели исходные IDs, revision, date, суммы; все четыре поведенческие проверки с живыми/удалёнными уроками, merge across pages/retry.",
+        "after": "Добавлены refundedAmount=0, isStandalone=false, refunds=[]; assertions не менялись.",
+        "basis": "FR-007/011: обычные оплаты без возвратов сохраняют поведение; новые поля отражают их состояние.",
+        "regression": "Двойной счёт grouped receipt, ошибка открытия живого урока/даты и потеря выбранных оплат/ключа retry всё ещё выявляются.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/IncomeHistory/__tests__/incomeHistory.fixtures.ts · makeHistory fixture для IncomeHistory.test.tsx, IncomeHistoryPayments.test.tsx и RefundHistory.test.tsx",
+        "before": "summary.total = sum(day.total), count=entries.length + remainingCount, прежние tax/commission null.",
+        "after": "Добавлены refundCount=0, refundTotal=0, netTotal=sum(day.total). Потребители базовых сценариев передают только single/receipt; новый refund-only test строит summary отдельно с refundCount=1, refundTotal=300.01, netTotal=-300.01.",
+        "basis": "FR-007, контракт summary: no-refunds fixture сохраняет прежние значения и добавляет необходимые новые. Общий helper принимает day, содержащий union, но все текущие вызовы передают только оплаты или формируют summary явно; проверок не потеряно.",
+        "regression": "Прежние тесты по-прежнему отклоняют ошибочную сумму/счётчики/пагинацию; новые refund сценарии используют отдельный явный новый summary.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/IncomeHistory/components/IncomeHistoryEmpty/__tests__/IncomeHistoryEmpty.test.tsx · IncomeHistoryEmpty: пустая история и инструкция обновления",
+        "before": "Точный «За выбранный период поступлений нет» и регулярка «выберите период и нажмите «Обновить»».",
+        "after": "Точные «За этот период нет оплат и возвратов» и «Выберите другой период и нажмите «Обновить»».",
+        "basis": "FR-007 пустая история только при отсутствии обоих типов; инструкция не исчезает.",
+        "regression": "Старая неправильная пустая подпись или отсутствие инструкции выявляются, точность сравнения повышена.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/IncomeHistory/components/IncomeHistoryLoadMore/__tests__/IncomeHistoryLoadMore.test.tsx · IncomeHistoryLoadMore: loading button aria-busy/disabled",
+        "before": "Поиск «Загружаем оплаты…», проверка aria-busy/disabled и блокировки вызова.",
+        "after": "«Загружаем операции…», остальные утверждения прежние.",
+        "basis": "FR-007 пагинация охватывает оплаты и возвраты.",
+        "regression": "Пропавший статус загрузки или лишний вызов обработчика во время загрузки по-прежнему отвергаются.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/IncomeHistory/components/IncomeHistoryRow/__tests__/IncomeHistoryRow.test.tsx · IncomeHistoryRow: сумма 1999.5, mismatch 2000 vs 2500; тип fixture",
+        "before": "Проверялся текст суммы без знака, имя, отсутствие архив/пробный; доступный mismatch img с полученной суммой и стоимостью.",
+        "after": "Точные суммы +money(1999.5,true) и +money(2000,true), прежний mismatch ARIA и все прочие проверки. renderRow теперь IncomeHistoryItem.",
+        "basis": "FR-006/007 и User Story 2 scenario 3: в день два движения со своими знаками.",
+        "regression": "Если знак исчез, сумма/имя неверны либо mismatch icon отсутствует, проверки падают.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/IncomeHistory/components/IncomeHistoryRow/__tests__/IncomeHistoryRow.test.tsx · shows the applicable way to correct a mismatch for a receipt true/false",
+        "before": "Отдельной проверки разного пути исправления не было.",
+        "after": "Обычный entry и standalone receipt с активным возвратом; hover mismatch, tooltip должен содержать «Открыть поступление» → «Изменить поступление» либо поле «Получено».",
+        "basis": "FR-011 исходная оплата с возвратами редактируется через receipt, обычная сохраняет старые правила.",
+        "regression": "Неверная инструкция для конкретного типа, нет доступного img/tooltip — тест падает.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/IncomeHistory/components/IncomeHistorySummary/__tests__/IncomeHistorySummary.test.tsx · IncomeHistorySummary: gross total/number, tax hidden и прочие сценарии",
+        "before": "baseSummary total=17700.5, count=10; exact «Поступило за период», ID income-history-total amount и «10 поступлений», отсутствие Tax.",
+        "after": "Добавлены refundCount/Total=0, net=17700.5, label «Поступило»; прежние суммы/assertions неизменны.",
+        "basis": "FR-007 прямо использует label «Поступило» для gross, новые независимые итоги.",
+        "regression": "Неверная gross сумма, количество и видимость налогов сохраняют прежние падения; новый RefundHistory/RefundTax проверяет чистый и refund итог при ненулевых возвратах.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/model/__tests__/incomeHistory.fixtures.ts · makeHistory fixture моделей: incomeHistory.model.test.ts, incomeHistory.effects.test.ts, incomeHistory.helpers.test.ts, reportsSessionReset.test.ts, incomeHistoryReload.model.test.ts",
+        "before": "Фиктивная история из дат одиночных оплат, summary.total=total, count=dates.length + remainingCount, прочие поля прежние.",
+        "after": "Добавлены refundCount/Total=0, netTotal=total, старые поля и формирование дат не менялись.",
+        "basis": "FR-007 расширяет DTO; все потребители прежней fixture создают историю оплат без возвратов.",
+        "regression": "Сохранены strict сравнения объединённой истории/старых ответов, курсоров, сессии, запроса следующей страницы в потребителях.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/model/__tests__/incomeHistoryReload.model.test.ts · receipt fixture для проверки перезагрузки истории, открытия/закрытия и мутации",
+        "before": "Receipt fixture и allocation имели revision, student, amount, dates; existing assertions запросов и состояния.",
+        "after": "isStandalone=false, refunds=[], refundedAmount=0; неизменны прежние поля и assertions.",
+        "basis": "FR-011 сохраняет receipt без действующих возвратов, расширение контракта.",
+        "regression": "Потеря прежнего выбранного receipt/урока или некорректный refresh по-прежнему отвергаются.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/model/__tests__/incomeHistoryReload.model.test.ts · discards a stale summary after confirming a receipt in the same report period",
+        "before": "Два асинхронных ответа, приведённых as Statistics: sum=3000/count=1 refreshed, sum=3000/count=2 initial; строгий toEqual(refreshed) до и после позднего ответа.",
+        "after": "Оба создаются через типизированный makeStatistics, с теми же суммами/счётчиками и net=3000; toEqual до/после сохранён.",
+        "basis": "FR-007/015 расширения ответа Statistics и сохранение свежих данных. Устранена небезопасная неполная fixture, счётчик по-прежнему различается.",
+        "regression": "Принятие позднего initial с count=2 вместо 1 вызывает провал exact equality.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/model/__tests__/reportsSessionReset.test.ts · reportsSessionReset: logout/tutorSessionCleared и поздний history response",
+        "before": "Стор Statistics предварительно подставлен {earnings:1500} as Statistics, history/version/tab/applied range/errors; checks сброса.",
+        "after": "makeStatistics({earnings:1500,completedLessons:1,totalLessons:1,averageLessonPrice:1500}), остальные state и assertions сохранены.",
+        "basis": "FR-020 новый average; типизированная fixture, всё ещё непустая.",
+        "regression": "Если статистика не очищена к завершению сессии либо поздняя история принята, проверки сброса/старого ответа по-прежнему падают.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/model/__tests__/statistics.model.test.ts · refund statistics response: rejects an incomplete server response missing each field / accepts negative cash flow and supplied average",
+        "before": "Базовые сценарии statistics.model тестировали диапазон/загрузку; прежние не изменены.",
+        "after": "MSW пропускает реальные loadStatisticsFx через HTTP: по очереди omitted refundsInRangeSum/refundsInRangeCount/netPaymentsInRangeSum/averageLessonPrice -> store=null + точная ошибка. Полный ready с earnings=-300, net=-300, refunds=300/1, average=700 -> exact state и error=null.",
+        "basis": "FR-007/019/020: обязательные денежные итоги могут быть отрицательными, среднее независимо от заработка; ошибка должна быть видна вместо ложных нулей.",
+        "regression": "Если принять неполный DTO, ошибка отсутствует или state заполнен; при отбрасывании отрицательных данных/пересчёте среднего полный response не совпадёт.",
+        "verdict": "justified"
+      }
+    ]
+  }
+}

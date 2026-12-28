@@ -12,6 +12,10 @@ const createStatistics = (overrides: Partial<Statistics> = {}): Statistics => ({
   upcomingLessons: 3,
   totalLessons: 14,
   earnings: 50000,
+  averageLessonPrice: 5000,
+  refundsInRangeSum: 0,
+  refundsInRangeCount: 0,
+  netPaymentsInRangeSum: 25000,
   lastMonthEarnings: 40000,
   lostEarnings: 2000,
   upcomingIncome: 10000,
@@ -33,7 +37,9 @@ describe("FinancialStatistics", () => {
   it("renders tax card with single rate label", () => {
     render(<FinancialStatistics statistics={createStatistics()} />);
     expect(screen.getByText("Налоги (6%)")).toBeInTheDocument();
-    expect(screen.getByText("Сумма налога по оплатам за период")).toBeInTheDocument();
+    expect(
+      screen.getByText("Оценка с остатка оплат за период после всех возвратов")
+    ).toBeInTheDocument();
   });
 
   it("marks the tax amount with the test id used by e2e", () => {

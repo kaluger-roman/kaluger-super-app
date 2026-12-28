@@ -37,15 +37,17 @@ export const IncomeHistory: FC = () => {
     openMerge: incomeHistoryPaymentsModel.mergePreviewOpened,
   });
 
-  const isEmpty = history !== null && history.summary.count === 0;
+  const isEmpty =
+    history !== null && history.summary.count === 0 && history.summary.refundCount === 0;
 
   return (
     <Styled.Section role="region" aria-label="История поступлений">
       {selection === null ? (
         <Styled.Header>
           <Typography variant="body2" color="text.secondary">
-            {appliedRange ? `Поступления за ${formatAppliedPeriod(appliedRange)}` : "Поступления"}
-            {" по дате получения денег, от новых к старым"}
+            {appliedRange
+              ? `Оплаты и возвраты за ${formatAppliedPeriod(appliedRange)}`
+              : "Оплаты и возвраты"}
           </Typography>
           <Styled.HeaderActions>
             <Button

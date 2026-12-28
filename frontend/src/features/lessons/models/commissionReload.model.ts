@@ -20,7 +20,7 @@ import * as paymentReceiptsModel from "./paymentReceipts.model";
 const lessonMutated = [
   lessonModel.addLessonFx.doneData,
   lessonModel.lessonChanged,
-  paymentReceiptsModel.receiptMutationSucceeded,
+  paymentReceiptsModel.receiptDataRefreshRequested,
   lessonModel.removeLessonFx.doneData,
 ];
 

@@ -1,6 +1,7 @@
 import request from "supertest";
 import { app } from "../../../index";
 import { prisma } from "../../../lib/prisma";
+import * as paymentLedger from "../../../services/paymentLedger";
 import { generateToken } from "../../../utils/auth";
 import { faker } from "@faker-js/faker";
 import { uniqueEmail } from "../../../__tests__/helpers";
@@ -760,15 +761,59 @@ describe("getStatistics controller", () => {
     expect(res.body.paymentsInRangeSum).toBe(1500);
   });
 
+  it.each([{ startDate: "garbage" }, { endDate: "garbage" }])(
+    "returns a bad request for an invalid period %j",
+    async (query) => {
+      await request(app)
+        .get("/api/statistics")
+        .set("Authorization", `Bearer ${authToken}`)
+        .query(query)
+        .expect(400, { error: "Некорректный период" });
+    }
+  );
+
   it("handles database errors gracefully", async () => {
-    const originalAggregate = prisma.lesson.aggregate;
-    prisma.lesson.aggregate = jest.fn().mockRejectedValueOnce(new Error("DB error"));
+    const snapshot = paymentLedger.withPaymentSnapshot;
+    let aggregateCalls = 0;
+    const read = jest
+      .spyOn(paymentLedger, "withPaymentSnapshot")
+      .mockImplementationOnce((callback) =>
+        snapshot(async (tx) => {
+          const aggregate = jest
+            .spyOn(tx.lesson, "aggregate")
+            .mockRejectedValueOnce(new Error("DB error"));
+          try {
+            return await callback(tx);
+          } finally {
+            aggregateCalls = aggregate.mock.calls.length;
+            aggregate.mockRestore();
+          }
+        })
+      );
+    try {
+      await request(app)
+        .get("/api/statistics")
+        .set("Authorization", `Bearer ${authToken}`)
+        .expect(500, { error: "Внутренняя ошибка сервера" });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(aggregateCalls).toBeGreaterThan(0);
+    } finally {
+      read.mockRestore();
+    }
+  });
 
-    await request(app)
-      .get("/api/statistics")
-      .set("Authorization", `Bearer ${authToken}`)
-      .expect(500);
-
-    prisma.lesson.aggregate = originalAggregate;
+  it("handles a failure to acquire the statistics snapshot gracefully", async () => {
+    const read = jest
+      .spyOn(paymentLedger, "withPaymentSnapshot")
+      .mockRejectedValueOnce(new Error("DB error"));
+    try {
+      await request(app)
+        .get("/api/statistics")
+        .set("Authorization", `Bearer ${authToken}`)
+        .expect(500, { error: "Внутренняя ошибка сервера" });
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      read.mockRestore();
+    }
   });
 });

@@ -2,21 +2,36 @@ import { combine, createStore, sample } from "effector";
 
 import { extractAxiosError } from "@shared";
 
-import { isPaymentDraftComplete } from "./paymentAmounts.helpers";
+import { getPaymentKopecks, isPaymentDraftComplete } from "./paymentAmounts.helpers";
 import { resolvePaymentAttempt } from "./paymentAttempt.helpers";
 import type { PaymentAttempt } from "./paymentAttempt.helpers";
-import { buildReceiptUpdate } from "./paymentReceiptEditor.helpers";
+import {
+  buildReceiptUpdate,
+  canEditReceiptToZero,
+  refundEditError,
+} from "./paymentReceiptEditor.helpers";
 import * as editor from "./paymentReceiptEditor.model";
 import * as receipts from "./paymentReceipts.model";
 
 const $attempt = createStore<PaymentAttempt | null>(null);
 export const $error = createStore<string | null>(null);
 
+export const $refundError = combine(receipts.$receipt, editor.$editDraft, refundEditError);
+export const $allowZero = combine(receipts.$receipt, editor.$editDraft, canEditReceiptToZero);
 export const $canEdit = combine(
   receipts.$receipt,
   editor.$editDraft,
   editor.$saving,
-  (receipt, draft, pending) => receipt !== null && !pending && isPaymentDraftComplete(draft)
+  $refundError,
+  $allowZero,
+  (receipt, draft, pending, invalid, allowZero) =>
+    receipt !== null && !pending && !invalid && isPaymentDraftComplete(draft, allowZero)
+);
+export const $zeroCorrection = combine(
+  $canEdit,
+  $allowZero,
+  editor.$editDraft,
+  (canEdit, allowZero, draft) => canEdit && allowZero && getPaymentKopecks(draft.amount) === 0
 );
 export const $canSplit = combine(
   receipts.$receipt,
@@ -24,14 +39,18 @@ export const $canSplit = combine(
   editor.$saving,
   (receipt, dates, pending) =>
     Boolean(
-      !pending && receipt && receipt.allocations.every(({ allocationId }) => dates[allocationId])
+      !pending &&
+      receipt &&
+      !receipt.refunds.length &&
+      receipt.allocations.every(({ allocationId }) => dates[allocationId])
     )
 );
 export const $canVoid = combine(
   receipts.$receipt,
   editor.$confirmedNoMoney,
   editor.$saving,
-  (receipt, confirmed, pending) => Boolean(receipt && confirmed && !pending)
+  (receipt, confirmed, pending) =>
+    Boolean(receipt && !receipt.refunds.length && confirmed && !pending)
 );
 
 const editPrepared = sample({
@@ -40,12 +59,13 @@ const editPrepared = sample({
     receipt: receipts.$receipt,
     draft: editor.$editDraft,
     added: editor.$addedCandidates,
+    confirmDate: editor.$confirmDate,
     canSubmit: $canEdit,
     previous: $attempt,
   },
   filter: ({ canSubmit }) => canSubmit,
-  fn: ({ receipt, draft, added, previous }, requestId) => {
-    const input = buildReceiptUpdate(receipt!, draft, added);
+  fn: ({ receipt, draft, added, confirmDate, previous }, requestId) => {
+    const input = buildReceiptUpdate(receipt!, draft, added, confirmDate);
     const attempt = resolvePaymentAttempt(
       { kind: "edit", id: receipt!.id, input },
       previous,
@@ -144,6 +164,7 @@ sample({
     voidPrepared,
     editor.editorStageChanged,
     editor.editDraftChanged,
+    editor.dateConfirmationChanged,
   ],
   fn: () => null,
   target: $error,

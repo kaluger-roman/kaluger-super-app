@@ -1,0 +1,1 @@
+export { PaymentReceiptEditContent } from "./PaymentReceiptEditContent";

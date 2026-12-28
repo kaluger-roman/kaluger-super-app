@@ -1,117 +1,177 @@
+import { isAxiosError } from "axios";
 import { createEvent, sample, createStore, createEffect } from "effector";
 
-import { lessonModel } from "@entities";
-import type { Lesson } from "@shared";
-import { formatDateLong, formatTime, lessonsApi } from "@shared";
+import { lessonModel, userModel } from "@entities";
+import { extractAxiosError, lessonsApi, notificationsModel } from "@shared";
+import type { Lesson, LessonCancellationInfo, RefundCancellationChoice } from "@shared";
 
-import * as lessonsConfirmDialogModel from "./lessonsConfirmDialog.model";
+import { cancellationMessage, prepareCancellation } from "./lessonCancellation.helpers";
+import type {
+  CancellationCommand,
+  CancellationOrigin,
+  CancellationRequest,
+  CancellationResult,
+} from "./lessonCancellation.types";
+import * as dialogs from "./lessonsConfirmDialog.model";
 
-export type CancellationInfo = {
-  nextLessonId: string;
-  nextLessonStartTime: string;
-  nextLessonStudentName: string;
-  transferAmount: number;
-  transferDate: string;
-} | null;
-
-const KEPT_PAYMENT_NOTE =
-  "Оплата останется у этого урока: следующего неоплаченного урока с той же стоимостью нет.";
-
+const $origin = createStore<CancellationOrigin | null>(null);
+const $request = createStore<CancellationRequest | null>(null);
+const $submitted = createStore<CancellationCommand | null>(null);
 export const $cancellingLesson = createStore<Lesson | null>(null);
-export const $cancellationInfo = createStore<CancellationInfo>(null);
+export const $cancellationInfo = createStore<LessonCancellationInfo>(null);
+export const $refundInfo = $cancellationInfo.map((info) => (info && "kind" in info ? info : null));
+export const $choice = createStore<RefundCancellationChoice | null>(null);
+export const $conflict = createStore<string | null>(null);
 
 export const lessonCancelRequested = createEvent<Lesson>();
+export const dialogCancellationRequested = createEvent<CancellationRequest>();
+export const cancellationContextDismissed = createEvent<CancellationOrigin | "all">();
+export const cancellationContextReplaced = createEvent<CancellationOrigin>();
 export const lessonCancellationConfirmed = createEvent();
+export const choiceChanged = createEvent<RefundCancellationChoice>();
+export const cancellationClosed = createEvent();
+const requested = createEvent<CancellationRequest>();
+const loaded = createEvent<CancellationResult>();
 
-sample({
-  clock: lessonCancelRequested,
-  target: $cancellingLesson,
-});
-
-export const getCancellationInfoFx = createEffect(
-  async (lessonId: string): Promise<CancellationInfo> => {
-    try {
-      return await lessonsApi.getCancellationInfo(lessonId);
-    } catch (error) {
-      console.error("Failed to get cancellation info:", error);
-      return null;
-    }
+export const getCancellationInfoFx = createEffect(async ({ lesson }: CancellationRequest) => {
+  try {
+    return await lessonsApi.getCancellationInfo(lesson.id);
+  } catch (error) {
+    console.error("Failed to get cancellation info");
+    throw error;
   }
-);
+});
 
 sample({
   clock: lessonCancelRequested,
-  fn: (lesson) => lesson.id,
-  target: getCancellationInfoFx,
+  fn: (lesson): CancellationRequest => ({ lesson, origin: "list" }),
+  target: requested,
+});
+sample({ clock: dialogCancellationRequested, target: requested });
+sample({ clock: requested, target: $request });
+sample({ clock: requested, fn: ({ origin }) => origin, target: $origin });
+sample({ clock: requested, fn: ({ lesson }) => lesson, target: $cancellingLesson });
+sample({
+  clock: [requested, cancellationClosed],
+  fn: () => null,
+  target: [$cancellationInfo, $choice, $submitted],
+});
+sample({
+  clock: [lessonCancelRequested, dialogCancellationRequested, cancellationClosed],
+  fn: () => null,
+  target: $conflict,
+});
+sample({
+  clock: cancellationContextDismissed,
+  source: $origin,
+  filter: (origin, dismissed) => Boolean(origin && (dismissed === "all" || dismissed === origin)),
+  target: [cancellationClosed, dialogs.confirmDialogClosed],
+});
+sample({
+  clock: cancellationContextReplaced,
+  source: $origin,
+  filter: (origin, replacement) => origin === replacement,
+  target: cancellationClosed,
+});
+sample({
+  clock: cancellationClosed,
+  fn: () => null,
+  target: [$request, $cancellingLesson, $origin],
+});
+sample({
+  clock: [userModel.logoutUser, userModel.tutorSessionCleared],
+  target: [cancellationClosed, dialogs.confirmDialogClosed],
+});
+sample({
+  clock: dialogs.confirmDialogClosed,
+  source: $submitted,
+  filter: (submitted) => !submitted,
+  target: cancellationClosed,
 });
 
-// Защита от гонки: при двойном клике на «Отменить» (быстро урок A, потом B)
-// ответ медленного запроса A может прийти позже B, и без фильтра по params
-// диалог откроется для B с финансовыми данными A. Сравниваем `params`
-// (lesson id запроса) с текущим `$cancellingLesson` и отбрасываем устаревшие
-// ответы.
+sample({ clock: requested, target: getCancellationInfoFx });
 sample({
   clock: getCancellationInfoFx.done,
-  source: $cancellingLesson,
-  filter: (cancellingLesson, { params }) => cancellingLesson?.id === params,
-  fn: (_, { result }) => result,
-  target: $cancellationInfo,
+  source: $request,
+  filter: (request, { params }) => request === params,
+  fn: (_, { params, result }) => ({ lesson: params.lesson, info: result }),
+  target: loaded,
 });
-
-sample({
-  clock: getCancellationInfoFx.done,
-  source: $cancellingLesson,
-  filter: (cancellingLesson, { params }) => cancellingLesson?.id === params,
-  fn: (cancellingLesson, { result: cancellationInfo }) => {
-    let message = "Вы уверены, что хотите отменить этот урок?";
-
-    if (!cancellationInfo && cancellingLesson?.isPaid) {
-      message = `${message}\n\n${KEPT_PAYMENT_NOTE}`;
-    }
-
-    if (cancellationInfo) {
-      const { nextLessonStartTime, nextLessonStudentName, transferAmount, transferDate } =
-        cancellationInfo;
-
-      const formattedDate = formatDateLong(nextLessonStartTime);
-      const formattedTime = formatTime(nextLessonStartTime);
-      const formattedTransferDate = formatDateLong(transferDate);
-
-      message = `Вы уверены, что хотите отменить этот урок?\n\nОплата в размере ${transferAmount} ₽ от ${formattedTransferDate} будет перенесена на следующий урок:\n\n📅 ${formattedDate} в ${formattedTime}\n👤 ${nextLessonStudentName}`;
-    }
-
-    return {
-      open: true,
-      title: "Отменить урок",
-      message,
-      action: () => lessonCancellationConfirmed(),
-      severity: "warning" as const,
-    };
-  },
-  target: lessonsConfirmDialogModel.confirmDialogOpened,
+const failed = sample({
+  clock: getCancellationInfoFx.fail,
+  source: $request,
+  filter: (request, { params }) => request === params,
+  fn: (_, failure) => failure,
 });
-
+export const cancelledElsewhere = sample({
+  clock: failed,
+  filter: ({ error }) => isAxiosError(error) && error.response?.status === 409,
+  fn: ({ params }) => params,
+});
 sample({
-  clock: lessonCancellationConfirmed,
-  source: $cancellingLesson,
-  filter: Boolean,
-  fn: (lesson) => ({
-    id: lesson.id,
-    data: { status: "CANCELLED" as const },
+  clock: cancelledElsewhere,
+  fn: ({ lesson }) => lesson.id,
+  target: lessonModel.syncLessonFx,
+});
+sample({
+  clock: failed,
+  fn: ({ error }) =>
+    extractAxiosError(error, "Не удалось проверить оплату. Повторите отмену урока."),
+  target: notificationsModel.showErrorEvent,
+});
+sample({ clock: failed, target: [cancellationClosed, dialogs.confirmDialogClosed] });
+
+sample({ clock: loaded, fn: ({ info }) => info, target: $cancellationInfo });
+sample({ clock: loaded, fn: () => null, target: $request });
+sample({
+  clock: loaded.filterMap(({ lesson, info }) => cancellationMessage(lesson, info) ?? undefined),
+  fn: (message) => ({
+    open: true,
+    title: "Отменить урок",
+    message,
+    action: lessonCancellationConfirmed,
+    severity: "warning" as const,
   }),
-  target: lessonModel.updateLesson,
+  target: dialogs.confirmDialogOpened,
+});
+sample({ clock: choiceChanged, target: $choice });
+
+const prepared = sample({
+  clock: lessonCancellationConfirmed,
+  source: {
+    lesson: $cancellingLesson,
+    info: $refundInfo,
+    choice: $choice,
+    loading: $request,
+    pending: lessonModel.updateLessonFx.pending,
+  },
+  fn: prepareCancellation,
+}).filterMap((command) => command ?? undefined);
+sample({ clock: prepared, target: [$submitted, lessonModel.updateLesson] });
+
+const conflict = sample({
+  clock: lessonModel.updateLessonFx.fail,
+  source: { submitted: $submitted, lesson: $cancellingLesson, origin: $origin },
+  filter: ({ submitted }, { params, error }) =>
+    submitted === params && isAxiosError(error) && error.response?.status === 409,
+  fn: ({ lesson, origin }, { error }) => ({
+    lesson,
+    origin,
+    message: extractAxiosError(error, "Условия отмены изменились. Подтвердите выбор заново."),
+  }),
+});
+sample({ clock: conflict, fn: ({ message }) => message, target: $conflict });
+sample({
+  clock: conflict.filterMap(({ lesson, origin }) =>
+    lesson && origin ? { lesson, origin } : undefined
+  ),
+  target: requested,
 });
 
 sample({
   clock: lessonModel.updateLessonFx.doneData,
   source: $cancellingLesson,
-  filter: (cancellingLesson, lesson) =>
-    Boolean(
-      cancellingLesson &&
-      lesson &&
-      cancellingLesson.id === lesson.id &&
-      lesson.status === "CANCELLED"
-    ),
-  fn: () => null,
-  target: [$cancellingLesson, $cancellationInfo],
+  filter: (current, lesson) =>
+    Boolean(current && lesson && current.id === lesson.id && lesson.status === "CANCELLED"),
+  target: cancellationClosed,
 });

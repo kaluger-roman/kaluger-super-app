@@ -81,15 +81,17 @@ export const componentOverrides = {
       root: {
         "& .MuiOutlinedInput-root": {
           borderRadius: 12,
-          "& fieldset": {
-            borderColor: "#C8E6C8",
-          },
-          "&:hover fieldset": {
-            borderColor: "#4CAF50",
-          },
-          "&.Mui-focused fieldset": {
-            borderColor: "#2E7D47",
-            borderWidth: 2,
+          "&:not(.Mui-error)": {
+            "& fieldset": {
+              borderColor: "#C8E6C8",
+            },
+            "&:hover fieldset": {
+              borderColor: "#4CAF50",
+            },
+            "&.Mui-focused fieldset": {
+              borderColor: "#2E7D47",
+              borderWidth: 2,
+            },
           },
         },
         "& .MuiInputLabel-root": {

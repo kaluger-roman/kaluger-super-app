@@ -5,7 +5,7 @@ import { ExpandLess, ExpandMore } from "@mui/icons-material";
 import { Box, Checkbox, Chip, Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
-import { paymentReceiptsModel } from "@features";
+import { paymentReceiptsModel, RefundConfirmation } from "@features";
 import { formatCurrency, formatDay, isPaymentDateMissing, pluralize } from "@shared";
 import type { IncomeHistoryItem } from "@shared";
 
@@ -32,7 +32,12 @@ export const PaymentHistoryEntry: FC<PaymentHistoryEntryProps> = ({ entry, date 
   });
   const selecting = selection !== null;
 
-  if (entry.kind === "single" && !selecting) return <IncomeHistoryRow entry={entry} />;
+  if (
+    !selecting &&
+    (entry.kind === "single" || (entry.isStandalone && entry.allocations[0]?.lessonId))
+  ) {
+    return <IncomeHistoryRow entry={entry} />;
+  }
 
   const name = getIncomeHistoryItemName(entry);
   const amount = formatCurrency(entry.receivedAmount, { withKopecks: true });
@@ -90,12 +95,18 @@ export const PaymentHistoryEntry: FC<PaymentHistoryEntryProps> = ({ entry, date 
             )}
           </Box>
           <Styled.Value>
-            <Styled.Amount variant="subtitle1">{amount}</Styled.Amount>
+            <Styled.Amount variant="subtitle1">
+              {!selecting && "+"}
+              {amount}
+            </Styled.Amount>
             {!selecting &&
               (expanded ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />)}
           </Styled.Value>
         </Styled.ReceiptButton>
       </Styled.Header>
+      {entry.kind === "receipt" && !selecting && (
+        <RefundConfirmation location="history" id={entry.id} />
+      )}
       {entry.kind === "receipt" && !selecting && expanded && (
         <Styled.Breakdown id={breakdownId}>
           {entry.allocations.map((allocation) => (
