@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "branch": "codex/045-call-pip-controls",
+  "feature_id": "045-call-pip-controls",
+  "spec_path": "specs/045-call-pip-controls/spec.md",
+  "base_url": "http://localhost:62444",
+  "run_at": "2026-12-28T12:54:21+03:00",
+  "revision": "fc693d05600b8d46c7f93675567557708c6cdaef + dirty worktree with QA fix (production frontend main.fe8925d2.js)",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2.md",
+  "readiness": "yellow",
+  "coverage": {
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "U11",
+        "title": "Последовательный обход кнопок PiP клавиатурой",
+        "priority": "P1",
+        "status": "pass",
+        "notes": "На настоящем минимуме 240×66 последовательный Tab дал циклический порядок: завершение → возврат → микрофон → камера → завершение → возврат. Все четыре BUTTON с русскими aria-label, :focus-visible и Mui-focusVisible. Space меняет mic, Enter camera, Enter return сохраняет вызов и Enter hangup завершают его. Контрольные UI/peer-состояния 46 и 49 мс после нажатия; завершение в 199 мс. Физическое касание телефона остаётся вне прогона.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/14-tab-1-focus.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/14-tab-2-focus.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/14-tab-3-focus.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/14-tab-4-focus.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/15-keyboard-space-mic.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/16-keyboard-enter-camera.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/17-keyboard-return-still-call.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/18-keyboard-hangup-minimum-focus.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/19-keyboard-hangup-ended.png"
+        ]
+      },
+      {
+        "id": "U6",
+        "title": "Отмена pending PiP при возврате к главному окну",
+        "priority": "edge",
+        "status": "pass",
+        "notes": "Во втором контролируемом запросе задержано на 7 с только разрешение промиса реального requestWindow; фактически созданное пустое окно получило фокус. После наблюдаемого blur (hasFocus=false) в 1798451278714 ms и возврата (hasFocus=true, focus event 1798451279031 ms) до разрешения промиса (1798451285189 ms) позднее окно закрылось. Звонок жив у обоих участников, последующий ручной запрос вновь открыл две живые плитки, возврат мышью сохранил звонок. Первая диагностическая попытка с неполной цепочкой focus/blur не считалась подтверждением: окно закрылось только после следующего фактического focus; второй прогон с зарегистрированной последовательностью событий завершился ожидаемо.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/20-pending-real-window-before-return.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/21-return-to-main-while-opening.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/24-second-pending-return-after-resolution.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/26-reopen-after-late-cancel.png"
+        ]
+      },
+      {
+        "id": "U12",
+        "title": "Смена аккаунта во время активного звонка",
+        "priority": "edge",
+        "status": "pass",
+        "notes": "В одном браузерном контексте ученика открыто настоящее Document PiP; в соседней вкладке выполнен штатный «Выйти». Старое окно закрылось, обе старые вкладки ученика перешли на /login, репетитор вышел из звонка (условия подтверждены через 503 мс после начала проверки). Затем в той же вкладке через форму «Ученик» выполнен вход другим тестовым аккаунтом mqa-045-switch@qa.local (Иван Петров). Старые кнопки/окно отсутствуют, репетитор не находится в старом вызове. Новый реальный вызов с Иваном установлен, открыты две новые живые плитки.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/27-student-pip-before-account-switch.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/28-original-student-account-menu.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/29-old-student-pip-and-session-cleared.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/30-second-student-account-new-session.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/31-new-account-call-tutor-pip.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/32-new-account-call-student-pip.png"
+        ]
+      },
+      {
+        "id": "U5",
+        "title": "Истечение периода ожидания при полном обрыве связи",
+        "priority": "edge",
+        "status": "pass",
+        "notes": "После реального WebSocket close 1000 и context offline обе формы показали «Восстанавливаем связь…» за 456 мс; сеть не возвращалась до срабатывания настоящих таймеров. Online ученик завершил вызов, окно закрылось и возникло сообщение «Собеседник не вернулся в звонок» в наблюдении на 180,657 с. Offline репетитор завершил свой UI и PiP с сообщением «Звонок завершён» на 191,603 с. Захваченные audio/video tracks ended, RTCPeerConnection closed, PiP отсутствует у обеих сторон. После online WebSocket восстановлен, старого вызова нет. UI истории содержит одну запись Ивана Петрова «Завершён» 0:02, QA DB содержит одну COMPLETED запись с завершением до ожидания и длительностью 2 с.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/33-grace-start-local-offline.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/34-grace-start-peer-waits.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/35-online-peer-timeout-ended.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/36-offline-local-timeout-ended.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/37-after-reconnect-expired-no-stale-call.png",
+          "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/38-ivan-timeout-one-history-record.png"
+        ]
+      }
+    ],
+    "untested": [
+      {
+        "id": "U1",
+        "title": "US3.4 — физическая задняя камера",
+        "priority": "P1",
+        "reason": "Нет физического устройства с facingMode=environment; в QA используется тестовая камера Chromium."
+      },
+      {
+        "id": "U2",
+        "title": "US4.1 — автоматический вход в реально разрешённом браузером режиме",
+        "priority": "P2",
+        "reason": "В первом круге физическое сворачивание подтверждено, но auto при настоящем разрешённом hidden не наблюдался; в этом круге перепроверялось ручное открытие и возврат."
+      },
+      {
+        "id": "U3",
+        "title": "US6.1 — составной native PiP в реальном фоне",
+        "priority": "P2",
+        "reason": "Условный режим допустим только при доказанной стабильности составного источника в реальном фоне; такой режим не подтверждён, в первом круге наблюдался реальный native peer fallback."
+      },
+      {
+        "id": "U4",
+        "title": "US6.3 — системные Media Session действия в ограниченном окне",
+        "priority": "P2",
+        "reason": "Системные action buttons не наблюдались при первом прогоне physical native window; аппаратные кнопки, меню и конкретные возможности иных браузеров не проверены."
+      },
+      {
+        "id": "U6-close",
+        "title": "EC5 — закрытие системной кнопкой до разрешения pending запроса",
+        "priority": "edge",
+        "reason": "Точный must_check U6 теперь покрывает возврат фокуса до разрешения; в первом круге проверено завершение собеседником при pending. Отдельное закрытие системной кнопкой до resolve не выполнялось."
+      },
+      {
+        "id": "U7",
+        "title": "EC7, US6.5 — физическая системная приостановка исполнения/реальных устройств",
+        "priority": "edge",
+        "reason": "Контролируемое завершение настоящих треков и эмуляция visibility в первом круге покрыли логику. Фоновая приостановка физического оборудования или процесса ОС не проверена."
+      },
+      {
+        "id": "U8",
+        "title": "SC-007 — desktop Safari, Firefox",
+        "priority": "P2",
+        "reason": "В обоих кругах Chromium 143 macOS 26.1, двусторонних вызовов в Safari и Firefox не было."
+      },
+      {
+        "id": "U9",
+        "title": "SC-007 — Android Chrome/PWA, iPhone/iPad Safari/PWA и касание",
+        "priority": "P2",
+        "reason": "Нет физических устройств. Viewport 375×812 в первом круге подтверждал компоновку, не системные медиавозможности. Полный Tab и Enter/Space проверены во втором круге; физическое касание не проверено."
+      },
+      {
+        "id": "U10",
+        "title": "US5.4 — настоящий chooser ОС и системная остановка реального capture",
+        "priority": "P2",
+        "reason": "В первом круге контролируемый тестовый display source реально передавался по WebRTC; системный выбор экрана/остановка физического capture не выполнялись."
+      }
+    ]
+  },
+  "recheck_results": [
+    {
+      "finding_title": "Скрываются обе плитки и обрезается управление при минимальной высоте Document PiP",
+      "status": "fixed",
+      "screenshot": "docs/manual-qa-reports/2026-12-28-codex-045-call-pip-controls-2/screenshots/08-physical-minimum-live-window.png",
+      "note": "Повторены исходные реальные действия в Chromium 143 на production-build main.fe8925d2.js. Window.resizeTo(90,90) ограничил outer 240×100, inner 240×66; CoreGraphics подтвердил отдельное системное окно layer 3. Без баннера обе плитки 78,5×62, видео 76,5×47 и рост кадров 198→207 у каждой; после выключения обеих камер размеры те же, заглушки читаются. При реальном кратком обрыве сокета/сети и баннере плитки 78,5×50, видео 76,5×35, четыре кнопки 35×24 полностью внутри viewport (y=14–38 и 40–64). Стандартные 480×270, 320×240, 240×320 и 240×180 сохранены. Tab, мышь, Space и Enter работают. Ранее исчезающие плитки и обрезанные кнопки больше не воспроизводятся."
+    }
+  ],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}

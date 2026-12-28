@@ -15,6 +15,7 @@ import "./callTransportLoss.model";
 import "./mediaRecovery.model";
 import "./trackRecovery.model";
 import "./peerAudio.model";
+import "./callPictureInPictureActions.model";
 
 export * as backgroundHintModel from "./backgroundHint.model";
 export * as callModel from "./call.model";
@@ -22,6 +23,9 @@ export * as callBannerModel from "./callBanner.model";
 export * as callConfirmModel from "./callConfirm.model";
 export * as callEntryModel from "./callEntry.model";
 export * as callNotificationOpenModel from "./callNotificationOpen.model";
+export * as callPictureInPictureModel from "./callPictureInPicture.model";
+export * as callPictureInPictureLifecycleModel from "./callPictureInPictureLifecycle.model";
+export * as callPictureInPictureMediaModel from "./callPictureInPictureMedia.model";
 export * as callPresenceModel from "./callPresence.model";
 export * as callResumeModel from "./callResume.model";
 export * as callSyncNotificationModel from "./callSyncNotification.model";
@@ -36,3 +40,8 @@ export type { CallRole, CallSignalingOutbound, CallSnapshot } from "./signaling.
 export type { NotificationReconnects } from "./callSync.types";
 export type { IncomingCall, ResumeRequest, StartCallParams } from "./call.types";
 export type { StageGeometry } from "./callFullscreen.types";
+export type {
+  PictureInPictureTicket,
+  PictureInPictureWindow,
+} from "./callPictureInPictureState.types";
+export type { CallPictureInPictureParticipant } from "./callPictureInPictureMedia.types";

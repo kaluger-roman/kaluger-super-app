@@ -14,6 +14,7 @@ export type CallSession = {
   config: RTCConfiguration;
   role: CallRole;
   localStream: MediaStream | null;
+  pendingRecoveryTracks: Set<MediaStreamTrack>;
   remoteStream: MediaStream;
   cameraTrack: MediaStreamTrack | null;
   videoTransceiver: RTCRtpTransceiver | null;

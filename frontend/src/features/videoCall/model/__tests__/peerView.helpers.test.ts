@@ -45,11 +45,23 @@ describe("features/videoCall/model/peerView helpers", () => {
       expect(getPeerInterruption("student", background)).toBeNull();
     });
 
-    it("should not interrupt a peer on screen whatever the flags say", () => {
+    it("should keep an on-screen peer's status clear when the selected media is available", () => {
       const onScreen = presenceOf({ audioSuspended: true, videoSuspended: true });
-      expect(getPeerInterruption("tutor", onScreen)).toBeNull();
-      expect(getPeerAudioNotice("tutor", onScreen)).toBeNull();
+      expect(getPeerInterruption("tutor", onScreen, false)).toBeNull();
+      expect(getPeerAudioNotice("tutor", onScreen, false)).toBeNull();
     });
+
+    it.each(["tutor", "student"] as const)(
+      "shows neutral interruption notices to an on-screen %s when media is unavailable",
+      (role) => {
+        const onScreen = presenceOf({ audioSuspended: true, videoSuspended: true });
+        expect(getPeerInterruption(role, onScreen, true)).toEqual({
+          kind: "reconnecting",
+          label: RECONNECTING_TEXT,
+        });
+        expect(getPeerAudioNotice(role, onScreen, true)).toBe(PEER_AUDIO_UNAVAILABLE_TEXT);
+      }
+    );
 
     it("should name the suspended microphone of the student to the tutor only", () => {
       const silent = presenceOf({ presence: "background", audioSuspended: true });

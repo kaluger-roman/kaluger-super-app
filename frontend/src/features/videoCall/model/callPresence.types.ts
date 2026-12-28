@@ -16,11 +16,12 @@ export type SelfPresence = PresenceFlags & {
   presence: PresenceState;
 };
 
-// `muted`: the system stopped feeding the own track (not the user's mic or camera toggle).
+// `muted`: the system stopped feeding the microphone or the currently sent video.
 export type LocalTrackMutes = {
   micMuted: boolean;
   cameraMuted: boolean;
 };
+export type LocalPresenceStreams = { local: MediaStream | null; screen: MediaStream | null };
 
 export type SelfPresenceSource = {
   visible: boolean;

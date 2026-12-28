@@ -66,3 +66,11 @@ export const hasKeyboardFocusWithin = (selector: string): boolean => {
     isKeyboardFocus(active)
   );
 };
+
+// Only the participant's own camera preview is reflected; the transmitted frames keep their
+// original orientation. Desktop cameras may not report a facing mode.
+export const shouldMirrorCamera = (
+  isSelf: boolean,
+  screenSharing: boolean,
+  videoTrack: MediaStreamTrack | null
+): boolean => isSelf && !screenSharing && videoTrack?.getSettings?.().facingMode !== "environment";

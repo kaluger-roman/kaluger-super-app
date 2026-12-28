@@ -1,12 +1,19 @@
+// @vitest-isolate: installs a document Picture-in-Picture API on the opener.
 import { ThemeProvider } from "@mui/material";
-import { render, screen } from "@testing-library/react";
-import { fork } from "effector";
+import { act, render, screen, within } from "@testing-library/react";
+import { allSettled, fork } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { ABOVE_MODAL_Z_OFFSET, theme } from "@shared";
 
-import { callModel, callScreenModel } from "../../../model";
+import {
+  callModel,
+  callPictureInPictureLifecycleModel,
+  callPictureInPictureModel,
+  callScreenModel,
+} from "../../../model";
+import { installDocumentPictureInPicture } from "../../../model/__tests__/fakePictureInPicture";
 import type { CallPhase } from "../../../model/call.types";
 import { CallOverlay } from "../CallOverlay";
 
@@ -24,10 +31,16 @@ const fixedAncestorOf = (element: Element): Element | null => {
   return current;
 };
 
-const renderOverlay = (phase: CallPhase, shown: CallPhase = phase) => {
+const renderOverlay = (
+  phase: CallPhase,
+  shown: CallPhase = phase,
+  callId: string | null = null
+) => {
   const scope = fork({
     values: [
       [callModel.$callPhase, phase],
+      [callModel.$callId, callId],
+      [callModel.$callRole, callId ? "tutor" : null],
       [callScreenModel.$shownCallPhase, shown],
       [
         callModel.$incomingCall,
@@ -36,16 +49,41 @@ const renderOverlay = (phase: CallPhase, shown: CallPhase = phase) => {
       [callModel.$outgoingCallPeer, { name: "Иван Смирнов", role: "student" }],
     ],
   });
-  return render(
+  const view = render(
     <EffectorProvider value={scope}>
       <ThemeProvider theme={theme}>
         <CallOverlay />
       </ThemeProvider>
     </EffectorProvider>
   );
+  return { ...view, scope };
 };
 
 describe("CallOverlay", () => {
+  it("mounts one call-owned portal beside the active screen and removes it when the call ends", async () => {
+    const browser = installDocumentPictureInPicture(window);
+    onTestFinished(browser.dispose);
+    const { scope } = renderOverlay("active", "active", "call-overlay");
+    const owner = scope.getState(callPictureInPictureModel.$owner);
+    if (!owner) throw new Error("Expected a call window owner");
+    await act(async () => {
+      await allSettled(callPictureInPictureLifecycleModel.openRequested, { scope, params: owner });
+    });
+    const resource = browser.current;
+    if (!resource) throw new Error("Expected a window");
+    expect(within(resource.window.document.body).getByTestId("call-pip")).toBeInTheDocument();
+    expect(screen.getAllByTestId("peer-audio")).toHaveLength(1);
+    await act(async () => {
+      await allSettled(callModel.callTerminated, {
+        scope,
+        params: { address: { callId: "call-overlay", role: "tutor" }, signal: null },
+      });
+    });
+    expect(resource.close).toHaveBeenCalledTimes(1);
+    expect(resource.window.document.body).toBeEmptyDOMElement();
+    expect(screen.queryByTestId("peer-audio")).not.toBeInTheDocument();
+  });
+
   it("should render nothing while there is no call", () => {
     const { container } = renderOverlay("idle");
     expect(container).toBeEmptyDOMElement();

@@ -81,14 +81,13 @@ code comments, Russian for UI and error messages, and the existing language for 
 <!-- SPECIFY:GENERATED:START -->
 ## Spec Kit feature context
 
-Project: super-app. Last updated: 2026-12-13.
-Source: `specs/044-lesson-payment-refunds/plan.md` (`044-lesson-payment-refunds`). This generated planning context supplements
+Project: 045-call-pip-controls. Last updated: 2026-12-27.
+Source: `specs/045-call-pip-controls/plan.md` (`045-call-pip-controls`). This generated planning context supplements
 human instructions outside this block; it does not change their authority.
 
 ### Active Technologies
 
-- TypeScript 5.9 (API), TypeScript 4.9 (SPA), Node.js 20.19.5 + Express 4, Prisma 6, React 19, Effector 23, Material UI 7 (044-lesson-payment-refunds)
-- PostgreSQL 16, Prisma Migrate (044-lesson-payment-refunds)
+- TypeScript 4.9, Node.js 20.19.5 + React 19, Effector 23, Material UI 7, Emotion 11, существующий WebRTC и браузерные Document Picture-in-Picture, Video Picture-in-Picture и Media Session API (045-call-pip-controls)
 
 ### Project Structure
 
@@ -112,5 +111,5 @@ Follow AGENTS.md and the applicable docs/conventions/ file; feature plans do not
 
 ### Recent Changes
 
-- 044-lesson-payment-refunds: Added TypeScript 5.9 (API), TypeScript 4.9 (SPA), Node.js 20.19.5 + Express 4, Prisma 6, React 19, Effector 23, Material UI 7; PostgreSQL 16, Prisma Migrate
+- 045-call-pip-controls: Added TypeScript 4.9, Node.js 20.19.5 + React 19, Effector 23, Material UI 7, Emotion 11, существующий WebRTC и браузерные Document Picture-in-Picture, Video Picture-in-Picture и Media Session API
 <!-- SPECIFY:GENERATED:END -->

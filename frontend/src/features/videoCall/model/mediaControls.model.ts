@@ -99,8 +99,8 @@ sample({
 });
 
 // A permission prompt answered after the call ended belongs to no call: stay silent.
-sample({
+export const cameraToggleFailed = sample({
   clock: currentCallModel.forCurrentCall(toggleCameraFx.fail, ({ params }) => params.callId),
   fn: () => CAMERA_FAILED_TEXT,
-  target: notificationsModel.showErrorEvent,
 });
+sample({ clock: cameraToggleFailed, target: notificationsModel.showErrorEvent });

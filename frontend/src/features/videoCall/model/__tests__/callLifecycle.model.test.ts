@@ -1,8 +1,16 @@
+// @vitest-isolate: the WebRTC callbacks drive unscoped call sessions and transport.
 import { allSettled, fork } from "effector";
 import type { Scope } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { callModel, callResumeModel } from "../index";
+import { notificationsModel } from "@shared";
+
+import {
+  callModel,
+  callPictureInPictureLifecycleModel,
+  callPictureInPictureModel,
+  callResumeModel,
+} from "../index";
 import type { CallSignalingInbound } from "../signaling.types";
 import { clearCallTransport } from "../transport.helpers";
 import { setWebRtcAdapter } from "../webrtc.helpers";
@@ -14,6 +22,10 @@ import {
   ringCurrentInvite,
   settleMicrotasks,
 } from "./callFlow";
+import {
+  createPictureInPictureWindow,
+  installDocumentPictureInPicture,
+} from "./fakePictureInPicture";
 import { createFakeAdapter } from "./fakeWebrtc";
 import { readStore } from "./storeProbe";
 
@@ -27,6 +39,7 @@ describe("features/videoCall full caller lifecycle", () => {
 
   afterEach(() => {
     resetCallFlow();
+    notificationsModel.hideNotification();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -129,6 +142,34 @@ describe("features/videoCall full caller lifecycle", () => {
       lessonId: "lesson-1",
     });
     expect(scope.getState(callModel.$callPhase)).toBe("outgoing");
+  });
+
+  it("keeps the call-owned floating window during transport recovery and closes it with the remote termination", async () => {
+    const opener = createPictureInPictureWindow();
+    const browser = installDocumentPictureInPicture(opener.window);
+    const owner = { callId: "call-pip", opener: opener.window };
+    onTestFinished(async () => {
+      callPictureInPictureModel.hostUnmounted(owner);
+      await settleMicrotasks();
+      browser.dispose();
+      opener.dispose();
+    });
+    await connectCallerSession("call-pip");
+    callPictureInPictureModel.hostMounted(owner);
+    callPictureInPictureLifecycleModel.openRequested(owner);
+    await settleMicrotasks();
+    const resource = browser.current;
+    expect(resource).not.toBeNull();
+    const lostRole = clearCallTransport("tutor-socket");
+    if (lostRole) callModel.transportDisconnected(lostRole);
+    await settleMicrotasks();
+    expect(readStore(callPictureInPictureLifecycleModel.$status)).toBe("open");
+    expect(resource?.close).not.toHaveBeenCalled();
+    receive({ type: "call_ended", callId: "call-pip", reason: "hangup" });
+    await settleMicrotasks();
+    expect(resource?.close).toHaveBeenCalledTimes(1);
+    expect(readStore(callPictureInPictureLifecycleModel.$status)).toBe("closed");
+    expect(readStore(callModel.$callPhase)).toBe("idle");
   });
 
   it("should keep an active call when the socket of its role closes (039)", async () => {

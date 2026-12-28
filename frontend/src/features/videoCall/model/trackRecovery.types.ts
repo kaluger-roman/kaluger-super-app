@@ -19,5 +19,6 @@ export type TrackRecoveryResult = {
 };
 
 export type RecoveryRun = { result: TrackRecoveryResult };
+export type RecoveredTrack = { callId: string; stream: MediaStream };
 
 export type DeviceRequest = { stream: MediaStream } | { error: unknown };

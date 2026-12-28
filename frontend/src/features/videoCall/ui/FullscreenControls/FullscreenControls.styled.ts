@@ -101,6 +101,8 @@ export const CallTimer = styled(Typography)({
 export const TopEnd = styled(Box)({
   marginLeft: "auto",
   flexShrink: 0,
+  display: "flex",
+  gap: 8,
 });
 
 export const BottomBar = styled(Bar)({

@@ -43,6 +43,8 @@ export const stopSession = (callId: string): void => {
   if (!session) return;
   session.localStream?.getTracks().forEach((track) => track.stop());
   session.screenStream?.getTracks().forEach((track) => track.stop());
+  session.pendingRecoveryTracks.forEach((track) => track.stop());
+  session.pendingRecoveryTracks.clear();
   session.pc.close();
   sessions.delete(callId);
 };
