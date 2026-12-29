@@ -32,6 +32,11 @@ export const readObject = (value: unknown): JsonObject =>
 export const readString = (value: unknown): string =>
   typeof value === "string" && value.trim().length > 0 ? value : invalid();
 
+export const readRequestId = (value: unknown) => {
+  const requestId = readString(value);
+  return requestId.length <= 128 ? requestId : invalid("Слишком длинный ключ операции");
+};
+
 export const readDay = (value: unknown): string =>
   isCalendarDay(value) ? value : invalid("Укажите дату поступления");
 
@@ -47,4 +52,12 @@ export const readInstant = (value: unknown): Date => {
   }
   const instant = new Date(value);
   return Number.isFinite(instant.getTime()) ? instant : invalid("Некорректная дата урока");
+};
+
+export const readTaxChoice = (body: JsonObject) => {
+  if (body.isTaxExempt === undefined) return {};
+  if (typeof body.isTaxExempt !== "boolean") {
+    return invalid("Некорректная отметка налога поступления");
+  }
+  return { isTaxExempt: body.isTaxExempt };
 };

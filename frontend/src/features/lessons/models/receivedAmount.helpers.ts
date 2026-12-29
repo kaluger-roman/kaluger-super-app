@@ -20,3 +20,9 @@ export const validateReceivedAmount = (value: string): string | null => {
   }
   return null;
 };
+
+// Shift the decimal representation before rounding, matching the database's nonnegative numeric prices.
+export const roundLessonPrice = (price: number): number => {
+  const [coefficient, exponent = "0"] = price.toString().split("e");
+  return Math.round(Number(`${coefficient}e${Number(exponent) + 2}`)) / 100;
+};

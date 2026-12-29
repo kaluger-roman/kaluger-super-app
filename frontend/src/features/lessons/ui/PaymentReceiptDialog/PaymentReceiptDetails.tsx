@@ -28,7 +28,7 @@ export const PaymentReceiptDetails: FC<Props> = ({ receipt, confirmingVoid }) =>
       {confirmingVoid ? (
         <>
           <Alert severity="warning">
-            Поступление исчезнет из отчётов. Отметки об оплате этих уроков будут сняты.
+            Поступление исчезнет из отчётов. Зачисленные им доли будут исключены из оплат уроков.
           </Alert>
           <FormControlLabel
             control={

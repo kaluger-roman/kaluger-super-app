@@ -57,6 +57,54 @@ describe("keepLatestLessonsTax", () => {
 });
 
 describe("refund revision on a lesson", () => {
+  it("does not replace a refund revision of one receipt with an older allocation", () => {
+    const part = {
+      allocationId: "a",
+      receiptId: "r1",
+      amount: 200,
+      refundedAmount: 0,
+      paymentDate: null,
+      isTaxExempt: true,
+      taxIndependent: true,
+      isStandalone: false,
+      refundRevision: 2,
+    };
+    const latest = createMockLesson({
+      isPaid: true,
+      receivedAmount: 1000,
+      refundedAmount: 100,
+      paymentReceiptId: null,
+      paymentAllocations: [
+        part,
+        {
+          ...part,
+          allocationId: "b",
+          receiptId: "r2",
+          amount: 800,
+          refundedAmount: 100,
+          refundRevision: 1,
+        },
+      ],
+    });
+    const stale = {
+      ...latest,
+      refundedAmount: 0,
+      paymentAllocations: [
+        part,
+        {
+          ...part,
+          allocationId: "b",
+          receiptId: "r2",
+          amount: 800,
+          refundedAmount: 0,
+          refundRevision: 0,
+        },
+      ],
+    };
+    expect(keepLatestLessonsTax([stale], [latest])).toEqual([latest]);
+    expect(keepLatestLessonsTax([latest], [stale])).toEqual([latest]);
+  });
+
   it("preserves the latest balance through stale lists at the same lesson timestamp", () => {
     const single = createMockLesson({ isPaid: true, receivedAmount: 1000, refundRevision: 0 });
     const full = {

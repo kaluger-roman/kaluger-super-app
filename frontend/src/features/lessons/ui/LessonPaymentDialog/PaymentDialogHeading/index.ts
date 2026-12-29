@@ -1,0 +1,1 @@
+export { PaymentDialogHeading } from "./PaymentDialogHeading";

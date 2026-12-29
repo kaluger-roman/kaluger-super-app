@@ -67,6 +67,13 @@ export const validateUpdateData = (updateData: UpdateLessonDto, existingLesson: 
   }
 
   if (
+    updateData.paymentRemainderExpected !== undefined &&
+    typeof updateData.paymentRemainderExpected !== "boolean"
+  ) {
+    return { isValid: false, error: "Некорректная отметка об ожидаемой доплате" };
+  }
+
+  if (
     updateData.paymentDate !== undefined &&
     updateData.paymentDate !== null &&
     ((typeof updateData.paymentDate !== "string" && !(updateData.paymentDate instanceof Date)) ||

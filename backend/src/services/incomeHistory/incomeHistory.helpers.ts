@@ -12,7 +12,7 @@ import { toDateKeyInTimezone } from "../../utils";
 import type { StudentCommissionAllocation } from "../commission";
 import { allocationLesson, movementTotals, paymentBalances, sumMoney } from "../paymentLedger";
 import type { PaymentReceiptRow, PaymentRefundRow } from "../paymentLedger";
-import { makePaymentReceiptRevision } from "../paymentReceipts";
+import { effectiveAllocationTax, makePaymentReceiptRevision } from "../paymentReceipts";
 import type { TaxUser } from "../statistics";
 import { toTaxPeriodDtos } from "../statistics";
 import { resolveLessonTax } from "../taxRate";
@@ -50,11 +50,15 @@ export const buildIncomeHistoryContext = (
   allocations: StudentCommissionAllocation[]
 ): IncomeHistoryContext => {
   const commissionCredits = allocations.length > 0 ? new Map<string, number>() : null;
+  const allocationCommissionCredits = new Map<string, number>();
   const deletedCommissionCredits = new Map<string, number>();
 
   for (const { allocation, deletedCredits } of allocations) {
     for (const [lessonId, credit] of allocation.creditByLessonId) {
       if (credit.state === "FACT") commissionCredits?.set(lessonId, credit.amount);
+    }
+    for (const [allocationId, credit] of allocation.creditByAllocationId) {
+      if (credit.state === "FACT") allocationCommissionCredits.set(allocationId, credit.amount);
     }
     for (const credit of deletedCredits) {
       deletedCommissionCredits.set(credit.allocationId, credit.amount);
@@ -64,6 +68,7 @@ export const buildIncomeHistoryContext = (
   return {
     taxPeriods: user?.taxEnabled ? toTaxPeriodDtos(user.taxRatePeriods) : null,
     commissionCredits,
+    allocationCommissionCredits,
     deletedCommissionCredits,
   };
 };
@@ -133,19 +138,23 @@ export const toReceiptEntry = (
     ({ allocation, refundedAmount, balance }): IncomeHistoryAllocationDto => {
       const lesson = allocationLesson(allocation);
       const receivedAmount = allocation.amount.toNumber();
+      const isTaxExempt = effectiveAllocationTax(allocation);
       const commissionCredit = allocation.lessonId
-        ? context.commissionCredits?.get(allocation.lessonId)
+        ? context.allocationCommissionCredits.get(allocation.id)
         : context.deletedCommissionCredits.get(allocation.id);
 
       return {
         ...lessonFields(lesson),
         allocationId: allocation.id,
+        isTaxExempt,
+        taxIndependent: allocation.taxIndependent,
+        lessonPaymentCount: allocation.lesson?._count.paymentAllocations,
         refundedAmount,
         lessonId: allocation.lessonId,
         receivedAmount,
         hasPaymentDate: allocation.hasPaymentDate,
         tax: resolveEntryTax(
-          lesson.isTaxExempt,
+          isTaxExempt,
           balance.toNumber(),
           allocation.sourcePaymentDate ?? receipt.receivedAt,
           context.taxPeriods

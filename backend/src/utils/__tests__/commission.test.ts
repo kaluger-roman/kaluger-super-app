@@ -415,6 +415,66 @@ describe("allocateCommission", () => {
     expect(allocation.creditByLessonId.get("upcoming-2")).toBeUndefined();
   });
 
+  it("credits each payment in date order and aggregates fact credits for the lesson", () => {
+    const split = {
+      ...lesson({ id: "split", price: 3000, receivedAmount: 3000 }),
+      paymentAllocations: [
+        { id: "first", amount: 2200, paymentDate: new Date("2026-03-10") },
+        { id: "second", amount: 800, paymentDate: new Date("2026-04-10") },
+      ],
+    };
+    const intervening = lesson({
+      id: "intervening",
+      price: 500,
+      paymentDate: new Date("2026-03-20"),
+    });
+    const allocation = allocateCommission({
+      commissionAmount: 3000,
+      lessons: [intervening, split],
+    });
+
+    expect(allocation.creditByLessonId).toEqual(
+      new Map([
+        ["split", { amount: 2500, state: "FACT" }],
+        ["intervening", { amount: 500, state: "FACT" }],
+      ])
+    );
+    expect(allocation).toMatchObject({
+      repaid: 3000,
+      remaining: 0,
+      creditByAllocationId: new Map([
+        ["first", { amount: 2200, state: "FACT" }],
+        ["second", { amount: 300, state: "FACT" }],
+      ]),
+    });
+  });
+
+  it("forecasts a prepaid lesson with several receipts only once", () => {
+    const prepaid = {
+      ...lesson({ id: "prepaid", status: "SCHEDULED", price: 3000, receivedAmount: 3000 }),
+      paymentAllocations: [
+        { id: "first", amount: 2200, paymentDate: new Date("2026-03-10") },
+        { id: "second", amount: 800, paymentDate: new Date("2026-03-15") },
+      ],
+    };
+    const upcoming = lesson({
+      id: "upcoming",
+      status: "SCHEDULED",
+      isPaid: false,
+      startTime: new Date("2026-03-20"),
+    });
+    const allocation = allocateCommission({ commissionAmount: 3500, lessons: [upcoming, prepaid] });
+
+    expect(allocation.creditByLessonId).toEqual(
+      new Map([
+        ["prepaid", { amount: 3000, state: "FORECAST" }],
+        ["upcoming", { amount: 500, state: "FORECAST" }],
+      ])
+    );
+    expect(allocation.creditByAllocationId.size).toBe(0);
+    expect(allocation.repaid).toBe(0);
+  });
+
   describe("received amount", () => {
     it("should credit a paid lesson with its received amount, not its price", () => {
       const allocation = allocateCommission({

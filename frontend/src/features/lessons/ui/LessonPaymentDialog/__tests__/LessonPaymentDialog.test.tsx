@@ -1,7 +1,7 @@
 import { ThemeProvider } from "@mui/material";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { allSettled, fork, scopeBind } from "effector";
 import { Provider } from "effector-react";
@@ -29,6 +29,10 @@ const candidate = (
 ): PaymentCandidate => ({
   id,
   price,
+  receivedAmount: 0,
+  refundedAmount: 0,
+  remainingAmount: price,
+  isTaxExempt: false,
   subject: "MATHEMATICS",
   lessonType: "SCHOOL",
   startTime,
@@ -40,6 +44,7 @@ const anchor: Lesson = {
   ...candidate("anchor", 1200, "2026-12-03T10:00:00.000Z"),
   studentId: "pupil",
   isPaid: false,
+  receivedAmount: null,
   createdAt: "2026-11-30T10:00:00.000Z",
 };
 const student = (id: string, name: string): Student => ({
@@ -64,6 +69,356 @@ const renderWizard = (scope: ReturnType<typeof fork>) =>
 const choices = async () => within(await screen.findByRole("group", { name: "Доступные уроки" }));
 
 describe("LessonPaymentDialog", () => {
+  it("записывает доплату за пробный урок как новое самостоятельное поступление с отдельным налогом", async () => {
+    const save = vi.fn(() => ({ receiptId: "topup", affectedLessonIds: [] }));
+    const partial = { ...anchor, studentId: null, isPaid: true, price: 1000, receivedAmount: 200 };
+    const scope = fork({
+      handlers: [...lessonListLoadHandlers(), [paymentReceiptsModel.createReceiptFx, save]],
+    });
+    await allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: { kind: "lesson", lesson: partial, groupStudentId: null },
+    });
+    renderWizard(scope);
+    expect(screen.getByLabelText("Получено (₽)")).toHaveValue(800);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Без налога" }));
+    await userEvent.click(screen.getByRole("button", { name: "Подтвердить" }));
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        studentId: null,
+        standalone: true,
+        amountKopecks: 80000,
+        allocations: [
+          {
+            lessonId: partial.id,
+            expectedUpdatedAt: partial.updatedAt,
+            amountKopecks: 80000,
+            isTaxExempt: true,
+          },
+        ],
+      })
+    );
+  });
+
+  it("keeps a zero initial payment valid after returning the tax checkbox to its original state", async () => {
+    const onPaymentChange = vi.fn();
+    const scope = fork();
+    await allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: { kind: "lesson", lesson: anchor, groupStudentId: "pupil", onPaymentChange },
+    });
+    renderWizard(scope);
+    const tax = screen.getByRole("checkbox", { name: "Без налога" });
+    fireEvent.change(screen.getByLabelText("Получено (₽)"), { target: { value: "0" } });
+    await userEvent.click(tax);
+    await userEvent.click(tax);
+    expect(tax).not.toBeChecked();
+    const confirm = screen.getByRole("button", { name: "Подтвердить" });
+    expect(confirm).toBeEnabled();
+    await userEvent.click(confirm);
+    expect(onPaymentChange).toHaveBeenCalledWith(anchor.id, true, expect.any(String), 0);
+  });
+
+  it.each(["reselect", "reload"])("refreshes the selected candidate after %s", async (refresh) => {
+    const extra = candidate("other-lesson", 800);
+    const latest = {
+      ...extra,
+      isTaxExempt: true,
+      receivedAmount: 500,
+      remainingAmount: 300,
+      updatedAt: "2026-12-03T11:00:00.000Z",
+    };
+    const save = vi.fn(() => ({ receiptId: "payment", affectedLessonIds: [] }));
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentReceiptsModel.createReceiptFx, save],
+        [
+          paymentCandidatesModel.loadCandidatesFx,
+          ({ query }: CandidateRequest) => ({
+            lessons: [query.mode === "after" ? latest : extra],
+            total: 1,
+            nextCursor: null,
+          }),
+        ],
+      ],
+    });
+    await allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: { kind: "lesson", lesson: anchor, groupStudentId: "pupil" },
+    });
+    await allSettled(paymentWizardModel.addLessonsRequested, { scope });
+    await allSettled(paymentWizardModel.candidateToggled, { scope, params: extra });
+    await allSettled(paymentWizardModel.wizardContinued, { scope, params: "pick" });
+    await allSettled(paymentWizardModel.wizardBackRequested, { scope });
+    if (refresh === "reselect") {
+      await allSettled(paymentWizardModel.candidateToggled, { scope, params: extra });
+      await allSettled(paymentWizardModel.candidateToggled, { scope, params: latest });
+    } else {
+      await allSettled(paymentCandidatesModel.candidateModeChanged, { scope, params: "after" });
+    }
+    await allSettled(paymentWizardModel.wizardContinued, { scope, params: "pick" });
+    renderWizard(scope);
+    const tax = screen.getAllByRole("checkbox", { name: /^Без налога за / });
+    expect(tax[1]).toBeChecked();
+    expect(screen.getByLabelText("Получено")).toHaveValue("1500");
+    expect(screen.getAllByRole("textbox", { name: /^Зачтено за / })[1]).toHaveValue("300");
+    await userEvent.click(screen.getByRole("button", { name: "Сохранить поступление" }));
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allocations: [
+          expect.objectContaining({ lessonId: anchor.id }),
+          { lessonId: latest.id, expectedUpdatedAt: latest.updatedAt, amountKopecks: 30000 },
+        ],
+      })
+    );
+  });
+
+  it("retains edited payment terms when refreshing a paid lesson's version", async () => {
+    const paid = { ...anchor, price: 1000, isPaid: true, receivedAmount: 1000 };
+    const updated = { ...paid, updatedAt: "2026-12-03T11:00:00.000Z" };
+    const scope = fork({ handlers: [[lessonsModel.refreshPaidLessonFx, () => updated]] });
+    await allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: {
+        kind: "lesson",
+        lesson: { ...paid, price: 1200, isTaxExempt: true, taxUpdatedAt: updated.updatedAt },
+        groupStudentId: "pupil",
+        deferReceipt: true,
+        editorTerms: { price: 1200, taxChoice: "withoutTax" },
+      },
+    });
+    renderWizard(scope);
+    expect(screen.getByLabelText("Получено (₽)")).toHaveValue(200);
+    expect(screen.getByRole("checkbox", { name: "Без налога" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Подтвердить" })).toBeEnabled();
+  });
+
+  it("keeps a selected separate tax choice when the refreshed lesson has the same tax mode", async () => {
+    const conflict = {
+      isAxiosError: true,
+      response: { status: 409, data: { error: "Урок изменился" } },
+    };
+    const updated = { ...anchor, isTaxExempt: true, updatedAt: "2026-12-03T11:00:00.000Z" };
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(conflict)
+      .mockResolvedValueOnce({ receiptId: "saved", affectedLessonIds: [] });
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentReceiptsModel.createReceiptFx, save],
+        [lessonsModel.refreshPaidLessonFx, () => updated],
+      ],
+    });
+    await allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: { kind: "lesson", lesson: anchor, groupStudentId: "pupil" },
+    });
+    renderWizard(scope);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Без налога" }));
+    await userEvent.click(screen.getByRole("button", { name: "Подтвердить" }));
+    await screen.findByText(/Текущий урок обновлён/);
+    await userEvent.click(screen.getByRole("button", { name: "Подтвердить" }));
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        allocations: [
+          {
+            lessonId: anchor.id,
+            expectedUpdatedAt: updated.updatedAt,
+            amountKopecks: 120000,
+            isTaxExempt: true,
+          },
+        ],
+      })
+    );
+  });
+
+  it("disables a separately taxed payment when a refreshed unpaid lesson has no price", async () => {
+    const scope = fork();
+    await allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: { kind: "lesson", lesson: anchor, groupStudentId: "pupil" },
+    });
+    renderWizard(scope);
+    fireEvent.change(screen.getByLabelText("Получено (₽)"), { target: { value: "500" } });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Без налога" }));
+    await act(async () => {
+      await allSettled(paymentReceiptsModel.receiptLessonRefreshed, {
+        scope,
+        params: { ...anchor, price: 0, updatedAt: "2026-12-03T11:00:00.000Z" },
+      });
+    });
+    expect(screen.getByLabelText("Получено (₽)")).toHaveValue(500);
+    expect(screen.getByRole("button", { name: "Подтвердить" })).toBeDisabled();
+  });
+
+  it("requires reopening payment if the lesson was reassigned to another student", async () => {
+    const scope = fork();
+    await allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: { kind: "lesson", lesson: anchor, groupStudentId: "pupil" },
+    });
+    renderWizard(scope);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Без налога" }));
+    await allSettled(paymentReceiptsModel.receiptLessonRefreshed, {
+      scope,
+      params: {
+        ...anchor,
+        studentId: "another",
+        isTaxExempt: true,
+        updatedAt: "2026-12-03T11:00:00.000Z",
+      },
+    });
+    expect(screen.getByText(/Откройте оплату ещё раз/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Подтвердить" })).toBeDisabled();
+  });
+
+  it("allows retrying a trial lesson top-up when its payment version changed", async () => {
+    const conflict = {
+      isAxiosError: true,
+      response: { status: 409, data: { error: "Урок изменился" } },
+    };
+    const partial = { ...anchor, studentId: null, isPaid: true, price: 1000, receivedAmount: 200 };
+    const updated = { ...partial, updatedAt: "2026-12-03T11:00:00.000Z" };
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(conflict)
+      .mockResolvedValueOnce({ receiptId: "saved", affectedLessonIds: [] });
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentReceiptsModel.createReceiptFx, save],
+        [lessonsModel.refreshPaidLessonFx, () => updated],
+      ],
+    });
+    await allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: { kind: "lesson", lesson: partial, groupStudentId: null },
+    });
+    renderWizard(scope);
+    await userEvent.click(screen.getByRole("button", { name: "Подтвердить" }));
+    await screen.findByText(/Текущий урок обновлён/);
+    expect(screen.getByRole("button", { name: "Подтвердить" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Подтвердить" }));
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("предлагает остаток каждой выбранной частично оплаченной доли и её отдельный налоговый режим", async () => {
+    const extra = {
+      ...candidate("partial", 1000),
+      receivedAmount: 200,
+      refundedAmount: 0,
+      remainingAmount: 800,
+      isTaxExempt: true,
+    };
+    const save = vi.fn(() => ({ receiptId: "payment", affectedLessonIds: [] }));
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentReceiptsModel.createReceiptFx, save],
+        [
+          paymentCandidatesModel.loadCandidatesFx,
+          () => ({ lessons: [extra], total: 1, nextCursor: null }),
+        ],
+      ],
+    });
+    const partial = {
+      ...anchor,
+      price: 1000,
+      isPaid: true,
+      receivedAmount: 700,
+      refundedAmount: 0,
+    };
+    await allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: { kind: "lesson", lesson: partial, groupStudentId: "pupil" },
+    });
+    await allSettled(paymentWizardModel.addLessonsRequested, { scope });
+    await allSettled(paymentWizardModel.candidateToggled, { scope, params: extra });
+    await allSettled(paymentWizardModel.wizardContinued, { scope, params: "pick" });
+    renderWizard(scope);
+    expect(screen.getByLabelText("Получено")).toHaveValue("1100");
+    const amounts = screen.getAllByRole("textbox", { name: /^Зачтено за / });
+    expect(amounts[0]).toHaveValue("300");
+    expect(amounts[1]).toHaveValue("800");
+    const taxes = screen.getAllByRole("checkbox", { name: /^Без налога за / });
+    expect(taxes[0]).not.toBeChecked();
+    expect(taxes[1]).toBeChecked();
+    await userEvent.click(taxes[0]);
+    await userEvent.click(taxes[1]);
+    await userEvent.click(screen.getByRole("button", { name: "Назад" }));
+    await userEvent.click(screen.getByRole("button", { name: "Назад" }));
+    expect(screen.getByRole("checkbox", { name: "Без налога" })).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Добавить уроки" }));
+    await userEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+    const updatedTaxes = screen.getAllByRole("checkbox", { name: /^Без налога за / });
+    expect(updatedTaxes[0]).toBeChecked();
+    expect(updatedTaxes[1]).not.toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Сохранить поступление" }));
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amountKopecks: 110000,
+        allocations: [
+          {
+            lessonId: partial.id,
+            expectedUpdatedAt: partial.updatedAt,
+            amountKopecks: 30000,
+            isTaxExempt: true,
+          },
+          {
+            lessonId: extra.id,
+            expectedUpdatedAt: extra.updatedAt,
+            amountKopecks: 80000,
+            isTaxExempt: false,
+          },
+        ],
+      })
+    );
+  });
+
+  it("записывает один выбранный из истории частично оплаченный урок как самостоятельное поступление", async () => {
+    const partial = {
+      ...candidate("partial", 1000),
+      receivedAmount: 200,
+      remainingAmount: 800,
+      isTaxExempt: true,
+    };
+    const save = vi.fn(() => ({ receiptId: "topup", affectedLessonIds: [] }));
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentStudentsModel.loadPaymentStudentsFx, () => [student("pupil", "Анна")]],
+        [
+          paymentCandidatesModel.loadCandidatesFx,
+          () => ({ lessons: [partial], total: 1, nextCursor: null }),
+        ],
+        [paymentReceiptsModel.createReceiptFx, save],
+      ],
+    });
+    await allSettled(paymentReceiptsModel.recordDialogOpened, { scope });
+    await allSettled(paymentWizardModel.studentChosen, { scope, params: "pupil" });
+    await allSettled(paymentWizardModel.wizardContinued, { scope, params: "student" });
+    await allSettled(paymentWizardModel.candidateToggled, { scope, params: partial });
+    await allSettled(paymentWizardModel.wizardContinued, { scope, params: "pick" });
+    renderWizard(scope);
+    expect(screen.getByLabelText("Получено")).toHaveValue("800");
+    expect(screen.getByRole("checkbox", { name: /^Без налога за / })).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Сохранить поступление" }));
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        standalone: true,
+        studentId: "pupil",
+        amountKopecks: 80000,
+        allocations: [
+          { lessonId: partial.id, expectedUpdatedAt: partial.updatedAt, amountKopecks: 80000 },
+        ],
+      })
+    );
+  });
+
   it("сохраняет выбор между порциями и блокирует неточное распределение", async () => {
     const save = vi.fn(() => ({ receiptId: "receipt-1", affectedLessonIds: [] }));
     const first = Array.from({ length: 10 }, (_, index) => candidate(`past-${index}`, 900));
@@ -174,6 +529,7 @@ describe("LessonPaymentDialog", () => {
       ...initial,
       date: "2026-12-01",
       amount: "2900",
+      amountEdited: true,
     });
     expect(scope.getState(paymentWizardModel.$canContinue)).toBe(false);
 

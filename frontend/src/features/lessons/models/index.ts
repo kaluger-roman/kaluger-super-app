@@ -17,7 +17,10 @@ import * as lessonsTabsConstants from "./lessonsTabs.constants";
 import * as lessonTabsModel from "./lessonsTabs.model";
 import * as lessonsViewDialogModel from "./lessonsViewDialog.model";
 import * as lessonsViewModeModel from "./lessonsViewMode.model";
+import * as refundFlowModel from "./paymentRefunds.model";
+import * as refundSourceModel from "./paymentRefundSource.model";
 import * as paymentWizardFlowModel from "./paymentWizard.model";
+import * as paymentWizardDraftModel from "./paymentWizardDraft.model";
 import * as paymentWizardStateModel from "./paymentWizardState.model";
 
 export const lessonsModel = {
@@ -34,12 +37,18 @@ export const lessonsModel = {
 };
 
 export const lessonFormModel = { ...lessonFormDraftModel, ...lessonFormActionsModel };
-export { isStudentChangeRestrictedByPayment } from "./lessonForm.helpers";
+export {
+  isStudentChangeRestrictedByPayment,
+  getFormRemainderExpectation,
+  getLessonWithFormPayment,
+} from "./lessonForm.helpers";
+export { canStageLessonReceipt, getEditorPaymentTerms } from "./lessonFormDraft.helpers";
 export * as lessonCallModel from "./lessonCall.model";
 export { lessonCancellationModel };
 export { hasCallableStudent } from "./lessonCall.helpers";
 export {
   parseReceivedAmount,
+  roundLessonPrice,
   toReceivedAmountInput,
   validateReceivedAmount,
 } from "./receivedAmount.helpers";
@@ -47,17 +56,39 @@ export { PaymentDialogsGate } from "./paymentDialogsLifecycle.model";
 export * as paymentReceiptsModel from "./paymentReceipts.model";
 export * as paymentStudentsModel from "./paymentStudents.model";
 export * as paymentCandidatesModel from "./paymentCandidates.model";
-export const paymentWizardModel = { ...paymentWizardStateModel, ...paymentWizardFlowModel };
+export const paymentWizardModel = {
+  ...paymentWizardStateModel,
+  ...paymentWizardFlowModel,
+  ...paymentWizardDraftModel,
+};
+export { candidateRemaining, needsPaymentAnchorRefresh } from "./paymentWizard.helpers";
+export { toPaymentLesson } from "./paymentPresentation.helpers";
+export {
+  getPaymentDistributionBalance,
+  getPaymentKopecks,
+  isPaymentDraftComplete,
+  isValidPaymentShare,
+} from "./paymentAmounts.helpers";
+export type { PaymentAllocation, PaymentDraft, PaymentLesson } from "./paymentDistribution.types";
+export type {
+  EditorPaymentTerms,
+  LessonPaymentChange,
+  SinglePaymentDraft,
+} from "./paymentWizard.types";
 export * as paymentWizardSubmitModel from "./paymentWizardSubmit.model";
 export * as lessonFormReceiptModel from "./lessonFormReceipt.model";
 export * as paymentReceiptEditorModel from "./paymentReceiptEditor.model";
 export * as paymentReceiptEditorSubmitModel from "./paymentReceiptEditorSubmit.model";
 export * as receiptLessonNavigationModel from "./receiptLessonNavigation.model";
-export * as paymentRefundsModel from "./paymentRefunds.model";
+export const paymentRefundsModel = { ...refundFlowModel, ...refundSourceModel };
 export * as refundDraftModel from "./refundDraft.model";
 export * as refundDetailsModel from "./refundDetails.model";
 export {
   lessonBalance,
+  hasLinkedPayment,
+  canRecordLessonReceipt,
+  hasMultipleLessonPayments,
+  getLessonReceiptTaxes,
   getRefundBalance,
   historyPayment,
   refundDay,

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { FC, ReactNode } from "react";
 
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
@@ -6,6 +5,7 @@ import { ClickAwayListener, Tooltip } from "@mui/material";
 import type { TooltipProps } from "@mui/material";
 
 import * as Styled from "./InfoTooltip.styled";
+import { useTooltipTrigger } from "../../lib";
 
 type InfoTooltipProps = {
   title: ReactNode;
@@ -14,24 +14,33 @@ type InfoTooltipProps = {
 };
 
 export const InfoTooltip: FC<InfoTooltipProps> = ({ title, ariaLabel, placement = "top" }) => {
-  const [open, setOpen] = useState(false);
-
-  const handleClose = () => setOpen(false);
-  const handleOpen = () => setOpen(true);
-  const handleToggle = () => setOpen((prev) => !prev);
+  const { isOpen, open, close, handleClick, handlePointerEnter, handlePointerLeave } =
+    useTooltipTrigger();
 
   return (
-    <ClickAwayListener onClickAway={handleClose}>
-      <Tooltip open={open} title={title} arrow placement={placement} onClose={handleClose}>
+    <ClickAwayListener onClickAway={close}>
+      <Tooltip
+        open={isOpen}
+        title={title}
+        arrow
+        placement={placement}
+        onClose={close}
+        describeChild
+        disableHoverListener
+        disableFocusListener
+        disableTouchListener
+      >
         <Styled.Container
-          role="button"
           aria-label={ariaLabel}
-          tabIndex={0}
-          onClick={handleToggle}
-          onMouseEnter={handleOpen}
-          onMouseLeave={handleClose}
-          onFocus={handleOpen}
-          onBlur={handleClose}
+          onClick={handleClick}
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
+          onFocus={open}
+          onBlur={close}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+            if (event.key === "Escape") close();
+          }}
         >
           <InfoOutlinedIcon fontSize="small" color="action" />
         </Styled.Container>

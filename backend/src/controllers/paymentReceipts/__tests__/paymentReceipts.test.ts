@@ -119,7 +119,10 @@ describe("payment receipt registration", () => {
     );
     const upcoming = await makeLesson(tutor, "2027-02-01T00:00:00Z", { status: "SCHEDULED" });
     await makeLesson(tutor, "2026-11-30T10:00:00Z", { status: "CANCELLED" });
-    await makeLesson(tutor, "2026-11-30T10:00:00Z", { isPaid: true, receivedAmount: 0 });
+    const zero = await makeLesson(tutor, "2026-11-30T10:00:00Z", {
+      isPaid: true,
+      receivedAmount: 0,
+    });
     await makeLesson(tutor, "2026-11-30T10:00:00Z", { price: 0 });
     const query = {
       studentId: tutor.studentId,
@@ -130,20 +133,29 @@ describe("payment receipt registration", () => {
     const first = await tutor.get("/payment-receipts/lessons").query(query).expect(200);
     expect(first.body.lessons).toHaveLength(10);
     expect(first.body.lessons[0].price).toBe(1000);
-    expect(first.body.total).toBe(12);
+    expect(first.body.total).toBe(13);
     expect(first.body.nextCursor).toEqual(expect.any(String));
 
     const second = await tutor
       .get("/payment-receipts/lessons")
       .query({ ...query, cursor: first.body.nextCursor })
       .expect(200);
-    expect(second.body).toMatchObject({ nextCursor: null, total: 12 });
-    expect(second.body.lessons).toHaveLength(2);
+    expect(second.body).toMatchObject({ nextCursor: null, total: 13 });
+    expect(second.body.lessons).toHaveLength(3);
+    expect(second.body.lessons[2]).toMatchObject({
+      id: zero.id,
+      receivedAmount: 0,
+      refundedAmount: 0,
+      remainingAmount: 1000,
+    });
     const orderedIds = earlier
       .map(({ id }) => id)
       .sort()
       .reverse();
-    expect([...first.body.lessons, ...second.body.lessons].map(({ id }) => id)).toEqual(orderedIds);
+    expect([...first.body.lessons, ...second.body.lessons].map(({ id }) => id)).toEqual([
+      ...orderedIds,
+      zero.id,
+    ]);
     const month = await tutor
       .get("/payment-receipts/lessons")
       .query({ ...query, mode: "month", month: "2027-02" })

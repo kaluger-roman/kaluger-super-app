@@ -22,6 +22,9 @@ export type PaymentReceiptAllocation = IncomeLessonFields & {
   allocationId: string;
   hasPaymentDate?: boolean;
   refundedAmount: number;
+  isTaxExempt: boolean;
+  taxIndependent: boolean;
+  lessonPaymentCount?: number;
 };
 
 export type PaymentReceipt = {
@@ -46,6 +49,10 @@ export type PaymentCandidate = {
   endTime: string;
   status: LessonStatus;
   price: number;
+  receivedAmount: number;
+  refundedAmount: number;
+  remainingAmount: number;
+  isTaxExempt: boolean;
   updatedAt: string;
 };
 
@@ -70,11 +77,13 @@ export type NewPaymentAllocationDto = {
   lessonId: string;
   expectedUpdatedAt: string;
   amountKopecks: number;
+  isTaxExempt?: boolean;
 };
 
 export type CreatePaymentReceiptDto = {
   requestId: string;
-  studentId: string;
+  studentId: string | null;
+  standalone?: boolean;
   date: string;
   amountKopecks: number;
   allocations: NewPaymentAllocationDto[];
@@ -101,7 +110,9 @@ export type UpdatePaymentReceiptDto = ReceiptVersionedCommand & {
   date: string;
   confirmDate?: boolean;
   amountKopecks: number;
-  allocations: (NewPaymentAllocationDto | { allocationId: string; amountKopecks: number })[];
+  allocations: (
+    NewPaymentAllocationDto | { allocationId: string; amountKopecks: number; isTaxExempt?: boolean }
+  )[];
 };
 
 export type SplitPaymentReceiptDto = ReceiptVersionedCommand & {

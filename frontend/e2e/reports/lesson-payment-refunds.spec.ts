@@ -76,7 +76,9 @@ test.describe("Возвраты за уроки", { tag: ["@regression", "@repor
     });
     const lesson = await refundFromLesson(page, name);
     await lesson.getByRole("button", { name: "Закрыть", exact: true }).click();
-    const hint = page.getByRole("button", { name: "Оплата отличается от стоимости урока" });
+    const hint = page.getByRole("button", {
+      name: /Зачтено 700\s*₽.*Оплата отличается от стоимости урока/,
+    });
     await hint.focus();
     await expect(page.getByRole("tooltip")).toContainText(/700\s*₽/);
     await expect(page.getByRole("dialog")).toHaveCount(0);

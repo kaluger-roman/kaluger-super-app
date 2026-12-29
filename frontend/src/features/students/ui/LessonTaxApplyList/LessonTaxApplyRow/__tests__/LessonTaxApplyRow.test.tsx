@@ -20,6 +20,17 @@ const cases: { payment: TaxRulePreviewPayment; title: string }[] = [
   { payment: { ...receipt, isStandalone: false }, title: "Доля общего перевода" },
   { payment: receipt, title: "Доля общего перевода" },
   { payment: { kind: "single", receivedAmount: 1000, paymentDate: null }, title: "Уже оплачен" },
+  {
+    payment: {
+      kind: "receipts",
+      receivedAmount: 1000,
+      receipts: [
+        { ...receipt, receivedAmount: 200, taxIndependent: true },
+        { ...receipt, receiptId: "receipt-2", receivedAmount: 800, taxIndependent: true },
+      ],
+    },
+    title: "Несколько поступлений",
+  },
 ];
 
 describe("LessonTaxApplyRow payment label", () => {
@@ -36,5 +47,23 @@ describe("LessonTaxApplyRow payment label", () => {
       </ThemeProvider>
     );
     expect(screen.getByTitle(title)).toHaveTextContent(/^1 000 ₽$/);
+  });
+
+  it("explains that independent receipt tax flags are retained when changing the lesson rule", () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <LessonTaxApplyRow
+          entry={{
+            ...lesson(1, { payment: { ...receipt, taxIndependent: true } }),
+            canSelect: true,
+          }}
+          targetMode="withoutTax"
+          checked={false}
+          disabled={false}
+          onToggle={vi.fn()}
+        />
+      </ThemeProvider>
+    );
+    expect(screen.getByText("Отдельные налоговые отметки оплат сохранятся")).toBeVisible();
   });
 });

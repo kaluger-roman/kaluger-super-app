@@ -175,7 +175,8 @@ model Lesson {
   price                      Decimal?        @db.Decimal(10, 2)
   isPaid                     Boolean         @default(false)
   paymentDate                DateTime? // Дата оплаты урока
-  receivedAmount             Decimal?        @db.Decimal(10, 2) // Amount actually received for the lesson; null while unpaid
+  receivedAmount             Decimal?        @db.Decimal(12, 2) // Gross payment amount for the lesson; null while unpaid
+  paymentRemainderExpected   Boolean         @default(false)
   isTaxExempt                Boolean         @default(false) // Не облагается налогом
   taxSource                  LessonTaxSource @default(AUTOMATIC)
   legacySeriesTaxExempt      Boolean?
@@ -203,7 +204,7 @@ model Lesson {
 
   scheduledReminders ScheduledReminder[]
   callRecords        CallRecord[]
-  paymentAllocation  PaymentAllocation?
+  paymentAllocations PaymentAllocation[]
 
   @@index([tutorId, startTime])
   @@index([tutorId, status])
@@ -237,7 +238,7 @@ model PaymentReceipt {
 model PaymentAllocation {
   id                      String       @id @default(cuid())
   receiptId               String
-  lessonId                String?      @unique
+  lessonId                String?
   amount                  Decimal      @db.Decimal(10, 2)
   subject                 Subject
   lessonType              LessonType
@@ -246,6 +247,7 @@ model PaymentAllocation {
   status                  LessonStatus
   price                   Decimal?     @db.Decimal(10, 2)
   isTaxExempt             Boolean
+  taxIndependent          Boolean      @default(false)
   sourcePaymentDate       DateTime?
   hasPaymentDate          Boolean      @default(true)
   deletedCommissionCredit Decimal?     @db.Decimal(10, 2)
@@ -255,7 +257,9 @@ model PaymentAllocation {
 
   refundAllocations PaymentRefundAllocation[]
 
+  @@unique([receiptId, lessonId])
   @@index([receiptId])
+  @@index([lessonId])
   @@map("payment_allocations")
 }
 

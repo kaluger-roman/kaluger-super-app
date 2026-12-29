@@ -51,6 +51,8 @@ const RECEIPT: PaymentReceipt = {
     {
       allocationId: "alloc-1",
       refundedAmount: 0,
+      isTaxExempt: false,
+      taxIndependent: false,
       lessonId: LESSON.id,
       subject: LESSON.subject,
       lessonType: LESSON.lessonType,

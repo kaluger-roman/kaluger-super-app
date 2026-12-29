@@ -141,6 +141,28 @@ describe("LessonCard", () => {
     });
   });
 
+  it("shows the net credited amount on the card and opens its explanation without opening the lesson", async () => {
+    const onCardClick = vi.fn();
+    renderWithTheme(
+      <LessonCard
+        lesson={{
+          ...mockLesson,
+          price: 1000,
+          isPaid: true,
+          receivedAmount: 300,
+          refundedAmount: 100,
+        }}
+        onCardClick={onCardClick}
+      />
+    );
+    expect(screen.getByText(/^Зачтено 200\s₽$/)).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Зачтено 200\s*₽.*Оплата отличается от стоимости урока/ })
+    );
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Возвращено");
+    expect(onCardClick).not.toHaveBeenCalled();
+  });
+
   describe("Interactions", () => {
     it("should call onCardClick when card is clicked", async () => {
       const mockOnCardClick = vi.fn();
@@ -319,6 +341,49 @@ describe("LessonCard", () => {
       renderWithTax(true, <LessonCard lesson={{ ...mockLesson, isTaxExempt: true }} />);
 
       expect(screen.getByRole("img", { name: BADGE_NAME })).toHaveTextContent("0%без налога");
+    });
+
+    it("shows mixed taxation of multiple receipts and no amount mismatch after full settlement", () => {
+      const allocation = {
+        allocationId: "a",
+        receiptId: "first",
+        amount: 200,
+        refundedAmount: 0,
+        paymentDate: "2026-02-14T10:00:00.000Z",
+        isTaxExempt: true,
+        taxIndependent: true,
+        isStandalone: false,
+        refundRevision: 0,
+      };
+      renderWithTax(
+        true,
+        <LessonCard
+          lesson={{
+            ...mockLesson,
+            price: 1000,
+            receivedAmount: 1000,
+            isPaid: true,
+            isTaxExempt: true,
+            paymentDate: "2026-02-15T10:00:00.000Z",
+            paymentAllocations: [
+              allocation,
+              {
+                ...allocation,
+                allocationId: "b",
+                receiptId: "second",
+                amount: 800,
+                isTaxExempt: false,
+              },
+            ],
+          }}
+        />
+      );
+      expect(screen.getByText("Разный налог")).toBeVisible();
+      expect(screen.getByText(/Последняя оплата/)).toBeVisible();
+      expect(screen.queryByRole("img", { name: BADGE_NAME })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Оплата отличается от стоимости урока/ })
+      ).not.toBeInTheDocument();
     });
 
     it("should render no badge for a taxable lesson", () => {

@@ -38,6 +38,7 @@ export const lessonPaymentChanged = createEvent<{
   isPaid: boolean;
   paymentDate?: string;
   receivedAmount?: number;
+  expectedPaymentUpdatedAt: string;
 }>();
 export const lessonHomeworkSentChanged = createEvent<{
   lessonId: string;
@@ -124,12 +125,13 @@ sample({
 // Update payment status - directly update
 sample({
   clock: lessonPaymentChanged,
-  fn: ({ lessonId, isPaid, paymentDate, receivedAmount }) => ({
+  fn: ({ lessonId, isPaid, paymentDate, receivedAmount, expectedPaymentUpdatedAt }) => ({
     id: lessonId,
     data: {
       isPaid,
       paymentDate: paymentDate ? new Date(paymentDate).toISOString() : undefined,
       ...(isPaid && receivedAmount !== undefined ? { receivedAmount } : {}),
+      expectedPaymentUpdatedAt,
     },
   }),
   target: lessonModel.updateLesson,

@@ -7,8 +7,9 @@ import { describe, it, beforeEach, expect, vi } from "vitest";
 
 import { userModel } from "@entities";
 import { theme } from "@shared";
-import type { Lesson, User } from "@shared";
+import type { CreatePaymentReceiptDto, Lesson, User } from "@shared";
 
+import { lessonFormReceiptModel } from "../../../../models";
 import type { LessonFormData } from "../../LessonForm.types";
 import { LessonFormContent } from "../LessonFormContent";
 
@@ -64,6 +65,42 @@ describe("LessonFormContent", () => {
   });
 
   describe("Rendering", () => {
+    it("shows the projected remainder and expected top-up after staging another receipt", () => {
+      const lesson = {
+        ...mockLesson,
+        isPaid: true,
+        price: 1000,
+        receivedAmount: 700,
+        paymentRemainderExpected: false,
+      };
+      const receipt: CreatePaymentReceiptDto = {
+        requestId: "pending",
+        studentId: "s1",
+        date: "2026-01-20",
+        amountKopecks: 10000,
+        standalone: true,
+        allocations: [
+          { lessonId: lesson.id, expectedUpdatedAt: lesson.updatedAt, amountKopecks: 10000 },
+        ],
+      };
+      const scope = fork({ values: [[lessonFormReceiptModel.$pendingReceipt, receipt]] });
+      renderWithTheme(
+        <Provider value={scope}>
+          <LessonFormContent
+            lesson={lesson}
+            formData={{ ...mockFormData, price: "1000", isPaid: true, receivedAmount: "700" }}
+            errors={{}}
+            isLoading={false}
+            isMobile={false}
+            handleChange={mockHandleChange}
+            handleDateChange={mockHandleDateChange}
+            setFormData={mockSetFormData}
+          />
+        </Provider>
+      );
+      expect(screen.getByText(/^После сохранения зачтено/)).toHaveTextContent(/800\s*₽.*200\s*₽/);
+      expect(screen.getByRole("checkbox", { name: "Ожидается доплата" })).toBeChecked();
+    });
     it("shows original and retained receipt amounts in the lesson editor after a refund", () => {
       const lesson = {
         ...mockLesson,

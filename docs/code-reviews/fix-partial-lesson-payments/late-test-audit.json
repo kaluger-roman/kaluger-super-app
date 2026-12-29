@@ -1,0 +1,197 @@
+{
+  "agent": "hacks",
+  "status": "completed",
+  "baseline_review": "docs/code-reviews/fix-partial-lesson-payments/iter-3.json",
+  "baseline_review_sha256": "ea277d29c5dcd37c9a7081bd7e5474155b3c796d6c5c902cde91ec3d0778f7bd",
+  "baseline_merge_base": "920b543e5c2dc67bfcaeb778b59e01236df49c07",
+  "scope": "Проверка правок тестов, сделанных после третьего снимка. Сравнение восстановленного состояния файлов из неизменённого patch с текущими файлами. Повторный запуск тестов не проводился.",
+  "files_checked": [
+    {
+      "path": "backend/src/controllers/paymentReceipts/__tests__/partialPayments.test.ts",
+      "blob_sha": "ae31e4b892cb93fdfee0ea1bc42c58cc9554439e"
+    },
+    {
+      "path": "frontend/src/features/lessons/models/__tests__/lessonActions.model.test.ts",
+      "blob_sha": "c67afbc4f0bff8d5b37c94f7a31030d9026545e2"
+    },
+    {
+      "path": "frontend/src/features/lessons/models/__tests__/lessonForm.helpers.test.ts",
+      "blob_sha": "07400a4868435e1574d2adecac76887db751fb85"
+    },
+    {
+      "path": "frontend/src/features/lessons/models/__tests__/lessonForm.model.test.ts",
+      "blob_sha": "cfcced30c2546bd59f643594680e3d5a0135e285"
+    },
+    {
+      "path": "frontend/src/features/lessons/models/__tests__/paymentWizard.helpers.test.ts",
+      "blob_sha": "aafbe57075d675a785f5f0da20d6adf927852c60"
+    },
+    {
+      "path": "frontend/src/features/lessons/ui/LessonForm/__tests__/LessonForm.test.tsx",
+      "blob_sha": "b4dc6edf87e5ab6ebedc433cf15e6baf8b7af159"
+    },
+    {
+      "path": "frontend/src/features/lessons/ui/LessonPaymentDialog/__tests__/LessonPaymentDialog.test.tsx",
+      "blob_sha": "b8f2638c68307cca30c674993b16dbaae1a79aa1"
+    },
+    {
+      "path": "frontend/src/features/lessons/ui/LessonStatusIcons/__tests__/LessonStatusIcons.test.tsx",
+      "blob_sha": "ba7588a06fb1a131ea89bcc4cf7c6d4942b28d01"
+    },
+    {
+      "path": "frontend/src/features/lessons/ui/PaymentReceiptDialog/__tests__/PaymentReceiptDialog.test.tsx",
+      "blob_sha": "66b20631a11d9fcfeb23975714c2dd9ea78ee2d5"
+    },
+    {
+      "path": "frontend/src/features/lessons/ui/PaymentStatus/__tests__/PaymentStatus.component.test.tsx",
+      "blob_sha": "a100b76a516df06726622efa84dee04f4a6d2e39"
+    }
+  ],
+  "summary": {
+    "files_changed": 10,
+    "test_change_groups": 17,
+    "justified": 17,
+    "suspicious": 0,
+    "unverified": 0,
+    "findings": 0
+  },
+  "test_changes": [
+    {
+      "target": "backend/src/controllers/paymentReceipts/__tests__/partialPayments.test.ts · rejects a stale closure or removal after correcting the received amount",
+      "before": "Проверялась конкурирующая первоначальная отметка об оплате. Отдельно конфликт закрытия остатка и снятия отметки после правки суммы не проверялся.",
+      "after": "Добавлен реальный API-сценарий 700 → 200 ₽, два запроса со старой версией ожидают 409, GET подтверждает сохранность суммы, статуса и ожидания доплаты. Запрос закрытия с актуальной версией получает 200 и сохраняет 200 ₽.",
+      "basis": "spec.md, сценарии 3 и 6. plan.md, контракт expectedPaymentUpdatedAt. iter-3.json, f1, f4, f11. assertCanUpdateLesson в backend/src/services/lessonUpdate/lessonUpdate.ts сравнивает переданное время с заблокированной записью.",
+      "regression": "Старая версия при закрытии долга или снятии оплаты не должна изменять текущие финансовые поля. Принятие устаревшего запроса либо безусловное отклонение актуального запроса приводит к падению теста.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/models/__tests__/lessonActions.model.test.ts · refreshes an obsolete payment after a removal conflict from the card/editor",
+      "before": "Карточка вызывала событие с lessonId и isPaid=false. Проверялись 409, уведомление об обновлении связанных данных, перезагрузка списка, состояние редактора и сохранение несохранённого описания.",
+      "after": "В карточечный сценарий добавлена исходная updatedAt. Все исходные проверки обеих веток сохранены. Сценарий редактора по-прежнему проверяет прежний прямой вызов обновления.",
+      "basis": "plan.md, контракт передачи expectedPaymentUpdatedAt из актуального мастера. iter-3.json, f1. Тип lessonPaymentChanged теперь требует версию, внешний старый API остаётся совместимым.",
+      "regression": "Потеря перезагрузки после 409, несохранённых полей, обновлённого финансового состояния или вызова API как раньше приводит к падению прежних assertions.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/models/__tests__/lessonActions.model.test.ts · lessonPaymentChanged: mark paid with date, received amount, zero amount, remove while amount passed, mark unpaid without date, undefined date",
+      "before": "Точные DTO проверяли id, статус, преобразование даты, передачу суммы и отсутствие суммы при снятии оплаты. Нулевая сумма проверялась отдельным частичным сравнением.",
+      "after": "Все шесть прежних сценариев передают исходную updatedAt. В пяти точных ожидаемых DTO добавлена эта же версия, старая проверка нулевой суммы сохранена.",
+      "basis": "plan.md, контракт expectedPaymentUpdatedAt. iter-3.json, f1. lessonActions.model.ts передаёт поле в data обновления вместе с прежними финансовыми полями.",
+      "regression": "Неотправленная версия, неверная дата, пропуск суммы или передача суммы при снятии приводят к падению соответствующего точного сравнения. Старый пограничный случай 0 по-прежнему проверяется.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/models/__tests__/lessonForm.helpers.test.ts · binds an explicit expectation to the reviewed payment and resets it after a changed amount",
+      "before": "Существующие проверки ожидания остатка не связывали явный флаг с версией и не проверяли конфликт обновления суммы.",
+      "after": "Добавлены точная версия в подготовленных данных и проверка сброса локального false при изменении зачёта 700 → 200 ₽. Новое ожидаемое состояние определяется обновлённым уроком.",
+      "basis": "spec.md, сценарий 3. plan.md, контроль версии финансовых изменений и ожидание остатка. iter-3.json, f11. prepareRemainderExpectation и rebaseLessonFormData реализуют эти действия.",
+      "regression": "Если после обновления зачёта локальный флаг закрытия старого остатка сохраняется, проверка undefined/true упадёт. Если DTO не связывает явное решение с проверенной версией, сравнение версии упадёт.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/models/__tests__/lessonForm.helpers.test.ts · disallows a staged receipt when clearing the entered price would leave the original zero price",
+      "before": "Проверялись ненулевая цена и локальное явное значение 0 с неоплаченным уроком.",
+      "after": "Добавлен отдельный исходно бесплатный урок: цена 1000 в форме разрешает подготовку поступления, её очистка восстанавливает исходное финансовое состояние с ценой 0 и запрещает подготовку.",
+      "basis": "spec.md, сценарии 3 и 6. iter-3.json, f3 и f5. canStageLessonReceipt проверяет canRecordLessonReceipt для getLessonWithFormPayment, который при пустой цене сохраняет исходную стоимость.",
+      "regression": "Ошибочное разрешение оплаты бесплатного урока после очистки цены или безусловный запрет положительной цены обнаруживается двумя противоположными assertions.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/models/__tests__/lessonForm.model.test.ts · уточняет ожидание остатка нескольких долей без изменения фактической оплаты",
+      "before": "DTO должен был содержать paymentRemainderExpected=false и не содержать isPaid и receivedAmount.",
+      "after": "Добавлено сравнение ожидаемой версии урока. Обе проверки отсутствия финансовых полей сохранены.",
+      "basis": "spec.md, сценарий 3. plan.md, контракт expectedPaymentUpdatedAt. iter-3.json, f11.",
+      "regression": "Отправка флага без проверенной версии, повторная запись оплаты или суммы упадут на существующих и новой проверках.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/models/__tests__/lessonForm.model.test.ts · retains a staged top-up while a price edit temporarily closes the remainder",
+      "before": "Не было проверки сохранности черновика доплаты и доступности сохранения при промежуточной нулевой или закрывающей остаток цене.",
+      "after": "Новый тест готовит 100 ₽ к уроку с ценой 1000 ₽ и зачётом 700 ₽. При 0 и 700 проверяет недоступность сохранения, неизменность всего черновика и отсутствие двух способов записи. При 900 проверяет доступность и вызов API с ценой 900 и исходным черновиком.",
+      "basis": "spec.md, сценарии 2, 3. iter-3.json, f3, f5, f9. $canSubmit учитывает $pendingReceiptValid, receiptSaveRequested проверяет canStageLessonReceipt. plan.md требует сохранения финансовых записей.",
+      "regression": "Потеря черновика, запись при закрывшемся остатке или невозможность продолжить после восстановления положительного остатка приводит к падению. Сценарий проверяет не только отображение, но и отсутствие сетевой записи.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/models/__tests__/paymentWizard.helpers.test.ts · preserves explicitly recorded amounts even when they equal a default",
+      "before": "Существовал тест пересчёта автоматически выставленных 800 → 300 ₽ и сохранения отличающейся от автосуммы ручной величины.",
+      "after": "Добавлена ручная величина 800 ₽, равная исходному предложению. Проверяются итог и доля распределения, а также одиночная форма.",
+      "basis": "plan.md, «При обновлении списка автоматически предложенные доли пересчитываются по актуальному остатку, вручную введённые суммы сохраняются». iter-3.json, f8. amountEdited учитывается в refreshSinglePayment, isDefaultShare и расчёте общего итога.",
+      "regression": "Сброс ручной суммы до 300 ₽ при совпадении с прежним предложением упадёт на проверках. Существующий тест пересчёта по умолчанию не удалён.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/models/__tests__/paymentWizard.helpers.test.ts · preserves manual amounts when consecutive refreshed balances temporarily match them",
+      "before": "Не было отдельной последовательности обновлений, в которой текущий остаток временно совпадает с пользовательской суммой.",
+      "after": "Черновик и доля 600 ₽ обновляются сначала при остатке 600 ₽ и затем 400 ₽. Итог и доля должны оставаться 600, а новая метаинформация — показывать остаток 400.",
+      "basis": "plan.md, правило сохранения ручных сумм. iter-3.json, f8.",
+      "regression": "Принятие ручного значения за новое автоматическое при совпадении промежуточного остатка приведёт к 400 ₽ и падению теста. Проверка свежих метаданных исключает фиктивное игнорирование всей второй загрузки.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/ui/LessonForm/__tests__/LessonForm.test.tsx · explains a staged payment that cannot be saved after lowering the price",
+      "before": "UI отдельно не проверял промежуточную цену при подготовленной доплате.",
+      "after": "Проверяется первоначальное обещание записи, после установки цены 700 ₽ видимость предупреждения, отсутствие прогноза зачёта, отключённая кнопка обновления, затем ручная отмена добавления и доступность сохранения обычной формы. act оборачивает события Effector после render, не меняя assertions.",
+      "basis": "iter-3.json, f3, f5, f9. spec.md, сценарии 2, 3. LessonForm.tsx показывает предупреждение по pendingReceiptValid, а $canSubmit закрывает ошибочный путь.",
+      "regression": "Молчаливое блокирование, обещание невозможной записи, активная кнопка при несовместимом черновике или невозможность отменить доплату проверяются наблюдаемыми UI-assertions.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/ui/LessonPaymentDialog/__tests__/LessonPaymentDialog.test.tsx · refreshes the selected candidate after reselect/reload",
+      "before": "Один сценарий повторно снимал выбор и выбирал обновлённого кандидата; проверялись налог, общий итог 1500 ₽, доля 300 ₽ и новая версия в DTO.",
+      "after": "Старые два candidateToggled сохранены в ветке reselect параметризованного теста. Добавлена ветка reload через candidateModeChanged, mock отдаёт новую карточку того же id. Обе ветки используют без ослабления те же UI/DTO-проверки.",
+      "basis": "plan.md, актуализация автоматических долей. iter-3.json, f7, refreshSelectedCandidates обновляет выбранную версию при загрузке новой страницы. Компонентный mock разделяет ответы загрузки и не проверяет серверный временной фильтр.",
+      "regression": "Если повторный выбор перестал обрабатывать свежего кандидата, падает reselect. Если загрузка оставляет старые остаток 800, налог или expectedUpdatedAt, падает reload. Проверка точной доли в DTO сохраняет защиту от устаревшей серверной версии.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/ui/LessonPaymentDialog/__tests__/LessonPaymentDialog.test.tsx · disables a separately taxed payment when a refreshed unpaid lesson has no price",
+      "before": "Был сценарий допустимости обычной нулевой оплаты после возврата исходного налогового флага. Не было отдельного обновления кандидата с ценой 0 во время самостоятельного поступления с независимым налогом.",
+      "after": "Новый тест задаёт вручную 500 ₽, меняет налог, обновляет вступивший в мастер урок до цены 0. Проверяются сохранность суммы 500 и отключённое подтверждение. act синхронизирует событие обновления.",
+      "basis": "spec.md, сценарий 6 и правила платного урока; plan.md, отдельное поступление только при сумме к оплате, сохранение ручной суммы. iter-3.json, f16 был низкоприоритетной подтверждённой проверкой кнопки. paymentWizardState.model.ts добавляет canRecordLessonReceipt в ветку самостоятельного поступления.",
+      "regression": "Неправильная доступность отдельного поступления по нулевой цене или потеря введённой суммы приводит к падению. Прежняя допустимость 0 для обычной отметки остаётся покрыта соседним тестом.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/ui/LessonPaymentDialog/__tests__/LessonPaymentDialog.test.tsx · возвращение к одиночной сумме и снова к распределению",
+      "before": "Точное сравнение всего черновика сохраняло исходную структуру с изменённой датой 2026-12-01 и суммой 2900 ₽; дальнейшие состояния и запрет сохранения проверялись отдельно.",
+      "after": "В тот же точный объект добавлен amountEdited=true. Все дальнейшие проверки возвращения, обновления, суммы, даты, шага и $canContinue сохранены.",
+      "basis": "plan.md, сохранение ручной суммы при обновлении. iter-3.json, f8. paymentWizardDraft.model.ts помечает ручное изменение и переносит его в распределение.",
+      "regression": "Потеря какой-либо старой структуры, суммы, даты или нового признака ручного редактирования ломает точное сравнение. Проверки дальнейших переходов по шагам не изменены.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/ui/LessonStatusIcons/__tests__/LessonStatusIcons.test.tsx · mark paid, mark unpaid, amount override, remove payment",
+      "before": "Четыре точных payloads/массива событий проверяли id, isPaid, дату и сумму либо отсутствие полей суммы при снятии оплаты.",
+      "after": "В те же четыре точные структуры добавлено expectedPaymentUpdatedAt исходного урока. Старые поля и сценарий запрета подтверждения без суммы сохранены.",
+      "basis": "plan.md, контроль версии актуальной отметки оплаты. iter-3.json, f1. Пользовательская карточка передаёт версию в мастер либо при подтверждении снятия.",
+      "regression": "Любое неправильное старое поле или отсутствие/неверное значение версии приводит к падению точной проверки. Лишнее поле суммы при снятии также обнаруживается.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/ui/LessonStatusIcons/__tests__/LessonStatusIcons.test.tsx · keeps the original payment version if the card updates during confirmation",
+      "before": "Не проверялась замена карточки между открытием диалога снятия и его подтверждением.",
+      "after": "Новый тест открывает подтверждение оплаты 700 ₽, заменяет props на сумму 800 ₽ с более новой датой обновления и проверяет ровно одно событие снятия с первоначальной версией.",
+      "basis": "plan.md, версия подтверждённой одиночной оплаты. iter-3.json, f1. LessonStatusIcons.model сохраняет версию при открытии и использует её в onConfirm.",
+      "regression": "Использование текущей версии после rerender или потеря версии приведёт к падению точного assertion. Backend-тест stale closure/removal проверяет отказ сервера.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/ui/PaymentReceiptDialog/__tests__/PaymentReceiptDialog.test.tsx · uses the current balance of a candidate that remains selected after a page reload",
+      "before": "Отдельной проверки пересчёта уже выбранного кандидата в редакторе поступления не было.",
+      "after": "С помощью UI выбирается урок с остатком 800 ₽, загружается новая страница с тем же id и остатком 300 ₽. Проверяется сохранность выбора, точный новый объект в addedCandidates с updatedAt и сумма 300 в редакторе.",
+      "basis": "plan.md, использование актуального остатка и версии кандидата. iter-3.json, f7. paymentReceiptEditor.model реагирует на $candidatePage.updates через refreshSelectedCandidates. UI-тест подменяет загрузку страницы, а серверная фильтрация по периоду в его задачу не входит.",
+      "regression": "Старый снимок выбранного кандидата, сброшенный выбор, неверная новая версия либо сумма 800 вместо 300 ломают assertions. Данные не подставляются непосредственно в $addedCandidates.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/lessons/ui/PaymentStatus/__tests__/PaymentStatus.component.test.tsx · keeps the version of the payment confirmed in the open dialog",
+      "before": "Были проверки прямой оплаты/снятия с ожидаемой версией, но без обновления урока в открытом подтверждении.",
+      "after": "Новый тест открывает подтверждение при 700 ₽ и старой версии, меняет props на 800 ₽ и новую версию, подтверждает и ожидает массив ровно из одного события с исходным updatedAt и прежними полями снятия.",
+      "basis": "plan.md, версия при подтверждении одиночной оплаты. iter-3.json, f4. PaymentStatus.model/PaymentStatus.tsx сохраняют идентификатор и версию открытого подтверждения.",
+      "regression": "Использование новой версии после обновления карточки, лишнее событие либо изменение полей запроса ломают точное сравнение.",
+      "verdict": "justified"
+    }
+  ],
+  "findings": []
+}

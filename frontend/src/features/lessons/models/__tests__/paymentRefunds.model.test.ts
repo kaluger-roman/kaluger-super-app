@@ -12,6 +12,7 @@ import * as view from "../lessonsViewDialog.model";
 import { PaymentDialogsGate } from "../paymentDialogsLifecycle.model";
 import * as receipts from "../paymentReceipts.model";
 import * as refunds from "../paymentRefunds.model";
+import * as refundSource from "../paymentRefundSource.model";
 import * as details from "../refundDetails.model";
 import * as draft from "../refundDraft.model";
 
@@ -26,12 +27,39 @@ const setShares = async (scope: Scope, shares: string[]) => {
 };
 
 describe("Запись возврата", () => {
+  it("explains that a previously single payment now requires choosing the original receipt", async () => {
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [
+          refundSource.loadRefundSourceFx,
+          () => {
+            throw new Error(refundSource.selectReceiptError);
+          },
+        ],
+        [refreshPaidLessonFx, () => paidLesson],
+      ],
+    });
+    await allSettled(refunds.lessonRefundOpened, { scope, params: paidLesson });
+    await allSettled(refunds.mutationFailed, {
+      scope,
+      params: Object.assign(new Error("Conflict"), {
+        isAxiosError: true,
+        response: { status: 409 },
+      }),
+    });
+    expect(scope.getState(refunds.$error)).toBe(
+      "У урока несколько поступлений. Выберите исходное поступление."
+    );
+    expect(scope.getState(refunds.$source)).toBeNull();
+  });
+
   it("игнорирует запоздавшее поступление после закрытия исходного урока", async () => {
     let finish!: (payment: PaymentReceipt) => void;
     const slow = new Promise<PaymentReceipt>((resolve) => {
       finish = resolve;
     });
-    const scope = fork({ handlers: [[refunds.loadRefundSourceFx, () => slow]] });
+    const scope = fork({ handlers: [[refundSource.loadRefundSourceFx, () => slow]] });
     await allSettled(view.viewDialogOpened, { scope, params: groupLesson });
     const opening = allSettled(refunds.lessonRefundOpened, { scope, params: groupLesson });
     scopeBind(view.viewDialogClosed, { scope })();
@@ -64,7 +92,7 @@ describe("Запись возврата", () => {
         handlers: [
           ...lessonListLoadHandlers(),
           [draft.createRefundFx, save],
-          [refunds.loadRefundSourceFx, load],
+          [refundSource.loadRefundSourceFx, load],
           [receipts.loadReceiptFx, reload],
         ],
       });
@@ -120,7 +148,7 @@ describe("Запись возврата", () => {
       handlers: [
         ...lessonListLoadHandlers(),
         [draft.createRefundFx, save],
-        [refunds.loadRefundSourceFx, () => returned],
+        [refundSource.loadRefundSourceFx, () => returned],
         [refreshPaidLessonFx, refresh],
       ],
     });
@@ -159,7 +187,7 @@ describe("Запись возврата", () => {
     const scope = fork({
       handlers: [
         ...lessonListLoadHandlers(),
-        [refunds.loadRefundSourceFx, () => groupPayment],
+        [refundSource.loadRefundSourceFx, () => groupPayment],
         [draft.createRefundFx, save],
       ],
     });
@@ -274,7 +302,7 @@ describe("Запись возврата", () => {
     const scope = fork({
       handlers: [
         ...lessonListLoadHandlers(),
-        [refunds.loadRefundSourceFx, () => partialPayment],
+        [refundSource.loadRefundSourceFx, () => partialPayment],
         [draft.createRefundFx, save],
       ],
     });
@@ -300,7 +328,7 @@ describe("Запись возврата", () => {
     const scope = fork({
       handlers: [
         [
-          refunds.loadRefundSourceFx,
+          refundSource.loadRefundSourceFx,
           vi.fn().mockResolvedValueOnce(moved).mockResolvedValueOnce(groupPayment),
         ],
         [draft.createRefundFx, save],
@@ -386,7 +414,7 @@ describe("Исключение возврата", () => {
     const scope = fork({
       handlers: [
         ...lessonListLoadHandlers(),
-        [refunds.loadRefundSourceFx, () => payment],
+        [refundSource.loadRefundSourceFx, () => payment],
         [details.voidRefundFx, () => result],
       ],
     });
@@ -418,7 +446,7 @@ describe("Исключение возврата", () => {
           [receipts.$receipt, partialPayment],
         ],
         handlers: [
-          [refunds.loadRefundSourceFx, () => slow],
+          [refundSource.loadRefundSourceFx, () => slow],
           [receipts.loadReceiptFx, ({ id }: { id: string }) => ({ ...groupPayment, id })],
         ],
       });
@@ -464,7 +492,7 @@ describe("Исключение возврата", () => {
       const scope = fork({
         handlers: [
           ...lessonListLoadHandlers(),
-          [refunds.loadRefundSourceFx, load],
+          [refundSource.loadRefundSourceFx, load],
           [details.voidRefundFx, save],
         ],
       });
@@ -511,7 +539,7 @@ describe("Исключение возврата", () => {
       const scope = fork({
         handlers: [
           ...lessonListLoadHandlers(),
-          [refunds.loadRefundSourceFx, () => partialPayment],
+          [refundSource.loadRefundSourceFx, () => partialPayment],
           [details.voidRefundFx, save],
         ],
       });

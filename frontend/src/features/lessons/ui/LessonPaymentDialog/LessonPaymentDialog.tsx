@@ -1,11 +1,12 @@
 import { type FC, useId } from "react";
 
-import { ArrowBack, Close } from "@mui/icons-material";
-import { Alert, Button, Dialog, DialogTitle, IconButton, Stack, Typography } from "@mui/material";
+import { ArrowBack } from "@mui/icons-material";
+import { Alert, Button, Dialog, Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
 import { pluralize } from "@shared";
 
+import { PaymentDialogHeading } from "./PaymentDialogHeading";
 import { PaymentSingleStep } from "./PaymentSingleStep";
 import { PaymentStudentPicker } from "./PaymentStudentPicker";
 import { paymentReceiptsModel, paymentWizardModel, paymentWizardSubmitModel } from "../../models";
@@ -23,6 +24,7 @@ export const LessonPaymentDialog: FC = () => {
   const draft = useUnit(paymentWizardModel.$draft);
   const selected = useUnit(paymentWizardModel.$selectedLessons);
   const chosen = useUnit(paymentWizardModel.$chosenLessons);
+  const chosenTotal = useUnit(paymentWizardModel.$chosenTotal);
   const canContinue = useUnit(paymentWizardModel.$canContinue);
   const saving = useUnit(paymentReceiptsModel.createReceiptFx.pending);
   const error = useUnit(paymentWizardSubmitModel.$error);
@@ -40,7 +42,8 @@ export const LessonPaymentDialog: FC = () => {
 
   if (!entry) return null;
   const titles = {
-    single: "Отметить как оплачено",
+    single:
+      entry.kind === "lesson" && entry.lesson.isPaid ? "Добавить оплату" : "Отметить как оплачено",
     student: "Записать поступление",
     pick: anchor ? "Добавить уроки" : "Выбрать уроки",
     distribute: anchor ? "Оплата нескольких уроков" : "Записать поступление",
@@ -50,7 +53,7 @@ export const LessonPaymentDialog: FC = () => {
     if (step === "pick" || step === "student") {
       callbacks.next(step);
     } else if (step === "single") {
-      callbacks.submitSingle();
+      callbacks.submitSingle(crypto.randomUUID());
     } else {
       callbacks.submitGrouped(crypto.randomUUID());
     }
@@ -67,29 +70,23 @@ export const LessonPaymentDialog: FC = () => {
       onKeyDown={(event) => {
         if (event.key !== "Enter") return;
         event.stopPropagation();
-        if (step === "single" && event.target instanceof HTMLInputElement) {
+        if (
+          step === "single" &&
+          event.target instanceof HTMLInputElement &&
+          event.target.type !== "checkbox"
+        ) {
           event.preventDefault();
           if (canContinue) advance();
         }
       }}
     >
-      <DialogTitle component="div" id={`${titleId}-header`}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between">
-          <span id={titleId} role="heading" aria-level={2}>
-            {titles[step]}
-          </span>
-          {entry.kind === "reports" && (
-            <IconButton
-              size="small"
-              aria-label="Отменить запись поступления"
-              onClick={close}
-              disabled={saving}
-            >
-              <Close fontSize="small" />
-            </IconButton>
-          )}
-        </Stack>
-      </DialogTitle>
+      <PaymentDialogHeading
+        titleId={titleId}
+        title={titles[step]}
+        canClose={entry.kind === "reports"}
+        saving={saving}
+        onClose={close}
+      />
       <PaymentDialogLayout.Body>
         {step === "single" && anchor && (
           <PaymentSingleStep
@@ -112,9 +109,7 @@ export const LessonPaymentDialog: FC = () => {
             referenceDate={anchor?.startTime ?? (entry.kind === "reports" ? entry.reference : "")}
             selectedIds={selected.map(({ id }) => id)}
             selectedLabel={selectedLabel}
-            selectedTotal={
-              chosen.reduce((total, lesson) => total + Math.round(lesson.price * 100), 0) / 100
-            }
+            selectedTotal={chosenTotal}
             onToggle={callbacks.toggleCandidate}
           />
         )}
@@ -130,13 +125,15 @@ export const LessonPaymentDialog: FC = () => {
               canRemoveLesson
               lockedLessonId={anchor?.id}
             />
-            {error && <Alert severity="error">{error}</Alert>}
           </>
         )}
+        {error && <Alert severity="error">{error}</Alert>}
       </PaymentDialogLayout.Body>
       <PaymentDialogLayout.Actions>
         {step === "single" || step === "student" ? (
-          <Button onClick={close}>Отмена</Button>
+          <Button onClick={close} disabled={saving}>
+            Отмена
+          </Button>
         ) : (
           <Button startIcon={<ArrowBack />} onClick={callbacks.back} disabled={saving}>
             Назад

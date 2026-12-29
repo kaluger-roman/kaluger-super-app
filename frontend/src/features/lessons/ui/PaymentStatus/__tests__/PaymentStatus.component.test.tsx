@@ -283,7 +283,13 @@ describe("PaymentStatus Component", () => {
       await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
 
       expect(payloads).toEqual([
-        { lessonId: "lesson-1", isPaid: true, paymentDate: "2026-02-15", receivedAmount: 1800 },
+        {
+          lessonId: "lesson-1",
+          isPaid: true,
+          paymentDate: "2026-02-15",
+          receivedAmount: 1800,
+          expectedPaymentUpdatedAt: mockLesson.updatedAt,
+        },
       ]);
       expect(scope.getState(paymentStatusModel.$isOpen)).toBe(false);
     });
@@ -316,7 +322,40 @@ describe("PaymentStatus Component", () => {
       expect(screen.queryByLabelText(/получено/i)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
       expect(payloads).toEqual([
-        { lessonId: "lesson-1", isPaid: false, paymentDate: undefined, receivedAmount: undefined },
+        {
+          lessonId: "lesson-1",
+          isPaid: false,
+          paymentDate: undefined,
+          receivedAmount: undefined,
+          expectedPaymentUpdatedAt: mockLesson.updatedAt,
+        },
+      ]);
+    });
+
+    it("keeps the version of the payment confirmed in the open dialog", async () => {
+      const scope = createLessonUpdateScope();
+      const payments = capturePayments(scope);
+      const lesson = { ...mockLesson, isPaid: true, receivedAmount: 700 };
+      const status = (value: Lesson) => (
+        <Provider value={scope}>
+          <ThemeProvider theme={theme}>
+            <PaymentStatus lesson={value} />
+            <LessonPaymentDialog />
+          </ThemeProvider>
+        </Provider>
+      );
+      const { rerender } = render(status(lesson));
+      await toggleSwitch();
+      rerender(status({ ...lesson, receivedAmount: 800, updatedAt: "2026-01-02T00:00:00.000Z" }));
+      await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
+      expect(payments).toEqual([
+        {
+          lessonId: lesson.id,
+          isPaid: false,
+          paymentDate: undefined,
+          receivedAmount: undefined,
+          expectedPaymentUpdatedAt: lesson.updatedAt,
+        },
       ]);
     });
 

@@ -6,6 +6,7 @@ export type PaymentLesson = {
   date: string;
   time: string;
   price: number;
+  remainingAmount?: number;
   status: string;
   taxMode?: LessonTaxMode;
 };
@@ -13,10 +14,13 @@ export type PaymentLesson = {
 export type PaymentAllocation = {
   lesson: PaymentLesson;
   amount: string;
+  amountEdited?: boolean;
+  taxOverride?: boolean;
 };
 
 export type PaymentDraft = {
   date: string;
   amount: string;
+  amountEdited?: boolean;
   allocations: PaymentAllocation[];
 };

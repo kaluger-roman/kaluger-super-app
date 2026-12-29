@@ -8,9 +8,13 @@ import { ConfirmStatusDialog, getLessonDisplayName } from "@shared";
 
 import * as paymentStatusModel from "./PaymentStatus.model";
 import * as Styled from "./PaymentStatus.styled";
-import { paymentReceiptsModel, paymentWizardModel } from "../../models";
-import * as lessonActionsModel from "../../models/lessonActions.model";
-import type { LessonPaymentChange } from "../../models/paymentWizard.types";
+import {
+  hasLinkedPayment,
+  lessonsModel,
+  paymentReceiptsModel,
+  paymentWizardModel,
+} from "../../models";
+import type { EditorPaymentTerms, LessonPaymentChange } from "../../models";
 
 type PaymentStatusProps = {
   lesson: Lesson;
@@ -18,6 +22,8 @@ type PaymentStatusProps = {
   showLabel?: boolean;
   onPaymentChange?: LessonPaymentChange;
   groupAvailable?: boolean;
+  receiptAvailable?: boolean;
+  editorTerms?: EditorPaymentTerms;
 };
 
 export const PaymentStatus: FC<PaymentStatusProps> = ({
@@ -26,15 +32,20 @@ export const PaymentStatus: FC<PaymentStatusProps> = ({
   showLabel = true,
   onPaymentChange,
   groupAvailable = true,
+  receiptAvailable = true,
+  editorTerms,
 }) => {
   const confirmDialogOpen = useUnit(paymentStatusModel.$isOpen);
   const pendingPaymentStatus = useUnit(paymentStatusModel.$pendingStatus);
+  const pendingVersion = useUnit(paymentStatusModel.$pendingVersion);
+  const pendingLessonId = useUnit(paymentStatusModel.$pendingLessonId);
   const actions = useUnit({
-    lessonPaymentChanged: lessonActionsModel.lessonPaymentChanged,
+    lessonPaymentChanged: lessonsModel.lessonPaymentChanged,
     confirmDialogOpened: paymentStatusModel.confirmDialogOpened,
     confirmDialogClosed: paymentStatusModel.confirmDialogClosed,
     lessonPaymentOpened: paymentWizardModel.lessonPaymentOpened,
     receiptDialogOpened: paymentReceiptsModel.receiptDialogOpened,
+    viewLesson: lessonsModel.viewDialogOpened,
   });
 
   if (!lesson.price || lesson.status === "CANCELLED") return null;
@@ -42,19 +53,31 @@ export const PaymentStatus: FC<PaymentStatusProps> = ({
   const handlePaymentToggle = (next: boolean) => {
     if (lesson.paymentReceiptId) {
       actions.receiptDialogOpened(lesson.paymentReceiptId);
+    } else if (hasLinkedPayment(lesson)) {
+      actions.viewLesson(lesson);
     } else if (next) {
       actions.lessonPaymentOpened({
         kind: "lesson",
         lesson,
         groupStudentId: groupAvailable ? lesson.studentId : null,
         onPaymentChange,
+        receiptAvailable,
+        editorTerms,
       });
     } else {
-      actions.confirmDialogOpened({ isPaid: false });
+      actions.confirmDialogOpened({
+        isPaid: false,
+        lessonId: lesson.id,
+        expectedPaymentUpdatedAt: lesson.updatedAt,
+      });
     }
   };
 
   const handleConfirmRemoval = () => {
+    if (pendingLessonId !== null && pendingLessonId !== lesson.id) {
+      actions.confirmDialogClosed();
+      return;
+    }
     if (onPaymentChange) onPaymentChange(lesson.id, false, undefined, undefined);
     else
       actions.lessonPaymentChanged({
@@ -62,6 +85,7 @@ export const PaymentStatus: FC<PaymentStatusProps> = ({
         isPaid: false,
         paymentDate: undefined,
         receivedAmount: undefined,
+        expectedPaymentUpdatedAt: pendingVersion ?? lesson.updatedAt,
       });
     actions.confirmDialogClosed();
   };
@@ -84,7 +108,11 @@ export const PaymentStatus: FC<PaymentStatusProps> = ({
         label={showLabel ? (lesson.isPaid ? "Оплачено" : "Не оплачено") : undefined}
       />
       <ConfirmStatusDialog
-        open={confirmDialogOpen && pendingPaymentStatus === false}
+        open={
+          confirmDialogOpen &&
+          pendingPaymentStatus === false &&
+          (pendingLessonId === null || pendingLessonId === lesson.id)
+        }
         title="Отметить как неоплачено"
         description={
           <>

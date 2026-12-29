@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { lockLessons } from "../../lib/lessonWriteTransaction";
 import { loadStudentAllocations } from "../commission";
-import { lessonPaymentSnapshot } from "./paymentReceipts.helpers";
+import { effectiveAllocationTax, lessonPaymentSnapshot } from "./paymentReceipts.helpers";
 
 export const preserveDeletedPayments = async (
   tx: Prisma.TransactionClient,
@@ -13,9 +13,9 @@ export const preserveDeletedPayments = async (
     tutorId,
     AND: [deleting],
     OR: [
-      { paymentAllocation: { receipt: { tutorId } } },
+      { paymentAllocations: { some: { receipt: { tutorId } } } },
       {
-        paymentAllocation: null,
+        paymentAllocations: { none: {} },
         isPaid: true,
         // Startup reconciliation can fill a paid lesson without the tutor lock.
         OR: [{ receivedAmount: null }, { receivedAmount: { gt: 0 } }],
@@ -29,7 +29,12 @@ export const preserveDeletedPayments = async (
   // The status job can make a lesson ineligible for archival while acquiring its lock.
   const lessons = await tx.lesson.findMany({
     where: { ...where, id: { in: lessonIds } },
-    include: { paymentAllocation: { select: { id: true } } },
+    include: {
+      paymentAllocations: {
+        where: { receipt: { tutorId } },
+        select: { id: true, isTaxExempt: true, taxIndependent: true },
+      },
+    },
   });
   const studentIds = [
     ...new Set(lessons.flatMap(({ studentId }) => (studentId ? [studentId] : []))),
@@ -57,19 +62,25 @@ export const preserveDeletedPayments = async (
       receivedAmount,
       paymentDate,
       startTime,
-      paymentAllocation,
+      paymentAllocations,
     } = lesson;
-    const credit = studentId
-      ? allocationsByStudent.get(studentId)?.creditByLessonId.get(id)
-      : undefined;
-    const snapshot = {
-      ...lessonPaymentSnapshot(lesson),
-      deletedCommissionCredit: credit?.state === "FACT" ? credit.amount : null,
-    };
+    const commissionAllocation = studentId ? allocationsByStudent.get(studentId) : undefined;
+    const snapshot = lessonPaymentSnapshot(lesson);
 
-    if (paymentAllocation) {
-      await tx.paymentAllocation.update({ where: { id: paymentAllocation.id }, data: snapshot });
+    if (paymentAllocations.length) {
+      for (const allocation of paymentAllocations) {
+        const credit = commissionAllocation?.creditByAllocationId.get(allocation.id);
+        await tx.paymentAllocation.update({
+          where: { id: allocation.id },
+          data: {
+            ...snapshot,
+            isTaxExempt: effectiveAllocationTax({ ...allocation, lesson }),
+            deletedCommissionCredit: credit?.state === "FACT" ? credit.amount : null,
+          },
+        });
+      }
     } else if (receivedAmount?.gt(0)) {
+      const credit = commissionAllocation?.creditByLessonId.get(id);
       const receiptId = randomUUID();
       const receivedAt = paymentDate ?? startTime;
       receipts.push({
@@ -82,6 +93,7 @@ export const preserveDeletedPayments = async (
       });
       shares.push({
         ...snapshot,
+        deletedCommissionCredit: credit?.state === "FACT" ? credit.amount : null,
         receiptId,
         lessonId: id,
         amount: receivedAmount,

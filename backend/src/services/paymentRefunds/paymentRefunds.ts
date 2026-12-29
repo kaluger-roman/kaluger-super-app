@@ -6,6 +6,7 @@ import {
   liveLessonIds,
   loadVersionedReceipt,
   makePaymentOperationIdentity,
+  projectLessonPayments,
   receiptInstant,
   runPaymentOperation,
   singlePaymentResult,
@@ -84,7 +85,9 @@ export const runRefundOperation = async (
       action.kind === "refund"
         ? await createRefund(tx, tutorId, timezone, action.payload)
         : await voidRefund(tx, tutorId, action);
-    return { receiptIds: [receipt.id], affectedLessonIds: liveLessonIds(receipt.allocations) };
+    const lessonIds = liveLessonIds(receipt.allocations);
+    await projectLessonPayments(tx, tutorId, lessonIds, { expectChangedAmount: false });
+    return { receiptIds: [receipt.id], affectedLessonIds: lessonIds };
   });
   return singlePaymentResult(result);
 };
