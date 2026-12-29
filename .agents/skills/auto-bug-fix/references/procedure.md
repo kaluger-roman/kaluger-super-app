@@ -276,7 +276,10 @@ Steps:
 
 2. **Apply the minimal fix** per fix_plan. No drive-by refactoring, no unrelated cleanup.
 
-3. **Go green:** rerun the regression test + existing tests around the touched area. Fix until green.
+3. **Go green:** rerun the regression test and existing tests around the touched area.
+   Diagnose failures before editing tests. Follow docs/codex-workflow.md § «Изменения существующих тестов».
+   In test_changes list each existing check changed, its original expectation and observed failure (if any),
+   the new expectation, supporting requirement or contract and remaining regression coverage. Use [] if none.
 
 4. **Lint & types:**
    - `npm --prefix frontend run lint` (if frontend touched)
@@ -290,6 +293,7 @@ Return JSON ONLY:
   "fix_applied": true,
   "files_modified": [...], "files_created": [...], "migrations_added": [...],
   "regression_test": { "path": "...", "red_confirmed": true, "green_confirmed": true, "skipped_visual_only": false },
+  "test_changes": [],
   "test_results": { "backend": "passed|failed|n/a", "frontend": "passed|failed|n/a" },
   "lint_clean": true, "tsc_clean": true,
   "warnings": []
@@ -302,14 +306,19 @@ On failure: { "error": "...", "step_failed": "test-red|fix|test-green|lint|tsc|c
 
 1. Если `error` или тесты `failed` — записать blocked, остановить, сообщить с хвостом ошибки.
 2. Если `red_confirmed: false` (тест сразу зелёный) — warning в state: тест может не ловить баг; отметить для финального отчёта.
-3. Записать артефакты, перейти к Фазе 3.
+3. Сохранить артефакты и `test_changes` исполнителя в текущей фазе state.json.
+   Перейти к Фазе 3.
 
 ---
 
 ### Фаза 3. Code-review loop
 
 Перед циклом определите [базу ревью](../../../../docs/codex-workflow.md#база-ревью).
-Передавайте `<base-ref>` в каждый раунд. Main исправляет подтверждённые находки.
+Передайте на ревью сценарий воспроизведения, согласованное описание ожидаемого
+поведения и сведения о падениях тестов. Сопоставьте объяснения исполнителя с независимым
+`coverage.test_changes` по всему diff. Пропуски и `unverified` означают неполное
+покрытие. Подтверждённую подгонку исправляйте восстановлением проверки и устранением
+причины сбоя. Передавайте `<base-ref>` в каждый раунд. Main исправляет подтверждённые находки.
 Лимит — три итерации.
 
 > **БЕЗ КОММИТОВ между итерациями.** Review всегда включает committed diff и текущее
@@ -325,7 +334,8 @@ while iter <= 3:
   1. Main dispatch → $code-review-local --base-ref <base-ref> --silent --threshold 50 --iter <iter> --feature <slug>
      → возвращает путь к JSON
   2. Main: Read JSON
-  3. Если findings.length === 0 и review coverage complete → BREAK (success); иначе записать incomplete coverage warning, не считать clean
+  3. Если findings.length === 0, покрытие полное и все изменения тестов обоснованы → BREAK (success)
+     При неполном покрытии записать warning. Не считать его чистым результатом.
   4. Compute signatures = sorted list of "<category>:<file>:<line_start>:<title-first-30-chars>"
   5. Если signatures == prev_signatures (или ≥80% совпадает) → BREAK (convergence),
      записать `convergence_detected: true`
@@ -367,7 +377,7 @@ overlap = intersection / current.length для непустых наборов.
 
 **Цель:** подтвердить, что баг действительно починен, и что рядом ничего не сломалось. Это не полный прогон фичи: в фокусе шаги воспроизведения бага и смежные сценарии затронутого места.
 
-**Шаг 1. Тесты (Main сам):** регрессионный тест + полный набор тестов затронутой области (не только регрессионный). Упало — чинить до зелёного; не выходит — blocked.
+**Шаг 1. Тесты (Main сам):** регрессионный тест + полный набор тестов затронутой области (не только регрессионный). При сбое проверить причину по [правилам изменения тестов](../../../../docs/codex-workflow.md#изменения-существующих-тестов). Не удалось исправить — blocked.
 
 **Шаг 2. Нужен ли браузер.** Если фикс не виден пользователю (правка не меняет UI, API-ответы, тексты; обычно `repro_kind` `test`/`code-trace` во внутренней логике) — QA-цикл пропустить: `qa_exit_reason: "skipped"`, причину в `verification.qa_skipped_reason`, перейти к Фазе 5.
 
@@ -386,7 +396,9 @@ overlap = intersection / current.length для непустых наборов.
 
 **Цель:** закоммитить и запушить проверенный фикс в ветку задачи (не спрашивая), дождаться CI, дать сводку.
 
-1. Прочитать актуальный state.json.
+1. Прочитать актуальный state.json. Перед каждым коммитом, включая исправления CI,
+   сверить итоговые изменения тестов с отчётом и [перепроверить поздние правки](../../../../docs/codex-workflow.md#изменения-существующих-тестов).
+   В итогах сообщить причины изменений и оставшиеся пробелы, в том числе при достижении лимита раундов.
 2. **Commit + push** (внутри worktree): `git add` только файлы фикса, тесты, CHANGELOG.md, `docs/code-reviews/<slug>/` и md-отчёты manual-qa (с `.findings.json`); НЕ добавлять `.codex/workflow/auto-bug-fix/` и скриншоты. Один коммит в стиле `fix(<область>): <суть>` (тело — причина и что изменено). Pre-commit хук упал — исправить причину и закоммитить снова, `--no-verify` не использовать. Затем `git push origin <branch>`.
 Перед финальным commit выполнить все затронутые checks: для frontend/backend кода `npm run check -- --full`; для scripts/tooling — `npm run test:scripts`, для landing — lint/test/build в landing, для изменённых E2E — соответствующий Playwright scope. Не называть их пройденными без результата. Обновить changelog по конечному diff (включая review/QA fixes).
 3. [Дождаться CI и разобрать падения](../../../../docs/codex-workflow.md#сбои-ci).

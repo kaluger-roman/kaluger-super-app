@@ -278,6 +278,22 @@
         "complete": {
           "type": "boolean"
         },
+        "test_changes": {
+          "type": "array",
+          "description": "Review of existing checks, independent of the findings threshold. Empty when none changed.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "target": { "type": "string", "pattern": "\\S" },
+              "before": { "type": "string", "pattern": "\\S" },
+              "after": { "type": "string", "pattern": "\\S" },
+              "basis": { "type": "string", "pattern": "\\S" },
+              "regression": { "type": "string", "pattern": "\\S" },
+              "verdict": { "enum": ["justified", "unjustified", "unverified"] }
+            },
+            "required": ["target", "before", "after", "basis", "regression", "verdict"]
+          }
+        },
         "reviewers": {
           "type": "array",
           "items": {
@@ -354,8 +370,17 @@
           }
         }
       },
+      "if": { "properties": { "complete": { "const": true } } },
+      "then": {
+        "properties": {
+          "test_changes": {
+            "not": { "contains": { "properties": { "verdict": { "const": "unverified" } } } }
+          }
+        }
+      },
       "required": [
         "complete",
+        "test_changes",
         "reviewers",
         "scorers"
       ],
@@ -376,5 +401,5 @@
     "coverage"
   ],
   "additionalProperties": true,
-  "description": "Schema for newly produced reports. Legacy v1 reports remain unchanged: enrich missing steps from the linked Markdown in memory, and mark absent reviewer/scorer coverage as unknown rather than clean."
+  "description": "Schema for newly produced reports. Legacy v1 reports remain unchanged: enrich missing steps from the linked Markdown in memory, and mark absent test_changes or reviewer/scorer coverage as unknown rather than clean."
 }

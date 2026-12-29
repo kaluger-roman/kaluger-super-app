@@ -195,6 +195,12 @@ JSON-схема state: [state.schema.json](state.schema.json).
 
 **Цель:** получить `specs/<slug>/spec.md` и пройти human checkpoint.
 
+Перед передачей задания исполнителю Main проводит [опрос по существенным развилкам](../../../../docs/codex-workflow.md#вопросы-до-спецификации),
+если они есть. Сохраняет вопросы и ответы в `phases.spec.clarifications`, передаёт
+исполнителю вместе с исходным описанием. При возобновлении уточняет только открытые
+вопросы. Если новую существенную развилку нашёл worker, он возвращает Main вопрос
+и варианты до записи зависимых требований. После ответа Main продолжает ту же фазу.
+
 **Запустить sub-agent через `collaboration.spawn_agent`:**
 
 - роль worker: самостоятельный исполнитель назначенной фазы
@@ -211,6 +217,9 @@ Feature description (verbatim, from the user):
 """
 <описание из state.json>
 """
+
+User decisions: <answers from phases.spec.clarifications, if any>.
+If a material product decision remains unresolved, return {"questions": [...]} to Main before choosing a behavior.
 
 What to do:
 1. Read and follow the corresponding SKILL.md for `speckit.specify` with the description above as the argument.
@@ -304,7 +313,7 @@ If no user-facing UI changes exist, report this explicitly for the mockup checkp
 4. **Screenshots via доступный браузерный инструмент.** For EACH screen and EACH important state, do this sequence:
    a. `browser_navigate` to the route.
    b. `browser_resize` to 1440x900 (desktop) → `browser_take_screenshot` with filename like `01-desktop-list-default.png`.
-   c. `browser_resize` to 375x812 (mobile) → screenshot `02-mobile-list-default.png`.
+   c. `browser_resize` to 375x812 (mobile) → screenshot `01-mobile-list-default.png`.
    d. For each KEY state (empty / filled / loading / error / success / opened modal / opened dropdown):
       - Use supported interactions or a dedicated mock fixture toggle to put the UI into that state; evaluate only if the actual browser tool documentation permits it (mocks should support it — toggle a mock flag at top of file if needed).
       - Take desktop + mobile screenshots.
@@ -312,7 +321,7 @@ If no user-facing UI changes exist, report this explicitly for the mockup checkp
 
 5. **Stop only the dev-server process you started** using its recorded session/PID. If the server was already running, leave it untouched.
 
-6. **Write index file** `docs/mockups/<slug>/index.md` with a list of all screenshots and a brief description of each.
+6. **Write index file** `docs/mockups/<slug>/index.md` using the paired table format in .agents/skills/auto-feature/references/gallery.md. Include each state and its brief explanation.
 
 Return JSON ONLY:
 
@@ -343,11 +352,13 @@ If something failed (npm start crashed, Playwright unavailable, etc.):
 **Main принимает JSON:**
 
 1. Если `error` — записать в state.json (`phases.mockup.status="blocked"`), вывести пользователю с указанием шага, спросить (через checkpoint-вопрос): пересоздать mockup-фазу или прервать.
-2. Записать в `phases.mockup` файлы и список скриншотов, а также patch/снимок до mockups для возможного согласованного отката.
+2. Собрать и проверить [интерактивный журнал](gallery.md) из текущих пар снимков.
+   Повторять после каждой правки. Сохранить путь журнала в `phases.mockup.artifacts`,
+   файлы, список скриншотов и снимок до макетов для согласованного отката.
 3. **Обязательный human checkpoint** по [runtime-протоколу](runtime.md):
 
    ```
-   Вопрос: "Макеты готовы: N экранов, M скриншотов в docs/mockups/<slug>/. Открой index.md или сами PNG. Что дальше?"
+   Вопрос: "Макеты готовы: N экранов, M скриншотов в docs/mockups/<slug>/. [Открыть журнал макетов](<абсолютный путь к gallery.html>) · [Список](<абсолютный путь к index.md>). Что дальше?"
    Опции:
    - "Approve — переходим к плану и реализации" (Recommended)
    - "Внести правки в макеты"
@@ -375,7 +386,7 @@ If something failed (npm start crashed, Playwright unavailable, etc.):
 ```
 You are a sub-agent. Operate at MAXIMUM reasoning effort. Sequentially invoke three skills, in this order:
 
-1. $speckit-clarify — if spec.md still has any unresolved [NEEDS CLARIFICATION] markers OR if the spec contains ambiguities flagged by your own re-read. Resolve the exact feature via SPECIFY_FEATURE. Use the already approved spec and best informed defaults for ordinary unresolved implementation choices; persist every assumed answer in the spec/response. This phase has no extra checkpoint. Do not treat a missing answer as authorization to expand scope or perform an external action.
+1. $speckit-clarify — if spec.md still has any unresolved [NEEDS CLARIFICATION] markers OR if the spec contains ambiguities flagged by your own re-read. Resolve the exact feature via SPECIFY_FEATURE. Use the approved spec and best informed defaults only for ordinary implementation choices. Return newly discovered material product questions to Main for the same short survey before deciding them. This phase has no extra checkpoint. Do not treat a missing answer as authorization to expand scope or perform an external action.
 2. $speckit-plan — use the exact SPECIFY_FEATURE; it reads spec.md.
 3. $speckit-tasks — use the exact SPECIFY_FEATURE; it reads spec.md + plan.md.
 
@@ -440,7 +451,9 @@ Steps:
 3. **Run tests** for the changed code:
    - Backend: `bash scripts/dev-stack.sh test-backend --testPathPatterns=<relevant-path>` (per current conventions).
    - Frontend: `npm --prefix frontend test -- <relevant-path>` (vitest, per current conventions).
-   - Fix what fails.
+   - Diagnose failures before editing tests. Follow docs/codex-workflow.md § «Изменения существующих тестов».
+     In test_changes list each existing check changed, its original expectation and observed failure (if any),
+     the new expectation, supporting requirement or contract and remaining regression coverage. Use [] if none.
 
 4. **Run lint & types:**
    - `npm --prefix frontend run lint` (fix violations).
@@ -455,6 +468,7 @@ Return JSON ONLY:
   "tasks_done": N, "tasks_skipped": [<ids with reason>],
   "files_created": [...], "files_modified": [...], "migrations_added": [...],
   "tests_added": [...],
+  "test_changes": [],
   "lint_clean": true,
   "tsc_clean": true,
   "test_results": { "backend": "passed|failed", "frontend": "passed|failed" },
@@ -470,14 +484,19 @@ On failure: { "error": "...", "step_failed": "implement|wiring|tests|lint|tsc|ch
 1. Если `error` — записать blocked, остановить, сообщить пользователю с указанием шага и хвостом ошибки.
 2. Если `todo_markers_remaining > 0` — записать warning в state, но продолжить.
 3. Если тесты не прошли — записать blocked. Дальше идти нельзя — сначала фиксы.
-4. Записать артефакты, перейти к Фазе 5.
+4. Сохранить артефакты и `test_changes` исполнителя в текущей фазе state.json.
+   Перейти к Фазе 5.
 
 ---
 
 ### Фаза 5. Code-review loop
 
 Перед циклом определите [базу ревью](../../../../docs/codex-workflow.md#база-ревью).
-Передавайте `<base-ref>` в каждый раунд. Main исправляет подтверждённые находки до
+Передайте на ревью согласованную спецификацию, уточнения пользователя
+и сведения о падениях тестов. Сопоставьте объяснения исполнителя с независимым
+`coverage.test_changes` по всему diff. Пропуски и `unverified` означают неполное
+покрытие. Подтверждённую подгонку исправляйте восстановлением проверки и устранением
+причины сбоя. Передавайте `<base-ref>` в каждый раунд. Main исправляет подтверждённые находки до
 пустого результата или сходимости. Лимит — пять итераций.
 
 > **БЕЗ КОММИТОВ между итерациями.** `$code-review-local` рассматривает объединение
@@ -494,7 +513,8 @@ while iter <= 5:
   1. Main dispatch → $code-review-local --base-ref <base-ref> --silent --threshold 50 --iter <iter>
      → возвращает путь к JSON
   2. Main: Read JSON
-  3. Если findings.length === 0 и review coverage complete → BREAK (success); иначе записать incomplete coverage warning, не считать clean
+  3. Если findings.length === 0, покрытие полное и все изменения тестов обоснованы → BREAK (success)
+     При неполном покрытии записать warning. Не считать его чистым результатом.
   4. Compute signatures = sorted list of "<category>:<file>:<line_start>:<title-first-30-chars>"
   5. Если signatures == prev_signatures (или overlap ≥80%; определение ниже) → BREAK (convergence)
      записать в state.json `convergence_detected: true`
@@ -646,7 +666,9 @@ On failure: { "error": "...", "details": "..." }
 
 Main делает:
 
-1. Прочитать актуальный state.json.
+1. Прочитать актуальный state.json. Перед каждым коммитом, включая исправления CI,
+   сверить итоговые изменения тестов с отчётом и [перепроверить поздние правки](../../../../docs/codex-workflow.md#изменения-существующих-тестов).
+   В итогах сообщить причины изменений и оставшиеся пробелы, в том числе при достижении лимита раундов.
 2. **Commit + push** (внутри worktree): `git add` код фичи, тесты, миграции, `specs/<slug>/`, CHANGELOG.md, `docs/code-reviews/<slug>/` и md-отчёты manual-qa; НЕ добавлять `.codex/workflow/auto-feature/`, скриншоты (`docs/**/screenshots/`) и `.playwright-mcp/`. Коммит в стиле `feat(<область>): <суть>` (тело — что сделано). Pre-commit хук упал — исправить причину и закоммитить снова, `--no-verify` не использовать. Затем `git push origin <branch>`.
 Перед финальным commit выполнить все затронутые checks: для frontend/backend кода `npm run check -- --full`; для scripts/tooling — `npm run test:scripts`, для landing — lint/test/build в landing, для изменённых E2E — соответствующий Playwright scope. Не называть их пройденными без результата. Обновить changelog по конечному diff (включая review/QA fixes).
 3. [Дождаться CI и разобрать падения](../../../../docs/codex-workflow.md#сбои-ci).

@@ -57,6 +57,10 @@ code comments, Russian for UI and error messages, and the existing language for 
   Use the configured Codex model and maximum supported reasoning effort for analysis,
   coding and review. Follow the [role map](docs/subagents.md) for delegation, nine-role review and scoring.
   Check the diff for correctness, access control, regressions, migrations, tests and conventions.
+- For [changes to existing tests](docs/codex-workflow.md#изменения-существующих-тестов),
+  verify the old and new expectations against an independent requirement or contract.
+  Preserve regression coverage. A failing test or the current output alone cannot justify
+  updating an expectation or regenerating a snapshot.
 
 ## Git and external actions
 

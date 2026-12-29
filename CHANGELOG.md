@@ -20,6 +20,10 @@
 ### Added
 - Record full or partial lesson payment refunds, split a refund across lessons, and correct erroneous entries. See refunds and net amounts in reports and choose whether to transfer the remaining prepayment when cancelling a lesson (#245).
 
+### Changed
+- Ask about consequential product choices before drafting specs and present each UI mockup revision in an interactive offline gallery.
+- Review changes to existing tests and snapshots against requirements and record which regressions each check still catches.
+
 ## 2026-12-08
 
 ### Fixed
