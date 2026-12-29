@@ -71,10 +71,11 @@ type VideoElementProps = {
   $layout: VideoLayout;
   $zoomable: boolean;
   $grabbable: boolean;
+  $mirrored: boolean;
 };
 
 export const VideoElement = styled("video")<VideoElementProps>(
-  ({ $hidden, $fit, $layout, $zoomable, $grabbable }) => ({
+  ({ $hidden, $fit, $layout, $zoomable, $grabbable, $mirrored }) => ({
     ...($layout === "framed"
       ? {
           position: "relative",
@@ -89,6 +90,7 @@ export const VideoElement = styled("video")<VideoElementProps>(
     objectFit: $fit,
     visibility: $hidden ? "hidden" : "visible",
     ...($zoomable && ZOOMABLE_VIDEO),
+    ...($mirrored && { transform: "scaleX(-1)" }),
     ...($grabbable && GRABBABLE_VIDEO),
     // iOS Safari draws its own play/pause button over a paused video without controls; the call
     // resumes the video itself and shows ResumeOverlay when that needs a tap. WebKit's controls
@@ -111,6 +113,7 @@ export const PlaceholderColumn = styled(Box)({
   alignItems: "center",
   gap: 8,
   zIndex: 1,
+  maxWidth: "100%",
 });
 
 export const PlaceholderLabel = styled(Typography)({
@@ -119,6 +122,16 @@ export const PlaceholderLabel = styled(Typography)({
   alignItems: "center",
   gap: 6,
 });
+
+export const SelfInterruptionLabel = styled(Typography)(({ theme }) => ({
+  color: theme.palette.warning.light,
+  maxWidth: "100%",
+  textAlign: "center",
+  overflowWrap: "anywhere",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+}));
 
 export const TopRow = styled(Box)({
   gridRow: "1",

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { allSettled, createWatch, fork } from "effector";
 import type { EventCallable, Scope } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { theme } from "@shared";
 
@@ -16,6 +16,8 @@ import {
   callZoomModel,
   peerAudioModel,
 } from "../../../model";
+import { createPictureInPictureWindow } from "../../../model/__tests__/fakePictureInPicture";
+import { createFakeTrack } from "../../../model/__tests__/fakeWebrtc";
 import { ZOOM_RESET } from "../../../model/callFullscreen.constants";
 import { CallVideo } from "../CallVideo";
 import { resumePlayback } from "../VideoTile.helpers";
@@ -210,6 +212,126 @@ describe("CallVideo playback (regression: iOS Safari pause button over a frozen 
     await act(waitForPlayback);
 
     expect(container.querySelector("video")).toHaveAttribute("disablepictureinpicture");
+  });
+});
+
+describe("CallVideo source and orientation", () => {
+  it("ignores a late refusal from a replaced stream and detaches the current stream on unmount", async () => {
+    let rejectOld: (error: unknown) => void = () => undefined;
+    const oldPlay = new Promise<void>((_, reject) => {
+      rejectOld = reject;
+    });
+    media.play.mockReturnValueOnce(oldPlay);
+    const oldStream = fakeStream();
+    const nextStream = fakeStream();
+    const scope = fork();
+    const { container, rerender, unmount } = renderVideo(oldStream, { scope });
+    const video = container.querySelector("video") as HTMLVideoElement;
+    rerender(
+      <EffectorProvider value={scope}>
+        <ThemeProvider theme={theme}>
+          <CallVideo
+            stream={nextStream}
+            hidden={false}
+            fit="cover"
+            layout="overlay"
+            isPeer={false}
+          />
+        </ThemeProvider>
+      </EffectorProvider>
+    );
+    await act(async () => {
+      rejectOld({ name: "NotAllowedError" });
+      await waitForPlayback();
+    });
+    expect(video.srcObject).toBe(nextStream);
+    expect(screen.queryByRole("button", { name: RESUME_LABEL })).not.toBeInTheDocument();
+    unmount();
+    expect(video.srcObject).toBeNull();
+  });
+
+  it("recognizes a blocked play from another browser realm", async () => {
+    const opener = createPictureInPictureWindow();
+    onTestFinished(opener.dispose);
+    const element = document.createElement("video");
+    element.srcObject = fakeStream();
+    const onBlocked = vi.fn();
+    const error = new (opener.window as Window & typeof globalThis).DOMException(
+      "Refused",
+      "NotAllowedError"
+    );
+    media.play.mockRejectedValueOnce(error);
+    resumePlayback(element, onBlocked);
+    await waitForPlayback();
+    expect(onBlocked).toHaveBeenCalledWith(true);
+  });
+
+  it("mirrors only the local camera and follows a replacement rear camera on the same tile", async () => {
+    const scope = fork();
+    const streamFor = (facingMode: string) => {
+      const stream = fakeStream();
+      const track = createFakeTrack("video");
+      vi.spyOn(track, "getSettings").mockReturnValue({ facingMode });
+      vi.spyOn(stream, "getVideoTracks").mockReturnValue([track as unknown as MediaStreamTrack]);
+      return stream;
+    };
+    const front = streamFor("user");
+    const rear = streamFor("environment");
+    const { container, rerender } = renderVideo(front, { scope });
+    await act(waitForPlayback);
+    const video = container.querySelector("video");
+    expect(video).toHaveAttribute("data-mirrored", "true");
+    const show = (stream: MediaStream, isPeer: boolean, fit: "cover" | "contain" = "cover") =>
+      rerender(
+        <EffectorProvider value={scope}>
+          <ThemeProvider theme={theme}>
+            <CallVideo stream={stream} hidden={false} fit={fit} layout="overlay" isPeer={isPeer} />
+          </ThemeProvider>
+        </EffectorProvider>
+      );
+    show(rear, false);
+    await act(waitForPlayback);
+    expect(video).toHaveAttribute("data-mirrored", "false");
+    show(front, true);
+    await act(waitForPlayback);
+    expect(video).toHaveAttribute("data-mirrored", "false");
+    show(front, false, "contain");
+    await act(waitForPlayback);
+    expect(video).toHaveAttribute("data-mirrored", "false");
+  });
+
+  it("listens for visibility in the document that owns the video", async () => {
+    const opener = createPictureInPictureWindow();
+    onTestFinished(opener.dispose);
+    const secondDocument = opener.window.document;
+    const container = secondDocument.createElement("div");
+    secondDocument.body.appendChild(container);
+    const { unmount } = render(
+      <ThemeProvider theme={theme}>
+        <CallVideo
+          stream={fakeStream()}
+          hidden={false}
+          fit="cover"
+          layout="overlay"
+          isPeer={false}
+        />
+      </ThemeProvider>,
+      { container }
+    );
+    const video = container.querySelector("video") as HTMLVideoElement;
+    expect(video.ownerDocument).toBe(secondDocument);
+    const resume = vi.spyOn(video, "play").mockResolvedValue(undefined);
+    resume.mockClear();
+    vi.spyOn(video, "paused", "get").mockReturnValue(true);
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(resume).not.toHaveBeenCalled();
+    await act(async () => {
+      secondDocument.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(resume).toHaveBeenCalledTimes(1);
+    unmount();
   });
 });
 

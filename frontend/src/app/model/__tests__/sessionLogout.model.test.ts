@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { studentUserModel, userModel } from "@entities";
 import { sessionCleanupModel } from "@features/logoutConfirmation";
-import { callEntryModel, callModel } from "@features/videoCall";
+import {
+  callEntryModel,
+  callModel,
+  callPictureInPictureLifecycleModel,
+  callPictureInPictureModel,
+} from "@features/videoCall";
 import type { CallRole } from "@features/videoCall";
 
 import { BLOCKING_OVERLAY_DELAY_MS } from "../blocking.constants";
@@ -109,6 +114,37 @@ describe("app/model/sessionLogout.model", () => {
 
       expect(scope.getState(callModel.$callPhase)).toBe("active");
     });
+  });
+
+  it("closes the window owned by the call when its tutor logs out", async () => {
+    const scope = inCall("active", "tutor");
+    await allSettled(callModel.$callId, { scope, params: "call-pip-logout" });
+    let closed = false;
+    const resource = new EventTarget();
+    const close = vi.fn(() => {
+      closed = true;
+      resource.dispatchEvent(new Event("pagehide"));
+    });
+    Object.defineProperties(resource, { closed: { get: () => closed }, close: { value: close } });
+    const property = Object.getOwnPropertyDescriptor(window, "documentPictureInPicture");
+    Object.defineProperty(window, "documentPictureInPicture", {
+      configurable: true,
+      value: { requestWindow: async () => resource as unknown as Window },
+    });
+    const owner = { callId: "call-pip-logout", opener: window };
+    try {
+      await allSettled(callPictureInPictureModel.hostMounted, { scope, params: owner });
+      await allSettled(callPictureInPictureLifecycleModel.openRequested, { scope, params: owner });
+      expect(scope.getState(callPictureInPictureLifecycleModel.$status)).toBe("open");
+      await settle(sessionCleanupModel.tutorLogoutConfirmed, scope);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(scope.getState(callPictureInPictureLifecycleModel.$status)).toBe("closed");
+      expect(scope.getState(callModel.$callPhase)).toBe("idle");
+    } finally {
+      await allSettled(callPictureInPictureModel.hostUnmounted, { scope, params: owner });
+      if (property) Object.defineProperty(window, "documentPictureInPicture", property);
+      else Reflect.deleteProperty(window, "documentPictureInPicture");
+    }
   });
 
   it("should leave the call screen alone when there is no call", async () => {

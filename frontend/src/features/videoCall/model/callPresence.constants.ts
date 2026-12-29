@@ -18,4 +18,4 @@ export const LOST_PEER_PRESENCE: PeerPresenceState = {
 
 export const NO_TRACK_MUTES: LocalTrackMutes = { micMuted: false, cameraMuted: false };
 
-export const TRACK_MUTE_EVENTS = ["mute", "unmute"] as const;
+export const TRACK_MUTE_EVENTS = ["mute", "unmute", "ended"] as const;

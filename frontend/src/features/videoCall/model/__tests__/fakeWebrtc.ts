@@ -11,6 +11,8 @@ export type FakeTrack = {
   readyState: MediaStreamTrackState;
   stop: Mock<() => void>;
   addEventListener: (type: string, listener: () => void) => void;
+  removeEventListener: (type: string, listener: () => void) => void;
+  getSettings: () => MediaTrackSettings;
   dispatchEnded: () => void;
   dispatch: (type: string) => void;
 };
@@ -22,6 +24,9 @@ export type FakeStream = {
   getVideoTracks: () => FakeTrack[];
   addTrack: Mock<(track: FakeTrack) => void>;
   removeTrack: Mock<(track: FakeTrack) => void>;
+  addEventListener: (type: string, listener: () => void) => void;
+  removeEventListener: (type: string, listener: () => void) => void;
+  dispatch: (type: string) => void;
 };
 
 type FakeSender = {
@@ -63,9 +68,10 @@ type FakePeerConnection = {
 let trackCounter = 0;
 
 export const createFakeTrack = (kind: "audio" | "video"): FakeTrack => {
-  const listeners = new Map<string, Array<() => void>>();
+  const listeners = new Map<string, Set<() => void>>();
   trackCounter += 1;
-  const dispatch = (type: string) => listeners.get(type)?.forEach((listener) => listener());
+  const dispatch = (type: string) =>
+    Array.from(listeners.get(type) ?? []).forEach((listener) => listener());
   const track: FakeTrack = {
     id: `track-${trackCounter}`,
     kind,
@@ -76,8 +82,14 @@ export const createFakeTrack = (kind: "audio" | "video"): FakeTrack => {
       track.readyState = "ended";
     }),
     addEventListener: (type, listener) => {
-      listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+      const registered = listeners.get(type) ?? new Set();
+      registered.add(listener);
+      listeners.set(type, registered);
     },
+    removeEventListener: (type, listener) => {
+      listeners.get(type)?.delete(listener);
+    },
+    getSettings: () => ({}),
     dispatchEnded: () => dispatch("ended"),
     dispatch,
   };
@@ -100,6 +112,7 @@ export const createFakeStream = (
   tracks: Array<"audio" | "video"> = ["audio", "video"]
 ): FakeStream => {
   const list = tracks.map(createFakeTrack);
+  const listeners = new Map<string, Set<() => void>>();
   return {
     getTracks: () => list,
     getTrackById: (id) => list.find((track) => track.id === id) ?? null,
@@ -112,6 +125,15 @@ export const createFakeStream = (
       const index = list.indexOf(track);
       if (index >= 0) list.splice(index, 1);
     }),
+    addEventListener: (type, listener) => {
+      const registered = listeners.get(type) ?? new Set();
+      registered.add(listener);
+      listeners.set(type, registered);
+    },
+    removeEventListener: (type, listener) => {
+      listeners.get(type)?.delete(listener);
+    },
+    dispatch: (type) => Array.from(listeners.get(type) ?? []).forEach((listener) => listener()),
   };
 };
 

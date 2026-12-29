@@ -311,6 +311,51 @@ describe("features/videoCall/model/callPresence.model — own media flags", () =
       expect(presenceSent()[0]).toEqual(presenceOf("on_screen", false, true));
     });
 
+    it("reports the shared screen instead of the camera while the screen is being sent", async () => {
+      await connectCallerSession("share-presence");
+      const screen = createFakeStream(["video"]);
+      callModel.screenStreamChanged(screen as unknown as MediaStream);
+      sent.length = 0;
+      setTrackMutedBySystem(ownTrack("share-presence", "video"), true);
+      expect(presenceSent()).toEqual([]);
+      setTrackMutedBySystem(screen.getVideoTracks()[0], true);
+      expect(presenceSent()[0]).toEqual(presenceOf("on_screen", false, true));
+      sent.length = 0;
+      setTrackMutedBySystem(screen.getVideoTracks()[0], false);
+      expect(presenceSent()[0]).toEqual(presenceOf("on_screen", false, false));
+      sent.length = 0;
+      callModel.screenStreamChanged(null);
+      expect(presenceSent()[0]).toEqual(presenceOf("on_screen", false, true));
+    });
+
+    it.each(["audio", "video"] as const)(
+      "reports an ended but unmuted %s track until reacquisition succeeds",
+      async (kind) => {
+        await connectCallerSession("ended-track");
+        const track = ownTrack("ended-track", kind);
+        vi.mocked(adapter.getUserMedia).mockRejectedValue(
+          new DOMException("Denied", "NotAllowedError")
+        );
+        sent.length = 0;
+        expect(track.muted).toBe(false);
+        endTrackBySystem(track);
+        await settleMicrotasks();
+        expect(presenceSent()).toContainEqual(
+          presenceOf("on_screen", kind === "audio", kind === "video")
+        );
+        expect(presenceSent().slice(-1)[0]).toEqual(
+          presenceOf("on_screen", kind === "audio", kind === "video")
+        );
+        const fresh = createFakeStream([kind]);
+        vi.mocked(adapter.getUserMedia).mockResolvedValue(fresh as unknown as MediaStream);
+        callPresenceModel.visibilityChanged(false);
+        callPresenceModel.visibilityChanged(true);
+        await settleMicrotasks();
+        expect(ownTrack("ended-track", kind)).toBe(fresh.getTracks()[0]);
+        expect(presenceSent().slice(-1)[0]).toEqual(presenceOf("on_screen", false, false));
+      }
+    );
+
     it("should watch the microphone brought back after the system stopped it", async () => {
       const fresh = createFakeStream(["audio"]);
       await connectCallerSession("recovered");

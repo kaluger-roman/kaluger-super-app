@@ -5,6 +5,7 @@ import { useUnit } from "effector-react";
 
 import { callScreenModel } from "../../model";
 import { ActiveCallScreen } from "../ActiveCallScreen";
+import { CallPictureInPictureHost } from "../CallPictureInPictureHost";
 import { IncomingCallModal } from "../IncomingCallModal";
 import { OutgoingCallOverlay } from "../OutgoingCallOverlay";
 import * as Styled from "./CallOverlay.styled";
@@ -24,7 +25,14 @@ export const CallOverlay: FC = () => {
   return (
     <Portal>
       <Styled.FullScreen>
-        {phase === "outgoing" ? <OutgoingCallOverlay /> : <ActiveCallScreen />}
+        {phase === "outgoing" ? (
+          <OutgoingCallOverlay />
+        ) : (
+          <>
+            <ActiveCallScreen />
+            <CallPictureInPictureHost />
+          </>
+        )}
       </Styled.FullScreen>
     </Portal>
   );

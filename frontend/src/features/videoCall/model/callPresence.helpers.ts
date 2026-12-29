@@ -49,9 +49,15 @@ export const toSelfPresence = ({
 export const isSameTrackMutes = (a: LocalTrackMutes, b: LocalTrackMutes): boolean =>
   a.micMuted === b.micMuted && a.cameraMuted === b.cameraMuted;
 
-export const readLocalTrackMutes = (stream: MediaStream): LocalTrackMutes => ({
-  micMuted: stream.getAudioTracks()[0]?.muted ?? false,
-  cameraMuted: stream.getVideoTracks()[0]?.muted ?? false,
+const isTrackInterrupted = (track: MediaStreamTrack | undefined): boolean =>
+  Boolean(track?.muted || track?.readyState === "ended");
+
+export const readLocalTrackMutes = (
+  stream: MediaStream | null,
+  screen: MediaStream | null = null
+): LocalTrackMutes => ({
+  micMuted: isTrackInterrupted(stream?.getAudioTracks()[0]),
+  cameraMuted: isTrackInterrupted((screen ?? stream)?.getVideoTracks()[0]),
 });
 
 const watchedTracks = new WeakSet<MediaStreamTrack>();

@@ -1,7 +1,6 @@
 import {
   CAMERA_OFF_LABEL,
   CAMERA_UNAVAILABLE_LABEL,
-  ENTER_PIP_ACTION,
   PINCH_WHEEL_MAX_DELTA_PX,
   PINCH_WHEEL_ZOOM_SENSITIVITY,
   WHEEL_DELTA_LINE,
@@ -10,7 +9,6 @@ import {
   WHEEL_ZOOM_SENSITIVITY,
 } from "./VideoTile.constants";
 import type {
-  AutoPictureInPictureVideo,
   ContinueCallParams,
   GesturePoint,
   TileBackgroundParams,
@@ -18,7 +16,6 @@ import type {
   TileVariantConfig,
   VideoFit,
   GestureInput,
-  PipMediaSession,
   VideoLayout,
   ViewportRect,
   WheelZoomInput,
@@ -65,13 +62,25 @@ export const resumePlayback = (
   element: HTMLVideoElement,
   onBlocked: (blocked: boolean) => void
 ): void => {
-  if (!element.srcObject || !element.paused) return;
-  element.play().then(
-    () => onBlocked(false),
-    (error: unknown) => {
-      if (error instanceof DOMException && error.name === "NotAllowedError") onBlocked(true);
-    }
-  );
+  const stream = element.srcObject;
+  if (!stream || !element.paused) return;
+  const failed = (error: unknown) => {
+    if (
+      element.srcObject === stream &&
+      typeof error === "object" &&
+      error !== null &&
+      "name" in error &&
+      error.name === "NotAllowedError"
+    )
+      onBlocked(true);
+  };
+  try {
+    void element.play().then(() => {
+      if (element.srcObject === stream) onBlocked(false);
+    }, failed);
+  } catch (error) {
+    failed(error);
+  }
 };
 
 // One tap resumes both the peer's sound and video. An interrupted peer shows a placeholder, not
@@ -137,47 +146,4 @@ export const readGesture = (event: Event): GestureInput | null => {
     return null;
   }
   return { scale, point: { x: clientX, y: clientY } };
-};
-
-// The DOM typings know neither the media session PiP action nor WebKit/Chromium autoPictureInPicture.
-const pipMediaSession = (): PipMediaSession | null =>
-  typeof navigator !== "undefined" && "mediaSession" in navigator
-    ? (navigator.mediaSession as unknown as PipMediaSession)
-    : null;
-
-let pipActionOwner: HTMLVideoElement | null = null;
-
-// Browsers without the action throw on registering it.
-const setPipAction = (handler: (() => void) | null): boolean => {
-  const session = pipMediaSession();
-  if (!session) return false;
-  try {
-    session.setActionHandler(ENTER_PIP_ACTION, handler);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-// FR-026 (P3, progressive): lets the browser float the peer video when the app goes to the
-// background. Every part is feature-detected; the returned function undoes what was set.
-export const enablePeerPictureInPicture = (video: HTMLVideoElement): (() => void) => {
-  const autoVideo = video as AutoPictureInPictureVideo;
-  const hasAuto = "autoPictureInPicture" in video;
-  if (hasAuto) autoVideo.autoPictureInPicture = true;
-  const canRequest = typeof video.requestPictureInPicture === "function";
-  const hasAction =
-    canRequest &&
-    setPipAction(() => {
-      video.requestPictureInPicture().catch(() => undefined);
-    });
-  if (hasAction) pipActionOwner = video;
-
-  return () => {
-    if (hasAuto) autoVideo.autoPictureInPicture = false;
-    if (hasAction && pipActionOwner === video) {
-      setPipAction(null);
-      pipActionOwner = null;
-    }
-  };
 };

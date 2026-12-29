@@ -13,6 +13,7 @@ export const CALL_STATUS_LABELS: Record<CallHistoryStatus, string> = {
 
 export const CALL_SCREEN_BACKGROUND =
   "radial-gradient(circle at 50% 25%, #0d2417 0%, #050d08 100%)";
+export const PIP_SHORT_WINDOW_QUERY = "@media (max-height: 120px)";
 
 export const CONNECTING_TEXT = "Соединение…";
 
