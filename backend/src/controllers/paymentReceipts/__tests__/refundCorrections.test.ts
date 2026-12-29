@@ -45,6 +45,8 @@ describe("payment refund corrections", () => {
       .send({ ...confirmation, expectedRevision: receipt.revision })
       .expect(409);
     const response = await tutor.post(uri).send(confirmation).expect(200);
+    const afterVoid = await getReceipt(tutor, receipt.id);
+    const afterVoidLesson = (await tutor.get("/lessons/" + lesson.id).expect(200)).body.lesson;
     await tutor.post(uri).send(confirmation).expect(200, response.body);
     await tutor.post(refundPath).send(next).expect(200);
     const after = await getReceipt(tutor, receipt.id);
@@ -61,6 +63,8 @@ describe("payment refund corrections", () => {
     );
     expect(after.revision).not.toBe(receipt.revision);
     expect(after.revision).not.toBe(before.revision);
+    expect(after.revision).toBe(afterVoid.revision);
+    expect(afterLesson.updatedAt).toBe(afterVoidLesson.updatedAt);
     await tutor
       .post(uri)
       .send({ ...confirmation, expectedRevision: after.revision, requestId: randomUUID() })

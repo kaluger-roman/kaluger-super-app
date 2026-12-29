@@ -4,7 +4,7 @@ import { Switch } from "@mui/material";
 import { useUnit } from "effector-react";
 
 import type { Lesson } from "@shared";
-import { ConfirmStatusDialog, getLessonDisplayName } from "@shared";
+import { ConfirmStatusDialog, getLessonDisplayName, notificationsModel } from "@shared";
 
 import * as paymentStatusModel from "./PaymentStatus.model";
 import * as Styled from "./PaymentStatus.styled";
@@ -46,6 +46,7 @@ export const PaymentStatus: FC<PaymentStatusProps> = ({
     lessonPaymentOpened: paymentWizardModel.lessonPaymentOpened,
     receiptDialogOpened: paymentReceiptsModel.receiptDialogOpened,
     viewLesson: lessonsModel.viewDialogOpened,
+    showWarning: notificationsModel.showWarningEvent,
   });
 
   if (!lesson.price || lesson.status === "CANCELLED") return null;
@@ -78,8 +79,13 @@ export const PaymentStatus: FC<PaymentStatusProps> = ({
       actions.confirmDialogClosed();
       return;
     }
-    if (onPaymentChange) onPaymentChange(lesson.id, false, undefined, undefined);
-    else
+    if (onPaymentChange) {
+      if (pendingVersion === lesson.updatedAt) {
+        onPaymentChange(lesson.id, false, undefined, undefined);
+      } else {
+        actions.showWarning("Оплата урока изменилась. Проверьте сумму и подтвердите ещё раз.");
+      }
+    } else
       actions.lessonPaymentChanged({
         lessonId: lesson.id,
         isPaid: false,

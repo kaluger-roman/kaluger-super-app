@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { userModel } from "@entities";
 import { lessonListLoadHandlers } from "@entities/lesson/testSeams.helpers";
 import { theme } from "@shared";
-import type { Lesson, PaymentCandidate, Student } from "@shared";
+import type { Lesson, PaymentCandidate, PaymentCandidatesPage, Student } from "@shared";
 
 import {
   lessonsModel,
@@ -137,7 +137,7 @@ describe("LessonPaymentDialog", () => {
         [
           paymentCandidatesModel.loadCandidatesFx,
           ({ query }: CandidateRequest) => ({
-            lessons: [query.mode === "after" ? latest : extra],
+            lessons: [query.mode === "month" ? latest : extra],
             total: 1,
             nextCursor: null,
           }),
@@ -156,7 +156,7 @@ describe("LessonPaymentDialog", () => {
       await allSettled(paymentWizardModel.candidateToggled, { scope, params: extra });
       await allSettled(paymentWizardModel.candidateToggled, { scope, params: latest });
     } else {
-      await allSettled(paymentCandidatesModel.candidateModeChanged, { scope, params: "after" });
+      await allSettled(paymentCandidatesModel.candidateModeChanged, { scope, params: "month" });
     }
     await allSettled(paymentWizardModel.wizardContinued, { scope, params: "pick" });
     renderWizard(scope);
@@ -174,6 +174,83 @@ describe("LessonPaymentDialog", () => {
       })
     );
   });
+
+  it.each([false, true])(
+    "rebases a late candidate response while distributing a payment (manual amounts: %s)",
+    async (manual) => {
+      const extra = candidate("late-candidate", 800);
+      const latest = {
+        ...extra,
+        receivedAmount: 500,
+        remainingAmount: 300,
+        isTaxExempt: true,
+        updatedAt: "2026-12-03T11:00:00.000Z",
+      };
+      let finishLoading: (page: PaymentCandidatesPage) => void = () => undefined;
+      const delayed = new Promise<PaymentCandidatesPage>((resolve) => {
+        finishLoading = resolve;
+      });
+      const load = vi.fn(({ query }: CandidateRequest) =>
+        query.mode === "month" ? delayed : { lessons: [extra], total: 1, nextCursor: null }
+      );
+      const save = vi.fn(() => ({ receiptId: "payment", affectedLessonIds: [] }));
+      const scope = fork({
+        handlers: [
+          ...lessonListLoadHandlers(),
+          [paymentCandidatesModel.loadCandidatesFx, load],
+          [paymentReceiptsModel.createReceiptFx, save],
+        ],
+      });
+      await allSettled(paymentWizardModel.lessonPaymentOpened, {
+        scope,
+        params: { kind: "lesson", lesson: anchor, groupStudentId: "pupil" },
+      });
+      await allSettled(paymentWizardModel.addLessonsRequested, { scope });
+      renderWizard(scope);
+      fireEvent.click((await choices()).getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("tab", { name: "По месяцу" }));
+      await vi.waitFor(() =>
+        expect(load).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            query: expect.objectContaining({ mode: "month", month: "2026-12" }),
+          })
+        )
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+      const total = screen.getByLabelText("Получено");
+      const share = screen.getAllByRole("textbox", { name: /^Зачтено за / })[1];
+      expect(total).toHaveValue("2000");
+      expect(share).toHaveValue("800");
+      if (manual) {
+        fireEvent.change(share, { target: { value: "400" } });
+        fireEvent.change(total, { target: { value: "1600" } });
+      }
+
+      await act(async () => {
+        finishLoading({ lessons: [latest], total: 1, nextCursor: null });
+        await allSettled(scope);
+      });
+
+      const amount = manual ? 400 : 300;
+      expect(total).toHaveValue(String(1200 + amount));
+      expect(share).toHaveValue(String(amount));
+      expect(screen.getAllByRole("checkbox", { name: /^Без налога за / })[1]).toBeChecked();
+      await userEvent.click(screen.getByRole("button", { name: "Сохранить поступление" }));
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          amountKopecks: (1200 + amount) * 100,
+          allocations: [
+            expect.objectContaining({ lessonId: anchor.id, amountKopecks: 120000 }),
+            {
+              lessonId: latest.id,
+              expectedUpdatedAt: latest.updatedAt,
+              amountKopecks: amount * 100,
+            },
+          ],
+        })
+      );
+    }
+  );
 
   it("retains edited payment terms when refreshing a paid lesson's version", async () => {
     const paid = { ...anchor, price: 1000, isPaid: true, receivedAmount: 1000 };

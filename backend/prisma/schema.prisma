@@ -236,21 +236,22 @@ model PaymentReceipt {
 }
 
 model PaymentAllocation {
-  id                      String       @id @default(cuid())
-  receiptId               String
-  lessonId                String?
-  amount                  Decimal      @db.Decimal(10, 2)
-  subject                 Subject
-  lessonType              LessonType
-  startTime               DateTime
-  endTime                 DateTime
-  status                  LessonStatus
-  price                   Decimal?     @db.Decimal(10, 2)
-  isTaxExempt             Boolean
-  taxIndependent          Boolean      @default(false)
-  sourcePaymentDate       DateTime?
-  hasPaymentDate          Boolean      @default(true)
-  deletedCommissionCredit Decimal?     @db.Decimal(10, 2)
+  id                        String       @id @default(cuid())
+  receiptId                 String
+  lessonId                  String?
+  amount                    Decimal      @db.Decimal(10, 2)
+  subject                   Subject
+  lessonType                LessonType
+  startTime                 DateTime
+  endTime                   DateTime
+  status                    LessonStatus
+  price                     Decimal?     @db.Decimal(10, 2)
+  isTaxExempt               Boolean
+  taxIndependent            Boolean      @default(false)
+  sourcePaymentDate         DateTime?
+  hasPaymentDate            Boolean      @default(true)
+  deletedCommissionCredit   Decimal?     @db.Decimal(10, 2)
+  deletedLessonPaymentCount Int?
 
   receipt PaymentReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
   lesson  Lesson?        @relation(fields: [lessonId], references: [id], onDelete: SetNull)

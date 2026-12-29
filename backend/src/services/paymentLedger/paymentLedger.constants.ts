@@ -56,6 +56,7 @@ export const PAYMENT_RECEIPT_SELECT = {
       hasPaymentDate: true,
       taxIndependent: true,
       deletedCommissionCredit: true,
+      deletedLessonPaymentCount: true,
       lesson: {
         select: {
           ...LESSON_FIELDS,

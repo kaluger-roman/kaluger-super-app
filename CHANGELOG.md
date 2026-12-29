@@ -7,6 +7,7 @@
 
 ### Fixed
 - Include underpaid lessons in the unpaid filter based on the received amount after refunds, explain the filter, and show payment discrepancies directly on mobile lesson cards.
+- Keep payment amounts and lesson versions consistent when candidate data arrives late, require a new confirmation after an edited payment changes, and preserve the payment-share indicator in income history after deleting a lesson.
 
 ## 2026-12-28
 

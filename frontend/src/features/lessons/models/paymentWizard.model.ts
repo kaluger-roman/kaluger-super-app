@@ -12,7 +12,6 @@ import {
   defaultSinglePayment,
   needsPaymentAnchorRefresh,
   preparePaymentDraft,
-  refreshSelectedCandidates,
 } from "./paymentWizard.helpers";
 import type {
   LessonPaymentEntry,
@@ -92,12 +91,6 @@ sample({
     selected.some(({ id }) => id === lesson.id)
       ? selected.filter(({ id }) => id !== lesson.id)
       : [...selected, lesson],
-  target: $selectedLessons,
-});
-sample({
-  clock: paymentCandidatesModel.$candidatePage.updates,
-  source: $selectedLessons,
-  fn: refreshSelectedCandidates,
   target: $selectedLessons,
 });
 const studentContinued = sample({

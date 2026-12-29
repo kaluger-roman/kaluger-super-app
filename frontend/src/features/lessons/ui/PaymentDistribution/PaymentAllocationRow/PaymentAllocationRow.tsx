@@ -11,7 +11,7 @@ import {
 
 import { STUDENT_TAX_RULE_LABELS } from "@shared";
 
-import { isValidPaymentShare } from "../../../models";
+import { isValidPaymentShare, resolvePaymentTaxOverride } from "../../../models";
 import type { PaymentAllocation } from "../../../models";
 import { formatPaymentLessonTime } from "../PaymentDistribution.helpers";
 import * as Styled from "../PaymentDistribution.styled";
@@ -52,10 +52,10 @@ export const PaymentAllocationRow = ({
                 onChange={(event) =>
                   onChange({
                     ...allocation,
-                    taxOverride:
-                      event.target.checked === (lesson.taxMode === "withoutTax")
-                        ? undefined
-                        : event.target.checked,
+                    taxOverride: resolvePaymentTaxOverride(
+                      event.target.checked,
+                      lesson.taxMode === "withoutTax"
+                    ),
                   })
                 }
               />

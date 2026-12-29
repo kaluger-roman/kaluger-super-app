@@ -6,22 +6,18 @@ import { useUnit } from "effector-react";
 import * as Styled from "./PaidDetailsFields.styled";
 import { lessonFormModel } from "../../../../models";
 import { ReceivedAmountField } from "../../../ReceivedAmountField";
-import type { LessonFormData } from "../../LessonForm.types";
 
 type PaidDetailsFieldsProps = {
-  formData: LessonFormData;
   isLoading: boolean;
   isMobile: boolean;
-  setFormData: (updater: (prev: LessonFormData) => LessonFormData) => void;
 };
 
-export const PaidDetailsFields: FC<PaidDetailsFieldsProps> = ({
-  formData,
-  isLoading,
-  isMobile,
-  setFormData,
-}) => {
-  const receivedAmountError = useUnit(lessonFormModel.$receivedAmountError);
+export const PaidDetailsFields: FC<PaidDetailsFieldsProps> = ({ isLoading, isMobile }) => {
+  const { formData, receivedAmountError, fieldChanged } = useUnit({
+    formData: lessonFormModel.$formData,
+    receivedAmountError: lessonFormModel.$receivedAmountError,
+    fieldChanged: lessonFormModel.fieldChanged,
+  });
 
   return (
     <Styled.Row $isMobile={isMobile}>
@@ -30,7 +26,7 @@ export const PaidDetailsFields: FC<PaidDetailsFieldsProps> = ({
         type="date"
         fullWidth
         value={formData.paymentDate || ""}
-        onChange={(e) => setFormData((prev) => ({ ...prev, paymentDate: e.target.value }))}
+        onChange={(e) => fieldChanged({ field: "paymentDate", value: e.target.value })}
         disabled={isLoading}
         size={isMobile ? "small" : "medium"}
         InputLabelProps={{ shrink: true }}
@@ -40,7 +36,9 @@ export const PaidDetailsFields: FC<PaidDetailsFieldsProps> = ({
         error={receivedAmountError}
         disabled={isLoading}
         size={isMobile ? "small" : "medium"}
-        onChange={(receivedAmount) => setFormData((prev) => ({ ...prev, receivedAmount }))}
+        onChange={(receivedAmount) =>
+          fieldChanged({ field: "receivedAmount", value: receivedAmount })
+        }
       />
     </Styled.Row>
   );

@@ -76,6 +76,7 @@ export const preserveDeletedPayments = async (
             ...snapshot,
             isTaxExempt: effectiveAllocationTax({ ...allocation, lesson }),
             deletedCommissionCredit: credit?.state === "FACT" ? credit.amount : null,
+            deletedLessonPaymentCount: paymentAllocations.length,
           },
         });
       }
@@ -94,6 +95,7 @@ export const preserveDeletedPayments = async (
       shares.push({
         ...snapshot,
         deletedCommissionCredit: credit?.state === "FACT" ? credit.amount : null,
+        deletedLessonPaymentCount: 1,
         receiptId,
         lessonId: id,
         amount: receivedAmount,

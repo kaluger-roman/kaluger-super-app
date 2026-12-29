@@ -1,12 +1,14 @@
 import { allSettled, createWatch, fork, scopeBind } from "effector";
 import type { Scope } from "effector";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import { userModel } from "@entities";
 import { lessonListLoadHandlers } from "@entities/lesson/testSeams.helpers";
-import type { PaymentReceipt, PaymentReceiptMutationResult } from "@shared";
+import type { Lesson, PaymentReceipt, PaymentReceiptMutationResult } from "@shared";
 
 import { groupPayment, paidLesson, partialPayment } from "./refundFixtures";
+import { server } from "../../../../__tests__/mocks/server";
 import { refreshPaidLessonFx } from "../lessonActions.model";
 import * as view from "../lessonsViewDialog.model";
 import { PaymentDialogsGate } from "../paymentDialogsLifecycle.model";
@@ -28,30 +30,66 @@ const setShares = async (scope: Scope, shares: string[]) => {
 
 describe("Запись возврата", () => {
   it("explains that a previously single payment now requires choosing the original receipt", async () => {
+    const initial = { ...paidLesson, receivedAmount: 700 };
+    let current: Lesson = initial;
+    server.use(
+      http.get(`*/api/lessons/${initial.id}`, () => HttpResponse.json({ lesson: current }))
+    );
+    const save = vi.fn().mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 409, data: { error: "Оплата изменилась" } },
+    });
     const scope = fork({
       handlers: [
         ...lessonListLoadHandlers(),
-        [
-          refundSource.loadRefundSourceFx,
-          () => {
-            throw new Error(refundSource.selectReceiptError);
-          },
-        ],
-        [refreshPaidLessonFx, () => paidLesson],
+        [draft.createRefundFx, save],
+        [refreshPaidLessonFx, () => current],
       ],
     });
-    await allSettled(refunds.lessonRefundOpened, { scope, params: paidLesson });
-    await allSettled(refunds.mutationFailed, {
+    await allSettled(refunds.lessonRefundOpened, { scope, params: initial });
+    expect(scope.getState(refunds.$source)).toMatchObject({ kind: "single", amount: 700 });
+    expect(scope.getState(draft.$draft)).not.toBeNull();
+
+    current = {
+      ...initial,
+      receivedAmount: 1000,
+      updatedAt: "2025-11-25T12:00:00.000Z",
+      paymentReceiptId: null,
+      paymentAllocations: [
+        {
+          allocationId: "first-share",
+          receiptId: "first-payment",
+          amount: 700,
+          refundedAmount: 0,
+          paymentDate: "2025-11-25T10:00:00.000Z",
+          isTaxExempt: true,
+          taxIndependent: true,
+          isStandalone: true,
+          refundRevision: 0,
+        },
+        {
+          allocationId: "second-share",
+          receiptId: "second-payment",
+          amount: 300,
+          refundedAmount: 0,
+          paymentDate: "2025-11-25T12:00:00.000Z",
+          isTaxExempt: false,
+          taxIndependent: true,
+          isStandalone: true,
+          refundRevision: 0,
+        },
+      ],
+    };
+    await allSettled(draft.refundSubmitted, {
       scope,
-      params: Object.assign(new Error("Conflict"), {
-        isAxiosError: true,
-        response: { status: 409 },
-      }),
+      params: "stale-refund",
     });
+    expect(save).toHaveBeenCalledOnce();
     expect(scope.getState(refunds.$error)).toBe(
       "У урока несколько поступлений. Выберите исходное поступление."
     );
     expect(scope.getState(refunds.$source)).toBeNull();
+    expect(scope.getState(draft.$draft)).toBeNull();
   });
 
   it("игнорирует запоздавшее поступление после закрытия исходного урока", async () => {

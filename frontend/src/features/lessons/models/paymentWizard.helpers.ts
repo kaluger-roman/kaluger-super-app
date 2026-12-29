@@ -15,6 +15,7 @@ import { canRecordLessonReceipt, lessonBalance } from "./paymentRefunds.helpers"
 import type {
   LessonPaymentEntry,
   PaymentWizardEntry,
+  PaymentWizardStep,
   ReceiptShareDraft,
   SinglePaymentDraft,
 } from "./paymentWizard.types";
@@ -123,6 +124,60 @@ export const preparePaymentDraft = (
     allocations,
   };
 };
+
+export const refreshSelectedPaymentDraft = (
+  {
+    selected,
+    anchor,
+    draft,
+    step,
+  }: {
+    selected: PaymentCandidate[];
+    anchor: PaymentCandidate | null;
+    draft: PaymentDraft;
+    step: PaymentWizardStep;
+  },
+  page: PaymentCandidatesPage | null
+) => {
+  const updated = refreshSelectedCandidates(selected, page);
+  if (updated === selected) return undefined;
+  return {
+    selected: updated,
+    draft:
+      step === "distribute"
+        ? preparePaymentDraft(draft, anchor ? [anchor, ...updated] : updated, draft.date)
+        : draft,
+  };
+};
+
+export const describeSinglePaymentChange = (
+  previous: SinglePaymentDraft,
+  next: SinglePaymentDraft
+) => {
+  const amountChanged =
+    next.amount !== previous.amount || Boolean(next.amountEdited && !previous.amountEdited);
+  return {
+    next: amountChanged || previous.amountEdited ? { ...next, amountEdited: true } : next,
+    dateChanged: next.date !== previous.date,
+    amountChanged,
+    taxChanged: next.taxOverride !== previous.taxOverride,
+  };
+};
+
+export const applySinglePaymentChange = (
+  draft: PaymentDraft,
+  { next, dateChanged, amountChanged, taxChanged }: ReturnType<typeof describeSinglePaymentChange>
+): PaymentDraft => ({
+  ...draft,
+  date: dateChanged ? next.date : draft.date,
+  amount: amountChanged ? next.amount : draft.amount,
+  ...(amountChanged && { amountEdited: true }),
+  allocations: taxChanged
+    ? draft.allocations.map((allocation, index) =>
+        index === 0 ? { ...allocation, taxOverride: next.taxOverride } : allocation
+      )
+    : draft.allocations,
+});
 
 const buildReceiptInput = (
   studentId: string | null,

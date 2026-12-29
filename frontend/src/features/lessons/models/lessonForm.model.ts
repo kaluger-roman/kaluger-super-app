@@ -20,6 +20,7 @@ import {
   updateFormDate,
 } from "./lessonForm.helpers";
 import * as lessonFormDraftModel from "./lessonFormDraft.model";
+import { getLessonPaymentPreview } from "./lessonFormReceipt.helpers";
 import * as lessonFormReceiptModel from "./lessonFormReceipt.model";
 import type { LessonFormData, ConfirmDialogData } from "../ui/LessonForm/LessonForm.types";
 
@@ -37,6 +38,14 @@ export const $canSubmit = combine(
 );
 
 export const $receivedAmountError = combine($formData, $editingLesson, getFormReceivedAmountError);
+
+export const $paymentPreview = combine(
+  $editingLesson,
+  $formData,
+  lessonFormReceiptModel.$pendingReceipt,
+  lessonFormReceiptModel.$pendingReceiptValid,
+  getLessonPaymentPreview
+);
 
 const emptyConfirmation: ConfirmDialogData = {
   open: false,

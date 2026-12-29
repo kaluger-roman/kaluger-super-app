@@ -37,11 +37,7 @@ export const lessonsModel = {
 };
 
 export const lessonFormModel = { ...lessonFormDraftModel, ...lessonFormActionsModel };
-export {
-  isStudentChangeRestrictedByPayment,
-  getFormRemainderExpectation,
-  getLessonWithFormPayment,
-} from "./lessonForm.helpers";
+export { isStudentChangeRestrictedByPayment } from "./lessonForm.helpers";
 export { canStageLessonReceipt, getEditorPaymentTerms } from "./lessonFormDraft.helpers";
 export * as lessonCallModel from "./lessonCall.model";
 export { lessonCancellationModel };
@@ -62,7 +58,7 @@ export const paymentWizardModel = {
   ...paymentWizardDraftModel,
 };
 export { candidateRemaining, needsPaymentAnchorRefresh } from "./paymentWizard.helpers";
-export { toPaymentLesson } from "./paymentPresentation.helpers";
+export { resolvePaymentTaxOverride, toPaymentLesson } from "./paymentPresentation.helpers";
 export {
   getPaymentDistributionBalance,
   getPaymentKopecks,

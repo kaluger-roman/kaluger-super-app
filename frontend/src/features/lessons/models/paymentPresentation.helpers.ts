@@ -4,6 +4,9 @@ import type { Lesson, PaymentCandidate, PaymentReceiptAllocation } from "@shared
 import type { PaymentLesson } from "./paymentDistribution.types";
 import { lessonBalance } from "./paymentRefunds.helpers";
 
+export const resolvePaymentTaxOverride = (selected: boolean, defaultTaxExempt: boolean) =>
+  selected === defaultTaxExempt ? undefined : selected;
+
 export const toAnchorCandidate = (lesson: Lesson): PaymentCandidate => {
   const { received, returned, remaining } = lessonBalance(lesson);
   return {

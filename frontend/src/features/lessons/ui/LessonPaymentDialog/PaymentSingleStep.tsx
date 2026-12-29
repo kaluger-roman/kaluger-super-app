@@ -10,6 +10,7 @@ import {
   lessonsModel,
   needsPaymentAnchorRefresh,
   paymentWizardModel,
+  resolvePaymentTaxOverride,
   toPaymentLesson,
 } from "../../models";
 import type { SinglePaymentDraft } from "../../models";
@@ -69,8 +70,7 @@ export const PaymentSingleStep: FC<Props> = ({
               onChange={(event) =>
                 onChange({
                   ...single,
-                  taxOverride:
-                    event.target.checked === lesson.isTaxExempt ? undefined : event.target.checked,
+                  taxOverride: resolvePaymentTaxOverride(event.target.checked, lesson.isTaxExempt),
                 })
               }
             />

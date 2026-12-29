@@ -148,7 +148,10 @@ export const toReceiptEntry = (
         allocationId: allocation.id,
         isTaxExempt,
         taxIndependent: allocation.taxIndependent,
-        lessonPaymentCount: allocation.lesson?._count.paymentAllocations,
+        lessonPaymentCount:
+          allocation.lesson?._count.paymentAllocations ??
+          allocation.deletedLessonPaymentCount ??
+          undefined,
         refundedAmount,
         lessonId: allocation.lessonId,
         receivedAmount,

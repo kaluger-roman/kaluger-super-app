@@ -2,21 +2,14 @@ import { ThemeProvider } from "@mui/material";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { allSettled, fork } from "effector";
 import { Provider } from "effector-react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { theme } from "@shared";
 import type { Lesson } from "@shared";
 
 import { lessonFormModel } from "../../../../../models";
-import type { LessonFormData } from "../../../LessonForm.types";
+import { prepareFormData } from "../../../../../models/lessonForm.helpers";
 import { PaidDetailsFields } from "../PaidDetailsFields";
-
-const formData = {
-  isPaid: true,
-  paymentDate: "2026-01-10",
-  receivedAmount: "1800",
-  price: "2000",
-} as LessonFormData;
 
 const paidLesson: Lesson = {
   id: "lesson-1",
@@ -33,24 +26,28 @@ const paidLesson: Lesson = {
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
-const setupFields = (scope = fork(), data = formData) => {
-  const updates: LessonFormData[] = [];
-  const setFormData = vi.fn((updater: (prev: LessonFormData) => LessonFormData) => {
-    updates.push(updater(data));
-  });
+const formData = {
+  ...prepareFormData(paidLesson),
+  paymentDate: "2026-01-10",
+  receivedAmount: "1800",
+};
+
+const setupFields = (
+  scope = fork({
+    values: [
+      [lessonFormModel.$editingLesson, paidLesson],
+      [lessonFormModel.$formData, formData],
+    ],
+  })
+) => {
   render(
     <Provider value={scope}>
       <ThemeProvider theme={theme}>
-        <PaidDetailsFields
-          formData={data}
-          isLoading={false}
-          isMobile={false}
-          setFormData={setFormData}
-        />
+        <PaidDetailsFields isLoading={false} isMobile={false} />
       </ThemeProvider>
     </Provider>
   );
-  return updates;
+  return scope;
 };
 
 describe("PaidDetailsFields", () => {
@@ -62,19 +59,27 @@ describe("PaidDetailsFields", () => {
   });
 
   it("should write the typed amount into the form data", () => {
-    const updates = setupFields();
+    const scope = setupFields();
 
     fireEvent.change(screen.getByLabelText("Получено (₽)"), { target: { value: "2500" } });
 
-    expect(updates).toEqual([{ ...formData, receivedAmount: "2500" }]);
+    expect(scope.getState(lessonFormModel.$formData)).toEqual({
+      ...formData,
+      receivedAmount: "2500",
+    });
+    expect(screen.getByLabelText("Получено (₽)")).toHaveValue(2500);
   });
 
   it("should write the payment date into the form data", () => {
-    const updates = setupFields();
+    const scope = setupFields();
 
     fireEvent.change(screen.getByLabelText("Дата оплаты"), { target: { value: "2026-01-12" } });
 
-    expect(updates).toEqual([{ ...formData, paymentDate: "2026-01-12" }]);
+    expect(scope.getState(lessonFormModel.$formData)).toEqual({
+      ...formData,
+      paymentDate: "2026-01-12",
+    });
+    expect(screen.getByLabelText("Дата оплаты")).toHaveValue("2026-01-12");
   });
 
   it("should show the received amount error of the form model", async () => {
@@ -88,7 +93,7 @@ describe("PaidDetailsFields", () => {
       params: { field: "receivedAmount", value: "" },
     });
 
-    setupFields(scope, { ...formData, receivedAmount: "" });
+    setupFields(scope);
 
     expect(screen.getByText("Укажите полученную сумму")).toBeInTheDocument();
   });

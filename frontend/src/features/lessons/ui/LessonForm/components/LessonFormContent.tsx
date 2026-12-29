@@ -100,11 +100,8 @@ export const LessonFormContent = ({
           />
 
           <LessonFormPayments
-            lesson={lesson}
-            formData={formData}
             isLoading={isLoading}
             isMobile={isMobile}
-            setFormData={setFormData}
             newPaymentTaxExempt={newPaymentTaxExempt}
           />
 

@@ -4,7 +4,9 @@ import type { Lesson, PaymentCandidate } from "@shared";
 
 import { toAnchorCandidate } from "../paymentPresentation.helpers";
 import {
+  applySinglePaymentChange,
   defaultSinglePayment,
+  describeSinglePaymentChange,
   preparePaymentDraft,
   refreshDraftAnchor,
   refreshSinglePayment,
@@ -29,6 +31,48 @@ const later = { ...lesson, receivedAmount: 700, updatedAt: "2026-01-02T09:00:00Z
 const initial = () => preparePaymentDraft(empty, [toAnchorCandidate(lesson)], "2026-01-01");
 
 describe("refreshing draft payment amounts", () => {
+  it("keeps changes to the single-payment date, total and tax choice when returning to distribution", () => {
+    const draft = preparePaymentDraft(
+      empty,
+      [toAnchorCandidate(lesson), toAnchorCandidate({ ...lesson, id: "two" })],
+      "2026-01-01"
+    );
+    const change = describeSinglePaymentChange(
+      { date: "2026-01-01", amount: "800" },
+      { date: "2026-01-03", amount: "1400", taxOverride: true }
+    );
+
+    expect(applySinglePaymentChange(draft, change)).toEqual({
+      ...draft,
+      date: "2026-01-03",
+      amount: "1400",
+      amountEdited: true,
+      allocations: [{ ...draft.allocations[0], taxOverride: true }, draft.allocations[1]],
+    });
+  });
+
+  it.each([false, true])(
+    "keeps the grouped total when only the single-payment date and tax change (manual: %s)",
+    (manual) => {
+      const prepared = preparePaymentDraft(
+        empty,
+        [toAnchorCandidate(lesson), toAnchorCandidate({ ...lesson, id: "two" })],
+        "2026-01-01"
+      );
+      const draft = manual ? { ...prepared, amount: "1500", amountEdited: true } : prepared;
+      const change = describeSinglePaymentChange(
+        { date: "2026-01-01", amount: "800" },
+        { date: "2026-01-03", amount: "800", taxOverride: true }
+      );
+
+      expect(applySinglePaymentChange(draft, change)).toEqual({
+        ...draft,
+        date: "2026-01-03",
+        allocations: [{ ...draft.allocations[0], taxOverride: true }, draft.allocations[1]],
+      });
+    }
+  );
+
   it("updates default amounts when the anchor receives another payment", () => {
     const refreshed = refreshDraftAnchor(initial(), later);
     expect(refreshed.amount).toBe("300");

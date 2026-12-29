@@ -1,7 +1,7 @@
 import { ThemeProvider } from "@mui/material";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { fork } from "effector";
+import { allSettled, fork } from "effector";
 import { Provider } from "effector-react";
 import { describe, it, beforeEach, expect, vi } from "vitest";
 
@@ -9,7 +9,7 @@ import { userModel } from "@entities";
 import { theme } from "@shared";
 import type { CreatePaymentReceiptDto, Lesson, User } from "@shared";
 
-import { lessonFormReceiptModel } from "../../../../models";
+import { lessonFormModel, lessonFormReceiptModel } from "../../../../models";
 import type { LessonFormData } from "../../LessonForm.types";
 import { LessonFormContent } from "../LessonFormContent";
 
@@ -52,8 +52,26 @@ const mockLesson: Lesson = {
   updatedAt: "2026-01-20T10:00:00",
 };
 
-const renderWithTheme = (ui: React.ReactElement) =>
-  render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
+const renderWithTheme = (
+  ui: React.ReactElement<React.ComponentProps<typeof LessonFormContent>>,
+  pendingReceipt: CreatePaymentReceiptDto | null = null
+) => {
+  const scope = fork({
+    values: [
+      [lessonFormModel.$editingLesson, ui.props.lesson],
+      [lessonFormModel.$formData, ui.props.formData],
+      [lessonFormReceiptModel.$pendingReceipt, pendingReceipt],
+    ],
+  });
+  return {
+    scope,
+    ...render(
+      <Provider value={scope}>
+        <ThemeProvider theme={theme}>{ui}</ThemeProvider>
+      </Provider>
+    ),
+  };
+};
 
 describe("LessonFormContent", () => {
   const mockHandleChange = vi.fn(() => vi.fn());
@@ -65,7 +83,7 @@ describe("LessonFormContent", () => {
   });
 
   describe("Rendering", () => {
-    it("shows the projected remainder and expected top-up after staging another receipt", () => {
+    it("shows the projected remainder only while the staged receipt is valid in the form model", async () => {
       const lesson = {
         ...mockLesson,
         isPaid: true,
@@ -83,23 +101,37 @@ describe("LessonFormContent", () => {
           { lessonId: lesson.id, expectedUpdatedAt: lesson.updatedAt, amountKopecks: 10000 },
         ],
       };
-      const scope = fork({ values: [[lessonFormReceiptModel.$pendingReceipt, receipt]] });
-      renderWithTheme(
-        <Provider value={scope}>
-          <LessonFormContent
-            lesson={lesson}
-            formData={{ ...mockFormData, price: "1000", isPaid: true, receivedAmount: "700" }}
-            errors={{}}
-            isLoading={false}
-            isMobile={false}
-            handleChange={mockHandleChange}
-            handleDateChange={mockHandleDateChange}
-            setFormData={mockSetFormData}
-          />
-        </Provider>
+      const { scope } = renderWithTheme(
+        <LessonFormContent
+          lesson={lesson}
+          formData={{ ...mockFormData, price: "1000", isPaid: true, receivedAmount: "700" }}
+          errors={{}}
+          isLoading={false}
+          isMobile={false}
+          handleChange={mockHandleChange}
+          handleDateChange={mockHandleDateChange}
+          setFormData={mockSetFormData}
+        />,
+        receipt
       );
+      expect(scope.getState(lessonFormReceiptModel.$pendingReceiptValid)).toBe(true);
       expect(screen.getByText(/^После сохранения зачтено/)).toHaveTextContent(/800\s*₽.*200\s*₽/);
-      expect(screen.getByRole("checkbox", { name: "Ожидается доплата" })).toBeChecked();
+      const expectation = screen.getByRole("checkbox", { name: "Ожидается доплата" });
+      expect(expectation).toBeChecked();
+      await userEvent.click(expectation);
+      expect(scope.getState(lessonFormModel.$formData).paymentRemainderExpected).toBe(false);
+      expect(expectation).not.toBeChecked();
+
+      await act(async () => {
+        await allSettled(lessonFormModel.fieldChanged, {
+          scope,
+          params: { field: "price", value: "700" },
+        });
+      });
+      expect(scope.getState(lessonFormReceiptModel.$pendingReceipt)).toEqual(receipt);
+      expect(scope.getState(lessonFormReceiptModel.$pendingReceiptValid)).toBe(false);
+      expect(screen.queryByText(/^После сохранения зачтено/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("checkbox", { name: "Ожидается доплата" })).not.toBeInTheDocument();
     });
     it("shows original and retained receipt amounts in the lesson editor after a refund", () => {
       const lesson = {
@@ -314,11 +346,10 @@ describe("LessonFormContent", () => {
       expect(setFormData).toHaveBeenCalledWith(expect.any(Function));
     });
 
-    it("should handle payment date change", async () => {
+    it("should handle payment date change in the form model", () => {
       const paidFormData = { ...mockFormData, isPaid: true };
-      const setFormData = vi.fn();
 
-      renderWithTheme(
+      const { scope } = renderWithTheme(
         <LessonFormContent
           formData={paidFormData}
           errors={{}}
@@ -326,14 +357,15 @@ describe("LessonFormContent", () => {
           isMobile={false}
           handleChange={mockHandleChange}
           handleDateChange={mockHandleDateChange}
-          setFormData={setFormData}
+          setFormData={mockSetFormData}
         />
       );
 
       const paymentDateField = screen.getByLabelText(/дата оплаты/i);
-      await userEvent.type(paymentDateField, "2026-01-20");
+      fireEvent.change(paymentDateField, { target: { value: "2026-01-20" } });
 
-      expect(setFormData).toHaveBeenCalled();
+      expect(scope.getState(lessonFormModel.$formData).paymentDate).toBe("2026-01-20");
+      expect(paymentDateField).toHaveValue("2026-01-20");
     });
   });
 
@@ -450,7 +482,15 @@ describe("LessonFormContent", () => {
       props: { formData?: LessonFormData; lesson?: Lesson; setFormData?: typeof mockSetFormData }
     ) =>
       render(
-        <Provider value={fork({ values: [[userModel.$user, tutor(taxEnabled)]] })}>
+        <Provider
+          value={fork({
+            values: [
+              [userModel.$user, tutor(taxEnabled)],
+              [lessonFormModel.$editingLesson, props.lesson],
+              [lessonFormModel.$formData, props.formData ?? mockFormData],
+            ],
+          })}
+        >
           <ThemeProvider theme={theme}>
             <LessonFormContent
               formData={props.formData ?? mockFormData}

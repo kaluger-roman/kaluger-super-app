@@ -199,13 +199,20 @@ describe("Reports for multiple payments of a lesson", () => {
     await tutor.put(`/lessons/${row.id}`).send({ isTaxExempt: true }).expect(200);
     await tutor.delete(`/lessons/${row.id}`).expect(200);
     expect((await tutor.details(first)).allocations).toMatchObject([
-      { lessonId: null, isTaxExempt: true, taxIndependent: true, commissionCredit: 2200 },
+      {
+        lessonId: null,
+        isTaxExempt: true,
+        taxIndependent: true,
+        lessonPaymentCount: 2,
+        commissionCredit: 2200,
+      },
     ]);
     expect((await tutor.details(second)).allocations).toMatchObject([
       {
         lessonId: null,
         isTaxExempt: false,
         taxIndependent: true,
+        lessonPaymentCount: 2,
         commissionCredit: 300,
         refundedAmount: 100,
         tax: { kind: "TAXED", amount: 42, rate: 6 },
@@ -232,6 +239,39 @@ describe("Reports for multiple payments of a lesson", () => {
     await prisma.user.update({ where: { id: tutor.id }, data: { taxEnabled: false } });
     expect((await tutor.details(second)).allocations).toMatchObject([
       { isTaxExempt: false, taxIndependent: true, tax: null },
+    ]);
+  });
+
+  it("keeps both shares identifiable in income history after deleting a fully paid lesson", async () => {
+    const row = await lesson({ price: 1000 });
+    const first = await pay("2025-11-10", [share(row, 200, true)], true);
+    const second = await pay("2025-12-03", [share(await refresh(row.id), 800, false)], true);
+
+    await tutor.delete(`/lessons/${row.id}`).expect(200);
+
+    expect((await tutor.history(BOTH_MONTHS)).days).toMatchObject([
+      {
+        date: "2025-12-03",
+        entries: [
+          {
+            id: second,
+            allocations: [
+              { lessonId: null, price: 1000, receivedAmount: 800, lessonPaymentCount: 2 },
+            ],
+          },
+        ],
+      },
+      {
+        date: "2025-11-10",
+        entries: [
+          {
+            id: first,
+            allocations: [
+              { lessonId: null, price: 1000, receivedAmount: 200, lessonPaymentCount: 2 },
+            ],
+          },
+        ],
+      },
     ]);
   });
 
