@@ -13,7 +13,7 @@ Legacy `/project:frontend` и dotted `/speckit.*` также сопоставл�
 
 | Прежняя команда | Текущий навык / полный контракт | Проверяемые механики |
 | --- | --- | --- |
-| auto-feature | [procedure](../.agents/skills/auto-feature/references/procedure.md) | описание, пустой ввод, --new, --resume; spec/mockup approvals, state v1, mock→model, review5/QA3, CI |
+| auto-feature | [procedure](../.agents/skills/auto-feature/references/procedure.md) | описание, пустой ввод, --new, --resume; spec/mockup approvals, state v1, mock→model, review5/QA3, CI, локальное демо по User Stories |
 | auto-bug-fix | [procedure](../.agents/skills/auto-bug-fix/references/procedure.md) | issue/описание, --new/--resume, диагноз approval, regression, review3/QA3, исходный баг — blocker |
 | code-review-local | [procedure](../.agents/skills/code-review-local/references/procedure.md) | --worktree, --base-ref, --threshold, --iter, --feature, --silent; 9 reviewers/scorers, JSON v1 |
 | manual-qa | [procedure](../.agents/skills/manual-qa/references/procedure.md) | feature/URL, --host/--fix/--teardown/--context; полная JSON v1, autofix границы, rechecks/coverage |

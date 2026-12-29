@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29
+
+### Infrastructure
+- Record a local guided feature demo after final QA and CI, with readable Playwright actions, a Russian voiceover, visible captions, and a chapter-based offline player.
+
 ## 2026-12-28
 
 ### Added

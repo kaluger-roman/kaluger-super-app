@@ -1,6 +1,6 @@
 ---
 name: auto-feature
-description: "Run the full Super App feature pipeline with resumable state, mandatory spec/mockup approval, implementation, nine-role review, browser QA and draft PR delivery."
+description: "Run the full Super App feature pipeline with resumable state, mandatory spec/mockup approval, implementation, nine-role review, browser QA, draft PR delivery and a local narrated demo video for user-facing features."
 ---
 
 # Полный pipeline фичи
@@ -18,7 +18,8 @@ description: "Run the full Super App feature pipeline with resumable state, mand
 Полная последовательность: worktree/state → spec → checkpoint → реальные React/MUI
 mockups в финальных местах + desktop/mobile screenshots → checkpoint → clarify/plan/tasks
 → implementation с Effector wiring → review (threshold 50, cap 5, ≥80% convergence)
-→ browser QA (cap 3, rechecks/coverage) → commit/push/CI (до 3 исправлений CI) и отчёт.
+→ browser QA (cap 3, rechecks/coverage) → commit/push/CI (до 3 исправлений CI)
+→ [видеодемонстрация](references/demo.md) готовых пользовательских возможностей → отчёт.
 Подробные worker prompts, JSON-контракты, попытки fixes и resume — в процедуре.
 
 Явный вызов включает отдельную task branch/worktree при старте из основного checkout,
