@@ -31,3 +31,5 @@ Main ведёт `.codex/workflow/auto-feature/<slug>/state.json` по
 [схеме v1](references/state.schema.json), импортирует legacy state без потери истории,
 диспетчеризует отдельные workers и сам чинит review/QA findings. Модель наследуется
 из Codex; анализ, код, девять reviewer roles и независимые scorers — max effort.
+Сценарий и предварительная проверка Demo делегируются GPT-6.1 Terra Medium;
+озвучка создаётся через Sound сохранённым русским голосом.

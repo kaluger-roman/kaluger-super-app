@@ -322,6 +322,10 @@
         },
         "scenario_path": { "type": "string" },
         "scenario_hash": { "type": "string" },
+        "scenario_model": { "type": "string" },
+        "scenario_effort": { "type": "string" },
+        "review_path": { "type": "string" },
+        "sound_plan_path": { "type": "string" },
         "revision": { "type": "string" },
         "source_hash": { "type": "string" },
         "result_path": { "type": "string" },
@@ -329,6 +333,7 @@
         "player_path": { "type": "string" },
         "duration_ms": { "type": "integer", "minimum": 1 },
         "narration": { "enum": ["voice", "captions-only"] },
+        "narration_source": { "type": "string" },
         "reason": { "type": "string" }
       },
       "required": ["status"],
