@@ -12,6 +12,8 @@ import type {
   VoidPaymentReceiptDto,
 } from "@shared";
 
+import { isPaymentReceiptConflict } from "./paymentReceiptEditor.helpers";
+
 type ReceiptRequest = { id: string; version: number };
 
 export const $receiptId = createStore<string | null>(null);
@@ -24,6 +26,7 @@ export const receiptDialogOpened = createEvent<string>();
 export const receiptDialogClosed = createEvent();
 export const receiptReloadRequested = createEvent();
 export const receiptMutationSucceeded = createEvent<{ affectedLessonIds: string[] }>();
+export const receiptDataRefreshRequested = createEvent<{ affectedLessonIds: string[] }>();
 export const receiptLessonRefreshRequested = createEvent<string>();
 export const receiptLessonRefreshed = createEvent<Lesson>();
 
@@ -120,6 +123,13 @@ sample({
   target: receiptMutationSucceeded,
 });
 
+sample({ clock: receiptMutationSucceeded, target: receiptDataRefreshRequested });
+sample({
+  clock: lessonModel.updateLessonFx.fail,
+  filter: ({ params, error }) => params.data.isPaid === false && isPaymentReceiptConflict(error),
+  fn: ({ params }) => ({ affectedLessonIds: [params.id] }),
+  target: receiptDataRefreshRequested,
+});
 const receiptReset = [receiptDialogClosed, userModel.logoutUser, userModel.tutorSessionCleared];
 
 sample({ clock: receiptReset, fn: () => null, target: [$receipt, $receiptId, $receiptError] });

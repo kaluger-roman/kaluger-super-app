@@ -2,6 +2,7 @@ import type { Lesson, Prisma } from "@prisma/client";
 import type {
   CreatePaymentReceipt,
   PaymentReceiptResult,
+  RefundCancellation,
   ShiftResult,
   UpdateLessonDto,
 } from "../../types";
@@ -23,6 +24,7 @@ export type ApplyLessonUpdateParams = {
   userId: string;
   updateData: UpdateLessonDto;
   paymentReceipt?: CreatePaymentReceipt;
+  refundCancellation?: RefundCancellation;
   timezone?: string;
 };
 

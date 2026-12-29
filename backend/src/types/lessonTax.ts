@@ -9,7 +9,13 @@ export type LessonTaxSavedMode = { mode: LessonTaxMode; source: LessonTaxSource 
 export type TaxRulePreviewPayment =
   | { kind: "unpaid" }
   | { kind: "single"; receivedAmount: number | null; paymentDate: string | null }
-  | { kind: "receipt"; receiptId: string; receivedAmount: number; paymentDate: string };
+  | {
+      kind: "receipt";
+      receiptId: string;
+      isStandalone: boolean;
+      receivedAmount: number;
+      paymentDate: string;
+    };
 
 export type TaxRuleLesson = {
   id: string;

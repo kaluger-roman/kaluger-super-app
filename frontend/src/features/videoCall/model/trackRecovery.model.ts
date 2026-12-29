@@ -1,4 +1,4 @@
-import { createEffect, createEvent, createStore, sample } from "effector";
+import { createEffect, createEvent, createStore, sample, scopeBind } from "effector";
 
 import { notificationsModel } from "@shared";
 
@@ -17,27 +17,45 @@ import {
   toToggledDevices,
   watchTrackEnded,
 } from "./trackRecovery.helpers";
-import type { TrackRecoveryRequest, TrackRecoveryResult } from "./trackRecovery.types";
+import type {
+  CallDevice,
+  RecoveredTrack,
+  TrackRecoveryRequest,
+  TrackRecoveryResult,
+} from "./trackRecovery.types";
 
 const $queuedRecovery = createStore<TrackRecoveryRequest | null>(null);
 
 // A microphone or camera track of the call was stopped by the system, not by the page.
 const localTrackEnded = createEvent();
 const recoveryRequested = createEvent<TrackRecoveryRequest>();
+const trackRecovered = createEvent<RecoveredTrack>();
+export const deviceRetryRequested = createEvent<CallDevice>();
 
 const watchTracksFx = createEffect((stream: MediaStream): void => {
-  watchTrackEnded(stream, () => localTrackEnded());
+  watchTrackEnded(stream, scopeBind(localTrackEnded, { safe: true }));
 });
 
 const recoverTracksFx = createEffect(
-  (request: TrackRecoveryRequest): Promise<TrackRecoveryResult> =>
-    recoverTracks(request, () => localTrackEnded())
+  (request: TrackRecoveryRequest): Promise<TrackRecoveryResult> => {
+    const recovered = scopeBind(trackRecovered, { safe: true });
+    return recoverTracks(request, (stream) => recovered({ callId: request.callId, stream }));
+  }
 );
 
 sample({
-  clock: callModel.localMediaAttached,
-  fn: ({ localStream }) => localStream,
+  clock: callPresenceModel.localTracksChanged,
   target: watchTracksFx,
+});
+
+// A camera acquired after the initial audio-only call needs the same presence and recovery
+// listeners as the original tracks.
+sample({
+  clock: mediaControlsModel.mediaToggled,
+  source: callModel.$localStream,
+  filter: (stream, patch): stream is MediaStream =>
+    stream !== null && patch?.cameraAvailable === true,
+  target: callPresenceModel.localTracksChanged,
 });
 
 // Tried again on every return to the page and on a mic or camera toggle, so a busy device comes
@@ -52,6 +70,22 @@ sample({
   }),
   filter: isRecoveryRequest,
   target: recoveryRequested,
+});
+sample({
+  clock: sample({
+    clock: deviceRetryRequested,
+    source: callModel.$callAddress,
+    fn: (address, device) => toRecoveryRequest(address, [device]),
+  }),
+  filter: isRecoveryRequest,
+  target: recoveryRequested,
+});
+sample({
+  clock: currentCallModel.forCurrentCall(trackRecovered, ({ callId }) => callId),
+  source: callModel.$localStream,
+  filter: (stream, recovered) => stream === recovered.stream,
+  fn: (_, recovered) => recovered.stream,
+  target: callPresenceModel.localTracksChanged,
 });
 sample({
   clock: sample({
@@ -89,17 +123,7 @@ sample({
 });
 sample({ clock: recoverTracksFx, fn: () => null, target: $queuedRecovery });
 
-sample({
-  clock: sample({
-    clock: recoverTracksFx.done,
-    source: callModel.$localStream,
-    filter: (_, { result }) => result.recovered > 0,
-  }),
-  filter: (stream): stream is MediaStream => stream !== null,
-  target: callPresenceModel.localTracksChanged,
-});
-
-const currentCallRecovery = currentCallModel.forCurrentCall(
+export const currentCallRecovery = currentCallModel.forCurrentCall(
   recoverTracksFx.done,
   ({ params }) => params.callId
 );

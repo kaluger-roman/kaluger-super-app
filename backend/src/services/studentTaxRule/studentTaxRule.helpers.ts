@@ -37,6 +37,7 @@ const paymentView = (lesson: TaxRuleLessonRow): TaxRulePreviewPayment => {
     return {
       kind: "receipt",
       receiptId: receipt.id,
+      isStandalone: receipt.isStandalone,
       receivedAmount: amount.toNumber(),
       paymentDate: receipt.receivedAt.toISOString(),
     };
@@ -73,6 +74,7 @@ const lessonRevision = (lesson: TaxRuleLessonRow): string => {
           kopecks(paymentAllocation.amount),
           paymentAllocation.sourcePaymentDate,
           paymentAllocation.receipt.id,
+          paymentAllocation.receipt.isStandalone,
           paymentAllocation.receipt.receivedAt,
           kopecks(paymentAllocation.receipt.amount),
         ],

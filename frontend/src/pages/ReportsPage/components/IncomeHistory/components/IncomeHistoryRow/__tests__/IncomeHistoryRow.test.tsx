@@ -6,13 +6,13 @@ import { Provider } from "effector-react";
 import { describe, it, expect, vi } from "vitest";
 
 import { theme } from "@shared";
-import type { IncomeHistoryEntry } from "@shared";
+import type { IncomeHistoryItem } from "@shared";
 
 import { incomeHistoryReloadModel } from "../../../../../model";
 import { makeEntry, money } from "../../../__tests__/incomeHistory.fixtures";
 import { IncomeHistoryRow } from "../IncomeHistoryRow";
 
-const renderRow = (entry: IncomeHistoryEntry) => {
+const renderRow = (entry: IncomeHistoryItem) => {
   const scope = fork({
     handlers: [
       [incomeHistoryReloadModel.openLessonFx, vi.fn(() => new Promise<never>(() => undefined))],
@@ -39,7 +39,7 @@ describe("IncomeHistoryRow", () => {
     renderRow(makeEntry({ receivedAmount: 1999.5, price: 1999.5 }));
 
     expect(screen.getByText("Анна Смирнова")).toBeInTheDocument();
-    expect(screen.getByText(money(1999.5, true))).toBeInTheDocument();
+    expect(screen.getByText(`+${money(1999.5, true)}`)).toBeInTheDocument();
     expect(screen.queryByText("Архив")).toBeNull();
     expect(screen.queryByText("Пробный урок")).toBeNull();
   });
@@ -99,8 +99,41 @@ describe("IncomeHistoryRow", () => {
     expect(
       screen.getByRole("img", { name: /^Получено 2\s000\s₽, стоимость урока 2\s500\s₽$/ })
     ).toBeInTheDocument();
-    expect(screen.getByText(money(2000, true))).toBeInTheDocument();
+    expect(screen.getByText(`+${money(2000, true)}`)).toBeInTheDocument();
   });
+
+  it.each([true, false])(
+    "shows the applicable way to correct a mismatch for a receipt %s",
+    async (linked) => {
+      const entry = makeEntry({ receivedAmount: 1200, price: 1000 });
+      const receipt: IncomeHistoryItem = {
+        kind: "receipt",
+        id: "receipt",
+        revision: "v1",
+        isStandalone: true,
+        studentId: entry.studentId,
+        student: entry.student,
+        studentName: "Анна Смирнова",
+        date: "2026-09-25",
+        receivedAmount: 1200,
+        allocations: [{ ...entry, allocationId: "one", refundedAmount: 200 }],
+        refunds: [
+          {
+            id: "refund",
+            date: "2026-09-26",
+            amount: 200,
+            allocations: [{ allocationId: "one", amount: 200 }],
+          },
+        ],
+      };
+      renderRow(linked ? receipt : entry);
+      await userEvent.hover(screen.getByRole("img", { name: /^Получено 1\s200/ }));
+      const tooltip = await screen.findByRole("tooltip");
+      expect(tooltip).toHaveTextContent(
+        linked ? "«Открыть поступление» → «Изменить поступление»" : "поле «Получено»"
+      );
+    }
+  );
 
   it("should not mark a payment whose received amount equals the price", () => {
     renderRow(makeEntry({ receivedAmount: 2000, price: 2000 }));

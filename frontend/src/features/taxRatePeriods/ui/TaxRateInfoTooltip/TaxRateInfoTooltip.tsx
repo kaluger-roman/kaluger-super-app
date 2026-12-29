@@ -20,15 +20,21 @@ export const TaxRateInfoTooltip: FC<Props> = ({ breakdown, taxExemptIncome = 0 }
 
   const tooltipContent = (
     <Styled.TooltipList>
+      {breakdown.length > 0 && (
+        <Typography variant="caption">Остаток оплат после всех возвратов</Typography>
+      )}
       {breakdown.map((entry) => (
         <Typography key={`${entry.rate}-${entry.isOutsidePeriods ? "out" : "in"}`} variant="body2">
           {formatBreakdownLine(entry)}
         </Typography>
       ))}
       {taxExemptIncome > 0 ? (
-        <Styled.ExemptLine variant="body2">
-          {formatTaxExemptLine(taxExemptIncome)}
-        </Styled.ExemptLine>
+        <>
+          <Styled.ExemptLine variant="body2">
+            {formatTaxExemptLine(taxExemptIncome)}
+          </Styled.ExemptLine>
+          <Typography variant="caption">Сумма до возвратов</Typography>
+        </>
       ) : null}
     </Styled.TooltipList>
   );

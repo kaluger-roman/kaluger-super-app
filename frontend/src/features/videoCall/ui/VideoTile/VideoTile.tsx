@@ -19,11 +19,18 @@ type VideoTileProps = {
   media: CallMediaState;
   variant: TileVariant;
   stream?: MediaStream | null;
+  videoStatus?: string | null;
 };
 
 // The peer's tile gets the peer's shown media (`peerViewModel.$shownPeerMedia`): no video while
 // the peer is interrupted.
-export const VideoTile: FC<VideoTileProps> = ({ name, media, variant, stream = null }) => {
+export const VideoTile: FC<VideoTileProps> = ({
+  name,
+  media,
+  variant,
+  stream = null,
+  videoStatus = null,
+}) => {
   const config = TILE_VARIANTS[variant];
   const peerAudioNotice = useUnit(peerViewModel.$peerAudioNotice);
   const audioNotice = config.isPeer ? peerAudioNotice : null;
@@ -38,15 +45,21 @@ export const VideoTile: FC<VideoTileProps> = ({ name, media, variant, stream = n
 
   return (
     <Styled.TileBox
-      $hasVideo={media.cameraOn}
-      $isScreen={media.screenSharing}
+      $hasVideo={media.cameraOn && !videoStatus}
+      $isScreen={media.screenSharing && !videoStatus}
       $bare={config.bare}
       $minHeight={config.minHeight}
       $inset={config.inset}
       $gap={config.gap}
       data-variant={variant}
     >
-      <TileContent name={name} media={media} stream={stream} config={config} />
+      <TileContent
+        name={name}
+        media={media}
+        stream={stream}
+        config={config}
+        videoStatus={videoStatus}
+      />
 
       {!config.bare && (
         <Styled.TopRow>

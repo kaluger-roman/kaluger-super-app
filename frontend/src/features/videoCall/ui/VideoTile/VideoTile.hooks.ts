@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useUnit } from "effector-react";
 
@@ -9,14 +9,13 @@ import {
   getPointerMidpoint,
   getStageGeometry,
   getVideoLayoutRect,
-  enablePeerPictureInPicture,
   getWheelZoomFactor,
   readGesture,
   resumePlayback,
   toCenterOffset,
 } from "./VideoTile.helpers";
 import type { GesturePoint, MediaPlayback } from "./VideoTile.types";
-import { callZoomModel } from "../../model";
+import { callModel, callPictureInPictureModel, callZoomModel } from "../../model";
 
 // Keeps a call video attached to its stream and playing: iOS Safari pauses it in the background.
 export const useCallVideoPlayback = (
@@ -24,27 +23,49 @@ export const useCallVideoPlayback = (
   stream: MediaStream | null
 ): MediaPlayback => {
   const [isBlocked, setBlocked] = useState(false);
+  const attached = useRef<HTMLVideoElement | null>(null);
+  const attempt = useRef(0);
 
   const resume = useCallback(() => {
-    if (videoRef.current) resumePlayback(videoRef.current, setBlocked);
+    const element = videoRef.current;
+    if (!element || attached.current !== element || !element.srcObject) return;
+    const currentAttempt = ++attempt.current;
+    if (!element.paused) {
+      setBlocked(false);
+      return;
+    }
+    resumePlayback(element, (blocked) => {
+      if (attempt.current === currentAttempt && attached.current === element) setBlocked(blocked);
+    });
   }, [videoRef]);
 
   useEffect(() => {
     const element = videoRef.current;
     if (!element) return;
-    if (element.srcObject !== stream) {
-      element.srcObject = stream;
-    }
+    const ownerDocument = element.ownerDocument;
+    attached.current = element;
+    setBlocked(false);
+    element.srcObject = stream;
     resume();
-  }, [videoRef, stream, resume]);
-
-  useEffect(() => {
     const handleVisibility = () => {
-      if (document.visibilityState === "visible") resume();
+      if (ownerDocument.visibilityState === "visible") resume();
     };
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [resume]);
+    const handlePlaying = () => {
+      if (attached.current === element) {
+        attempt.current += 1;
+        setBlocked(false);
+      }
+    };
+    ownerDocument.addEventListener("visibilitychange", handleVisibility);
+    element.addEventListener("playing", handlePlaying);
+    return () => {
+      attempt.current += 1;
+      attached.current = null;
+      ownerDocument.removeEventListener("visibilitychange", handleVisibility);
+      element.removeEventListener("playing", handlePlaying);
+      element.srcObject = null;
+    };
+  }, [videoRef, stream, resume]);
 
   return { isBlocked, resume };
 };
@@ -189,13 +210,22 @@ export const useStageGeometry = (
   }, [videoRef, enabled, geometryChanged]);
 };
 
-export const usePeerPictureInPicture = (
+export const usePeerVideoRegistration = (
   videoRef: RefObject<HTMLVideoElement | null>,
-  enabled: boolean
+  isPeer: boolean
 ): void => {
+  const callId = useUnit(callModel.$callId);
+  const { mounted, unmounted } = useUnit({
+    mounted: callPictureInPictureModel.peerVideoMounted,
+    unmounted: callPictureInPictureModel.peerVideoUnmounted,
+  });
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !enabled) return;
-    return enablePeerPictureInPicture(video);
-  }, [videoRef, enabled]);
+    if (!isPeer || !video || !callId) return;
+    const registration = { callId, video };
+    mounted(registration);
+    return () => {
+      unmounted(registration);
+    };
+  }, [videoRef, isPeer, callId, mounted, unmounted]);
 };

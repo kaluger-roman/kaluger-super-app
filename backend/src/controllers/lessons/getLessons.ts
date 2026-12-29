@@ -1,6 +1,5 @@
 import type { Response } from "express";
 import type { AuthRequest } from "../../middleware/auth";
-import { prisma } from "../../lib/prisma";
 import {
   LESSON_STUDENT_INCLUDE,
   LESSON_PAYMENT_INCLUDE,
@@ -11,6 +10,7 @@ import {
   parseLessonsPagination,
   parseLessonsQuery,
 } from "../../services";
+import { withPaymentSnapshot } from "../../services/paymentLedger";
 
 export const getLessons = async (req: AuthRequest, res: Response) => {
   try {
@@ -65,13 +65,15 @@ export const getLesson = async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const userId = req.user?.userId;
 
-    const lesson = await prisma.lesson.findFirst({
-      where: {
-        id,
-        tutorId: userId,
-      },
-      include: { ...LESSON_STUDENT_INCLUDE, ...LESSON_PAYMENT_INCLUDE },
-    });
+    const lesson = await withPaymentSnapshot((tx) =>
+      tx.lesson.findFirst({
+        where: {
+          id,
+          tutorId: userId,
+        },
+        include: { ...LESSON_STUDENT_INCLUDE, ...LESSON_PAYMENT_INCLUDE },
+      })
+    );
 
     if (!lesson) {
       return res.status(404).json({ error: "Урок не найден" });

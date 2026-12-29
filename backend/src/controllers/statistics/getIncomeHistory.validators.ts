@@ -11,10 +11,15 @@ const isOptionalDate = (value: unknown) =>
 const isOptionalDayKey = (value: unknown) =>
   value === undefined || (typeof value === "string" && DAY_KEY_PATTERN.test(value));
 
+export const validateStatisticsPeriod = ({
+  startDate,
+  endDate,
+}: Record<string, unknown>): string | null =>
+  isOptionalDate(startDate) && isOptionalDate(endDate) ? null : INCOME_HISTORY_PERIOD_ERROR;
+
 export const validateIncomeHistoryQuery = (query: Record<string, unknown>): string | null => {
-  if (!isOptionalDate(query.startDate) || !isOptionalDate(query.endDate)) {
-    return INCOME_HISTORY_PERIOD_ERROR;
-  }
+  const periodError = validateStatisticsPeriod(query);
+  if (periodError) return periodError;
   if (!isOptionalDayKey(query.before) || !isOptionalDayKey(query.through)) {
     return INCOME_HISTORY_CURSOR_ERROR;
   }

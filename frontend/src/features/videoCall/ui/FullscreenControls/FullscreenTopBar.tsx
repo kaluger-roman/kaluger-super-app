@@ -9,6 +9,7 @@ import * as Styled from "./FullscreenControls.styled";
 import { callModel, peerViewModel } from "../../model";
 import { formatCallDuration } from "../../videoCall.helpers";
 import { FullscreenToggleButton } from "../FullscreenToggleButton";
+import { PictureInPictureToggleButton } from "../PictureInPictureToggleButton";
 import { ScreenShareLabel } from "../ScreenShareLabel";
 
 export const FullscreenTopBar: FC = () => {
@@ -47,6 +48,7 @@ export const FullscreenTopBar: FC = () => {
         </Styled.MetaLine>
       </Styled.PeerInfo>
       <Styled.TopEnd>
+        <PictureInPictureToggleButton />
         <FullscreenToggleButton placement="overlay" />
       </Styled.TopEnd>
     </Styled.TopBar>

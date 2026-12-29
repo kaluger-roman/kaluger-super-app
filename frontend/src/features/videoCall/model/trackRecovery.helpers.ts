@@ -24,10 +24,16 @@ const isDeviceBusy = (error: unknown): boolean =>
   "name" in error &&
   error.name === "NotReadableError";
 
+const watchedTracks = new WeakSet<MediaStreamTrack>();
+
 // The system may stop the own tracks while the app is in the background (iOS) or when another app
 // takes the device. A track the page stopped itself never fires `ended`.
 export const watchTrackEnded = (stream: MediaStream, onEnded: () => void): void => {
-  stream.getTracks().forEach((track) => track.addEventListener("ended", onEnded));
+  stream.getTracks().forEach((track) => {
+    if (watchedTracks.has(track)) return;
+    watchedTracks.add(track);
+    track.addEventListener("ended", onEnded);
+  });
 };
 
 const toDevice = (track: MediaStreamTrack): CallDevice =>
@@ -67,27 +73,45 @@ const requestDevice = (device: CallDevice): Promise<DeviceRequest> =>
 // False when the connection refused the track; the fresh track is stopped then. The replaced
 // track is stopped too: a muted one still holds the device.
 const putFreshTrack = async (
+  callId: string,
   session: CallSession,
   replaced: MediaStreamTrack,
-  fresh: MediaStreamTrack,
-  onEnded: () => void
+  fresh: MediaStreamTrack
 ): Promise<boolean> => {
-  fresh.enabled = replaced.enabled;
-  const sender = session.pc.getSenders().find((candidate) => candidate.track === replaced);
+  // The new track already holds the device while replaceTrack waits.
+  session.pendingRecoveryTracks.add(fresh);
   try {
-    await sender?.replaceTrack(fresh);
-  } catch {
+    while (getSession(callId) === session && session.localStream) {
+      const pc = session.pc;
+      fresh.enabled = replaced.enabled;
+      const sender = pc.getSenders().find((candidate) => candidate.track === replaced);
+      try {
+        await sender?.replaceTrack(fresh);
+      } catch {
+        if (session.pc === pc) break;
+        // A peer restart keeps the session but replaces its senders. Use the same acquired track.
+        continue;
+      }
+      if (getSession(callId) !== session || !session.localStream) break;
+      if (session.pc !== pc) continue;
+      // A toggle during the swap flipped the old track, still the one in the stream.
+      fresh.enabled = replaced.enabled;
+      session.localStream.removeTrack(replaced);
+      session.localStream.addTrack(fresh);
+      if (replaced.kind !== "audio") session.cameraTrack = fresh;
+      replaced.stop();
+      return true;
+    }
     fresh.stop();
     return false;
+  } finally {
+    session.pendingRecoveryTracks.delete(fresh);
   }
-  // A toggle during the swap flipped the old track, still the one in the stream.
-  fresh.enabled = replaced.enabled;
-  session.localStream?.removeTrack(replaced);
-  session.localStream?.addTrack(fresh);
-  if (replaced.kind !== "audio") session.cameraTrack = fresh;
-  fresh.addEventListener("ended", onEnded);
-  replaced.stop();
-  return true;
+};
+
+const isDeviceUnavailable = (session: CallSession, device: CallDevice): boolean => {
+  const track = device === "mic" ? session.localStream?.getAudioTracks()[0] : session.cameraTrack;
+  return !track || track.muted || track.readyState !== "live";
 };
 
 // Gets the stopped microphone and camera again, each on its own: a device another app holds must
@@ -95,28 +119,41 @@ const putFreshTrack = async (
 // mic and camera toggles keep `enabled` on the stopped track too, even during the request.
 export const recoverTracks = async (
   { callId, toggled, skipped }: TrackRecoveryRequest,
-  onEnded: () => void
+  onRecovered: (stream: MediaStream) => void
 ): Promise<TrackRecoveryResult> => {
   const result: TrackRecoveryResult = { recovered: 0, busy: [], failed: [], attempted: [] };
   const session = getSession(callId);
   if (!session?.localStream) return result;
   for (const track of selectRecoveryTargets(session, toggled, skipped)) {
+    if (getSession(callId) !== session || !session.localStream) return result;
     const device = toDevice(track);
     result.attempted.push(track);
     const request = await requestDevice(device);
+    if (getSession(callId) !== session || !session.localStream) {
+      if ("stream" in request) request.stream.getTracks().forEach((stale) => stale.stop());
+      return result;
+    }
     if ("error" in request) {
       if (isDeviceBusy(request.error)) result.busy.push(device);
       else if (toggled.includes(device) && track.enabled) result.failed.push(device);
       continue;
     }
     const fresh = request.stream.getTracks()[0];
-    if (getSession(callId) !== session || !session.localStream) {
-      request.stream.getTracks().forEach((stale) => stale.stop());
-      return result;
+    const recovered = fresh && (await putFreshTrack(callId, session, track, fresh));
+    if (getSession(callId) !== session || !session.localStream) return result;
+    if (recovered) {
+      result.recovered += 1;
+      onRecovered(session.localStream);
+    } else if (toggled.includes(device) && track.enabled) {
+      result.failed.push(device);
     }
-    if (fresh && (await putFreshTrack(session, track, fresh, onEnded))) result.recovered += 1;
   }
-  return result;
+  // The earlier device may have resumed by itself while the later request was in progress.
+  return {
+    ...result,
+    busy: result.busy.filter((device) => isDeviceUnavailable(session, device)),
+    failed: result.failed.filter((device) => isDeviceUnavailable(session, device)),
+  };
 };
 
 export const getDeviceBusyText = (busy: CallDevice[]): string => {

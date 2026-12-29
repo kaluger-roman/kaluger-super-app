@@ -56,6 +56,24 @@ describe("keepLatestLessonsTax", () => {
   });
 });
 
+describe("refund revision on a lesson", () => {
+  it("preserves the latest balance through stale lists at the same lesson timestamp", () => {
+    const single = createMockLesson({ isPaid: true, receivedAmount: 1000, refundRevision: 0 });
+    const full = {
+      ...single,
+      paymentReceiptId: "receipt-1",
+      refundedAmount: 1000,
+      refundRevision: 1,
+    };
+    const excluded = { ...full, refundedAmount: 0, refundRevision: 2 };
+    expect(keepLatestLessonsTax([single], [full])).toEqual([full]);
+    expect(keepLatestLessonsTax([excluded], [full])).toEqual([excluded]);
+    expect(keepLatestLessonsTax([full], [excluded])).toEqual([excluded]);
+    const removed = { ...single, isPaid: false, updatedAt: "2026-01-02T00:00:00.000Z" };
+    expect(keepLatestLessonsTax([removed], [excluded])).toEqual([removed]);
+  });
+});
+
 describe("groupLessonsByDay", () => {
   it("should group lessons by date key", () => {
     const lessons: Lesson[] = [

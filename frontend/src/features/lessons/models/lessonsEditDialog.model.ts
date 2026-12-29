@@ -3,7 +3,7 @@ import { createStore, createEvent, sample } from "effector";
 import { lessonModel, userModel } from "@entities";
 import type { Lesson } from "@shared";
 
-import * as lessonCancellationModel from "./lessonCancellation.model";
+import * as cancellation from "./lessonCancellation.model";
 
 // Events
 export const dialogOpened = createEvent<Lesson | undefined>();
@@ -38,11 +38,7 @@ sample({
 });
 
 sample({
-  clock: [
-    lessonCancellationModel.lessonCancellationConfirmed,
-    userModel.logoutUser,
-    userModel.tutorSessionCleared,
-  ],
+  clock: [userModel.logoutUser, userModel.tutorSessionCleared],
   target: dialogClosed,
 });
 
@@ -55,5 +51,22 @@ sample({
   clock: lessonModel.updateLessonFx.doneData,
   source: { isOpen: $isDialogOpen, editingLesson: $editingLesson },
   filter: ({ isOpen, editingLesson }, updated) => isOpen && editingLesson?.id === updated.id,
+  target: dialogClosed,
+});
+
+sample({
+  clock: dialogOpened,
+  fn: () => "all" as const,
+  target: cancellation.cancellationContextDismissed,
+});
+sample({
+  clock: dialogClosed,
+  fn: () => "edit" as const,
+  target: cancellation.cancellationContextDismissed,
+});
+sample({
+  clock: cancellation.cancelledElsewhere,
+  source: $editingLesson,
+  filter: (current, { lesson, origin }) => origin === "edit" && current?.id === lesson.id,
   target: dialogClosed,
 });

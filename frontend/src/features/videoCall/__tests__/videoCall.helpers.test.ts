@@ -10,6 +10,7 @@ import {
   getInitials,
   hasKeyboardFocusWithin,
   isKeyboardFocus,
+  shouldMirrorCamera,
 } from "../videoCall.helpers";
 
 afterEach(() => {
@@ -130,5 +131,20 @@ describe("features/videoCall helpers", () => {
     inside.focus();
 
     expect(hasKeyboardFocusWithin("[data-zone]")).toBe(false);
+  });
+});
+
+describe("own camera preview orientation", () => {
+  it.each(["user", "environment", undefined])(
+    "mirrors only the own camera except a recognized rear camera (facingMode %s)",
+    (facingMode) => {
+      const track = { getSettings: () => ({ facingMode }) } as unknown as MediaStreamTrack;
+      expect(shouldMirrorCamera(true, false, track)).toBe(facingMode !== "environment");
+      expect(shouldMirrorCamera(false, false, track)).toBe(false);
+      expect(shouldMirrorCamera(true, true, track)).toBe(false);
+    }
+  );
+  it("treats a camera without settings as an ordinary webcam", () => {
+    expect(shouldMirrorCamera(true, false, {} as MediaStreamTrack)).toBe(true);
   });
 });

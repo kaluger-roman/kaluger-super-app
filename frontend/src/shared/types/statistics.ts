@@ -16,6 +16,10 @@ export type Statistics = {
   unpaidDebtOver24hCount?: number;
   paymentsInRangeSum?: number;
   paymentsInRangeCount?: number;
+  refundsInRangeSum: number;
+  refundsInRangeCount: number;
+  netPaymentsInRangeSum: number;
+  averageLessonPrice: number;
   trialLessonsCount?: number;
   hasCommissionStudents?: boolean;
   commissionWrittenOffSum?: number;

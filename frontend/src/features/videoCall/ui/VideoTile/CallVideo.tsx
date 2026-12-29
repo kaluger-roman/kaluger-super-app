@@ -6,14 +6,21 @@ import { useUnit } from "effector-react";
 import { isContinueCallShown } from "./VideoTile.helpers";
 import {
   useCallVideoPlayback,
-  usePeerPictureInPicture,
+  usePeerVideoRegistration,
   useStageGeometry,
   useZoomGestures,
   useZoomTransform,
 } from "./VideoTile.hooks";
 import * as Styled from "./VideoTile.styled";
 import type { VideoFit, VideoLayout } from "./VideoTile.types";
-import { callFullscreenModel, callZoomModel, peerAudioModel, peerViewModel } from "../../model";
+import {
+  callFullscreenModel,
+  callPictureInPictureLifecycleModel,
+  callZoomModel,
+  peerAudioModel,
+  peerViewModel,
+} from "../../model";
+import { shouldMirrorCamera } from "../../videoCall.helpers";
 import { ContinueCallOverlay } from "../ContinueCallOverlay";
 
 type CallVideoProps = {
@@ -33,7 +40,7 @@ export const CallVideo: FC<CallVideoProps> = ({ stream, hidden, fit, layout, isP
     continueCallClicked: peerAudioModel.continueCallClicked,
   });
   const showContinue = isContinueCallShown({
-    videoBlocked: isBlocked,
+    videoBlocked: (!hidden || isPeer) && isBlocked,
     soundBlocked: isPeer && isPeerAudioBlocked,
     interrupted: isPeer && isPeerInterrupted,
   });
@@ -44,8 +51,14 @@ export const CallVideo: FC<CallVideoProps> = ({ stream, hidden, fit, layout, isP
   useZoomTransform(videoRef, zoomable);
   useZoomGestures(videoRef, zoomable);
   useStageGeometry(videoRef, zoomable);
-  const pictureInPicture = isPeer && !hidden;
-  usePeerPictureInPicture(videoRef, pictureInPicture);
+  const capability = useUnit(callPictureInPictureLifecycleModel.$capability);
+  const nativePictureInPicture = isPeer && !hidden && capability !== "document";
+  usePeerVideoRegistration(videoRef, isPeer);
+  const mirrored = shouldMirrorCamera(
+    !isPeer,
+    fit === "contain",
+    stream?.getVideoTracks()[0] ?? null
+  );
 
   // The video never plays sound: the peer's voice has its own <audio> (PeerAudio).
   return (
@@ -55,10 +68,11 @@ export const CallVideo: FC<CallVideoProps> = ({ stream, hidden, fit, layout, isP
         autoPlay
         playsInline
         muted
-        disablePictureInPicture={!pictureInPicture}
+        disablePictureInPicture={!nativePictureInPicture}
         onPause={resume}
         onClick={resume}
         data-layout={layout}
+        data-mirrored={mirrored}
         data-zoomed={zoomable && isZoomed}
         data-grabbable={grabbable}
         $hidden={hidden}
@@ -66,6 +80,7 @@ export const CallVideo: FC<CallVideoProps> = ({ stream, hidden, fit, layout, isP
         $layout={layout}
         $zoomable={zoomable}
         $grabbable={grabbable}
+        $mirrored={mirrored}
       />
       {showContinue && (
         <ContinueCallOverlay

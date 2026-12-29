@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { FC } from "react";
 
 import { Typography, CardContent } from "@mui/material";
@@ -12,13 +13,14 @@ import { getTaxLabel, shouldShowTaxInfoIcon } from "./FinancialStatistics.helper
 import * as Styled from "./FinancialStatistics.styled";
 import { IncomeCards } from "./IncomeCards";
 import { PeriodIndependentStats } from "./PeriodIndependentStats";
-import { calculateAveragePrice } from "../../ReportsPage.helpers";
 
 type FinancialStatisticsProps = {
   statistics: Statistics;
 };
 
 export const FinancialStatistics: FC<FinancialStatisticsProps> = ({ statistics }) => {
+  const averageId = useId();
+  const potentialId = useId();
   const showTaxCard = statistics.taxAmount !== null && statistics.taxBreakdown !== null;
   const breakdown = statistics.taxBreakdown ?? [];
   const taxLabel = getTaxLabel(breakdown);
@@ -32,18 +34,16 @@ export const FinancialStatistics: FC<FinancialStatisticsProps> = ({ statistics }
         <CommissionCards statistics={statistics} />
 
         <Styled.StatBox flex="1" minWidth={220}>
-          <Styled.YellowCard>
+          <Styled.YellowCard role="group" aria-labelledby={averageId}>
             <CardContent>
-              <Typography variant="h6" gutterBottom>
+              <Typography id={averageId} variant="h6" gutterBottom>
                 Средний урок
               </Typography>
               <Styled.YellowAmount variant="h4">
-                {formatCurrency(
-                  calculateAveragePrice(statistics.earnings, statistics.completedLessons)
-                )}
+                {formatCurrency(statistics.averageLessonPrice, { withKopecks: true })}
               </Styled.YellowAmount>
               <Typography variant="body2" color="textSecondary">
-                Средняя цена по завершенным урокам
+                За проведённые уроки с учётом возвратов до конца периода
               </Typography>
             </CardContent>
           </Styled.YellowCard>
@@ -80,7 +80,7 @@ export const FinancialStatistics: FC<FinancialStatisticsProps> = ({ statistics }
                   {formatCurrency(statistics.taxAmount ?? 0)}
                 </Styled.OrangeAmount>
                 <Typography variant="body2" color="textSecondary">
-                  Сумма налога по оплатам за период
+                  Оценка с остатка оплат за период после всех возвратов
                 </Typography>
               </CardContent>
             </Styled.OrangeCard>
@@ -88,17 +88,18 @@ export const FinancialStatistics: FC<FinancialStatisticsProps> = ({ statistics }
         ) : null}
 
         <Styled.StatBox flex="1" minWidth={220}>
-          <Styled.LightGreenCard>
+          <Styled.LightGreenCard role="group" aria-labelledby={potentialId}>
             <CardContent>
-              <Typography variant="h6" gutterBottom>
+              <Typography id={potentialId} variant="h6" gutterBottom>
                 Потенциальный доход за период
               </Typography>
               <Styled.LightGreenAmount variant="h4">
                 {formatCurrency(
                   statistics.earnings +
                     (statistics.unpaidDebtSum || 0) +
-                    (statistics.upcomingIncome || 0)
-                )}
+                    (statistics.upcomingIncome || 0),
+                  { withKopecks: true }
+                ).replace("-", "−")}
               </Styled.LightGreenAmount>
               <Typography variant="body2" color="textSecondary">
                 Уже заработанное + долг + все предстоящие уроки без отмен

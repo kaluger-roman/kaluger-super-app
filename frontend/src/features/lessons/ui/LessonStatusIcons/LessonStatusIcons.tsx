@@ -8,7 +8,7 @@ import { ConfirmStatusDialog, getLessonDisplayName } from "@shared";
 
 import * as lessonStatusIconsModel from "./LessonStatusIcons.model";
 import * as Styled from "./LessonStatusIcons.styled";
-import { paymentReceiptsModel, paymentWizardModel } from "../../models";
+import { paymentReceiptsModel, paymentWizardModel, paymentRefundsModel } from "../../models";
 import * as lessonActionsModel from "../../models/lessonActions.model";
 
 type Props = {
@@ -26,12 +26,17 @@ export const LessonStatusIcons: FC<Props> = ({ lesson }) => {
     paymentDialogClosed: lessonStatusIconsModel.paymentDialogClosed,
     lessonPaymentOpened: paymentWizardModel.lessonPaymentOpened,
     receiptDialogOpened: paymentReceiptsModel.receiptDialogOpened,
+    blockedRemovalOpened: paymentRefundsModel.blockedRemovalOpened,
   });
 
   const paymentDialogOpen = openPaymentDialogFor === lesson.id;
   const homeworkDialogOpen = openHomeworkDialogFor === lesson.id;
 
   const handlePaymentClick = () => {
+    if (lesson.paymentReceiptId && lesson.refundedAmount) {
+      actions.blockedRemovalOpened(lesson.paymentReceiptId);
+      return;
+    }
     if (lesson.paymentReceiptId) actions.receiptDialogOpened(lesson.paymentReceiptId);
     else if (lesson.isPaid)
       actions.paymentDialogOpened({ lessonId: lesson.id, price: lesson.price });

@@ -1,6 +1,6 @@
 import { createEffect, createEvent, sample, createStore } from "effector";
 
-import { lessonModel } from "@entities";
+import { canApplyLessonUpdate, lessonModel } from "@entities";
 import { lessonsApi } from "@shared";
 import type { Lesson } from "@shared";
 import { lessonDeleteDialogModel, rescheduleDialogModel } from "@shared/ui";
@@ -187,7 +187,7 @@ export const refreshPaidLessonFx = createEffect((id: string) => lessonsApi.getBy
 
 const affectedOpenLessons = sample({
   clock: [
-    paymentReceiptsModel.receiptMutationSucceeded,
+    paymentReceiptsModel.receiptDataRefreshRequested,
     lessonTaxSyncModel.lessonsAffectedByTaxRule,
   ],
   source: {
@@ -218,8 +218,7 @@ sample({
 sample({
   clock: refreshPaidLessonFx.doneData,
   source: lessonsViewDialogModel.$viewingLesson,
-  filter: (viewing, updated) =>
-    viewing?.id === updated.id && viewing.updatedAt <= updated.updatedAt,
+  filter: (viewing, updated) => canApplyLessonUpdate(viewing, updated),
   fn: (_, updated) => updated,
   target: lessonsViewDialogModel.$viewingLesson,
 });

@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "branch": "codex/045-call-pip-controls",
+  "base_ref": "origin/main",
+  "threshold": 50,
+  "iteration": 5,
+  "timestamp": "2026-12-28T08:34:16.756125+00:00",
+  "diff_stats": {
+    "files_changed": 106,
+    "insertions": 9274,
+    "deletions": 295
+  },
+  "summary": {
+    "raw_findings": 4,
+    "after_dedup": 4,
+    "after_score_filter": 4,
+    "by_severity": {
+      "high": 2,
+      "medium": 2
+    },
+    "by_category": {
+      "bug": 1,
+      "logic": 2,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "R5-002",
+      "agent": "removed-behavior",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callMediaObservation.model.ts",
+      "fix_hint": "Не считать disconnected сам по себе свидетельством приостановки аудио: сохранить сигнал о недоступности для on_screen с audioSuspended и определять её при потере WebSocket по фактической аудиодорожке; отдельно сохранить общий статус переподключения. Проверить через модель peerPresenceReceived(disconnected) при активной аудиодорожке и после её mute.",
+      "line_end": 76,
+      "line_start": 74,
+      "rationale": "Во время принятого звонка с работающим микрофоном ученика обрывается только его WebSocket (сценарий video-call-background.spec.ts:54–78), а соединение WebRTC и получаемая аудиодорожка остаются живыми. Сервер посылает disconnected с audioSuspended=false (callReconnect.test.ts:113–124). Новое выражение делает $peerAudioUnavailable=true независимо от observed.peerAudio.active; общий $peerAudioNotice показывает «Звук временно недоступен» и в обычном/полноэкранном звонке, и в PiP, хотя голос слышен. В базе getPeerAudioNotice не показывал предупреждение для disconnected, что отдельно проверяет сохранившийся тест peerView.helpers.test.ts:73–78 (теперь он не проверяет реально передаваемый третий аргумент). FR-033 фичи 039 требует отсутствия индикатора при продолжающейся передаче звука.",
+      "snippet": "    const reported =\n      presence.presence === \"disconnected\" ||\n      (presence.presence === \"on_screen\" && presence.audioSuspended);",
+      "title": "При разрыве только WebSocket ошибочно показывается недоступность звука",
+      "score": 75,
+      "verification_note": "В callMediaObservation.model.ts disconnected безусловно выставляет reported=true даже при активной аудиодорожке, а peerView.model.ts передаёт этот признак в getPeerAudioNotice, хотя callReconnect.test.ts подтверждает disconnected с audioSuspended=false.",
+      "severity": "high"
+    },
+    {
+      "id": "R5-001",
+      "agent": "type-safety",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureMedia.model.ts",
+      "fix_hint": "При deviceRetryRequested очистить соответствующее поле $mediaErrors, сохранив ошибку второго устройства. Проверить состояние баннера после повторной системной команды до разрешения нового getUserMedia/replaceTrack.",
+      "line_end": 115,
+      "line_start": 104,
+      "rationale": "Если в открытом Document PiP выбранный микрофон приостановлен системой, системная команда включения при отказе восстановления записывает ошибку в $mediaErrors. При повторном системном включении уже выбранного микрофона resolvePictureInPictureAction возвращает recoverMic, а callPictureInPictureActions.model вызывает deviceRetryRequested вместо toggleMic (строки 37–40). Ошибка прежней попытки остаётся в $bannerText до реального восстановления или закрытия окна, в том числе весь период ожидания нового разрешения устройства. То же относится к камере. План, строка 123, и T017 требуют очищать ошибку при новой релевантной попытке.",
+      "snippet": "sample({\n  clock: callModel.toggleMic,\n  source: $mediaErrors,\n  fn: (errors): CallMediaErrors => ({ ...errors, mic: null }),\n  target: $mediaErrors,",
+      "title": "При повторном системном включении устройства остаётся ошибка прошлой попытки",
+      "score": 75,
+      "verification_note": "Повторная системная команда для уже выбранного устройства вызывает deviceRetryRequested в callPictureInPictureActions.model.ts:40, тогда как callPictureInPictureMedia.model.ts:104–115 очищает прежнюю ошибку только при toggleMic/toggleCamera, вопреки требованию T017 очистить сообщение при смене попытки.",
+      "severity": "high"
+    },
+    {
+      "id": "R5-003",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/e2e/helpers/student.ts",
+      "fix_hint": "При первом выполнении каждого явного seed синхронизировать привязку вкладки с выбранной сессией, сбрасывая устаревшие ключи appTabSession и sessionReplacedInThisTab при смене аккаунта. Сохранить seedMarker и остальные настройки. Дополнить тест состоянием tabSession после первой загрузки и проверить, что явный повторный seed позволяет активировать нового ученика, тогда как обычная перезагрузка после выхода остаётся неавторизованной.",
+      "line_end": 79,
+      "line_start": 75,
+      "rationale": "Новый тест student.test.ts:86–106 заявляет возможность явно вызвать seedStudentAuthInBrowser для другого ученика в той же Page. После первого реального открытия кабинета authBoot.model.ts:51–55 сохраняет id сессии в sessionStorage.appTabSession. Повторный seed удаляет appSession, оставляя это значение. При следующей загрузке restoreBrowserSession создаёт новый id (tokenStorage.helpers.ts:137–147), а restoreSessionFx (browserSession.model.ts:108–115) сравнивает его с прежним expectedId из readTabSessionId и оставляет вкладку неавторизованной. StudentProtectedRoute отправит её на /login. Новый тест проверяет только localStorage и пропускает эту привязку документа. Текущий E2E-сценарий повторного звонка в одном BrowserContext создаёт новую Page, поэтому эта конкретная ошибка проявляется именно в заявленном новом сценарии повторного seed той же страницы.",
+      "snippet": "      if (!sameStudent) {\n        localStorage.removeItem(\"appSession\");\n        localStorage.removeItem(\"authToken\");\n      }\n      localStorage.setItem(\"studentToken\", studentToken);",
+      "title": "Явное повторное заполнение авторизации не перепривязывает вкладку к ученику",
+      "score": 50,
+      "verification_note": "Повторный seed на той же странице очищает appSession, оставляя прежний appTabSession, поэтому restoreSessionFx отклоняет новую сессию по expectedId, а новый тест проверяет лишь localStorage.",
+      "severity": "medium"
+    },
+    {
+      "id": "R5-004",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/e2e/students/video-call-pip.spec.ts",
+      "fix_hint": "Добавить различимый постоянный маркер источника преподавателя и ученика в тестовые кадры с сохранением асимметрии; проверять ожидаемый маркер каждой плитки по декодированному кадру в обеих ролях.",
+      "line_end": 296,
+      "line_start": 295,
+      "rationale": "Обе камеры передают одинаковый асимметричный шаблон (строки 237–245). Проверки плиток в строках 334–337 проверяют живость, отражение и одинаковые красно-синие признаки декодированного кадра. Если плитка «Вы» ошибочно получает поток ученика вместо собственного, эти проверки пройдут. При выключении собственной камеры тест проверяет заглушку, после включения снова только живость плитки, поэтому проверка состояний в строках 438–473 также не выявляет эту подмену. Сквозная проверка не гарантирует предусмотренное FR-004 соответствие видео участнику, хотя модульный тест портала отдельно проверяет identity дорожек.",
+      "snippet": "        await installTestVideo(page, \"camera\");\n        await installTestVideo(studentContext, \"camera\");",
+      "title": "E2E не различает источники видео участников",
+      "score": 50,
+      "verification_note": "Оба источника камеры используют один сине-красный шаблон, а expectLiveVideo и expectOriginalFrame проверяют воспроизведение, CSS-отражение и порядок цветов, поэтому подмена собственного потока в плитке «Вы» потоком ученика может пройти E2E-проверки при наличии отдельного модульного покрытия идентичности дорожек.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Проверены изменения по корневому и frontend AGENTS.md, constitution.md, frontend.md, frontend-testing.md и e2e-testing.md. Подтверждённых новых нарушений соглашений нет. Прямая зависимость уже установленного Emotion cache обоснована согласованным планом, модель состояния и ресурсы PiP разделены, четыре кнопки имеют русские доступные имена, видеоплитки остаются muted. E2E-проверки геометрии и изображения предусмотрены SC-001/004. Скриншоты и HTML-галерея локальны по .gitignore. Проверка статическая, команды тестирования не запускались."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "Просмотрен зафиксированный diff всех 106 файлов. Проверены изменения условий, обращений к nullable-значениям, вызовов браузерных API, асинхронных результатов, циклов и освобождения ресурсов. Подтверждённых очевидных ошибок исполнения в пределах diff не найдено. Тесты не запускались."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Статическая проверка жизненного цикла PiP, идентичности окна/дорожек, обработки запоздалых результатов, системных действий, освобождения ресурсов, восстановления устройств, общей проекции медиа и интеграции с основным экраном. Подтверждённых новых дефектов в этой роли не обнаружено. Реальное поведение браузеров и системных окон в рамках read-only review не запускалось."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Статически проверены изменённые пути получения и освобождения медиадорожек, завершение и смена сессии, валидация владельца и идентификатора окна в действиях, владение браузерными ресурсами, привязка callback к scope, разрешения PiP и изоляция тестовых средств. Новых конкретных нарушений безопасности не подтверждено."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Прочитан изменённый diff, проверены узкие DOM/Media Session типы, guard событий и nullability, контракты Effector и потребители CallSession/сигнализации. Подтверждённых ошибок компиляции или небезопасных приведений в production-коде при статическом анализе не обнаружено. Тесты, сборку и сеть не запускал."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Сопоставлены изменённые обработчики медиа, прежние native auto, playback, полноэкранный режим и масштаб, ветви смены источника, фоновые статусы и E2E seed-helpers с базой и требованиями 039; вывод статический, проверки исполнения не запускались."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Прослежены изменения модели присутствия и восстановления дорожек, сигналы WebRTC, регистрация и очистка системных действий, обычный и полноэкранный вид, портал PiP, приложение при завершении сессии и все существующие клиенты seedStudentAuthInBrowser. Результат статического ревью."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Проверены перенос прежней регистрации PiP из видеокомпонента, обёртки Document/Standard/WebKit PiP и Media Session, идентичность обработчиков и снятие подписок, прикрепление видеодорожек, scope-bound callbacks, portal/cache и их потребители. Подтверждённых новых дефектов в этой области статическим ревью не выявлено."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": "Статическая проверка изменённых моделей, браузерных адаптеров, компонентов и тестов. Подтверждённых самостоятельных дефектов производственного кода категории hack не выявлено."
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "R5-001",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Повторная системная команда для уже выбранного устройства вызывает deviceRetryRequested в callPictureInPictureActions.model.ts:40, тогда как callPictureInPictureMedia.model.ts:104–115 очищает прежнюю ошибку только при toggleMic/toggleCamera, вопреки требованию T017 очистить сообщение при смене попытки."
+      },
+      {
+        "finding_id": "R5-002",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В callMediaObservation.model.ts disconnected безусловно выставляет reported=true даже при активной аудиодорожке, а peerView.model.ts передаёт этот признак в getPeerAudioNotice, хотя callReconnect.test.ts подтверждает disconnected с audioSuspended=false."
+      },
+      {
+        "finding_id": "R5-003",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Повторный seed на той же странице очищает appSession, оставляя прежний appTabSession, поэтому restoreSessionFx отклоняет новую сессию по expectedId, а новый тест проверяет лишь localStorage."
+      },
+      {
+        "finding_id": "R5-004",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Оба источника камеры используют один сине-красный шаблон, а expectLiveVideo и expectOriginalFrame проверяют воспроизведение, CSS-отражение и порядок цветов, поэтому подмена собственного потока в плитке «Вы» потоком ученика может пройти E2E-проверки при наличии отдельного модульного покрытия идентичности дорожек."
+      }
+    ]
+  },
+  "base_commit": "fb39ab3f804ef299093389abab34fece248abb32",
+  "head_commit": "fc693d05600b8d46c7f93675567557708c6cdaef",
+  "diff_sha256": "fc6fc0f0cb5e6c0acbd5e51b967c623f565ceda4916b632436e82ae388f092f6",
+  "review_mode": "working-tree",
+  "raw_candidates": [
+    {
+      "id": "R5-001",
+      "agent": "type-safety",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureMedia.model.ts",
+      "fix_hint": "При deviceRetryRequested очистить соответствующее поле $mediaErrors, сохранив ошибку второго устройства. Проверить состояние баннера после повторной системной команды до разрешения нового getUserMedia/replaceTrack.",
+      "line_end": 115,
+      "line_start": 104,
+      "rationale": "Если в открытом Document PiP выбранный микрофон приостановлен системой, системная команда включения при отказе восстановления записывает ошибку в $mediaErrors. При повторном системном включении уже выбранного микрофона resolvePictureInPictureAction возвращает recoverMic, а callPictureInPictureActions.model вызывает deviceRetryRequested вместо toggleMic (строки 37–40). Ошибка прежней попытки остаётся в $bannerText до реального восстановления или закрытия окна, в том числе весь период ожидания нового разрешения устройства. То же относится к камере. План, строка 123, и T017 требуют очищать ошибку при новой релевантной попытке.",
+      "snippet": "sample({\n  clock: callModel.toggleMic,\n  source: $mediaErrors,\n  fn: (errors): CallMediaErrors => ({ ...errors, mic: null }),\n  target: $mediaErrors,",
+      "title": "При повторном системном включении устройства остаётся ошибка прошлой попытки",
+      "score": 75,
+      "verification_note": "Повторная системная команда для уже выбранного устройства вызывает deviceRetryRequested в callPictureInPictureActions.model.ts:40, тогда как callPictureInPictureMedia.model.ts:104–115 очищает прежнюю ошибку только при toggleMic/toggleCamera, вопреки требованию T017 очистить сообщение при смене попытки."
+    },
+    {
+      "id": "R5-002",
+      "agent": "removed-behavior",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callMediaObservation.model.ts",
+      "fix_hint": "Не считать disconnected сам по себе свидетельством приостановки аудио: сохранить сигнал о недоступности для on_screen с audioSuspended и определять её при потере WebSocket по фактической аудиодорожке; отдельно сохранить общий статус переподключения. Проверить через модель peerPresenceReceived(disconnected) при активной аудиодорожке и после её mute.",
+      "line_end": 76,
+      "line_start": 74,
+      "rationale": "Во время принятого звонка с работающим микрофоном ученика обрывается только его WebSocket (сценарий video-call-background.spec.ts:54–78), а соединение WebRTC и получаемая аудиодорожка остаются живыми. Сервер посылает disconnected с audioSuspended=false (callReconnect.test.ts:113–124). Новое выражение делает $peerAudioUnavailable=true независимо от observed.peerAudio.active; общий $peerAudioNotice показывает «Звук временно недоступен» и в обычном/полноэкранном звонке, и в PiP, хотя голос слышен. В базе getPeerAudioNotice не показывал предупреждение для disconnected, что отдельно проверяет сохранившийся тест peerView.helpers.test.ts:73–78 (теперь он не проверяет реально передаваемый третий аргумент). FR-033 фичи 039 требует отсутствия индикатора при продолжающейся передаче звука.",
+      "snippet": "    const reported =\n      presence.presence === \"disconnected\" ||\n      (presence.presence === \"on_screen\" && presence.audioSuspended);",
+      "title": "При разрыве только WebSocket ошибочно показывается недоступность звука",
+      "score": 75,
+      "verification_note": "В callMediaObservation.model.ts disconnected безусловно выставляет reported=true даже при активной аудиодорожке, а peerView.model.ts передаёт этот признак в getPeerAudioNotice, хотя callReconnect.test.ts подтверждает disconnected с audioSuspended=false."
+    },
+    {
+      "id": "R5-003",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/e2e/helpers/student.ts",
+      "fix_hint": "При первом выполнении каждого явного seed синхронизировать привязку вкладки с выбранной сессией, сбрасывая устаревшие ключи appTabSession и sessionReplacedInThisTab при смене аккаунта. Сохранить seedMarker и остальные настройки. Дополнить тест состоянием tabSession после первой загрузки и проверить, что явный повторный seed позволяет активировать нового ученика, тогда как обычная перезагрузка после выхода остаётся неавторизованной.",
+      "line_end": 79,
+      "line_start": 75,
+      "rationale": "Новый тест student.test.ts:86–106 заявляет возможность явно вызвать seedStudentAuthInBrowser для другого ученика в той же Page. После первого реального открытия кабинета authBoot.model.ts:51–55 сохраняет id сессии в sessionStorage.appTabSession. Повторный seed удаляет appSession, оставляя это значение. При следующей загрузке restoreBrowserSession создаёт новый id (tokenStorage.helpers.ts:137–147), а restoreSessionFx (browserSession.model.ts:108–115) сравнивает его с прежним expectedId из readTabSessionId и оставляет вкладку неавторизованной. StudentProtectedRoute отправит её на /login. Новый тест проверяет только localStorage и пропускает эту привязку документа. Текущий E2E-сценарий повторного звонка в одном BrowserContext создаёт новую Page, поэтому эта конкретная ошибка проявляется именно в заявленном новом сценарии повторного seed той же страницы.",
+      "snippet": "      if (!sameStudent) {\n        localStorage.removeItem(\"appSession\");\n        localStorage.removeItem(\"authToken\");\n      }\n      localStorage.setItem(\"studentToken\", studentToken);",
+      "title": "Явное повторное заполнение авторизации не перепривязывает вкладку к ученику",
+      "score": 50,
+      "verification_note": "Повторный seed на той же странице очищает appSession, оставляя прежний appTabSession, поэтому restoreSessionFx отклоняет новую сессию по expectedId, а новый тест проверяет лишь localStorage."
+    },
+    {
+      "id": "R5-004",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/e2e/students/video-call-pip.spec.ts",
+      "fix_hint": "Добавить различимый постоянный маркер источника преподавателя и ученика в тестовые кадры с сохранением асимметрии; проверять ожидаемый маркер каждой плитки по декодированному кадру в обеих ролях.",
+      "line_end": 296,
+      "line_start": 295,
+      "rationale": "Обе камеры передают одинаковый асимметричный шаблон (строки 237–245). Проверки плиток в строках 334–337 проверяют живость, отражение и одинаковые красно-синие признаки декодированного кадра. Если плитка «Вы» ошибочно получает поток ученика вместо собственного, эти проверки пройдут. При выключении собственной камеры тест проверяет заглушку, после включения снова только живость плитки, поэтому проверка состояний в строках 438–473 также не выявляет эту подмену. Сквозная проверка не гарантирует предусмотренное FR-004 соответствие видео участнику, хотя модульный тест портала отдельно проверяет identity дорожек.",
+      "snippet": "        await installTestVideo(page, \"camera\");\n        await installTestVideo(studentContext, \"camera\");",
+      "title": "E2E не различает источники видео участников",
+      "score": 50,
+      "verification_note": "Оба источника камеры используют один сине-красный шаблон, а expectLiveVideo и expectOriginalFrame проверяют воспроизведение, CSS-отражение и порядок цветов, поэтому подмена собственного потока в плитке «Вы» потоком ученика может пройти E2E-проверки при наличии отдельного модульного покрытия идентичности дорожек."
+    }
+  ],
+  "post_fix_verification": {
+    "completed_at": "2026-12-28T08:46:09.675595+00:00",
+    "findings_fixed": 4,
+    "remaining_confirmed_findings": [],
+    "fix_decisions": [
+      {
+        "id": "R5-002",
+        "status": "fixed",
+        "tests": "43 targeted Vitest passed including both roles with active then muted peer audio during signaling disconnection; changed-file ESLint passed.",
+        "attempts": 1
+      },
+      {
+        "id": "R5-001",
+        "status": "fixed",
+        "tests": "43 targeted Vitest passed including explicit system device retry with pending getUserMedia clearing previous error before completion; changed-file ESLint passed.",
+        "attempts": 1
+      },
+      {
+        "id": "R5-003",
+        "status": "fixed",
+        "tests": "43 targeted Vitest passed including real browserSessionModel.restoreSessionFx activating a newly seeded student in the previously bound tab; unchanged logout/reload test passes; changed-file ESLint passed.",
+        "attempts": 1
+      },
+      {
+        "id": "R5-004",
+        "status": "fixed",
+        "tests": "3 actual Chromium E2E passed (1.5m) with green/yellow centre participant markers; original left/right camera and display orientation verified, both local/remote and PiP source identities checked, display share marker checked in both roles; targeted ESLint passed.",
+        "attempts": 1
+      }
+    ],
+    "checks": {
+      "unit": {
+        "scope": "media projection, peer view and student seed helper",
+        "files_passed": 4,
+        "tests_passed": 43,
+        "exit_code": 0
+      },
+      "e2e": {
+        "browser": "Chromium 143.0.7499.4",
+        "new_scenarios_passed": 3,
+        "regression_scenarios_passed": 29,
+        "total_passed": 32,
+        "mode": "Actual worktree Vite frontend, Express test backend, isolated PostgreSQL 16 Docker DB. Three PiP scenarios with distinct video participant markers (1.5m) and 29 regressions (4.2m).",
+        "exit_code": 0
+      },
+      "typescript": {
+        "command": "frontend tsc --noEmit",
+        "exit_code": 0
+      },
+      "eslint": {
+        "scope": "6 files changed during round 5 fixes",
+        "exit_code": 0
+      },
+      "prettier": {
+        "scope": "6 files changed during round 5 fixes",
+        "exit_code": 0
+      },
+      "git_diff_check": {
+        "exit_code": 0
+      },
+      "pre_fix_full_check": {
+        "command": "VITEST_MAX_WORKERS=2 npm run check -- --full",
+        "static_checks": "all 3 passed",
+        "unit_result": "3908/3910 passed; two unrelated LessonPaymentDialog tests timed out at 5s. Isolated repeat 6/6 passed. Source changes frozen for review, final full check will repeat after fixes/QA."
+      },
+      "approved_gallery_files_verified": 46,
+      "approved_spec_and_checklist_files_verified": 2,
+      "full_check": "pending after QA, before final commit",
+      "production_manual_qa": "next phase",
+      "physical_mobile_and_system_background": "not verified",
+      "dev_server_sessions": "stopped; original isolated Docker DB running"
+    },
+    "next_review_iteration": null,
+    "exit_reason": "cap",
+    "pause_requested": false
+  }
+}

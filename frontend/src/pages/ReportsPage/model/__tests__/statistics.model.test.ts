@@ -1,8 +1,11 @@
 import { allSettled, createWatch, fork } from "effector";
+import { http, HttpResponse } from "msw";
 import { describe, it, expect, vi } from "vitest";
 
 import { toLocalEndOfDay, toLocalStartOfDay } from "@features";
 
+import { makeStatistics } from "./statistics.fixtures";
+import { server } from "../../../../__tests__/mocks/server";
 import * as incomeHistoryModel from "../incomeHistory.model";
 import * as statisticsModel from "../statistics.model";
 
@@ -57,5 +60,44 @@ describe("statistics.model", () => {
 
     expect(scope.getState(statisticsModel.$appliedRange)).toEqual(PERIOD);
     expect(loadStatistics).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("refund statistics response", () => {
+  const ready = makeStatistics({
+    completedLessons: 1,
+    totalLessons: 1,
+    earnings: -300,
+    refundsInRangeSum: 300,
+    refundsInRangeCount: 1,
+    netPaymentsInRangeSum: -300,
+    averageLessonPrice: 700,
+  });
+  it.each([
+    "refundsInRangeSum",
+    "refundsInRangeCount",
+    "netPaymentsInRangeSum",
+    "averageLessonPrice",
+  ] as const)("rejects an incomplete server response missing %s", async (field) => {
+    server.use(
+      http.get("*/api/statistics", () => HttpResponse.json({ ...ready, [field]: undefined }))
+    );
+    const scope = fork();
+    await allSettled(statisticsModel.loadStatisticsFx, {
+      scope,
+      params: { range: PERIOD, version: 1 },
+    });
+    expect(scope.getState(statisticsModel.$statistics)).toBeNull();
+    expect(scope.getState(statisticsModel.$error)).toBe("Не удалось загрузить статистику");
+  });
+  it("accepts a negative cash flow and the supplied average", async () => {
+    server.use(http.get("*/api/statistics", () => HttpResponse.json(ready)));
+    const scope = fork();
+    await allSettled(statisticsModel.loadStatisticsFx, {
+      scope,
+      params: { range: PERIOD, version: 1 },
+    });
+    expect(scope.getState(statisticsModel.$statistics)).toEqual(ready);
+    expect(scope.getState(statisticsModel.$error)).toBeNull();
   });
 });

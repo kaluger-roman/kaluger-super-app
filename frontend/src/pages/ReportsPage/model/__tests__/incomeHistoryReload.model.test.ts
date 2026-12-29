@@ -7,6 +7,7 @@ import { notificationsModel } from "@shared";
 import type { IncomeHistory, Lesson, PaymentReceipt, Statistics } from "@shared";
 
 import { createDeferred, makeHistory, PERIOD } from "./incomeHistory.fixtures";
+import { makeStatistics } from "./statistics.fixtures";
 import * as incomeHistoryModel from "../incomeHistory.model";
 import * as incomeHistoryReloadModel from "../incomeHistoryReload.model";
 import * as statisticsModel from "../statistics.model";
@@ -37,6 +38,8 @@ const UPDATED_LESSON: Lesson = {
 
 const RECEIPT: PaymentReceipt = {
   kind: "receipt",
+  isStandalone: false,
+  refunds: [],
   id: "receipt-1",
   revision: "receipt-revision",
   studentId: "student-1",
@@ -47,6 +50,7 @@ const RECEIPT: PaymentReceipt = {
   allocations: [
     {
       allocationId: "alloc-1",
+      refundedAmount: 0,
       lessonId: LESSON.id,
       subject: LESSON.subject,
       lessonType: LESSON.lessonType,
@@ -360,7 +364,11 @@ describe("incomeHistoryReload.model after a lesson change", () => {
 
 it("discards a stale summary after confirming a receipt in the same report period", async () => {
   const initial = createDeferred<Statistics>();
-  const refreshed = { paymentsInRangeSum: 3000, paymentsInRangeCount: 1 } as Statistics;
+  const refreshed = makeStatistics({
+    paymentsInRangeSum: 3000,
+    paymentsInRangeCount: 1,
+    netPaymentsInRangeSum: 3000,
+  });
   const loadStatistics = vi
     .fn()
     .mockReturnValueOnce(initial.promise)
@@ -380,7 +388,13 @@ it("discards a stale summary after confirming a receipt in the same report perio
     params: { affectedLessonIds: [] },
   });
   await vi.waitFor(() => expect(scope.getState(statisticsModel.$statistics)).toEqual(refreshed));
-  initial.resolve({ paymentsInRangeSum: 3000, paymentsInRangeCount: 2 } as Statistics);
+  initial.resolve(
+    makeStatistics({
+      paymentsInRangeSum: 3000,
+      paymentsInRangeCount: 2,
+      netPaymentsInRangeSum: 3000,
+    })
+  );
   await Promise.all([opened, completed]);
 
   expect(scope.getState(statisticsModel.$statistics)).toEqual(refreshed);

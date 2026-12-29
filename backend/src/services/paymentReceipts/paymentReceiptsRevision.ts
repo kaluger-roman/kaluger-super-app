@@ -7,6 +7,7 @@ type ReceiptRevisionInput = {
   studentId: string | null;
   receivedAt: Date;
   amount: Money;
+  refundRevision: number;
   updatedAt: Date;
   allocations: readonly {
     id: string;
@@ -23,6 +24,7 @@ export const makePaymentReceiptRevision = ({
   studentId,
   receivedAt,
   amount,
+  refundRevision,
   updatedAt,
   allocations,
 }: ReceiptRevisionInput): string =>
@@ -33,6 +35,7 @@ export const makePaymentReceiptRevision = ({
         studentId,
         receivedAt,
         amount.toString(),
+        refundRevision,
         updatedAt,
         allocations
           .map(({ id: allocationId, lessonId, amount: share, sourcePaymentDate, lesson }) => [

@@ -22,6 +22,7 @@ import type { Lesson } from "@shared";
 
 import * as Styled from "./LessonCard.styled";
 import { LessonStatusIcons } from "../../../LessonStatusIcons";
+import { LessonAmountHint } from "../../../PaymentRefund";
 import { LessonNotes, hasVisibleNotes } from "../LessonNotes";
 
 type LessonCardProps = {
@@ -76,6 +77,7 @@ export const LessonCard = memo<LessonCardProps>(({ lesson, onCardClick, onMenuCl
                 <Styled.PriceText variant="body2">
                   💰 {lesson.price ? `${lesson.price} ₽` : "Бесплатно"}
                 </Styled.PriceText>
+                {lesson.isPaid && <LessonAmountHint lesson={lesson} />}
                 <CommissionBadge credit={lesson.commissionCredit} />
                 <TaxExemptBadge isTaxExempt={isTaxExempt} />
               </Styled.PriceGroup>

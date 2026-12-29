@@ -2,9 +2,10 @@ import { allSettled, fork } from "effector";
 import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { userModel } from "@entities";
-import type { IncomeHistory, Statistics } from "@shared";
+import type { IncomeHistory } from "@shared";
 
 import { PERIOD, createDeferred, flush, makeHistory } from "./incomeHistory.fixtures";
+import { makeStatistics } from "./statistics.fixtures";
 import * as incomeHistoryModel from "../incomeHistory.model";
 import * as reportsTabsModel from "../reportsTabs.model";
 import * as statisticsModel from "../statistics.model";
@@ -23,7 +24,15 @@ const createScope = (loadHistory = vi.fn().mockResolvedValue(PREVIOUS_HISTORY)) 
       [incomeHistoryModel.$nextPageError, "ошибка"],
       [incomeHistoryModel.$historyVersion, 3],
       [reportsTabsModel.$activeTab, "history"],
-      [statisticsModel.$statistics, { earnings: 1500 } as Statistics],
+      [
+        statisticsModel.$statistics,
+        makeStatistics({
+          earnings: 1500,
+          completedLessons: 1,
+          totalLessons: 1,
+          averageLessonPrice: 1500,
+        }),
+      ],
       [statisticsModel.$appliedRange, PERIOD],
       [statisticsModel.$error, "ошибка"],
     ],

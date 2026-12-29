@@ -1,0 +1,909 @@
+{
+  "schema_version": 1,
+  "branch": "codex/045-call-pip-controls",
+  "base_ref": "origin/main",
+  "threshold": 50,
+  "iteration": 2,
+  "timestamp": "2026-12-27T18:33:58.881943+00:00",
+  "diff_stats": {
+    "files_changed": 90,
+    "insertions": 7300,
+    "deletions": 235
+  },
+  "summary": {
+    "raw_findings": 21,
+    "after_dedup": 15,
+    "after_score_filter": 13,
+    "by_severity": {
+      "high": 8,
+      "medium": 5
+    },
+    "by_category": {
+      "convention": 4,
+      "logic": 5,
+      "bug": 3,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "R2-002",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/model/__tests__/callLifecycle.model.test.ts",
+      "fix_hint": "Провести регрессию в отдельном fork с привязанными к scope событиями сигнализации. Если проверка специально воспроизводит глобальный транспорт, изолировать интеграционный тест и очищать notification store после завершения.",
+      "line_end": 161,
+      "line_start": 159,
+      "rationale": "Новый shared-тест запускает unscoped call flow, а принятый call_ended с hangup вызывает глобальный notificationsModel.showInfoEvent в toasts.model.ts:59–64. Ни cleanup на строках 32–36, ни resetCallFlow в callFlow.ts:33–39 не сбрасывают этот store, поэтому значение может остаться у следующего теста общего worker, вопреки docs/conventions/frontend-testing.md:39–40.",
+      "snippet": "    receive({ type: \"call_ended\", callId: \"call-pip\", reason: \"hangup\" });\n    await settleMicrotasks();\n    expect(resource?.close).toHaveBeenCalledTimes(1);",
+      "title": "Регрессия удалённого завершения звонка оставляет глобальное уведомление о собеседнике",
+      "score": 75,
+      "verification_note": "Новый shared-тест вызывает глобальный showInfoEvent, устанавливающий $notification, а его cleanup не вызывает hideNotification, что нарушает явное правило из frontend-testing.md об отсутствии оставленного глобального состояния.",
+      "severity": "high"
+    },
+    {
+      "id": "R2-003",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/model/__tests__/callPictureInPictureMedia.model.test.ts",
+      "fix_hint": "Использовать scope для сценариев и привязать события, вызванные fake adapter, к нему. Полные интеграционные сценарии с существующим unscoped транспортом держать в отдельно изолированном файле с resetCallFlow.",
+      "line_end": 315,
+      "line_start": 311,
+      "rationale": "В новом shared-файле тесты выбранных состояний, ошибок, повторного восстановления устройств и Media Session (строки 308–335, 370–572) вызывают глобальные события и читают глобальное состояние через readStore, хотя docs/conventions/frontend-testing.md:10,39 требуют fork на каждый тест. resetCallFlow очищает прежнюю сессию, но не обеспечивает изоляцию глобального графа при этих асинхронных сценариях.",
+      "snippet": "    await connectCallerSession(\"call-toggles\");\n    const initialVideo = readStore(pipMediaModel.$selfTile).stream;\n    callModel.toggleMic();\n    callModel.toggleCamera();\n    await settleMicrotasks();",
+      "title": "Модельные тесты PiP запускают несколько сценариев в общем графе Effector",
+      "score": 75,
+      "verification_note": "Новый shared-файл выполняет часть тестов через глобальные события и readStore, хотя docs/conventions/frontend-testing.md:10,37 требуют отдельный fork для каждого сценария.",
+      "severity": "high"
+    },
+    {
+      "id": "R2-007",
+      "agent": "deep-logic",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "При регистрации владельца учитывать исходное отсутствие фокуса при вычислении away. Добавить проверку открытия системным действием при visible и hasFocus=false с последующим возвратом фокуса.",
+      "line_end": 142,
+      "line_start": 139,
+      "rationale": "Если звонок принят собеседником после того, как инициатор переключился на другое приложение, при монтировании host исходный документ может оставаться visible, но не иметь фокуса. При открытии PiP системным действием и последующем фокусировании основного окна returnFromAway не закроет его, поскольку away инициализируется только по visibility и первоначальный blur уже случился до монтажа. (also flagged by: wrapper-proxy)",
+      "snippet": "    const document = opener.document;\n    this.visible = document.visibilityState !== \"hidden\";\n    this.focused = document.hasFocus();\n    this.away = !this.visible;",
+      "title": "Первый возврат в видимое ранее неактивное основное окно не закрывает PiP",
+      "score": 75,
+      "verification_note": "При регистрации владельца с visible=true и hasFocus=false фокус после открытия PiP вызывает returnFromAway с away=false, поэтому окно остаётся вопреки сценарию возврата из другого приложения в спецификации.",
+      "also_flagged_by": [
+        {
+          "id": "R2-016",
+          "agent": "wrapper-proxy",
+          "title": "Возврат фокуса не закрывает PiP, если звонок был принят в уже неактивном окне",
+          "score": 75
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "R2-006",
+      "agent": "deep-logic",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Связывать подавление с поколением ухода, на котором пользователь вернулся или закрыл окно. При освобождении предыдущей операции сохранять разрешение автоматического входа, если с момента её отмены начался новый уход.",
+      "line_end": 418,
+      "line_start": 414,
+      "rationale": "При уходе из приложения, быстром возврате и повторном уходе до ответа браузера departed разрешит новый автоматический вход, но запоздалое окно первого, уже отменённого запроса будет закрыто и released снова установит autoSuppressed. Даже следующий разрешённый браузером автоматический callback в рамках второго ухода будет проигнорирован, хотя после освобождения ресурса новый вход уже допустим по FR-012.",
+      "snippet": "    if (this.operation !== operation) return;\n    operation.unwatch?.();\n    this.operation = null;\n    if (this.context.owner === operation.ticket.owner) {\n      if (suppress) this.autoSuppressed = true;",
+      "title": "Завершение отменённого запроса подавляет автоматический вход после следующего ухода",
+      "score": 75,
+      "verification_note": "Новый уход сбрасывает autoSuppressed, однако завершение ранее отменённой операции безусловно восстанавливает подавление и блокирует последующий разрешённый автоматический вход вопреки FR-012.",
+      "severity": "high"
+    },
+    {
+      "id": "R2-008",
+      "agent": "security",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "При отмене opening сразу закрывать фактически открытый pendingNativeHandle с проверкой его identity, удерживая блокировку нового запроса до завершения исходного Promise. Если nativeEntered получает handle уже отменённой операции, также сразу запросить закрытие. Проверить завершение звонка до разрешения Promise при уже пришедшем enterpictureinpicture.",
+      "line_end": 437,
+      "line_start": 434,
+      "rationale": "При ручном native-входе браузер может прислать enterpictureinpicture до разрешения requestPictureInPicture. Этот порядок уже смоделирован в callPictureInPicture.model.test.ts:382–408. nativeEntered сохраняет фактически открытый handle в pendingNativeHandle, оставляя operation.window равным null. Если в этот момент собеседник завершает звонок или пользователь выходит из аккаунта, closeCurrent инвалидирует управление, но возвращается без вызова exitPictureInPicture для известного окна. Оно остаётся открытым до завершения исходного Promise, в том числе если ответ задерживается на время существенного системного прерывания. На платформе, сохраняющей последний кадр, прежнее изображение может оставаться в системном окне после завершения звонка. Это нарушает FR-013.",
+      "snippet": "    if (!operation.window || operation.closePending) return;\n    operation.closePending = true;\n    // Retain the close listener until the actual resource has gone, even if exit() fails.\n    const closed = await closePictureInPictureHandle(operation.window.handle);",
+      "title": "При завершении звонка уже открывшееся системное окно ожидает завершения исходного запроса",
+      "score": 75,
+      "verification_note": "При уже полученном enterpictureinpicture контроллер хранит доступный для закрытия handle в pendingNativeHandle, однако closeCurrent до разрешения запроса его игнорирует, что нарушает FR-013.",
+      "severity": "high"
+    },
+    {
+      "id": "R2-013",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureMedia.model.ts",
+      "fix_hint": "В проекции PiP применять явные videoSuspended/audioSuspended для on_screen к выбранным источникам с нейтральными статусами; существующие ролевые подписи для background сохранить. Добавить проверку при получении флагов с on_screen и живыми принимающими дорожками.",
+      "line_end": 76,
+      "line_start": 73,
+      "rationale": "При системном mute во время демонстрации новый callPresence.model отправляет presence=on_screen, videoSuspended=true (это подтверждает новый тест callPresence.model.test.ts), backend передаёт флаг собеседнику, но peerView.helpers.ts:17,27 обнуляет статусы для любого on_screen. Если принимающая WebRTC-дорожка продолжает иметь readyState=live, muted=false, что возможно при передаче пустых кадров или тишины, PiP показывает видео и считает микрофон активным, несмотря на уже полученные сведения о приостановке (US1.6, FR-004).",
+      "snippet": "      videoInterruption: interruption?.label ?? null,\n      audioInterruption:\n        audioNotice ?? (presence.presence === \"disconnected\" ? PEER_AUDIO_UNAVAILABLE_TEXT : null),\n      cameraSuspended: interruption !== null,",
+      "title": "В PiP теряются полученные флаги приостановки медиа при открытом приложении собеседника",
+      "score": 75,
+      "verification_note": "US1.6 и FR-004 требуют от PiP учитывать полученную приостановку, однако при on_screen старые ролевые helpers отбрасывают оба флага, а новая проекция продолжает показывать активную принимающую дорожку.",
+      "severity": "high"
+    },
+    {
+      "id": "R2-001",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/ui/CallPictureInPicture/__tests__/CallPictureInPicture.test.tsx",
+      "fix_hint": "Использовать scope для звонка, событий и render через EffectorProvider. Если полный сценарий требует глобального интеграционного транспорта, разместить его в изолированном тестовом файле с @vitest-isolate и явно сбрасывать глобальные уведомления в afterEach.",
+      "line_end": 103,
+      "line_start": 100,
+      "rationale": "Правило docs/conventions/frontend-testing.md:32–40 требует отдельный fork в shared-тестах. Здесь звонок и обработчики запускаются глобально, отказ камеры записывает CAMERA_FAILED_TEXT в общий notificationsModel.$notification (mediaControls.model.ts:102–106), а успешный повтор сбрасывает только PiP-ошибку и ни afterEach на строках 53–58, ни resetCallFlow не очищают глобальное уведомление. Следующий тест того же worker может получить уведомление из завершённого сценария.",
+      "snippet": "    await connectCallerSession(\"call-pip-denied\");\n    const owner = { callId: \"call-pip-denied\", opener: opener.window };\n    callPictureInPictureModel.hostMounted(owner);\n    callPictureInPictureModel.openRequested(owner);",
+      "title": "Новый тест отказа камеры оставляет глобальное уведомление между shared-тестами",
+      "score": 75,
+      "verification_note": "Новый shared-тест действительно записывает ошибку камеры в глобальный стор уведомлений и не очищает его ни при завершении звонка, ни в afterEach, нарушая явное правило изоляции тестов.",
+      "severity": "high"
+    },
+    {
+      "id": "R2-021",
+      "agent": "hacks",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/ui/index.ts",
+      "fix_hint": "Удалить эти две строки верхнеуровневого ui/index.ts, сохранив локальные barrels компонентов и существующие внутренние потребители.",
+      "line_end": 2,
+      "line_start": 1,
+      "rationale": "После удаления временного маршрута макетов ни один потребитель за пределами features/videoCall не импортирует ActiveCallScreen или CallPictureInPicture. Компоненты реально используются только через соседние локальные barrels внутри CallOverlay и CallPictureInPictureHost. Эти новые публичные экспорты оставляют доступ к экрану и порталу отдельно от их владельца жизненного цикла, хотя T035 предусматривает удаление mock-only exports.",
+      "snippet": "export { ActiveCallScreen } from \"./ActiveCallScreen\";\nexport { CallPictureInPicture } from \"./CallPictureInPicture\";",
+      "title": "Наружу экспортированы внутренние компоненты звонка без потребителей",
+      "score": 75,
+      "verification_note": "В базовом barrel этих экспортов нет, текущие ссылки ведут только на локальные компоненты из CallOverlay и CallPictureInPictureHost, а T035 требует удалить оставшиеся mock-only экспорты.",
+      "severity": "high"
+    },
+    {
+      "id": "R2-020",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Убрать поле origin из PictureInPictureOperation и соответствующий параметр start. Если числовое поколение не требуется отдельно от уникальной идентичности билета, удалить счётчик generation и поле в билете либо использовать его явно в договорённой проверке актуальности.",
+      "line_end": 285,
+      "line_start": 280,
+      "rationale": "По всем потребителям PictureInPictureTicket и PictureInPictureOperation число generation лишь увеличивается при создании билета, а origin лишь присваивается при start. Ни одна проверка, событие, UI или тест не считывает эти поля. Актуальность реализована через идентичность объекта ticket/operation и owner. Неиспользуемое состояние добавляет второй вид идентификатора операции и усложняет понимание того, какая проверка действительно защищает асинхронный результат.",
+      "snippet": "    const operation: PictureInPictureOperation = {\n      ticket: { owner, generation: ++this.generation },\n      mode,\n      origin,\n      nativeVideo: mode === \"native\" ? this.context.video : null,",
+      "title": "У операции PiP остались поля, которые никогда не участвуют в проверках актуальности",
+      "score": 50,
+      "verification_note": "Подтверждено поиском по потребителям PiP: поля generation и origin только записываются, тогда как проверки актуальности используют идентичность объектов ticket и operation.",
+      "severity": "medium"
+    },
+    {
+      "id": "R2-019",
+      "agent": "hacks",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Различать явный ручной запрос (openRequested или системная причина useraction) и неподтверждённое нативное enter-событие. При удерживаемом запрете auto-входа закрывать непрошенное нативное окно до новой смены активности или явного ручного действия. Добавить сценарий nativeCall → visibility(false) → visibility(true) → native.enter() с проверкой физического exit.",
+      "line_end": 373,
+      "line_start": 358,
+      "rationale": "При browser-driven native autoPictureInPicture браузер может начать вход без вызова open(), пока приложение скрыто. Если участник успеет вернуться в видимое и сфокусированное окно до enterpictureinpicture/webkitpresentationmodechanged, returnFromAway установит autoSuppressed=true, но операции для отмены ещё нет. Позднее событие при visible=true и focused=true проходит условие, сбрасывает autoSuppressed и открывает PiP поверх уже возвращённого звонка. Это нарушает сценарий возврата и очистки позднего окна. Тест с названием «ignores an automatic entry delivered after returning» проверяет Media Session callback с явной причиной, поэтому эту ветку не покрывает.",
+      "snippet": "    if (\n      cancelled ||\n      this.capability() !== \"native\" ||\n      !this.nativeReady() ||\n      (this.autoSuppressed && !(this.visible && this.focused))",
+      "title": "Запоздалый самостоятельный native-вход принимается после возвращения в приложение",
+      "score": 50,
+      "verification_note": "При возврате контроллер устанавливает autoSuppressed, но запоздалое нативное enter-событие без зарегистрированной операции при видимом и сфокусированном приложении сбрасывает этот флаг и открывает окно, что подтверждает редкую гонку.",
+      "severity": "medium"
+    },
+    {
+      "id": "R2-011",
+      "agent": "type-safety",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Сбрасывать errorText при подтверждённом актуальном успешном открытии после проверки владельца и handle, перед установкой status open и refresh.",
+      "line_end": 410,
+      "line_start": 409,
+      "rationale": "При ручной попытке открыть native PiP до готовности peer video open выставляет NATIVE_UNREADY_TEXT. Позднее видео готово, пользователь уходит из приложения, и callback Media Session успешно открывает PiP с origin auto. Ошибка сбрасывается только при ручном запросе в open или в отдельной ветке nativeEntered, а opened публикует status open с прежней ошибкой. Поэтому основной экран продолжает показывать текст о недоступном видео при успешно открытом живом окне. Аналогично после отказа в Document PiP успешное автоматическое открытие показывает сообщение «Не удалось открыть» в самом плавающем окне.",
+      "snippet": "    operation.status = \"open\";\n    this.refresh();",
+      "title": "Успешное автоматическое открытие сохраняет сообщение о прежнем отказе",
+      "score": 50,
+      "verification_note": "После ручного отказа автоматический вызов open сохраняет errorText при успешном opened, а CallPictureInPicture и ActiveCallScreen показывают эту устаревшую ошибку.",
+      "severity": "medium"
+    },
+    {
+      "id": "R2-004",
+      "agent": "shallow-bug",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Отделить отказ закрытия от выполняющегося запроса. Сохранить блокировку второго открытия, дать пользователю повторить закрытие текущего handle и при восстановлении того же пригодного видео вернуть операцию в open с действующими контролами и сообщением об отказе. Добавить сценарий mute → отказ первого exit → unmute → повторное закрытие.",
+      "line_end": 452,
+      "line_start": 442,
+      "rationale": "В открытом native PiP временно прерывается видеодорожка собеседника. Если браузер отклоняет вызов exitPictureInPicture(), проверка nativeReady() ложна и операция остаётся closing с closePending=false. При восстановлении той же видеодорожки refresh() пропускает операцию closing, хотя окно всё ещё существует. $openWindow остаётся null, кнопка PiP в основном экране заблокирована, системные действия микрофона, камеры и завершения сняты. До самостоятельного системного закрытия окна или нового перехода возврата пользователь теряет управление этим PiP даже после восстановления видео. (also flagged by: deep-logic, type-safety, cross-file, wrapper-proxy, hacks)",
+      "snippet": "          operation.nativeTrack === this.context.track &&\n          this.nativeReady()))\n    ) {\n      operation.status = \"open\";\n      this.errorText = CLOSE_FAILED_TEXT;",
+      "title": "Отказ закрытия native PiP при прерывании видео оставляет окно в состоянии closing",
+      "score": 50,
+      "verification_note": "При отказе закрытия существующего native PiP с временно непригодной дорожкой статус действительно остаётся closing после восстановления видео, а повторное закрытие кнопкой недоступно до возврата фокуса или системного закрытия окна.",
+      "also_flagged_by": [
+        {
+          "id": "R2-005",
+          "agent": "deep-logic",
+          "title": "Нативное окно остаётся в состоянии закрытия после временного отказа браузера",
+          "score": 50
+        },
+        {
+          "id": "R2-010",
+          "agent": "type-safety",
+          "title": "Неудачное закрытие native PiP при потере видео оставляет управление заблокированным",
+          "score": 50
+        },
+        {
+          "id": "R2-015",
+          "agent": "cross-file",
+          "title": "При отказе закрыть недоступное native-окно команда PiP остаётся заблокированной",
+          "score": 50
+        },
+        {
+          "id": "R2-017",
+          "agent": "wrapper-proxy",
+          "title": "После отказа закрытия native PiP при недоступном видео управление окном блокируется",
+          "score": 50
+        },
+        {
+          "id": "R2-018",
+          "agent": "hacks",
+          "title": "При отказе закрытия native PiP во время прерывания видео модель зависает в состоянии closing",
+          "score": 50
+        }
+      ],
+      "severity": "medium"
+    },
+    {
+      "id": "R2-012",
+      "agent": "removed-behavior",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/ui/VideoTile/TileContent.tsx",
+      "fix_hint": "Применить единое состояние фактически отображаемой демонстрации к виду плитки, compactPip, признаку демонстрации и доступности управления масштабом основного экрана. Учесть videoStatus/реальную доступность текущего видеотрека без циклической зависимости моделей. Добавить регрессионный сценарий mute/unmute входящего трека при неизменных screenSharing и presence; проверить исчезновение элементов управления и восстановление демонстрации.",
+      "line_end": 34,
+      "line_start": 30,
+      "rationale": "В исходном коде заглушка прерванного собеседника и управление демонстрацией использовали одно состояние $shownPeerMedia, из-за чего при прерывании исчезали метка демонстрации, её масштаб и компактная собственная плитка. Теперь ActiveCallScreen дополнительно передаёт videoStatus из медиапроекции. Если собеседник демонстрирует экран, соединение ещё считается активным и присутствие равно on_screen, но его входящая видеодорожка получает mute, toParticipant возвращает RECONNECTING_TEXT и TileContent скрывает видео. При этом $shownPeerMedia.screenSharing остаётся true. В полноэкранном режиме FullscreenTopBar и callZoomModel продолжают показывать метку и доступные кнопки масштаба, а на обычном экране ActiveCallScreen необоснованно оставляет свою плитку компактной. Нажатие «Увеличить» меняет масштаб скрытого видео. Это нарушает существующие инварианты, зафиксированные в тестах ActiveCallScreen и FullscreenControls для прерванной демонстрации.",
+      "snippet": "export const TileContent: FC<TileContentProps> = ({ name, media, stream, config, videoStatus }) => {\n  const isPeerInterrupted = useUnit(peerViewModel.$isPeerInterrupted);\n  const interrupted = config.isPeer && isPeerInterrupted;\n  const kind = getTileContentKind(media);\n  const showVideo = kind !== \"placeholder\" && !videoStatus;",
+      "title": "При прерывании видеодорожки демонстрации остаются метка и управление масштабом невидимого экрана",
+      "score": 50,
+      "verification_note": "При mute входящего трека медиапроекция скрывает видео, но $shownPeerMedia.screenSharing остаётся true и метка, масштабирование и компактность собственной плитки сохраняются до восстановления либо смены presence.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "id": "R2-009",
+      "agent": "security",
+      "category": "security",
+      "file": "frontend/src/features/videoCall/model/trackRecovery.helpers.ts",
+      "fix_hint": "Проверять identity сессии перед каждой итерацией, после ожидания getUserMedia и после ожидания replaceTrack до присоединения дорожки. При инвалидации останавливать все ещё не переданные сессии свежие дорожки и завершать цикл. Покрыть системное действие с отложенным replaceTrack и завершением звонка до его результата.",
+      "line_end": 121,
+      "line_start": 118,
+      "rationale": "Новое системное действие включения прерванного микрофона или камеры через deviceRetryRequested запускает recoverTracks. Если звонок заканчивается или пользователь выходит во время ожидающего sender.replaceTrack(fresh), stopSession останавливает дорожки из localStream и удаляет сессию. Свежая дорожка в этот момент ещё отсутствует в localStream. При успешном завершении отложенного replaceTrack putFreshTrack добавляет её в уже снятую с регистрации сессию, а новая проверка предотвращает только вызов onRecovered. Дорожка может остаться активной без владельца. Также при нескольких целях восстановления и отклонении первого отложенного запроса getUserMedia после завершения звонка цикл продолжает запрашивать следующее устройство. Условие связано с существующей функцией восстановления, которую теперь вызывает новый системный контрол PiP, и нарушает освобождение медиа по FR-013.",
+      "snippet": "    if (fresh && (await putFreshTrack(session, track, fresh, onEnded))) {\n      result.recovered += 1;\n      if (getSession(callId) === session && session.localStream) onRecovered(session.localStream);\n    }",
+      "title": "Восстановление медиа из системных действий может продолжиться после завершения сессии",
+      "score": 0,
+      "verification_note": "Гонка после replaceTrack и продолжение цикла после ошибки уже присутствовали в HEAD и были достижимы через прежнее восстановление по ended, возврату на страницу или переключению устройства, а системное действие PiP лишь добавляет источник того же запроса.",
+      "reason": "below threshold",
+      "severity": "low"
+    },
+    {
+      "id": "R2-014",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/mediaControls.model.ts",
+      "fix_hint": "После успешного добавления камеры оповещать об изменении состава локальных дорожек также модели presence и trackRecovery, зарегистрировать недостающие обработчики с защитой от повторной подписки. Проверить mute/unmute и автоматическое восстановление после ended камеры, включённой через PiP в аудиозвонке.",
+      "line_end": 50,
+      "line_start": 48,
+      "rationale": "После начала звонка только со звуком пользователь может включить теперь разрешённую камеру прямо из PiP: toggleCameraFx добавляет новую дорожку в существующий MediaStream, и новая PiP-проекция узнаёт об этом через mediaToggled. При этом callPresence.model.ts:60–69 не получает уведомление для новых слушателей mute/unmute, а trackRecovery.model.ts:48–52 подписывается на ended только при первоначальном localMediaAttached, так что системный mute новой камеры может остаться неизвестным собеседнику, а её ended не запустит штатное восстановление до нового переключения устройства или возвращения в приложение.",
+      "snippet": "    session.localStream?.addTrack(videoTrack);\n    session.cameraTrack = videoTrack;\n    // While the screen is shared the camera waits; stopping the share swaps it back in.",
+      "title": "Включённая в PiP после отказа камера не подключается к штатному наблюдению за устройствами",
+      "score": 0,
+      "verification_note": "В HEAD кнопка CallControlBar уже позволяла включать камеру после отказа через тот же toggleCameraFx с добавлением дорожки без уведомления presence и подписки на ended, поэтому дефект существовал до PiP.",
+      "reason": "below threshold",
+      "severity": "low"
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "R2-001",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новый shared-тест действительно записывает ошибку камеры в глобальный стор уведомлений и не очищает его ни при завершении звонка, ни в afterEach, нарушая явное правило изоляции тестов."
+      },
+      {
+        "finding_id": "R2-002",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новый shared-тест вызывает глобальный showInfoEvent, устанавливающий $notification, а его cleanup не вызывает hideNotification, что нарушает явное правило из frontend-testing.md об отсутствии оставленного глобального состояния."
+      },
+      {
+        "finding_id": "R2-003",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новый shared-файл выполняет часть тестов через глобальные события и readStore, хотя docs/conventions/frontend-testing.md:10,37 требуют отдельный fork для каждого сценария."
+      },
+      {
+        "finding_id": "R2-004",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При отказе закрытия существующего native PiP с временно непригодной дорожкой статус действительно остаётся closing после восстановления видео, а повторное закрытие кнопкой недоступно до возврата фокуса или системного закрытия окна."
+      },
+      {
+        "finding_id": "R2-005",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При отказе браузера закрыть нативное окно и временно неготовом источнике операция остаётся closing, а refresh после восстановления источника больше не инициирует закрытие и не разблокирует кнопку."
+      },
+      {
+        "finding_id": "R2-006",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новый уход сбрасывает autoSuppressed, однако завершение ранее отменённой операции безусловно восстанавливает подавление и блокирует последующий разрешённый автоматический вход вопреки FR-012."
+      },
+      {
+        "finding_id": "R2-007",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При регистрации владельца с visible=true и hasFocus=false фокус после открытия PiP вызывает returnFromAway с away=false, поэтому окно остаётся вопреки сценарию возврата из другого приложения в спецификации."
+      },
+      {
+        "finding_id": "R2-008",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При уже полученном enterpictureinpicture контроллер хранит доступный для закрытия handle в pendingNativeHandle, однако closeCurrent до разрешения запроса его игнорирует, что нарушает FR-013."
+      },
+      {
+        "finding_id": "R2-009",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "Гонка после replaceTrack и продолжение цикла после ошибки уже присутствовали в HEAD и были достижимы через прежнее восстановление по ended, возврату на страницу или переключению устройства, а системное действие PiP лишь добавляет источник того же запроса."
+      },
+      {
+        "finding_id": "R2-010",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Если закрытие системного окна вернёт false при неготовой видеодорожке, closeCurrent оставит статус closing, а refresh после восстановления видео пропустит операцию и кнопка останется заблокированной до внешнего закрытия или нового перехода видимости."
+      },
+      {
+        "finding_id": "R2-011",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "После ручного отказа автоматический вызов open сохраняет errorText при успешном opened, а CallPictureInPicture и ActiveCallScreen показывают эту устаревшую ошибку."
+      },
+      {
+        "finding_id": "R2-012",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При mute входящего трека медиапроекция скрывает видео, но $shownPeerMedia.screenSharing остаётся true и метка, масштабирование и компактность собственной плитки сохраняются до восстановления либо смены presence."
+      },
+      {
+        "finding_id": "R2-013",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "US1.6 и FR-004 требуют от PiP учитывать полученную приостановку, однако при on_screen старые ролевые helpers отбрасывают оба флага, а новая проекция продолжает показывать активную принимающую дорожку."
+      },
+      {
+        "finding_id": "R2-014",
+        "status": "completed",
+        "score": 0,
+        "verification_note": "В HEAD кнопка CallControlBar уже позволяла включать камеру после отказа через тот же toggleCameraFx с добавлением дорожки без уведомления presence и подписки на ended, поэтому дефект существовал до PiP."
+      },
+      {
+        "finding_id": "R2-015",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При отказе браузера закрыть ещё открытое native-окно с недоступной дорожкой статус действительно остаётся closing после сброса closePending, а восстановление видео не снимает блокировку кнопки и не повторяет выход, хотя требуется редкое сочетание условий."
+      },
+      {
+        "finding_id": "R2-016",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При принятии звонка в видимом расфокусированном окне владелец регистрируется с away=false, поэтому после успешного системного открытия PiP обработчик focus не закрывает его, нарушая FR-007."
+      },
+      {
+        "finding_id": "R2-017",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При отказе exit и неготовности видео с тем же владельцем операция остаётся closing без активного запроса, refresh её пропускает, а кнопка отключена, поэтому редкий сценарий блокирует повторную попытку через кнопку до внешнего закрытия или нового возврата в окно."
+      },
+      {
+        "finding_id": "R2-018",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При отказе браузера закрыть native PiP с уже непригодной дорожкой статус действительно остаётся closing, refresh не повторяет попытку, а кнопка заблокирована до внешнего закрытия окна."
+      },
+      {
+        "finding_id": "R2-019",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При возврате контроллер устанавливает autoSuppressed, но запоздалое нативное enter-событие без зарегистрированной операции при видимом и сфокусированном приложении сбрасывает этот флаг и открывает окно, что подтверждает редкую гонку."
+      },
+      {
+        "finding_id": "R2-020",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждено поиском по потребителям PiP: поля generation и origin только записываются, тогда как проверки актуальности используют идентичность объектов ticket и operation."
+      },
+      {
+        "finding_id": "R2-021",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В базовом barrel этих экспортов нет, текущие ссылки ведут только на локальные компоненты из CallOverlay и CallPictureInPictureHost, а T035 требует удалить оставшиеся mock-only экспорты."
+      }
+    ]
+  },
+  "base_commit": "fb39ab3f804ef299093389abab34fece248abb32",
+  "head_commit": "fc693d05600b8d46c7f93675567557708c6cdaef",
+  "diff_sha256": "93863760eb265ae3528d9fd62f97bb333641e53258e35e9a4b841751a31e3790",
+  "review_mode": "working-tree",
+  "raw_candidates": [
+    {
+      "id": "R2-001",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/ui/CallPictureInPicture/__tests__/CallPictureInPicture.test.tsx",
+      "fix_hint": "Использовать scope для звонка, событий и render через EffectorProvider. Если полный сценарий требует глобального интеграционного транспорта, разместить его в изолированном тестовом файле с @vitest-isolate и явно сбрасывать глобальные уведомления в afterEach.",
+      "line_end": 103,
+      "line_start": 100,
+      "rationale": "Правило docs/conventions/frontend-testing.md:32–40 требует отдельный fork в shared-тестах. Здесь звонок и обработчики запускаются глобально, отказ камеры записывает CAMERA_FAILED_TEXT в общий notificationsModel.$notification (mediaControls.model.ts:102–106), а успешный повтор сбрасывает только PiP-ошибку и ни afterEach на строках 53–58, ни resetCallFlow не очищают глобальное уведомление. Следующий тест того же worker может получить уведомление из завершённого сценария.",
+      "snippet": "    await connectCallerSession(\"call-pip-denied\");\n    const owner = { callId: \"call-pip-denied\", opener: opener.window };\n    callPictureInPictureModel.hostMounted(owner);\n    callPictureInPictureModel.openRequested(owner);",
+      "title": "Новый тест отказа камеры оставляет глобальное уведомление между shared-тестами",
+      "score": 75,
+      "verification_note": "Новый shared-тест действительно записывает ошибку камеры в глобальный стор уведомлений и не очищает его ни при завершении звонка, ни в afterEach, нарушая явное правило изоляции тестов."
+    },
+    {
+      "id": "R2-002",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/model/__tests__/callLifecycle.model.test.ts",
+      "fix_hint": "Провести регрессию в отдельном fork с привязанными к scope событиями сигнализации. Если проверка специально воспроизводит глобальный транспорт, изолировать интеграционный тест и очищать notification store после завершения.",
+      "line_end": 161,
+      "line_start": 159,
+      "rationale": "Новый shared-тест запускает unscoped call flow, а принятый call_ended с hangup вызывает глобальный notificationsModel.showInfoEvent в toasts.model.ts:59–64. Ни cleanup на строках 32–36, ни resetCallFlow в callFlow.ts:33–39 не сбрасывают этот store, поэтому значение может остаться у следующего теста общего worker, вопреки docs/conventions/frontend-testing.md:39–40.",
+      "snippet": "    receive({ type: \"call_ended\", callId: \"call-pip\", reason: \"hangup\" });\n    await settleMicrotasks();\n    expect(resource?.close).toHaveBeenCalledTimes(1);",
+      "title": "Регрессия удалённого завершения звонка оставляет глобальное уведомление о собеседнике",
+      "score": 75,
+      "verification_note": "Новый shared-тест вызывает глобальный showInfoEvent, устанавливающий $notification, а его cleanup не вызывает hideNotification, что нарушает явное правило из frontend-testing.md об отсутствии оставленного глобального состояния."
+    },
+    {
+      "id": "R2-003",
+      "agent": "claude-md",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/model/__tests__/callPictureInPictureMedia.model.test.ts",
+      "fix_hint": "Использовать scope для сценариев и привязать события, вызванные fake adapter, к нему. Полные интеграционные сценарии с существующим unscoped транспортом держать в отдельно изолированном файле с resetCallFlow.",
+      "line_end": 315,
+      "line_start": 311,
+      "rationale": "В новом shared-файле тесты выбранных состояний, ошибок, повторного восстановления устройств и Media Session (строки 308–335, 370–572) вызывают глобальные события и читают глобальное состояние через readStore, хотя docs/conventions/frontend-testing.md:10,39 требуют fork на каждый тест. resetCallFlow очищает прежнюю сессию, но не обеспечивает изоляцию глобального графа при этих асинхронных сценариях.",
+      "snippet": "    await connectCallerSession(\"call-toggles\");\n    const initialVideo = readStore(pipMediaModel.$selfTile).stream;\n    callModel.toggleMic();\n    callModel.toggleCamera();\n    await settleMicrotasks();",
+      "title": "Модельные тесты PiP запускают несколько сценариев в общем графе Effector",
+      "score": 75,
+      "verification_note": "Новый shared-файл выполняет часть тестов через глобальные события и readStore, хотя docs/conventions/frontend-testing.md:10,37 требуют отдельный fork для каждого сценария."
+    },
+    {
+      "id": "R2-004",
+      "agent": "shallow-bug",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Отделить отказ закрытия от выполняющегося запроса. Сохранить блокировку второго открытия, дать пользователю повторить закрытие текущего handle и при восстановлении того же пригодного видео вернуть операцию в open с действующими контролами и сообщением об отказе. Добавить сценарий mute → отказ первого exit → unmute → повторное закрытие.",
+      "line_end": 452,
+      "line_start": 442,
+      "rationale": "В открытом native PiP временно прерывается видеодорожка собеседника. Если браузер отклоняет вызов exitPictureInPicture(), проверка nativeReady() ложна и операция остаётся closing с closePending=false. При восстановлении той же видеодорожки refresh() пропускает операцию closing, хотя окно всё ещё существует. $openWindow остаётся null, кнопка PiP в основном экране заблокирована, системные действия микрофона, камеры и завершения сняты. До самостоятельного системного закрытия окна или нового перехода возврата пользователь теряет управление этим PiP даже после восстановления видео.",
+      "snippet": "          operation.nativeTrack === this.context.track &&\n          this.nativeReady()))\n    ) {\n      operation.status = \"open\";\n      this.errorText = CLOSE_FAILED_TEXT;",
+      "title": "Отказ закрытия native PiP при прерывании видео оставляет окно в состоянии closing",
+      "score": 50,
+      "verification_note": "При отказе закрытия существующего native PiP с временно непригодной дорожкой статус действительно остаётся closing после восстановления видео, а повторное закрытие кнопкой недоступно до возврата фокуса или системного закрытия окна."
+    },
+    {
+      "id": "R2-005",
+      "agent": "deep-logic",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Отдельно обработать неудавшееся закрытие при недоступном источнике. Сохранять владение handle, сообщать об ошибке и предусмотреть повторную попытку закрытия при восстановлении источника или явной команде пользователя.",
+      "line_end": 446,
+      "line_start": 442,
+      "rationale": "Если в нативном PiP собеседник выключит камеру и браузер временно откажет в выходе из PiP, closeCurrent оставит операцию в состоянии closing. Когда камера снова заработает, refresh пропустит операцию с таким статусом, кнопка останется заблокированной, а системные действия звонка не восстановятся до внешнего закрытия окна или нового перехода фокуса.",
+      "snippet": "    } else if (\n      this.context.owner === operation.ticket.owner &&\n      (operation.mode === \"document\" ||\n        (operation.nativeVideo === this.context.video &&\n          operation.nativeTrack === this.context.track &&",
+      "title": "Нативное окно остаётся в состоянии закрытия после временного отказа браузера",
+      "score": 50,
+      "verification_note": "При отказе браузера закрыть нативное окно и временно неготовом источнике операция остаётся closing, а refresh после восстановления источника больше не инициирует закрытие и не разблокирует кнопку."
+    },
+    {
+      "id": "R2-006",
+      "agent": "deep-logic",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Связывать подавление с поколением ухода, на котором пользователь вернулся или закрыл окно. При освобождении предыдущей операции сохранять разрешение автоматического входа, если с момента её отмены начался новый уход.",
+      "line_end": 418,
+      "line_start": 414,
+      "rationale": "При уходе из приложения, быстром возврате и повторном уходе до ответа браузера departed разрешит новый автоматический вход, но запоздалое окно первого, уже отменённого запроса будет закрыто и released снова установит autoSuppressed. Даже следующий разрешённый браузером автоматический callback в рамках второго ухода будет проигнорирован, хотя после освобождения ресурса новый вход уже допустим по FR-012.",
+      "snippet": "    if (this.operation !== operation) return;\n    operation.unwatch?.();\n    this.operation = null;\n    if (this.context.owner === operation.ticket.owner) {\n      if (suppress) this.autoSuppressed = true;",
+      "title": "Завершение отменённого запроса подавляет автоматический вход после следующего ухода",
+      "score": 75,
+      "verification_note": "Новый уход сбрасывает autoSuppressed, однако завершение ранее отменённой операции безусловно восстанавливает подавление и блокирует последующий разрешённый автоматический вход вопреки FR-012."
+    },
+    {
+      "id": "R2-007",
+      "agent": "deep-logic",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "При регистрации владельца учитывать исходное отсутствие фокуса при вычислении away. Добавить проверку открытия системным действием при visible и hasFocus=false с последующим возвратом фокуса.",
+      "line_end": 142,
+      "line_start": 139,
+      "rationale": "Если звонок принят собеседником после того, как инициатор переключился на другое приложение, при монтировании host исходный документ может оставаться visible, но не иметь фокуса. При открытии PiP системным действием и последующем фокусировании основного окна returnFromAway не закроет его, поскольку away инициализируется только по visibility и первоначальный blur уже случился до монтажа.",
+      "snippet": "    const document = opener.document;\n    this.visible = document.visibilityState !== \"hidden\";\n    this.focused = document.hasFocus();\n    this.away = !this.visible;",
+      "title": "Первый возврат в видимое ранее неактивное основное окно не закрывает PiP",
+      "score": 75,
+      "verification_note": "При регистрации владельца с visible=true и hasFocus=false фокус после открытия PiP вызывает returnFromAway с away=false, поэтому окно остаётся вопреки сценарию возврата из другого приложения в спецификации."
+    },
+    {
+      "id": "R2-008",
+      "agent": "security",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "При отмене opening сразу закрывать фактически открытый pendingNativeHandle с проверкой его identity, удерживая блокировку нового запроса до завершения исходного Promise. Если nativeEntered получает handle уже отменённой операции, также сразу запросить закрытие. Проверить завершение звонка до разрешения Promise при уже пришедшем enterpictureinpicture.",
+      "line_end": 437,
+      "line_start": 434,
+      "rationale": "При ручном native-входе браузер может прислать enterpictureinpicture до разрешения requestPictureInPicture. Этот порядок уже смоделирован в callPictureInPicture.model.test.ts:382–408. nativeEntered сохраняет фактически открытый handle в pendingNativeHandle, оставляя operation.window равным null. Если в этот момент собеседник завершает звонок или пользователь выходит из аккаунта, closeCurrent инвалидирует управление, но возвращается без вызова exitPictureInPicture для известного окна. Оно остаётся открытым до завершения исходного Promise, в том числе если ответ задерживается на время существенного системного прерывания. На платформе, сохраняющей последний кадр, прежнее изображение может оставаться в системном окне после завершения звонка. Это нарушает FR-013.",
+      "snippet": "    if (!operation.window || operation.closePending) return;\n    operation.closePending = true;\n    // Retain the close listener until the actual resource has gone, even if exit() fails.\n    const closed = await closePictureInPictureHandle(operation.window.handle);",
+      "title": "При завершении звонка уже открывшееся системное окно ожидает завершения исходного запроса",
+      "score": 75,
+      "verification_note": "При уже полученном enterpictureinpicture контроллер хранит доступный для закрытия handle в pendingNativeHandle, однако closeCurrent до разрешения запроса его игнорирует, что нарушает FR-013."
+    },
+    {
+      "id": "R2-009",
+      "agent": "security",
+      "category": "security",
+      "file": "frontend/src/features/videoCall/model/trackRecovery.helpers.ts",
+      "fix_hint": "Проверять identity сессии перед каждой итерацией, после ожидания getUserMedia и после ожидания replaceTrack до присоединения дорожки. При инвалидации останавливать все ещё не переданные сессии свежие дорожки и завершать цикл. Покрыть системное действие с отложенным replaceTrack и завершением звонка до его результата.",
+      "line_end": 121,
+      "line_start": 118,
+      "rationale": "Новое системное действие включения прерванного микрофона или камеры через deviceRetryRequested запускает recoverTracks. Если звонок заканчивается или пользователь выходит во время ожидающего sender.replaceTrack(fresh), stopSession останавливает дорожки из localStream и удаляет сессию. Свежая дорожка в этот момент ещё отсутствует в localStream. При успешном завершении отложенного replaceTrack putFreshTrack добавляет её в уже снятую с регистрации сессию, а новая проверка предотвращает только вызов onRecovered. Дорожка может остаться активной без владельца. Также при нескольких целях восстановления и отклонении первого отложенного запроса getUserMedia после завершения звонка цикл продолжает запрашивать следующее устройство. Условие связано с существующей функцией восстановления, которую теперь вызывает новый системный контрол PiP, и нарушает освобождение медиа по FR-013.",
+      "snippet": "    if (fresh && (await putFreshTrack(session, track, fresh, onEnded))) {\n      result.recovered += 1;\n      if (getSession(callId) === session && session.localStream) onRecovered(session.localStream);\n    }",
+      "title": "Восстановление медиа из системных действий может продолжиться после завершения сессии",
+      "score": 0,
+      "verification_note": "Гонка после replaceTrack и продолжение цикла после ошибки уже присутствовали в HEAD и были достижимы через прежнее восстановление по ended, возврату на страницу или переключению устройства, а системное действие PiP лишь добавляет источник того же запроса.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "R2-010",
+      "agent": "type-safety",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Обработать неудачу закрытия и в ветке недоступного видео или устаревшего владельца. Сохранить блокировку нового открытия, но разрешить безопасную повторную попытку закрытия своего handle при возобновлении выполнения/при изменении пригодности видео и, для текущего владельца, по явной команде пользователя. Проверять closePending, чтобы не создать параллельные запросы.",
+      "line_end": 447,
+      "line_start": 443,
+      "rationale": "Если в открытом native PiP собеседник временно теряет видео, refresh вызывает closeCurrent. Если системный API отклонит закрытие (для WebKit также возможен таймаут без смены presentation mode), closePending сбрасывается, но операция остаётся closing, поскольку nativeReady равно false. При последующем восстановлении дорожки refresh пропускает закрывающиеся операции, даже если API уже готов закрыть окно. Кнопка входа/закрытия в приложении навсегда отключена до самопроизвольного события выхода либо отдельного перехода видимости. В приложении нет действия для повторной попытки и нет сообщения об ошибке.",
+      "snippet": "      this.context.owner === operation.ticket.owner &&\n      (operation.mode === \"document\" ||\n        (operation.nativeVideo === this.context.video &&\n          operation.nativeTrack === this.context.track &&\n          this.nativeReady()))",
+      "title": "Неудачное закрытие native PiP при потере видео оставляет управление заблокированным",
+      "score": 50,
+      "verification_note": "Если закрытие системного окна вернёт false при неготовой видеодорожке, closeCurrent оставит статус closing, а refresh после восстановления видео пропустит операцию и кнопка останется заблокированной до внешнего закрытия или нового перехода видимости."
+    },
+    {
+      "id": "R2-011",
+      "agent": "type-safety",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Сбрасывать errorText при подтверждённом актуальном успешном открытии после проверки владельца и handle, перед установкой status open и refresh.",
+      "line_end": 410,
+      "line_start": 409,
+      "rationale": "При ручной попытке открыть native PiP до готовности peer video open выставляет NATIVE_UNREADY_TEXT. Позднее видео готово, пользователь уходит из приложения, и callback Media Session успешно открывает PiP с origin auto. Ошибка сбрасывается только при ручном запросе в open или в отдельной ветке nativeEntered, а opened публикует status open с прежней ошибкой. Поэтому основной экран продолжает показывать текст о недоступном видео при успешно открытом живом окне. Аналогично после отказа в Document PiP успешное автоматическое открытие показывает сообщение «Не удалось открыть» в самом плавающем окне.",
+      "snippet": "    operation.status = \"open\";\n    this.refresh();",
+      "title": "Успешное автоматическое открытие сохраняет сообщение о прежнем отказе",
+      "score": 50,
+      "verification_note": "После ручного отказа автоматический вызов open сохраняет errorText при успешном opened, а CallPictureInPicture и ActiveCallScreen показывают эту устаревшую ошибку."
+    },
+    {
+      "id": "R2-012",
+      "agent": "removed-behavior",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/ui/VideoTile/TileContent.tsx",
+      "fix_hint": "Применить единое состояние фактически отображаемой демонстрации к виду плитки, compactPip, признаку демонстрации и доступности управления масштабом основного экрана. Учесть videoStatus/реальную доступность текущего видеотрека без циклической зависимости моделей. Добавить регрессионный сценарий mute/unmute входящего трека при неизменных screenSharing и presence; проверить исчезновение элементов управления и восстановление демонстрации.",
+      "line_end": 34,
+      "line_start": 30,
+      "rationale": "В исходном коде заглушка прерванного собеседника и управление демонстрацией использовали одно состояние $shownPeerMedia, из-за чего при прерывании исчезали метка демонстрации, её масштаб и компактная собственная плитка. Теперь ActiveCallScreen дополнительно передаёт videoStatus из медиапроекции. Если собеседник демонстрирует экран, соединение ещё считается активным и присутствие равно on_screen, но его входящая видеодорожка получает mute, toParticipant возвращает RECONNECTING_TEXT и TileContent скрывает видео. При этом $shownPeerMedia.screenSharing остаётся true. В полноэкранном режиме FullscreenTopBar и callZoomModel продолжают показывать метку и доступные кнопки масштаба, а на обычном экране ActiveCallScreen необоснованно оставляет свою плитку компактной. Нажатие «Увеличить» меняет масштаб скрытого видео. Это нарушает существующие инварианты, зафиксированные в тестах ActiveCallScreen и FullscreenControls для прерванной демонстрации.",
+      "snippet": "export const TileContent: FC<TileContentProps> = ({ name, media, stream, config, videoStatus }) => {\n  const isPeerInterrupted = useUnit(peerViewModel.$isPeerInterrupted);\n  const interrupted = config.isPeer && isPeerInterrupted;\n  const kind = getTileContentKind(media);\n  const showVideo = kind !== \"placeholder\" && !videoStatus;",
+      "title": "При прерывании видеодорожки демонстрации остаются метка и управление масштабом невидимого экрана",
+      "score": 50,
+      "verification_note": "При mute входящего трека медиапроекция скрывает видео, но $shownPeerMedia.screenSharing остаётся true и метка, масштабирование и компактность собственной плитки сохраняются до восстановления либо смены presence."
+    },
+    {
+      "id": "R2-013",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureMedia.model.ts",
+      "fix_hint": "В проекции PiP применять явные videoSuspended/audioSuspended для on_screen к выбранным источникам с нейтральными статусами; существующие ролевые подписи для background сохранить. Добавить проверку при получении флагов с on_screen и живыми принимающими дорожками.",
+      "line_end": 76,
+      "line_start": 73,
+      "rationale": "При системном mute во время демонстрации новый callPresence.model отправляет presence=on_screen, videoSuspended=true (это подтверждает новый тест callPresence.model.test.ts), backend передаёт флаг собеседнику, но peerView.helpers.ts:17,27 обнуляет статусы для любого on_screen. Если принимающая WebRTC-дорожка продолжает иметь readyState=live, muted=false, что возможно при передаче пустых кадров или тишины, PiP показывает видео и считает микрофон активным, несмотря на уже полученные сведения о приостановке (US1.6, FR-004).",
+      "snippet": "      videoInterruption: interruption?.label ?? null,\n      audioInterruption:\n        audioNotice ?? (presence.presence === \"disconnected\" ? PEER_AUDIO_UNAVAILABLE_TEXT : null),\n      cameraSuspended: interruption !== null,",
+      "title": "В PiP теряются полученные флаги приостановки медиа при открытом приложении собеседника",
+      "score": 75,
+      "verification_note": "US1.6 и FR-004 требуют от PiP учитывать полученную приостановку, однако при on_screen старые ролевые helpers отбрасывают оба флага, а новая проекция продолжает показывать активную принимающую дорожку."
+    },
+    {
+      "id": "R2-014",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/mediaControls.model.ts",
+      "fix_hint": "После успешного добавления камеры оповещать об изменении состава локальных дорожек также модели presence и trackRecovery, зарегистрировать недостающие обработчики с защитой от повторной подписки. Проверить mute/unmute и автоматическое восстановление после ended камеры, включённой через PiP в аудиозвонке.",
+      "line_end": 50,
+      "line_start": 48,
+      "rationale": "После начала звонка только со звуком пользователь может включить теперь разрешённую камеру прямо из PiP: toggleCameraFx добавляет новую дорожку в существующий MediaStream, и новая PiP-проекция узнаёт об этом через mediaToggled. При этом callPresence.model.ts:60–69 не получает уведомление для новых слушателей mute/unmute, а trackRecovery.model.ts:48–52 подписывается на ended только при первоначальном localMediaAttached, так что системный mute новой камеры может остаться неизвестным собеседнику, а её ended не запустит штатное восстановление до нового переключения устройства или возвращения в приложение.",
+      "snippet": "    session.localStream?.addTrack(videoTrack);\n    session.cameraTrack = videoTrack;\n    // While the screen is shared the camera waits; stopping the share swaps it back in.",
+      "title": "Включённая в PiP после отказа камера не подключается к штатному наблюдению за устройствами",
+      "score": 0,
+      "verification_note": "В HEAD кнопка CallControlBar уже позволяла включать камеру после отказа через тот же toggleCameraFx с добавлением дорожки без уведомления presence и подписки на ended, поэтому дефект существовал до PiP.",
+      "reason": "below threshold"
+    },
+    {
+      "id": "R2-015",
+      "agent": "cross-file",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Различать ожидающее закрытие и завершившуюся неудачную попытку, оставить доступную команду повторного выхода для своего handle даже при недоступном видео (без повторной активации media actions). Проверить временный отказ exit при выключении камеры и повторное успешное закрытие после восстановления.",
+      "line_end": 447,
+      "line_start": 443,
+      "rationale": "Если в открытом native PiP собеседник отключает камеру и первый exitPictureInPicture временно отклоняется, проверка актуальной дорожки не проходит и closeCurrent оставляет status=closing без ошибки. Последующее включение камеры вызывает refresh, но closing исключён из повторного закрытия (строка 126), а PictureInPictureToggleButton.tsx:29 блокирует кнопку, поэтому при восстановившейся возможности выхода пользователь остаётся без доступного действия закрытия или нового входа до системного закрытия окна либо отдельного события возврата.",
+      "snippet": "      this.context.owner === operation.ticket.owner &&\n      (operation.mode === \"document\" ||\n        (operation.nativeVideo === this.context.video &&\n          operation.nativeTrack === this.context.track &&\n          this.nativeReady()))",
+      "title": "При отказе закрыть недоступное native-окно команда PiP остаётся заблокированной",
+      "score": 50,
+      "verification_note": "При отказе браузера закрыть ещё открытое native-окно с недоступной дорожкой статус действительно остаётся closing после сброса closePending, а восстановление видео не снимает блокировку кнопки и не повторяет выход, хотя требуется редкое сочетание условий."
+    },
+    {
+      "id": "R2-016",
+      "agent": "wrapper-proxy",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "При регистрации учитывать уже отсутствующий фокус наряду с видимостью. Проверить принятие системного PiP при регистрации видимого, но неактивного opener и последующий focus, сохранив поведение первоначального открытия из активного окна.",
+      "line_end": 142,
+      "line_start": 140,
+      "rationale": "Исходящий звонок может быть принят собеседником, пока пользователь работает в другом окне, а вкладка приложения остаётся видимой. Host регистрируется при visible=true и hasFocus()=false, затем поддерживаемое системное действие открывает PiP; последующий focus основного окна вызывает returnFromAway(), но из-за away=false оно сразу возвращается, оставляя два представления звонка при возврате (FR-007).",
+      "snippet": "    this.visible = document.visibilityState !== \"hidden\";\n    this.focused = document.hasFocus();\n    this.away = !this.visible;",
+      "title": "Возврат фокуса не закрывает PiP, если звонок был принят в уже неактивном окне",
+      "score": 75,
+      "verification_note": "При принятии звонка в видимом расфокусированном окне владелец регистрируется с away=false, поэтому после успешного системного открытия PiP обработчик focus не закрывает его, нарушая FR-007."
+    },
+    {
+      "id": "R2-017",
+      "agent": "wrapper-proxy",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Отделить отказ закрытия существующего handle от ещё выполняющегося запроса, предоставить повторную попытку закрытия принадлежащего звонку окна даже при изменившейся готовности видео. Покрыть отказ exit на прерывании дорожки и успешное повторение.",
+      "line_end": 447,
+      "line_start": 443,
+      "rationale": "Если в открытом native PiP временно становится недоступной дорожка собеседника и браузер отклоняет exitPictureInPicture, ветка восстановления не выполняется и операция остаётся closing с closePending=false. Даже при восстановлении видео refresh() пропускает closing, кнопка в PictureInPictureToggleButton отключена, $openWindow сброшен и обработчики текущих системных действий сняты, поэтому приложение не даёт повторить выход из оставшегося окна.",
+      "snippet": "      this.context.owner === operation.ticket.owner &&\n      (operation.mode === \"document\" ||\n        (operation.nativeVideo === this.context.video &&\n          operation.nativeTrack === this.context.track &&\n          this.nativeReady()))",
+      "title": "После отказа закрытия native PiP при недоступном видео управление окном блокируется",
+      "score": 50,
+      "verification_note": "При отказе exit и неготовности видео с тем же владельцем операция остаётся closing без активного запроса, refresh её пропускает, а кнопка отключена, поэтому редкий сценарий блокирует повторную попытку через кнопку до внешнего закрытия или нового возврата в окно."
+    },
+    {
+      "id": "R2-018",
+      "agent": "hacks",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Оставить физический lock и подписку на фактическое закрытие, но выделить обрабатываемое состояние отказа с повторной попыткой закрытия после восстановления/при ручной команде. Показывать CLOSE_FAILED_TEXT для текущего звонка, даже если исходный кадр уже непригоден. Добавить тест отказа exit во время mute с последующим unmute и успешной повторной попыткой.",
+      "line_end": 452,
+      "line_start": 440,
+      "rationale": "Сценарий: открыт native PiP, дорожка собеседника временно muted/заменена, refresh начинает закрытие. Если exitPictureInPicture отклонён или WebKit не сменил режим за отведённое время, closePictureInPictureHandle возвращает false. Действующий владелец остаётся, но nativeTrack уже отличается от context.track либо nativeReady=false. Поэтому ветка восстановления пропускается, ошибка не показывается, состояние остаётся closing с closePending=false. Даже после возобновления видео refresh (стр. 122–131) пропускает закрытие для closing, а PictureInPictureToggleButton блокирует любое действие. Пользователь не может повторить закрытие из приложения, PiP может оставить устаревший кадр. Имеющийся тест отказа exit проверяет только неизменный живой источник.",
+      "snippet": "    if (closed) {\n      this.released(operation);\n    } else if (\n      this.context.owner === operation.ticket.owner &&\n      (operation.mode === \"document\" ||",
+      "title": "При отказе закрытия native PiP во время прерывания видео модель зависает в состоянии closing",
+      "score": 50,
+      "verification_note": "При отказе браузера закрыть native PiP с уже непригодной дорожкой статус действительно остаётся closing, refresh не повторяет попытку, а кнопка заблокирована до внешнего закрытия окна."
+    },
+    {
+      "id": "R2-019",
+      "agent": "hacks",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Различать явный ручной запрос (openRequested или системная причина useraction) и неподтверждённое нативное enter-событие. При удерживаемом запрете auto-входа закрывать непрошенное нативное окно до новой смены активности или явного ручного действия. Добавить сценарий nativeCall → visibility(false) → visibility(true) → native.enter() с проверкой физического exit.",
+      "line_end": 373,
+      "line_start": 358,
+      "rationale": "При browser-driven native autoPictureInPicture браузер может начать вход без вызова open(), пока приложение скрыто. Если участник успеет вернуться в видимое и сфокусированное окно до enterpictureinpicture/webkitpresentationmodechanged, returnFromAway установит autoSuppressed=true, но операции для отмены ещё нет. Позднее событие при visible=true и focused=true проходит условие, сбрасывает autoSuppressed и открывает PiP поверх уже возвращённого звонка. Это нарушает сценарий возврата и очистки позднего окна. Тест с названием «ignores an automatic entry delivered after returning» проверяет Media Session callback с явной причиной, поэтому эту ветку не покрывает.",
+      "snippet": "    if (\n      cancelled ||\n      this.capability() !== \"native\" ||\n      !this.nativeReady() ||\n      (this.autoSuppressed && !(this.visible && this.focused))",
+      "title": "Запоздалый самостоятельный native-вход принимается после возвращения в приложение",
+      "score": 50,
+      "verification_note": "При возврате контроллер устанавливает autoSuppressed, но запоздалое нативное enter-событие без зарегистрированной операции при видимом и сфокусированном приложении сбрасывает этот флаг и открывает окно, что подтверждает редкую гонку."
+    },
+    {
+      "id": "R2-020",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Убрать поле origin из PictureInPictureOperation и соответствующий параметр start. Если числовое поколение не требуется отдельно от уникальной идентичности билета, удалить счётчик generation и поле в билете либо использовать его явно в договорённой проверке актуальности.",
+      "line_end": 285,
+      "line_start": 280,
+      "rationale": "По всем потребителям PictureInPictureTicket и PictureInPictureOperation число generation лишь увеличивается при создании билета, а origin лишь присваивается при start. Ни одна проверка, событие, UI или тест не считывает эти поля. Актуальность реализована через идентичность объекта ticket/operation и owner. Неиспользуемое состояние добавляет второй вид идентификатора операции и усложняет понимание того, какая проверка действительно защищает асинхронный результат.",
+      "snippet": "    const operation: PictureInPictureOperation = {\n      ticket: { owner, generation: ++this.generation },\n      mode,\n      origin,\n      nativeVideo: mode === \"native\" ? this.context.video : null,",
+      "title": "У операции PiP остались поля, которые никогда не участвуют в проверках актуальности",
+      "score": 50,
+      "verification_note": "Подтверждено поиском по потребителям PiP: поля generation и origin только записываются, тогда как проверки актуальности используют идентичность объектов ticket и operation."
+    },
+    {
+      "id": "R2-021",
+      "agent": "hacks",
+      "category": "convention",
+      "file": "frontend/src/features/videoCall/ui/index.ts",
+      "fix_hint": "Удалить эти две строки верхнеуровневого ui/index.ts, сохранив локальные barrels компонентов и существующие внутренние потребители.",
+      "line_end": 2,
+      "line_start": 1,
+      "rationale": "После удаления временного маршрута макетов ни один потребитель за пределами features/videoCall не импортирует ActiveCallScreen или CallPictureInPicture. Компоненты реально используются только через соседние локальные barrels внутри CallOverlay и CallPictureInPictureHost. Эти новые публичные экспорты оставляют доступ к экрану и порталу отдельно от их владельца жизненного цикла, хотя T035 предусматривает удаление mock-only exports.",
+      "snippet": "export { ActiveCallScreen } from \"./ActiveCallScreen\";\nexport { CallPictureInPicture } from \"./CallPictureInPicture\";",
+      "title": "Наружу экспортированы внутренние компоненты звонка без потребителей",
+      "score": 75,
+      "verification_note": "В базовом barrel этих экспортов нет, текущие ссылки ведут только на локальные компоненты из CallOverlay и CallPictureInPictureHost, а T035 требует удалить оставшиеся mock-only экспорты."
+    }
+  ],
+  "scoring_notes": [
+    "R2-009 and R2-014 scored 0 as pre-existing issues outside the second-round diff. Both were then reproduced through the newly implemented PiP system actions and corrected in the shared media lifecycle required for FR-004, FR-006 and FR-013. The independent scores and thirteen confirmed round-two findings are retained."
+  ],
+  "post_fix_verification": {
+    "completed_at": "2026-12-27T18:54:10.273516+00:00",
+    "findings_fixed": 13,
+    "remaining_confirmed_findings": 0,
+    "fix_decisions": [
+      {
+        "finding_id": "R2-004",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-006",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-007",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-008",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-011",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-019",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-020",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-021",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-013",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-012",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-001",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-002",
+        "status": "fixed"
+      },
+      {
+        "finding_id": "R2-003",
+        "status": "fixed"
+      }
+    ],
+    "preexisting_pip_verification": [
+      {
+        "id": "R2-009",
+        "review_score": 0,
+        "status": "reproduced_and_fixed_in_pip_path",
+        "before": "Two regressions using PiP system actions failed: fresh recovery mic remained live at hangUp, and another getUserMedia was issued after pending recovery rejected.",
+        "fix": "Current-session guard before and after each request and sender replacement; pending recovery tracks owned and stopped by CallSession.",
+        "after": "Both regression tests passed in full call feature suite and final targeted media suite."
+      },
+      {
+        "id": "R2-014",
+        "review_score": 0,
+        "status": "reproduced_and_fixed_in_pip_path",
+        "before": "Newly acquired camera through PiP after audio-only startup did not report videoSuspended when muted.",
+        "fix": "Publish localTracksChanged after successfully adding the camera; shared presence and deduplicated ended/recovery listeners apply to all current tracks.",
+        "after": "Regression checks suspension signal, clearing it and automatic recovery after ended; passed in full call feature suite and final targeted media suite."
+      }
+    ],
+    "checks": {
+      "unit": {
+        "command": "npm --prefix frontend test -- src/features/videoCall src/app/model/__tests__/sessionLogout.model.test.ts --maxWorkers=2",
+        "files_passed": 70,
+        "tests_passed": 892,
+        "exit_code": 0
+      },
+      "final_media_rerun": {
+        "command": "npm --prefix frontend test -- src/features/videoCall/model/__tests__/callPictureInPictureMedia.model.test.ts src/features/videoCall/model/__tests__/callPresence.model.test.ts src/features/videoCall/model/__tests__/mediaRecovery.model.test.ts --maxWorkers=2",
+        "files_passed": 3,
+        "tests_passed": 96,
+        "exit_code": 0,
+        "note": "Reran after removing an identity fn from the Effector sample to satisfy TypeScript."
+      },
+      "e2e": {
+        "browser": "Chromium 143.0.7499.4",
+        "new_scenarios_passed": 3,
+        "regression_scenarios_passed": 10,
+        "mode": "Actual worktree frontend via temporary Vite runner, isolated Express test backend and test database",
+        "run": "video-call-pip.spec.ts, video-call.spec.ts, video-call-background.spec.ts, admin-call-monitoring.spec.ts --timeout=120000 (2.6m, 13/13)",
+        "exit_code": 0
+      },
+      "typescript": {
+        "command": "frontend tsc --noEmit",
+        "exit_code": 0,
+        "note": "Initial filter/identity fn type mismatch corrected; final tsc passed."
+      },
+      "eslint": {
+        "scope": "all changed frontend TS/TSX files, with final changed model rerun",
+        "exit_code": 0
+      },
+      "prettier": {
+        "scope": "83 changed frontend source/config/test files, with final changed model rerun",
+        "exit_code": 0
+      },
+      "git_diff_check": {
+        "exit_code": 0
+      },
+      "approved_gallery_files_verified": 46,
+      "approved_spec_and_checklist_files_verified": 2,
+      "approved_spec_sha256": "7f64c6b181a38361c6c48b58359f0baafba04d6a992de4f2833d5c9b7fd5df22",
+      "full_check": "pending before final commit",
+      "production_manual_qa": "pending",
+      "physical_mobile_and_system_background": "not verified",
+      "dev_server_sessions": "stopped, isolated database retained"
+    },
+    "next_review_iteration": 3,
+    "pause_requested": true
+  }
+}

@@ -1,5 +1,5 @@
 import type { IncomeHistoryDto, IncomeHistoryReceiptDto } from "../../types";
-import { loadPaymentLedger, loadReceiptDetails } from "../paymentLedger";
+import { loadPaymentLedger, loadReceiptDetails, withPaymentSnapshot } from "../paymentLedger";
 import {
   buildIncomeHistoryContext,
   buildSummary,
@@ -16,9 +16,11 @@ export const collectIncomeHistory = async ({
   before,
   through,
 }: IncomeHistoryInput): Promise<IncomeHistoryDto> => {
-  const { legacy, receipts, user, commissions } = await loadPaymentLedger(userId, range);
+  const { legacy, receipts, refunds, user, commissions } = await withPaymentSnapshot((tx) =>
+    loadPaymentLedger(tx, userId, range)
+  );
   const context = buildIncomeHistoryContext(user, commissions);
-  const days = groupIntoDays(legacy, timezone, context, receipts);
+  const days = groupIntoDays(legacy, timezone, context, receipts, refunds);
 
   return { summary: buildSummary(days, context), ...slicePage(days, { before, through }) };
 };

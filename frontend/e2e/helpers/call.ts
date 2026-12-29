@@ -95,6 +95,8 @@ export const connectTutorStudentCall = async (
 
   await expect(studentPage.getByText("Входящий вызов")).toBeVisible();
   await expect(studentPage.getByText("Звонок по уроку")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Картинка в картинке" })).toBeHidden();
+  await expect(studentPage.getByRole("button", { name: "Картинка в картинке" })).toBeHidden();
   await studentPage.getByRole("button", { name: "Принять вызов" }).click();
 
   await expect(page.getByRole("button", { name: "Завершить звонок" })).toBeVisible();

@@ -40,7 +40,7 @@ export const LessonForm: FC = () => {
     dateChanged: lessonFormModel.dateChanged,
     formSubmitted: lessonFormModel.formSubmitted,
     dialogClosed: lessonsModel.dialogClosed,
-    lessonCancelRequested: lessonCancellationModel.lessonCancelRequested,
+    dialogCancellationRequested: lessonCancellationModel.dialogCancellationRequested,
     confirmDialogClosed: lessonFormModel.confirmDialogClosed,
   });
 
@@ -95,7 +95,7 @@ export const LessonForm: FC = () => {
 
   const handleCancelLesson = () => {
     if (lesson) {
-      actions.lessonCancelRequested(lesson);
+      actions.dialogCancellationRequested({ lesson, origin: "edit" });
     }
   };
 

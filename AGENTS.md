@@ -81,3 +81,39 @@ code comments, Russian for UI and error messages, and the existing language for 
 - Generating or publishing product news, marking a PR ready, merging, pushing to
   `main`, force-pushing and deploying require explicit instructions. Tooling and
   documentation changes need no product news or database writes.
+
+<!-- SPECIFY:GENERATED:START -->
+## Spec Kit feature context
+
+Project: 045-call-pip-controls. Last updated: 2026-12-27.
+Source: `specs/045-call-pip-controls/plan.md` (`045-call-pip-controls`). This generated planning context supplements
+human instructions outside this block; it does not change their authority.
+
+### Active Technologies
+
+- TypeScript 4.9, Node.js 20.19.5 + React 19, Effector 23, Material UI 7, Emotion 11, существующий WebRTC и браузерные Document Picture-in-Picture, Video Picture-in-Picture и Media Session API (045-call-pip-controls)
+
+### Project Structure
+
+```text
+backend/
+frontend/
+landing/
+scripts/
+```
+
+### Commands
+
+- `bash scripts/dev-stack.sh ports` — current checkout URLs and ports
+- `bash scripts/dev-stack.sh test-backend [jest args]`
+- `npm --prefix frontend test -- [path]`
+- `npm run check` — changed frontend/backend checks
+
+### Code Style
+
+Follow AGENTS.md and the applicable docs/conventions/ file; feature plans do not override project rules.
+
+### Recent Changes
+
+- 045-call-pip-controls: Added TypeScript 4.9, Node.js 20.19.5 + React 19, Effector 23, Material UI 7, Emotion 11, существующий WebRTC и браузерные Document Picture-in-Picture, Video Picture-in-Picture и Media Session API
+<!-- SPECIFY:GENERATED:END -->

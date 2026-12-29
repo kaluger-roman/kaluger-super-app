@@ -51,7 +51,7 @@ export const PaymentHistoryAllocation: FC<PaymentHistoryAllocationProps> = ({
         </Styled.Meta>
       </Box>
       <Styled.Value>
-        <ReceivedAmountHint receivedAmount={receivedAmount} price={price} />
+        <ReceivedAmountHint receivedAmount={receivedAmount} price={price} linkedPayment />
         <Styled.Amount variant="body2">
           {formatCurrency(receivedAmount, { withKopecks: true })}
         </Styled.Amount>

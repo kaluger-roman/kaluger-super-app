@@ -1,0 +1,564 @@
+{
+  "schema_version": 1,
+  "branch": "codex/045-call-pip-controls",
+  "base_ref": "origin/main",
+  "threshold": 50,
+  "iteration": 4,
+  "timestamp": "2026-12-28T07:48:15.354243+00:00",
+  "diff_stats": {
+    "files_changed": 99,
+    "insertions": 8608,
+    "deletions": 271
+  },
+  "summary": {
+    "raw_findings": 11,
+    "after_dedup": 9,
+    "after_score_filter": 9,
+    "by_severity": {
+      "high": 6,
+      "medium": 3
+    },
+    "by_category": {
+      "claude-md": 2,
+      "convention": 1,
+      "logic": 4,
+      "bug": 1,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "findings": [
+    {
+      "id": "R4-002",
+      "agent": "claude-md",
+      "category": "claude-md",
+      "file": "frontend/e2e/helpers/student.ts",
+      "fix_hint": "Добавить `frontend/e2e/helpers/student.test.ts` с проверками поведения хелпера при первом входе, повторной загрузке, ротации токена того же ученика, другой/повреждённой сессии и завершении сеанса.",
+      "line_end": 73,
+      "line_start": 69,
+      "rationale": "Явное правило `docs/conventions/e2e-testing.md:126`: E2E-хелперы с собственной логикой покрываются соседним `<name>.test.ts`. Расширенный `seedStudentAuthInBrowser` теперь самостоятельно разбирает JWT, решает, оставлять ли сохранённый `appSession`, очищает другую сессию и ограничивает повторную инициализацию через sessionStorage. В `frontend/e2e/helpers/` отсутствует `student.test.ts`. Ошибка в выборе владельца либо в обработке повторной загрузки может испортить исходное авторизованное состояние сразу нескольких существующих E2E, использующих этот общий хелпер.",
+      "snippet": "      const owner = ownerOf(studentToken);\n      const sameStudent =\n        active?.role === \"student\" &&\n        typeof active.token === \"string\" &&\n        (active.token === studentToken || (owner !== null && ownerOf(active.token) === owner));",
+      "title": "Логика инициализации тестовой сессии ученика осталась без unit-тестов",
+      "score": 75,
+      "verification_note": "В diff простое сохранение токена заменено ветвящейся логикой JWT и состояния двух хранилищ, а обязательного по строке 126 docs/conventions/e2e-testing.md соседнего student.test.ts нет.",
+      "severity": "high"
+    },
+    {
+      "id": "R4-011",
+      "agent": "hacks",
+      "category": "convention",
+      "file": "frontend/e2e/helpers/student.ts",
+      "fix_hint": "Использовать единый договор канонической записи сессии и не трогать уже восстановленную действующую сессию того же ученика. Вынести решение о посеве в проверяемую функцию и покрыть student.test.ts случаями первого входа, неверной записи, повторного входа с ротацией и выхода/перезагрузки.",
+      "line_end": 73,
+      "line_start": 69,
+      "rationale": "Добавлена самостоятельная логика парсинга JWT и appSession в общий тестовый helper, при этом договор чтения сессии расходится с frontend/src/shared/auth/tokenStorage.helpers.ts:5–21. Например, при appSession с role и тем же token, но без строкового id, sameStudent истинно, marker уже установлен, каноническая запись сохраняется. restoreBrowserSession отвергает её и игнорирует studentToken, а повторная навигация не исправляет посев. При повторном посеве того же аккаунта после ротации helper также безусловно перезаписывает legacy token исходным токеном в строке 78. Соседнего student.test.ts нет, хотя docs/conventions/e2e-testing.md:126 прямо требует unit-тесты для E2E-хелперов с собственной логикой.",
+      "snippet": "      const owner = ownerOf(studentToken);\n      const sameStudent =\n        active?.role === \"student\" &&\n        typeof active.token === \"string\" &&\n        (active.token === studentToken || (owner !== null && ownerOf(active.token) === owner));",
+      "title": "Новый E2E-посев сессии признаёт некорректную каноническую запись действующей",
+      "score": 75,
+      "verification_note": "Новая логика посева сохраняет appSession без строкового id, хотя readBrowserSession отвергает такую запись и не читает studentToken, а обязательный по docs/conventions/e2e-testing.md:126 юнит-тест student.test.ts отсутствует.",
+      "severity": "high"
+    },
+    {
+      "id": "R4-006",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callMediaObservation.model.ts",
+      "fix_hint": "До первого получения живых медиа в фазе connecting показывать «Соединение…» для ещё не активной дорожки, даже если WebRTC уже создал её. Сохранить приоритет явного отчёта о приостановке и настоящего прерывания ранее активной дорожки. Проверить сценарий ontrack с muted=true до callConnected и последующий unmute для видео и аудио.",
+      "line_end": 57,
+      "line_start": 55,
+      "rationale": "В принятом звонке при фазе `connecting` обработчик `wirePeerConnection` уже добавляет receiver track в remoteStream, хотя до получения RTP дорожка ещё может быть muted. Проверка по наличию объекта track считает такую первоначальную дорожку потерянным видео. Через `$peerInterruption` это сразу отображается как «Восстанавливаем связь…» на основном экране и в PiP, а аналогичная проверка аудио (строки 75–77) показывает «Звук временно недоступен». Соединение ещё ни разу не установилось. `toParticipant` в `callPictureInPictureMedia.helpers.ts:205–223` также ограничивает статус подключения отсутствием объекта track. US1.5 и US1.6 различают ожидание медиасоединения и временное прерывание уже полученного видео.",
+      "snippet": "    const trackUnavailable = Boolean(\n      observed && (phase === \"active\" || observed.peerVideo.track) && !observed.peerVideo.active\n    );",
+      "title": "Начальное подключение ошибочно отображается как прерывание связи",
+      "score": 75,
+      "verification_note": "ontrack добавляет дорожку до установления соединения, а существование ещё muted-дорожки при connecting ошибочно включает статус прерывания вместо ожидаемого подключения в обоих интерфейсах вопреки FR-004.",
+      "severity": "high"
+    },
+    {
+      "id": "R4-001",
+      "agent": "claude-md",
+      "category": "claude-md",
+      "file": "frontend/src/features/videoCall/model/callPictureInPicture.model.ts",
+      "fix_hint": "Экспортировать модель жизненного цикла отдельным namespace через `model/index.ts` и использовать её юниты непосредственно там, где они требуются, либо собрать общий namespace через отдельный barrel `index.ts`.",
+      "line_end": 21,
+      "line_start": 17,
+      "rationale": "Явное правило `docs/conventions/frontend.md:267`: «Re-exports only in index files — models must not re-export other models». Новая модель реэкспортирует семь юнитов из `callPictureInPictureLifecycle.model.ts`, а `model/index.ts:26` раскрывает их как собственный API модели `callPictureInPictureModel`. Это скрывает границу между моделью привязки звонка и моделью жизненного цикла окна.",
+      "snippet": "  $errorText,\n  openRequested,\n  returnRequested,\n  actionRequested,\n} from \"./callPictureInPictureLifecycle.model\";",
+      "title": "Модель PiP реэкспортирует другую модель",
+      "score": 75,
+      "verification_note": "Новые строки 13–21 действительно реэкспортируют семь юнитов другой Effector-модели мимо файла index.ts, прямо нарушая явное правило docs/conventions/frontend.md:267.",
+      "severity": "high"
+    },
+    {
+      "id": "R4-004",
+      "agent": "security",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureBrowser.helpers.ts",
+      "fix_hint": "Передать поздний handle и его прежнего владельца в lifecycle для закрытия и сохранить неосвобождённый handle при результате false, обеспечив существующую команду повторного закрытия. Не выдавать старому окну ticket текущего звонка и не перезаписывать его операцию. Добавить проверку позднего enter после завершения с отказом первой попытки выхода и успешным повторным закрытием при новом звонке.",
+      "line_end": 300,
+      "line_start": 297,
+      "rationale": "Принятый звонок заканчивается, пока браузер открывает нативный PiP из autoPictureInPicture. При смене владельца unwatch(true) обнуляет entered, поэтому позднее событие открытия вызывает закрытие напрямую. При отказе exitPictureInPicture функция возвращает false, а этот результат отбрасывается и операция не появляется в состоянии контроллера. Старое окно остаётся открытым, а при следующем звонке hasAnotherPictureInPictureVideo отклоняет ручной вход, даже когда возможность закрыть старое окно уже восстановилась. Кнопка «Закрыть предыдущее окно» доступна только при closeFailed. Контракт (строка 15) требует повторного освобождения прежнего handle из нового звонка. Аналогично closeStaleHandle с ticket:null в контроллере не сохраняет результат отказа. (also flagged by: wrapper-proxy, hacks)",
+      "snippet": "  const deliver = (handle: NativePictureInPictureHandle) => {\n    if (entered) entered(handle);\n    else void closePictureInPictureHandle(handle);\n  };",
+      "title": "Позднее нативное окно прежнего звонка нельзя закрыть повторно после отказа браузера",
+      "score": 75,
+      "verification_note": "При позднем nativeEntered после unwatch(true) результат closePictureInPictureHandle отбрасывается, а отказ для close-операции с ticket:null также игнорируется контроллером, поэтому предусмотренная контрактом повторная команда освобождения прежнего окна не появляется.",
+      "also_flagged_by": [
+        {
+          "id": "R4-008",
+          "agent": "wrapper-proxy",
+          "title": "При отказе закрытия запоздалого нативного PiP теряется владение старым окном",
+          "score": 50
+        },
+        {
+          "id": "R4-009",
+          "agent": "hacks",
+          "title": "Отказ закрыть запоздалое нативное окно теряется вне модели",
+          "score": 50
+        }
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "R4-007",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/ui/ActiveCallScreen/ActiveCallScreen.tsx",
+      "fix_hint": "Передать показание доступности/приостановки собственных устройств из `$selfTile` в общий CallControlBar и показать признак системной приостановки отдельно от выбранного micOn/cameraOn в обоих видах. Сохранить действующие события переключения устройств.",
+      "line_end": 41,
+      "line_start": 38,
+      "rationale": "Если во время звонка системно приостановился собственный микрофон (live track с muted=true, выбранный micOn остался true), модель PiP выводит `audioStatus` «Микрофон временно недоступен». При возврате в основной экран это состояние не передаётся локальной плитке; `VideoTile.tsx:35–38` берёт аудиопризнак только для собеседника. Общий `CallControlBar.tsx` для обычного и полноэкранного вида рисует кнопки только по `$selfMediaState`, поэтому микрофон визуально включён без признака приостановки. Возврат на страницу восстанавливает только ended-дорожки (`trackRecovery.helpers.ts:44–52`), так что muted-дорожка может остаться в этом состоянии до переключения устройства. Для камеры такая же проблема в полноэкранном виде или при собственной демонстрации, где статус видео плитки относится к экрану, а PiP отдельно показывает `cameraActive=false`. FR-006 требует согласованного отображения фактического состояния и возможности понять необходимость продолжить действие после приостановки.",
+      "snippet": "  const selfTile = useUnit(callPictureInPictureMediaModel.$selfTile);\n  const peerTile = useUnit(callPictureInPictureMediaModel.$peerTile);\n  const selfVideoStatus =\n    localStream && selfTile.videoStatus !== CONNECTING_TEXT ? selfTile.videoStatus : null;",
+      "title": "Основной экран теряет признак приостановки собственных устройств после возврата из PiP",
+      "score": 75,
+      "verification_note": "FR-006 прямо требует согласованного фактического состояния медиа, однако при выбранном микрофоне с приостановленной дорожкой PiP показывает audioStatus, а основная и полноэкранная панели CallControlBar отображают только selfMediaState.micOn без предупреждения (аналогично выбранной камере в полноэкранном режиме).",
+      "severity": "high"
+    },
+    {
+      "id": "R4-005",
+      "agent": "removed-behavior",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Связать отклонение позднего native enter с конкретной возможностью незавершённого автоматического входа и учесть ручную активацию системного меню, когда основной экран видим. Покрыть ручной native enter после ухода и возвращения, при отсутствии незавершённого автоматического запроса, сохранив проверку позднего результата прежней операции.",
+      "line_end": 349,
+      "line_start": 345,
+      "rationale": "В браузере с native PiP пользователь может уйти на другую вкладку и вернуться даже без открытого или ожидающего окна. `returnFromAway` выставляет `autoSuppressed` и `rejectLateNativeEntry` (183–186) на весь период до нового ухода или команды приложения. Если после возвращения пользователь вручную открывает PiP через системное меню видео, которое генерирует native enter без Media Session callback, модель всегда запускает закрытие этого нового окна. Ранее `CallVideo` разрешал системный PiP на видимом видео собеседника и не закрывал ручной вход. Это также ломает повторный ручной вход из меню после нормального цикла автоматического PiP. Сценарий следует из переходов модели, браузерный UI не запускался.",
+      "snippet": "  if (\n    next.capability !== \"native\" ||\n    !next.nativeReady ||\n    (next.autoSuppressed && (next.away || next.rejectLateNativeEntry))\n  ) {",
+      "title": "Ручной вход из системного меню PiP блокируется после возврата в приложение",
+      "score": 50,
+      "verification_note": "После смены видимости returnFromAway выставляет rejectLateNativeEntry даже без операции, а слушатель нативного события не различает ручной и запоздалый автоматический вход, поэтому прежнее системное меню блокируется, хотя тест намеренно проверяет такое подавление и ручная команда приложения остаётся доступной.",
+      "severity": "medium"
+    },
+    {
+      "id": "R4-003",
+      "agent": "shallow-bug",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPresence.helpers.ts",
+      "fix_hint": "Учитывать readyState === 'ended' для существующей выбранной дорожки в readLocalTrackMutes и добавить ended к TRACK_MUTE_EVENTS. Проверить отправку флага при ended без предшествующего mute с отложенным/неудачным восстановлением и сброс флага после восстановления.",
+      "line_end": 58,
+      "line_start": 54,
+      "rationale": "Во время активного звонка камера или микрофон может завершиться системным событием ended при muted=false, например при отключении устройства. Новый локальный наблюдатель уже считает эту дорожку недоступной по readyState, а протокол присутствия по-прежнему проверяет только muted и через TRACK_MUTE_EVENTS слушает лишь mute/unmute. Если восстановление ожидает разрешения или не удалось, отправитель не сообщает videoSuspended/audioSuspended об обнаруженном прерывании. В новой плитке собеседника и native PiP дорожка остаётся считаться активной до независимого события у принимающего RTCRtpReceiver, пока его дорожка live и !muted. Это пробел сценария US1.6 и FR-004, где актуальный статус известен отправителю.",
+      "snippet": "  screen: MediaStream | null = null\n): LocalTrackMutes => ({\n  micMuted: stream?.getAudioTracks()[0]?.muted ?? false,\n  cameraMuted: (screen ?? stream)?.getVideoTracks()[0]?.muted ?? false,\n});",
+      "title": "Системное завершение дорожки не передаётся собеседнику как приостановка",
+      "score": 50,
+      "verification_note": "FR-004 требует актуальной системной приостановки в новой плитке, но отправитель по-прежнему проверяет только muted и слушает mute/unmute, поэтому при ended без mute удалённая плитка до обнаружения на своей стороне может показывать устаревшее состояние.",
+      "severity": "medium"
+    },
+    {
+      "id": "R4-010",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/features/videoCall/model/trackRecovery.helpers.ts",
+      "fix_hint": "Для явной команды восстановления текущего звонка с включённым устройством записывать отказ замены дорожки в result.failed, с сохранением существующего отсева исчезнувшего сеанса и уже восстановившихся устройств. Проверить сценарий успешного getUserMedia и отказа replaceTrack.",
+      "line_end": 145,
+      "line_start": 141,
+      "rationale": "Новый системный запрос включения при выбранном, но заглушённом устройстве направляется в deviceRetryRequested (callPictureInPictureActions.model.ts:35–40). Если getUserMedia успешно выдал свежую дорожку, а отправитель той же RTCPeerConnection отказал в replaceTrack, putFreshTrack перехватывает ошибку и возвращает false. recoverTracks в этой ветке не заполняет failed, поэтому текущее восстановление объявляется успешным эффектом с пустыми busy/failed. Новый интерфейс PiP читает именно эти массивы для сообщения об ошибке, и команда включения не получает пояснения о своём отказе. Это отдельный новый путь явного пользовательского действия восстановления, для которого US2.4 требует правдивую обратную связь.",
+      "snippet": "    const fresh = request.stream.getTracks()[0];\n    if (fresh && (await putFreshTrack(callId, session, track, fresh))) {\n      result.recovered += 1;\n      if (getSession(callId) === session && session.localStream) onRecovered(session.localStream);\n    }",
+      "title": "Восстановление медиа после системного действия скрывает отказ replaceTrack",
+      "score": 50,
+      "verification_note": "При новом явном системном повторе включения уже выбранного устройства отказ replaceTrack оставляет оба массива ошибок пустыми и пользователь не получает пояснения, хотя сама ветка отказа существовала в базовой версии.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [],
+  "coverage": {
+    "complete": true,
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": "Проверены корневой и frontend AGENTS.md, принципы I, III–VII конституции, правила frontend, frontend-testing и e2e-testing. Проверка статическая, без запуска тестов."
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": "Статическая проверка изменённых рабочих путей и связанного кода. Тесты, сборку, браузер и сеть не запускал; эффект на принимающем RTCRtpReceiver зависит от событий браузера, отсутствие сигнала присутствия на отправителе следует из кода."
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": "Проверены связи переходов PiP с жизненным циклом звонка, идентичность владельца и browser handle, отмена открытия и отказ закрытия, наблюдение локальных и удалённых дорожек, восстановление с заменой RTCPeerConnection, системные действия и ролевые статусы по 039. Подтверждённых новых дефектов при статическом анализе не обнаружено."
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": "Прослежены guards принятого звонка, идентичность owner/ticket, события стандартного и WebKit PiP, регистрация Media Session и её очистка, logout/session switching, раздельные потоки и закрытие ожидающих замен медиадорожек. Новых подтверждённых межаккаунтных утечек, обходов серверной авторизации, инъекций и раскрытия секретов не выявлено. Проверка статическая, без запуска тестов и обращения к сети."
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Проверены типовые границы браузерных API, идентичность native/document handles, Effector-события и guards, фактическое состояние медиадорожек, контракты recovery и UI/E2E-потребителей. Подтверждённых введённых несовпадений типов или API не найдено. Проверка статическая, реальные браузеры и тесты не запускались."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "Сопоставлены удалённые ветки и тесты автоматического PiP, проигрывания видео, восстановления треков, ролевых статусов и E2E-подготовки с новыми реализациями. Остальные проверенные удалённые инварианты перенесены либо изменены в рамках согласованной спецификации."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": "Прослежены модели медиа и присутствия, замена WebRTC-подключения и восстановление дорожек, полноэкранный вид/масштабирование, регистрация PiP, logout и смена сессии, существующие вызовы E2E-помощников. Проверка статическая, без запуска тестов."
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": "Статический анализ адаптеров Document/Video/WebKit PiP, регистраций Media Session, переходов и проброса Effector, портала и проигрывания медиа. Тесты, сборку и браузер не запускал по условиям ревью."
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": "Статическое чтение frozen diff, спецификации, правил тестов и связанных моделей. Canvas/тон в E2E используются для управляемого источника реального WebRTC, а native video fallback и признаки поддержки браузера соответствуют предусмотренным ограничениям. Тесты не запускались."
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "R4-001",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новые строки 13–21 действительно реэкспортируют семь юнитов другой Effector-модели мимо файла index.ts, прямо нарушая явное правило docs/conventions/frontend.md:267."
+      },
+      {
+        "finding_id": "R4-002",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В diff простое сохранение токена заменено ветвящейся логикой JWT и состояния двух хранилищ, а обязательного по строке 126 docs/conventions/e2e-testing.md соседнего student.test.ts нет."
+      },
+      {
+        "finding_id": "R4-003",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "FR-004 требует актуальной системной приостановки в новой плитке, но отправитель по-прежнему проверяет только muted и слушает mute/unmute, поэтому при ended без mute удалённая плитка до обнаружения на своей стороне может показывать устаревшее состояние."
+      },
+      {
+        "finding_id": "R4-004",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "При позднем nativeEntered после unwatch(true) результат closePictureInPictureHandle отбрасывается, а отказ для close-операции с ticket:null также игнорируется контроллером, поэтому предусмотренная контрактом повторная команда освобождения прежнего окна не появляется."
+      },
+      {
+        "finding_id": "R4-005",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "После смены видимости returnFromAway выставляет rejectLateNativeEntry даже без операции, а слушатель нативного события не различает ручной и запоздалый автоматический вход, поэтому прежнее системное меню блокируется, хотя тест намеренно проверяет такое подавление и ручная команда приложения остаётся доступной."
+      },
+      {
+        "finding_id": "R4-006",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "ontrack добавляет дорожку до установления соединения, а существование ещё muted-дорожки при connecting ошибочно включает статус прерывания вместо ожидаемого подключения в обоих интерфейсах вопреки FR-004."
+      },
+      {
+        "finding_id": "R4-007",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "FR-006 прямо требует согласованного фактического состояния медиа, однако при выбранном микрофоне с приостановленной дорожкой PiP показывает audioStatus, а основная и полноэкранная панели CallControlBar отображают только selfMediaState.micOn без предупреждения (аналогично выбранной камере в полноэкранном режиме)."
+      },
+      {
+        "finding_id": "R4-008",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Ветка позднего native-входа действительно отбрасывает false при неудачном закрытии, поэтому lifecycle не сохраняет принадлежащий завершённому звонку handle для повторного освобождения при следующем звонке."
+      },
+      {
+        "finding_id": "R4-009",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При позднем enterpictureinpicture после unwatch(true) результат closePictureInPictureHandle игнорируется, поэтому при отказе выхода старое окно сохраняется без состояния closeFailed и блокирует повторный вход нового звонка."
+      },
+      {
+        "finding_id": "R4-010",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При новом явном системном повторе включения уже выбранного устройства отказ replaceTrack оставляет оба массива ошибок пустыми и пользователь не получает пояснения, хотя сама ветка отказа существовала в базовой версии."
+      },
+      {
+        "finding_id": "R4-011",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новая логика посева сохраняет appSession без строкового id, хотя readBrowserSession отвергает такую запись и не читает studentToken, а обязательный по docs/conventions/e2e-testing.md:126 юнит-тест student.test.ts отсутствует."
+      }
+    ]
+  },
+  "base_commit": "fb39ab3f804ef299093389abab34fece248abb32",
+  "head_commit": "fc693d05600b8d46c7f93675567557708c6cdaef",
+  "diff_sha256": "c18aa031c24fcc7de1e861b42f258d952d8429b4dd26cb3d82614729ae8e80af",
+  "review_mode": "working-tree",
+  "raw_candidates": [
+    {
+      "id": "R4-001",
+      "agent": "claude-md",
+      "category": "claude-md",
+      "file": "frontend/src/features/videoCall/model/callPictureInPicture.model.ts",
+      "fix_hint": "Экспортировать модель жизненного цикла отдельным namespace через `model/index.ts` и использовать её юниты непосредственно там, где они требуются, либо собрать общий namespace через отдельный barrel `index.ts`.",
+      "line_end": 21,
+      "line_start": 17,
+      "rationale": "Явное правило `docs/conventions/frontend.md:267`: «Re-exports only in index files — models must not re-export other models». Новая модель реэкспортирует семь юнитов из `callPictureInPictureLifecycle.model.ts`, а `model/index.ts:26` раскрывает их как собственный API модели `callPictureInPictureModel`. Это скрывает границу между моделью привязки звонка и моделью жизненного цикла окна.",
+      "snippet": "  $errorText,\n  openRequested,\n  returnRequested,\n  actionRequested,\n} from \"./callPictureInPictureLifecycle.model\";",
+      "title": "Модель PiP реэкспортирует другую модель",
+      "score": 75,
+      "verification_note": "Новые строки 13–21 действительно реэкспортируют семь юнитов другой Effector-модели мимо файла index.ts, прямо нарушая явное правило docs/conventions/frontend.md:267."
+    },
+    {
+      "id": "R4-002",
+      "agent": "claude-md",
+      "category": "claude-md",
+      "file": "frontend/e2e/helpers/student.ts",
+      "fix_hint": "Добавить `frontend/e2e/helpers/student.test.ts` с проверками поведения хелпера при первом входе, повторной загрузке, ротации токена того же ученика, другой/повреждённой сессии и завершении сеанса.",
+      "line_end": 73,
+      "line_start": 69,
+      "rationale": "Явное правило `docs/conventions/e2e-testing.md:126`: E2E-хелперы с собственной логикой покрываются соседним `<name>.test.ts`. Расширенный `seedStudentAuthInBrowser` теперь самостоятельно разбирает JWT, решает, оставлять ли сохранённый `appSession`, очищает другую сессию и ограничивает повторную инициализацию через sessionStorage. В `frontend/e2e/helpers/` отсутствует `student.test.ts`. Ошибка в выборе владельца либо в обработке повторной загрузки может испортить исходное авторизованное состояние сразу нескольких существующих E2E, использующих этот общий хелпер.",
+      "snippet": "      const owner = ownerOf(studentToken);\n      const sameStudent =\n        active?.role === \"student\" &&\n        typeof active.token === \"string\" &&\n        (active.token === studentToken || (owner !== null && ownerOf(active.token) === owner));",
+      "title": "Логика инициализации тестовой сессии ученика осталась без unit-тестов",
+      "score": 75,
+      "verification_note": "В diff простое сохранение токена заменено ветвящейся логикой JWT и состояния двух хранилищ, а обязательного по строке 126 docs/conventions/e2e-testing.md соседнего student.test.ts нет."
+    },
+    {
+      "id": "R4-003",
+      "agent": "shallow-bug",
+      "category": "bug",
+      "file": "frontend/src/features/videoCall/model/callPresence.helpers.ts",
+      "fix_hint": "Учитывать readyState === 'ended' для существующей выбранной дорожки в readLocalTrackMutes и добавить ended к TRACK_MUTE_EVENTS. Проверить отправку флага при ended без предшествующего mute с отложенным/неудачным восстановлением и сброс флага после восстановления.",
+      "line_end": 58,
+      "line_start": 54,
+      "rationale": "Во время активного звонка камера или микрофон может завершиться системным событием ended при muted=false, например при отключении устройства. Новый локальный наблюдатель уже считает эту дорожку недоступной по readyState, а протокол присутствия по-прежнему проверяет только muted и через TRACK_MUTE_EVENTS слушает лишь mute/unmute. Если восстановление ожидает разрешения или не удалось, отправитель не сообщает videoSuspended/audioSuspended об обнаруженном прерывании. В новой плитке собеседника и native PiP дорожка остаётся считаться активной до независимого события у принимающего RTCRtpReceiver, пока его дорожка live и !muted. Это пробел сценария US1.6 и FR-004, где актуальный статус известен отправителю.",
+      "snippet": "  screen: MediaStream | null = null\n): LocalTrackMutes => ({\n  micMuted: stream?.getAudioTracks()[0]?.muted ?? false,\n  cameraMuted: (screen ?? stream)?.getVideoTracks()[0]?.muted ?? false,\n});",
+      "title": "Системное завершение дорожки не передаётся собеседнику как приостановка",
+      "score": 50,
+      "verification_note": "FR-004 требует актуальной системной приостановки в новой плитке, но отправитель по-прежнему проверяет только muted и слушает mute/unmute, поэтому при ended без mute удалённая плитка до обнаружения на своей стороне может показывать устаревшее состояние."
+    },
+    {
+      "id": "R4-004",
+      "agent": "security",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureBrowser.helpers.ts",
+      "fix_hint": "Передать поздний handle и его прежнего владельца в lifecycle для закрытия и сохранить неосвобождённый handle при результате false, обеспечив существующую команду повторного закрытия. Не выдавать старому окну ticket текущего звонка и не перезаписывать его операцию. Добавить проверку позднего enter после завершения с отказом первой попытки выхода и успешным повторным закрытием при новом звонке.",
+      "line_end": 300,
+      "line_start": 297,
+      "rationale": "Принятый звонок заканчивается, пока браузер открывает нативный PiP из autoPictureInPicture. При смене владельца unwatch(true) обнуляет entered, поэтому позднее событие открытия вызывает закрытие напрямую. При отказе exitPictureInPicture функция возвращает false, а этот результат отбрасывается и операция не появляется в состоянии контроллера. Старое окно остаётся открытым, а при следующем звонке hasAnotherPictureInPictureVideo отклоняет ручной вход, даже когда возможность закрыть старое окно уже восстановилась. Кнопка «Закрыть предыдущее окно» доступна только при closeFailed. Контракт (строка 15) требует повторного освобождения прежнего handle из нового звонка. Аналогично closeStaleHandle с ticket:null в контроллере не сохраняет результат отказа.",
+      "snippet": "  const deliver = (handle: NativePictureInPictureHandle) => {\n    if (entered) entered(handle);\n    else void closePictureInPictureHandle(handle);\n  };",
+      "title": "Позднее нативное окно прежнего звонка нельзя закрыть повторно после отказа браузера",
+      "score": 75,
+      "verification_note": "При позднем nativeEntered после unwatch(true) результат closePictureInPictureHandle отбрасывается, а отказ для close-операции с ticket:null также игнорируется контроллером, поэтому предусмотренная контрактом повторная команда освобождения прежнего окна не появляется."
+    },
+    {
+      "id": "R4-005",
+      "agent": "removed-behavior",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureController.helpers.ts",
+      "fix_hint": "Связать отклонение позднего native enter с конкретной возможностью незавершённого автоматического входа и учесть ручную активацию системного меню, когда основной экран видим. Покрыть ручной native enter после ухода и возвращения, при отсутствии незавершённого автоматического запроса, сохранив проверку позднего результата прежней операции.",
+      "line_end": 349,
+      "line_start": 345,
+      "rationale": "В браузере с native PiP пользователь может уйти на другую вкладку и вернуться даже без открытого или ожидающего окна. `returnFromAway` выставляет `autoSuppressed` и `rejectLateNativeEntry` (183–186) на весь период до нового ухода или команды приложения. Если после возвращения пользователь вручную открывает PiP через системное меню видео, которое генерирует native enter без Media Session callback, модель всегда запускает закрытие этого нового окна. Ранее `CallVideo` разрешал системный PiP на видимом видео собеседника и не закрывал ручной вход. Это также ломает повторный ручной вход из меню после нормального цикла автоматического PiP. Сценарий следует из переходов модели, браузерный UI не запускался.",
+      "snippet": "  if (\n    next.capability !== \"native\" ||\n    !next.nativeReady ||\n    (next.autoSuppressed && (next.away || next.rejectLateNativeEntry))\n  ) {",
+      "title": "Ручной вход из системного меню PiP блокируется после возврата в приложение",
+      "score": 50,
+      "verification_note": "После смены видимости returnFromAway выставляет rejectLateNativeEntry даже без операции, а слушатель нативного события не различает ручной и запоздалый автоматический вход, поэтому прежнее системное меню блокируется, хотя тест намеренно проверяет такое подавление и ручная команда приложения остаётся доступной."
+    },
+    {
+      "id": "R4-006",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callMediaObservation.model.ts",
+      "fix_hint": "До первого получения живых медиа в фазе connecting показывать «Соединение…» для ещё не активной дорожки, даже если WebRTC уже создал её. Сохранить приоритет явного отчёта о приостановке и настоящего прерывания ранее активной дорожки. Проверить сценарий ontrack с muted=true до callConnected и последующий unmute для видео и аудио.",
+      "line_end": 57,
+      "line_start": 55,
+      "rationale": "В принятом звонке при фазе `connecting` обработчик `wirePeerConnection` уже добавляет receiver track в remoteStream, хотя до получения RTP дорожка ещё может быть muted. Проверка по наличию объекта track считает такую первоначальную дорожку потерянным видео. Через `$peerInterruption` это сразу отображается как «Восстанавливаем связь…» на основном экране и в PiP, а аналогичная проверка аудио (строки 75–77) показывает «Звук временно недоступен». Соединение ещё ни разу не установилось. `toParticipant` в `callPictureInPictureMedia.helpers.ts:205–223` также ограничивает статус подключения отсутствием объекта track. US1.5 и US1.6 различают ожидание медиасоединения и временное прерывание уже полученного видео.",
+      "snippet": "    const trackUnavailable = Boolean(\n      observed && (phase === \"active\" || observed.peerVideo.track) && !observed.peerVideo.active\n    );",
+      "title": "Начальное подключение ошибочно отображается как прерывание связи",
+      "score": 75,
+      "verification_note": "ontrack добавляет дорожку до установления соединения, а существование ещё muted-дорожки при connecting ошибочно включает статус прерывания вместо ожидаемого подключения в обоих интерфейсах вопреки FR-004."
+    },
+    {
+      "id": "R4-007",
+      "agent": "cross-file",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/ui/ActiveCallScreen/ActiveCallScreen.tsx",
+      "fix_hint": "Передать показание доступности/приостановки собственных устройств из `$selfTile` в общий CallControlBar и показать признак системной приостановки отдельно от выбранного micOn/cameraOn в обоих видах. Сохранить действующие события переключения устройств.",
+      "line_end": 41,
+      "line_start": 38,
+      "rationale": "Если во время звонка системно приостановился собственный микрофон (live track с muted=true, выбранный micOn остался true), модель PiP выводит `audioStatus` «Микрофон временно недоступен». При возврате в основной экран это состояние не передаётся локальной плитке; `VideoTile.tsx:35–38` берёт аудиопризнак только для собеседника. Общий `CallControlBar.tsx` для обычного и полноэкранного вида рисует кнопки только по `$selfMediaState`, поэтому микрофон визуально включён без признака приостановки. Возврат на страницу восстанавливает только ended-дорожки (`trackRecovery.helpers.ts:44–52`), так что muted-дорожка может остаться в этом состоянии до переключения устройства. Для камеры такая же проблема в полноэкранном виде или при собственной демонстрации, где статус видео плитки относится к экрану, а PiP отдельно показывает `cameraActive=false`. FR-006 требует согласованного отображения фактического состояния и возможности понять необходимость продолжить действие после приостановки.",
+      "snippet": "  const selfTile = useUnit(callPictureInPictureMediaModel.$selfTile);\n  const peerTile = useUnit(callPictureInPictureMediaModel.$peerTile);\n  const selfVideoStatus =\n    localStream && selfTile.videoStatus !== CONNECTING_TEXT ? selfTile.videoStatus : null;",
+      "title": "Основной экран теряет признак приостановки собственных устройств после возврата из PiP",
+      "score": 75,
+      "verification_note": "FR-006 прямо требует согласованного фактического состояния медиа, однако при выбранном микрофоне с приостановленной дорожкой PiP показывает audioStatus, а основная и полноэкранная панели CallControlBar отображают только selfMediaState.micOn без предупреждения (аналогично выбранной камере в полноэкранном режиме)."
+    },
+    {
+      "id": "R4-008",
+      "agent": "wrapper-proxy",
+      "category": "logic",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureBrowser.helpers.ts",
+      "fix_hint": "Передавать закрытие позднего принадлежащего приложению native-handle в lifecycle с исходным владельцем и идентичностью окна. При отказе сохранить его как ресурс, ожидающий освобождения, чтобы следующему звонку была доступна повторная попытка закрытия только этого окна. Добавить проверку сочетания позднего входа и первого отклонённого выхода.",
+      "line_end": 300,
+      "line_start": 296,
+      "rationale": "Браузер начинает автоматический native-вход перед завершением звонка, а enterpictureinpicture приходит после него. В этом сценарии unwatch(true) обнуляет entered (строки 335–340), и запоздалый handle закрывается здесь в обход lifecycle. Если браузер временно отклоняет exitPictureInPicture(), closePictureInPictureHandle возвращает false, а результат отбрасывается. Окно ещё открыто, но модели больше не принадлежит никакая операция, поэтому нет статуса closeFailed и предусмотренной команды «Закрыть предыдущее окно». При следующем принятом звонке попытка открыть PiP другого видео упирается в проверку действующего document.pictureInPictureElement (строки 114–125, 184–185) и сообщает отказ открытия. Сценарий позднего входа и отказа выхода по отдельности уже предусмотрены тестами callPictureInPicture.model.test.ts (строки 524–533 и 561–602), но их сочетание не передаёт отказ в lifecycle. Это нарушает контракт повторной попытки освобождения ранее принадлежащего звонку handle.",
+      "snippet": "  let entered: ((handle: NativePictureInPictureHandle) => void) | null = onEntered;\n  const deliver = (handle: NativePictureInPictureHandle) => {\n    if (entered) entered(handle);\n    else void closePictureInPictureHandle(handle);\n  };",
+      "title": "При отказе закрытия запоздалого нативного PiP теряется владение старым окном",
+      "score": 50,
+      "verification_note": "Ветка позднего native-входа действительно отбрасывает false при неудачном закрытии, поэтому lifecycle не сохраняет принадлежащий завершённому звонку handle для повторного освобождения при следующем звонке."
+    },
+    {
+      "id": "R4-009",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/features/videoCall/model/callPictureInPictureBrowser.helpers.ts",
+      "fix_hint": "Передавать поздний handle с идентификатором старого владельца в общий жизненный цикл закрытия. Сохранять отказавший ресурс для повтора закрытия из следующего звонка без предоставления ему старых действий, как для обычного closeFailed. Учитывать текущий handle, чтобы повтор не закрыл чужое окно.",
+      "line_end": 300,
+      "line_start": 296,
+      "rationale": "После завершения звонка watchVideo вызывает unwatch(true), обнуляя entered. Если браузер в этот момент ещё открывает автоматическое видеоокно, его позднее событие запускает закрытие напрямую. При отказе API closePictureInPictureHandle возвращает false, но результат выбрасывается. Окно предыдущего звонка остаётся, контроллер считает режим закрытым, а ручной вход следующего звонка получает отказ из hasAnotherPictureInPictureVideo. Сценарий позднего события уже воспроизведён в тесте callPictureInPicture.model.test.ts:524, а отказ выхода отдельно в :561. Ветвь с обоими условиями не обрабатывает отказ, в отличие от штатного закрытия. FR-013/014 и сценарий US4.6 требуют закрывать относящееся к завершённому звонку окно при доступности управления и не переносить его в следующий звонок.",
+      "snippet": "  let entered: ((handle: NativePictureInPictureHandle) => void) | null = onEntered;\n  const deliver = (handle: NativePictureInPictureHandle) => {\n    if (entered) entered(handle);\n    else void closePictureInPictureHandle(handle);\n  };",
+      "title": "Отказ закрыть запоздалое нативное окно теряется вне модели",
+      "score": 50,
+      "verification_note": "При позднем enterpictureinpicture после unwatch(true) результат closePictureInPictureHandle игнорируется, поэтому при отказе выхода старое окно сохраняется без состояния closeFailed и блокирует повторный вход нового звонка."
+    },
+    {
+      "id": "R4-010",
+      "agent": "hacks",
+      "category": "hack",
+      "file": "frontend/src/features/videoCall/model/trackRecovery.helpers.ts",
+      "fix_hint": "Для явной команды восстановления текущего звонка с включённым устройством записывать отказ замены дорожки в result.failed, с сохранением существующего отсева исчезнувшего сеанса и уже восстановившихся устройств. Проверить сценарий успешного getUserMedia и отказа replaceTrack.",
+      "line_end": 145,
+      "line_start": 141,
+      "rationale": "Новый системный запрос включения при выбранном, но заглушённом устройстве направляется в deviceRetryRequested (callPictureInPictureActions.model.ts:35–40). Если getUserMedia успешно выдал свежую дорожку, а отправитель той же RTCPeerConnection отказал в replaceTrack, putFreshTrack перехватывает ошибку и возвращает false. recoverTracks в этой ветке не заполняет failed, поэтому текущее восстановление объявляется успешным эффектом с пустыми busy/failed. Новый интерфейс PiP читает именно эти массивы для сообщения об ошибке, и команда включения не получает пояснения о своём отказе. Это отдельный новый путь явного пользовательского действия восстановления, для которого US2.4 требует правдивую обратную связь.",
+      "snippet": "    const fresh = request.stream.getTracks()[0];\n    if (fresh && (await putFreshTrack(callId, session, track, fresh))) {\n      result.recovered += 1;\n      if (getSession(callId) === session && session.localStream) onRecovered(session.localStream);\n    }",
+      "title": "Восстановление медиа после системного действия скрывает отказ replaceTrack",
+      "score": 50,
+      "verification_note": "При новом явном системном повторе включения уже выбранного устройства отказ replaceTrack оставляет оба массива ошибок пустыми и пользователь не получает пояснения, хотя сама ветка отказа существовала в базовой версии."
+    },
+    {
+      "id": "R4-011",
+      "agent": "hacks",
+      "category": "convention",
+      "file": "frontend/e2e/helpers/student.ts",
+      "fix_hint": "Использовать единый договор канонической записи сессии и не трогать уже восстановленную действующую сессию того же ученика. Вынести решение о посеве в проверяемую функцию и покрыть student.test.ts случаями первого входа, неверной записи, повторного входа с ротацией и выхода/перезагрузки.",
+      "line_end": 73,
+      "line_start": 69,
+      "rationale": "Добавлена самостоятельная логика парсинга JWT и appSession в общий тестовый helper, при этом договор чтения сессии расходится с frontend/src/shared/auth/tokenStorage.helpers.ts:5–21. Например, при appSession с role и тем же token, но без строкового id, sameStudent истинно, marker уже установлен, каноническая запись сохраняется. restoreBrowserSession отвергает её и игнорирует studentToken, а повторная навигация не исправляет посев. При повторном посеве того же аккаунта после ротации helper также безусловно перезаписывает legacy token исходным токеном в строке 78. Соседнего student.test.ts нет, хотя docs/conventions/e2e-testing.md:126 прямо требует unit-тесты для E2E-хелперов с собственной логикой.",
+      "snippet": "      const owner = ownerOf(studentToken);\n      const sameStudent =\n        active?.role === \"student\" &&\n        typeof active.token === \"string\" &&\n        (active.token === studentToken || (owner !== null && ownerOf(active.token) === owner));",
+      "title": "Новый E2E-посев сессии признаёт некорректную каноническую запись действующей",
+      "score": 75,
+      "verification_note": "Новая логика посева сохраняет appSession без строкового id, хотя readBrowserSession отвергает такую запись и не читает studentToken, а обязательный по docs/conventions/e2e-testing.md:126 юнит-тест student.test.ts отсутствует."
+    }
+  ],
+  "post_fix_verification": {
+    "completed_at": "2026-12-28T08:15:14.201551+00:00",
+    "findings_fixed": 9,
+    "remaining_confirmed_findings": [],
+    "fix_decisions": [
+      {
+        "id": "R4-001",
+        "status": "fixed",
+        "tests": "4 files / 63 Vitest passed including 5 new student seed unit scenarios, tsc and targeted ESLint passed",
+        "attempts": 1
+      },
+      {
+        "id": "R4-002",
+        "status": "fixed",
+        "tests": "4 files / 63 Vitest passed including 5 new student seed unit scenarios, tsc and targeted ESLint passed",
+        "attempts": 1
+      },
+      {
+        "id": "R4-011",
+        "status": "fixed",
+        "tests": "4 files / 63 Vitest passed including 5 new student seed unit scenarios, tsc and targeted ESLint passed",
+        "attempts": 1
+      },
+      {
+        "id": "R4-004",
+        "status": "fixed",
+        "tests": "62 passed in lifecycle, browser and Media Session suites; tsc and targeted ESLint passed. Refused retired window retry (including while document PiP is open), manual native activation and unsupported native-auto return; existing late WebKit and automatic entry regressions passed.",
+        "attempts": 1
+      },
+      {
+        "id": "R4-005",
+        "status": "fixed",
+        "tests": "62 passed in lifecycle, browser and Media Session suites; tsc and targeted ESLint passed. Refused retired window retry (including while document PiP is open), manual native activation and unsupported native-auto return; existing late WebKit and automatic entry regressions passed.",
+        "attempts": 1
+      },
+      {
+        "id": "R4-003",
+        "status": "fixed",
+        "tests": "46 media/presence helper and model tests passed, including ended unmuted audio/video presence and later reacquisition",
+        "attempts": 1
+      },
+      {
+        "id": "R4-006",
+        "status": "fixed",
+        "tests": "46 media/presence helper and model tests passed, initially muted receiver audio/video connect then transition to interruption after live media",
+        "attempts": 1
+      },
+      {
+        "id": "R4-010",
+        "status": "fixed",
+        "tests": "46 media/presence helper and model tests passed, explicit sender refusal produces actual microphone failure text and clears on successful retry",
+        "attempts": 1
+      },
+      {
+        "id": "R4-007",
+        "status": "fixed",
+        "tests": "69 RTL/helper tests passed; actual track interruption indicators and accessible descriptions in PiP, regular and fullscreen controls; current chosen toggle kept enabled; final 917-case feature run passed after deterministic fullscreen timer cleanup.",
+        "attempts": 1
+      }
+    ],
+    "checks": {
+      "unit": {
+        "command": "npm --prefix frontend test -- src/features/videoCall src/app/model/__tests__/sessionLogout.model.test.ts e2e/helpers/student.test.ts --maxWorkers=2",
+        "files_passed": 71,
+        "tests_passed": 917,
+        "exit_code": 0,
+        "initial_run": "893 passed, 24 failed in one RTL suite after 5-second timeout; two tests now use controlled fake timers and DOM click, no sleep or timeout extension. Full repeat passed."
+      },
+      "e2e": {
+        "browser": "Chromium 143.0.7499.4",
+        "new_scenarios_passed": 3,
+        "regression_scenarios_passed": 29,
+        "total_passed": 32,
+        "mode": "Actual worktree Vite frontend, Express test backend and recovered original isolated PostgreSQL 16 Docker DB.",
+        "initial_run": "31 passed, one 5-second logout URL assertion timed out during concurrent tests (6.3m); unchanged scenario passed on exclusive retry (8.6s).",
+        "exit_code": 0
+      },
+      "typescript": {
+        "command": "frontend tsc --noEmit",
+        "exit_code": 0
+      },
+      "eslint": {
+        "scope": "all 95 changed frontend source/config/test files (TS/TSX) and final RTL timer adjustment",
+        "exit_code": 0
+      },
+      "prettier": {
+        "scope": "all 95 changed frontend source/config/test files and final RTL timer adjustment",
+        "exit_code": 0
+      },
+      "git_diff_check": {
+        "exit_code": 0
+      },
+      "approved_gallery_files_verified": 46,
+      "approved_spec_and_checklist_files_verified": 2,
+      "approved_spec_sha256": "7f64c6b181a38361c6c48b58359f0baafba04d6a992de4f2833d5c9b7fd5df22",
+      "full_check": "pending before final commit",
+      "production_manual_qa": "pending; Docker restored",
+      "physical_mobile_and_system_background": "not verified",
+      "dev_server_sessions": "stopped; original isolated Docker DB running"
+    },
+    "next_review_iteration": 5,
+    "pause_requested": false
+  }
+}

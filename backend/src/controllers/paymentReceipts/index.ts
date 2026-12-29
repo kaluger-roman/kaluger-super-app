@@ -1,9 +1,7 @@
-import type { Response } from "express";
-import type { AuthRequest } from "../../middleware/auth";
+import { handlePaymentRequest } from "./paymentReceipts.helpers";
 import { getPaymentReceiptForTutor } from "../../services/incomeHistory";
 import {
   listPaymentCandidates,
-  paymentTimezone,
   runPaymentReceiptOperation,
   singlePaymentResult,
 } from "../../services/paymentReceipts";
@@ -17,22 +15,8 @@ import {
   parseVoidPaymentReceipt,
 } from "./paymentReceipts.validators";
 
+export { createPaymentRefund, voidPaymentRefund } from "./paymentRefunds";
 export { parseCreatePaymentReceipt } from "./paymentReceipts.validators";
-
-const handlePaymentRequest =
-  (read: (req: AuthRequest, tutorId: string, timezone: string) => Promise<unknown>) =>
-  async (req: AuthRequest, res: Response) => {
-    try {
-      const data = await read(req, req.user!.userId, paymentTimezone(req.headers["x-timezone"]));
-      return res.json(data);
-    } catch (error) {
-      if (error instanceof PaymentReceiptError) {
-        return res.status(error.statusCode).json({ error: error.message });
-      }
-      console.error("Payment receipt request error:", error);
-      return res.status(500).json({ error: "Внутренняя ошибка сервера" });
-    }
-  };
 
 export const getPaymentReceipt = handlePaymentRequest(async (req, tutorId, timezone) => {
   const receipt = await getPaymentReceiptForTutor(tutorId, req.params.id, timezone);

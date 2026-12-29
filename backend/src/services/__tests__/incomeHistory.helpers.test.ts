@@ -256,6 +256,9 @@ describe("buildSummary", () => {
     expect(buildSummary(days, PLAIN)).toEqual({
       total: 5000.3,
       count: 3,
+      refundTotal: 0,
+      refundCount: 0,
+      netTotal: 5000.3,
       taxTotal: null,
       taxExemptTotal: null,
       commissionTotal: null,
@@ -266,6 +269,9 @@ describe("buildSummary", () => {
     expect(buildSummary([], PLAIN)).toEqual({
       total: 0,
       count: 0,
+      refundTotal: 0,
+      refundCount: 0,
+      netTotal: 0,
       taxTotal: null,
       taxExemptTotal: null,
       commissionTotal: null,

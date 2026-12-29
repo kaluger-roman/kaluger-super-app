@@ -1,44 +1,15 @@
 import type { Response } from "express";
 import type { AuthRequest } from "../../middleware/auth";
-import { prisma } from "../../lib/prisma";
-import { findNextUnpaidLesson } from "../../services/lessonUpdate";
+import { loadCancellationInfo } from "../../services/lessonUpdate";
+import { LessonUpdateError } from "../../utils";
 
 export const getLessonCancellationInfo = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const userId = req.user?.userId;
-
-    const lesson = await prisma.lesson.findFirst({
-      where: { id, tutorId: userId },
-      include: {
-        student: { select: { id: true, name: true } },
-      },
-    });
-
-    if (!lesson) {
-      return res.status(404).json({ error: "Урок не найден" });
-    }
-
-    if (!lesson.studentId || !lesson.isPaid || !lesson.paymentDate) {
-      return res.json({ cancellationInfo: null });
-    }
-
-    const nextLesson = await findNextUnpaidLesson(userId!, lesson);
-
-    if (!nextLesson) {
-      return res.json({ cancellationInfo: null });
-    }
-
-    const cancellationInfo = {
-      nextLessonId: nextLesson.id,
-      nextLessonStartTime: nextLesson.startTime.toISOString(),
-      nextLessonStudentName: nextLesson.student?.name || "",
-      transferAmount: (lesson.receivedAmount ?? lesson.price)?.toNumber() ?? 0,
-      transferDate: lesson.paymentDate.toISOString(),
-    };
-
+    const cancellationInfo = await loadCancellationInfo(req.user!.userId, req.params.id);
     return res.json({ cancellationInfo });
   } catch (error) {
+    if (error instanceof LessonUpdateError)
+      return res.status(error.statusCode).json({ error: error.message });
     console.error("Get cancellation info error:", error);
     return res.status(500).json({ error: "Внутренняя ошибка сервера" });
   }

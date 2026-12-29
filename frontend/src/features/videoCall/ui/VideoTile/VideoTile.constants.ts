@@ -80,5 +80,3 @@ export const WHEEL_DELTA_PAGE = 2;
 export const ZOOM_SCALE_VAR = "--call-zoom-scale";
 export const ZOOM_X_VAR = "--call-zoom-x";
 export const ZOOM_Y_VAR = "--call-zoom-y";
-
-export const ENTER_PIP_ACTION = "enterpictureinpicture";

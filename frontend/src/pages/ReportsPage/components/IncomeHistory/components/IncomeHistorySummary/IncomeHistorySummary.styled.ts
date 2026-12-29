@@ -34,9 +34,12 @@ export const Label = styled(Typography)({
 });
 
 export const Value = styled(Typography)({
+  color: "inherit",
+  fontSize: "1.1875rem",
+  fontVariantNumeric: "tabular-nums",
   fontWeight: 700,
   lineHeight: 1.3,
-  whiteSpace: "nowrap",
+  overflowWrap: "anywhere",
 });
 
 export const Hint = styled(Typography)({

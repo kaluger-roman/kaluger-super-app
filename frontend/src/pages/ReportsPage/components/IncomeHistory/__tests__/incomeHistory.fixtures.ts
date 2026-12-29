@@ -53,6 +53,9 @@ export const makeHistory = (
 ): IncomeHistory => ({
   summary: {
     total: days.reduce((sum, day) => sum + day.total, 0),
+    refundCount: 0,
+    refundTotal: 0,
+    netTotal: days.reduce((sum, day) => sum + day.total, 0),
     count: days.reduce((count, day) => count + day.entries.length, 0) + page.remainingCount,
     taxTotal: null,
     taxExemptTotal: null,

@@ -1,5 +1,13 @@
+import { createHash } from "node:crypto";
 import type { Lesson, Prisma } from "@prisma/client";
+import { lockLessons } from "../../lib/lessonWriteTransaction";
 import { prisma } from "../../lib/prisma";
+import type { RefundCancellation } from "../../types";
+import { LessonUpdateError, PaymentReceiptError } from "../../utils";
+import { withPaymentSnapshot } from "../paymentLedger";
+import { movePaymentAllocation, refundedKopecks } from "../paymentReceipts";
+import { CANCELLATION_INCLUDE } from "./lessonUpdate.constants";
+import type { UpdatedLesson } from "./lessonUpdate.types";
 
 export const findNextUnpaidLesson = (
   tutorId: string,
@@ -20,3 +28,128 @@ export const findNextUnpaidLesson = (
     orderBy: [{ startTime: "asc" }, { id: "asc" }],
     include: { student: { select: { name: true } } },
   });
+
+const cancellationProposal = async (
+  lesson: Prisma.LessonGetPayload<{ include: typeof CANCELLATION_INCLUDE }>,
+  tx: Prisma.TransactionClient,
+  lockCandidate: boolean
+) => {
+  const { paymentAllocation: share, tutorId } = lesson;
+  const refunded = share ? refundedKopecks(share.refundAllocations) : 0;
+  const gross =
+    (share?.amount ?? lesson.receivedAmount ?? lesson.price)?.times(100).toNumber() ?? 0;
+  const remaining = gross - refunded;
+  const canTransfer =
+    lesson.isPaid && lesson.studentId && lesson.paymentDate && (!refunded || remaining > 0);
+  let next = canTransfer ? await findNextUnpaidLesson(tutorId, lesson, tx) : null;
+  if (next && lockCandidate) {
+    await lockLessons(tx, tutorId, [next.id]);
+    // The status job can invalidate the candidate while waiting for its row.
+    const current = await findNextUnpaidLesson(tutorId, lesson, tx);
+    if (current?.id !== next.id)
+      throw new PaymentReceiptError(409, "Урок для переноса изменился. Подтвердите отмену ещё раз");
+    next = current;
+  }
+  const nextLesson = next
+    ? {
+        nextLessonId: next.id,
+        nextLessonStartTime: next.startTime.toISOString(),
+        nextLessonStudentName: next.student?.name ?? "",
+      }
+    : null;
+  if (!share || !refunded) {
+    const info =
+      nextLesson && lesson.paymentDate
+        ? {
+            ...nextLesson,
+            transferAmount: gross / 100,
+            transferDate: lesson.paymentDate.toISOString(),
+          }
+        : null;
+    return { next, info };
+  }
+
+  const revision = createHash("sha256")
+    .update(
+      JSON.stringify([
+        lesson.id,
+        lesson.updatedAt,
+        share.id,
+        share.receiptId,
+        share.receipt.refundRevision,
+        share.receipt.updatedAt,
+        gross,
+        refunded,
+        nextLesson,
+        next?.updatedAt,
+      ])
+    )
+    .digest("hex");
+  return {
+    next,
+    info: {
+      kind: "refund" as const,
+      revision,
+      receivedAmount: gross / 100,
+      refundedAmount: refunded / 100,
+      remainingAmount: remaining / 100,
+      nextLesson,
+    },
+  };
+};
+
+export const loadCancellationInfo = (tutorId: string, id: string) =>
+  withPaymentSnapshot(async (tx) => {
+    const lesson = await tx.lesson.findFirst({
+      where: { id, tutorId },
+      include: CANCELLATION_INCLUDE,
+    });
+    if (!lesson) throw new LessonUpdateError(404, "Урок не найден");
+    if (lesson.status === "CANCELLED") throw new LessonUpdateError(409, "Урок уже отменён");
+    return (await cancellationProposal(lesson, tx, false)).info;
+  });
+
+export const transferCancelledPayment = async (
+  tx: Prisma.TransactionClient,
+  lesson: UpdatedLesson,
+  decision?: RefundCancellation
+) => {
+  if (lesson.status === "CANCELLED") {
+    if (decision) throw new PaymentReceiptError(409, "Урок уже отменён");
+    return false;
+  }
+  const { next, info } = await cancellationProposal(lesson, tx, true);
+  if (info && "kind" in info) {
+    if (!decision || decision.expectedRevision !== info.revision) {
+      throw new PaymentReceiptError(409, "Проверьте остаток оплаты и подтвердите отмену урока");
+    }
+    if (decision.choice === "stay") return false;
+    if (!next) throw new PaymentReceiptError(409, "Перенос оплаты на другой урок недоступен");
+  } else if (decision) {
+    throw new PaymentReceiptError(409, "Возвраты изменились. Подтвердите отмену ещё раз");
+  }
+  if (!next) return false;
+
+  const transfer = await tx.lesson.updateMany({
+    where: {
+      id: next.id,
+      tutorId: lesson.tutorId,
+      studentId: lesson.studentId,
+      startTime: { gt: new Date() },
+      price: lesson.price,
+      isPaid: false,
+      status: { in: ["SCHEDULED", "RESCHEDULED"] },
+      paymentAllocation: { is: null },
+    },
+    data: {
+      isPaid: true,
+      paymentDate: lesson.paymentDate,
+      receivedAmount:
+        lesson.paymentAllocation?.amount ?? lesson.receivedAmount ?? lesson.price ?? 0,
+    },
+  });
+  if (transfer.count !== 1)
+    throw new PaymentReceiptError(409, "Урок для переноса изменился. Подтвердите отмену ещё раз");
+  if (lesson.paymentAllocation) await movePaymentAllocation(tx, lesson.id, next);
+  return true;
+};

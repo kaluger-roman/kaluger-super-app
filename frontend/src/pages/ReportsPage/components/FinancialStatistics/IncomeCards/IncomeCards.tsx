@@ -1,10 +1,17 @@
+import { useId } from "react";
 import type { FC } from "react";
 
-import { AttachMoney, KeyboardArrowDown, Payments } from "@mui/icons-material";
+import {
+  AttachMoney,
+  KeyboardArrowDown,
+  Payments,
+  UndoRounded,
+  AccountBalanceWalletOutlined,
+} from "@mui/icons-material";
 import { Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
-import { formatCurrency } from "@shared";
+import { formatCurrency, pluralize } from "@shared";
 import type { Statistics } from "@shared";
 
 import * as Styled from "./IncomeCards.styled";
@@ -17,9 +24,11 @@ type IncomeCardsProps = {
 
 export const IncomeCards: FC<IncomeCardsProps> = ({ statistics }) => {
   const actions = useUnit({ tabChanged: reportsTabsModel.tabChanged });
+  const refundsId = useId();
+  const netId = useId();
 
   return (
-    <>
+    <Styled.Movements>
       <Styled.StatBox>
         <Styled.GreenCard>
           <Styled.GreenCardContent>
@@ -28,10 +37,12 @@ export const IncomeCards: FC<IncomeCardsProps> = ({ statistics }) => {
               Заработок
             </Styled.GreenTitle>
             <Styled.GreenAmount variant="h4" data-testid="earnings">
-              {formatCurrency(statistics.earnings)}
+              {formatCurrency(statistics.earnings, { withKopecks: true }).replace("-", "−")}
             </Styled.GreenAmount>
             <Typography variant="body2" color="textSecondary">
-              Сумма за проведённые уроки в периоде (по дате урока)
+              {statistics.earnings < 0
+                ? "Возвраты за прошлые уроки превысили заработок за период."
+                : "Оплата проведённых уроков за вычетом возвратов"}
             </Typography>
           </Styled.GreenCardContent>
         </Styled.GreenCard>
@@ -63,6 +74,39 @@ export const IncomeCards: FC<IncomeCardsProps> = ({ statistics }) => {
           </Styled.TealCardContent>
         </Styled.TealCard>
       </Styled.StatBox>
-    </>
+      <Styled.StatBox>
+        <Styled.RefundCard role="group" aria-labelledby={refundsId}>
+          <Styled.TealCardContent>
+            <Styled.TealTitle id={refundsId} variant="h6">
+              <UndoRounded className="icon" /> Возвраты
+            </Styled.TealTitle>
+            <Styled.RefundAmount variant="h4">
+              {formatCurrency(statistics.refundsInRangeSum, { withKopecks: true })}
+            </Styled.RefundAmount>
+            <Typography variant="body2" color="textSecondary">
+              {pluralize(statistics.refundsInRangeCount, ["возврат", "возврата", "возвратов"])} за
+              период
+            </Typography>
+          </Styled.TealCardContent>
+        </Styled.RefundCard>
+      </Styled.StatBox>
+      <Styled.StatBox>
+        <Styled.NetCard role="group" aria-labelledby={netId}>
+          <Styled.TealCardContent>
+            <Styled.TealTitle id={netId} variant="h6">
+              <AccountBalanceWalletOutlined className="icon" /> После возвратов
+            </Styled.TealTitle>
+            <Styled.NetAmount variant="h4">
+              {formatCurrency(statistics.netPaymentsInRangeSum, {
+                withKopecks: true,
+              }).replace("-", "−")}
+            </Styled.NetAmount>
+            <Typography variant="body2" color="textSecondary">
+              Поступления за вычетом возвратов за период
+            </Typography>
+          </Styled.TealCardContent>
+        </Styled.NetCard>
+      </Styled.StatBox>
+    </Styled.Movements>
   );
 };
