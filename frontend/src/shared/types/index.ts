@@ -15,9 +15,11 @@ export type {
 } from "./student";
 export type {
   Lesson,
+  LessonPaymentAllocation,
   CreatedLesson,
   LessonCancellationInfo,
   RefundCancellationInfo,
+  MultiplePaymentCancellationInfo,
   RefundCancellationChoice,
   LessonStatus,
   Subject,

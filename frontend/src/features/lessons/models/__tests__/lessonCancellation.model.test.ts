@@ -206,6 +206,34 @@ describe("lessonCancellation.model", () => {
       expect(scope.getState($cancellingLesson)).toBeNull();
     });
 
+    it("shows each payment date and confirms the current multiple-payment transfer revision", async () => {
+      const scope = fork();
+      const lesson = createMockLesson();
+      vi.mocked(lessonsApi.getCancellationInfo).mockResolvedValue({
+        kind: "multiple",
+        revision: "current-payment-revision",
+        receivedAmount: 1000,
+        payments: [
+          { receiptId: "first", amount: 200, date: "2026-01-10T00:00:00.000Z" },
+          { receiptId: "second", amount: 800, date: "2026-01-11T00:00:00.000Z" },
+        ],
+        nextLesson: {
+          nextLessonId: "lesson-2",
+          nextLessonStartTime: "2026-01-20T14:00:00.000Z",
+          nextLessonStudentName: "Иван Иванов",
+        },
+      });
+      await allSettled(lessonCancelRequested, { scope, params: lesson });
+      expect(scope.getState($confirmDialog).message).toContain("200 ₽ · Formatted 2026-01-10");
+      expect(scope.getState($confirmDialog).message).toContain("800 ₽ · Formatted 2026-01-11");
+      vi.mocked(lessonsApi.update).mockResolvedValueOnce({ ...lesson, status: "CANCELLED" });
+      await allSettled(lessonCancellationConfirmed, { scope });
+      expect(lessonsApi.update).toHaveBeenCalledWith(lesson.id, {
+        status: "CANCELLED",
+        refundCancellation: { choice: "transfer", expectedRevision: "current-payment-revision" },
+      });
+    });
+
     it("should not update if no lesson is being cancelled", async () => {
       const scope = fork({
         values: new Map([[$cancellingLesson, null]]),

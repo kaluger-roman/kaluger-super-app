@@ -22,11 +22,15 @@ export const TAX_RULE_LESSON_SELECT = {
   isPaid: true,
   paymentDate: true,
   receivedAmount: true,
-  paymentAllocation: {
+  paymentAllocations: {
+    orderBy: [{ receipt: { receivedAt: "asc" } }, { id: "asc" }],
     select: {
       id: true,
       amount: true,
       sourcePaymentDate: true,
+      hasPaymentDate: true,
+      isTaxExempt: true,
+      taxIndependent: true,
       receipt: {
         select: {
           id: true,

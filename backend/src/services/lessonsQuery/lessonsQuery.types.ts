@@ -22,11 +22,14 @@ export type LessonsPagination = {
   skip: number;
 };
 
+export type PaymentDateRange = { gte?: Date; lte?: Date };
+
 export type LessonsPageOptions = {
   tutorId: string;
   orderAsc: boolean;
   pagination: LessonsPagination | null;
-  withPaymentsSummary: boolean;
+  onlyUnpaid: boolean;
+  paymentDateRange?: PaymentDateRange;
 };
 
 export type PaymentsSummary = {

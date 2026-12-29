@@ -10,6 +10,18 @@ export type TaxRulePreviewPayment =
       isStandalone?: boolean;
       receivedAmount: number;
       paymentDate: string;
+      taxIndependent?: boolean;
+    }
+  | {
+      kind: "receipts";
+      receivedAmount: number;
+      receipts: Array<{
+        receiptId: string;
+        isStandalone?: boolean;
+        receivedAmount: number;
+        paymentDate: string;
+        taxIndependent: boolean;
+      }>;
     };
 
 export type TaxRuleLesson = {

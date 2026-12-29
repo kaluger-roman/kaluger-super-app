@@ -1,18 +1,20 @@
-import { Box, IconButton, Popper, tooltipClasses } from "@mui/material";
+import { Box, ButtonBase, Popper, tooltipClasses } from "@mui/material";
 
 import { styled } from "@shared";
 
-export const Trigger = styled(IconButton)({
+export const Trigger = styled(ButtonBase)(({ theme }) => ({
   color: "#a45e00",
-  width: 18,
-  height: 18,
-  padding: 0,
-  marginLeft: -2,
-  "&::after": { content: '""', position: "absolute", inset: -9 },
+  gap: theme.spacing(0.375),
+  borderRadius: theme.shape.borderRadius,
+  padding: "2px 4px",
+  fontSize: "0.75rem",
+  fontWeight: 600,
+  whiteSpace: "nowrap",
+  "&::after": { content: '""', position: "absolute", inset: "-6px -2px" },
   "& .MuiSvgIcon-root": { fontSize: 18 },
   "&:hover": { backgroundColor: "#fff3cf" },
   "&:focus-visible": { outline: "2px solid currentColor", outlineOffset: 1 },
-});
+}));
 
 export const HintPopper = styled(Popper)(({ theme }) => ({
   [`& .${tooltipClasses.tooltip}`]: {

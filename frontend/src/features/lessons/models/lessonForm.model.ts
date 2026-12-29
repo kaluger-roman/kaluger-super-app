@@ -1,4 +1,4 @@
-import { createStore, createEvent, sample } from "effector";
+import { combine, createStore, createEvent, sample } from "effector";
 import { createGate } from "effector-react";
 
 import { lessonModel, studentModel } from "@entities";
@@ -20,6 +20,7 @@ import {
   updateFormDate,
 } from "./lessonForm.helpers";
 import * as lessonFormDraftModel from "./lessonFormDraft.model";
+import { getLessonPaymentPreview } from "./lessonFormReceipt.helpers";
 import * as lessonFormReceiptModel from "./lessonFormReceipt.model";
 import type { LessonFormData, ConfirmDialogData } from "../ui/LessonForm/LessonForm.types";
 
@@ -29,9 +30,22 @@ export const LessonFormGate = createGate<{ lesson?: Lesson; open: boolean }>();
 
 export const $errors = createStore<Record<string, string>>({});
 
-export const $canSubmit = $formData.map(canSubmitLessonForm);
+export const $canSubmit = combine(
+  $formData,
+  $editingLesson,
+  lessonFormReceiptModel.$pendingReceiptValid,
+  (form, lesson, validReceipt) => validReceipt && canSubmitLessonForm(form, lesson)
+);
 
-export const $receivedAmountError = $formData.map(getFormReceivedAmountError);
+export const $receivedAmountError = combine($formData, $editingLesson, getFormReceivedAmountError);
+
+export const $paymentPreview = combine(
+  $editingLesson,
+  $formData,
+  lessonFormReceiptModel.$pendingReceipt,
+  lessonFormReceiptModel.$pendingReceiptValid,
+  getLessonPaymentPreview
+);
 
 const emptyConfirmation: ConfirmDialogData = {
   open: false,
@@ -119,11 +133,12 @@ const validated = sample({
   clock: formSubmitted,
   source: {
     formData: $formData,
+    editingLesson: $editingLesson,
     isLoading: lessonModel.$lessonApiIsLoading,
     savingReceipt: lessonFormReceiptModel.saveLessonWithReceiptFx.pending,
   },
   filter: ({ isLoading, savingReceipt }) => !isLoading && !savingReceipt,
-  fn: ({ formData }) => validateFormData(formData),
+  fn: ({ formData, editingLesson }) => validateFormData(formData, editingLesson),
 });
 
 sample({

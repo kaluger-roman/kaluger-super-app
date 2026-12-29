@@ -1,9 +1,12 @@
-import { Box } from "@mui/material";
+import { ButtonBase } from "@mui/material";
 
 import { styled } from "../../lib";
 
-export const Container = styled(Box)`
-  display: inline-flex;
-  align-items: center;
-  cursor: pointer;
-`;
+export const Container = styled(ButtonBase)({
+  display: "inline-flex",
+  alignItems: "center",
+  cursor: "pointer",
+  borderRadius: "50%",
+  padding: 4,
+  "&:focus-visible": { outline: "2px solid currentColor", outlineOffset: 1 },
+});

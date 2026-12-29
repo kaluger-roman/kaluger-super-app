@@ -38,7 +38,15 @@ const receipt: PaymentReceipt = {
   studentName: refund.studentName,
   receivedAmount: 2000,
   isStandalone: true,
-  allocations: [{ ...makeEntry(), allocationId: "part", refundedAmount: 300.01 }],
+  allocations: [
+    {
+      ...makeEntry(),
+      allocationId: "part",
+      refundedAmount: 300.01,
+      isTaxExempt: false,
+      taxIndependent: false,
+    },
+  ],
   refunds: [
     {
       id: refund.id,
@@ -70,11 +78,15 @@ const groupedPayment = (firstReturned: number, secondReturned: number): PaymentR
       ...makeEntry({ lessonId: "lesson-1", receivedAmount: 1800, price: 1800 }),
       allocationId: "first",
       refundedAmount: firstReturned,
+      isTaxExempt: false,
+      taxIndependent: false,
     },
     {
       ...makeEntry({ lessonId: "lesson-2", receivedAmount: 1800, price: 1800 }),
       allocationId: "second",
       refundedAmount: secondReturned,
+      isTaxExempt: false,
+      taxIndependent: false,
     },
   ];
   const returned = firstReturned + secondReturned;
@@ -215,8 +227,20 @@ describe("Refunds in income history", () => {
       isStandalone: false,
       receivedAmount: 4000,
       allocations: [
-        { ...first, allocationId: "a", refundedAmount: 0 },
-        { ...second, allocationId: "b", refundedAmount: 0 },
+        {
+          ...first,
+          allocationId: "a",
+          refundedAmount: 0,
+          isTaxExempt: false,
+          taxIndependent: false,
+        },
+        {
+          ...second,
+          allocationId: "b",
+          refundedAmount: 0,
+          isTaxExempt: false,
+          taxIndependent: false,
+        },
       ],
       refunds: [],
     };

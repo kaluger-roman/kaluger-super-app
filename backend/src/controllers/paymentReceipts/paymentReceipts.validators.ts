@@ -12,7 +12,15 @@ import {
   MAX_RECEIPT_KOPECKS,
   requireMatchingAllocationSum,
 } from "../../services/paymentReceipts";
-import { invalid, readDay, readInstant, readObject, readString } from "./paymentReceipts.helpers";
+import {
+  invalid,
+  readDay,
+  readInstant,
+  readObject,
+  readRequestId,
+  readString,
+  readTaxChoice,
+} from "./paymentReceipts.helpers";
 import type { JsonObject } from "./paymentReceipts.helpers";
 
 export const readKopecks = (value: unknown, maximum: number): number =>
@@ -50,12 +58,8 @@ const readNewShare = (body: JsonObject): NewPaymentAllocation => {
     lessonId: readString(body.lessonId),
     expectedUpdatedAt: readInstant(body.expectedUpdatedAt).toISOString(),
     amountKopecks: readKopecks(body.amountKopecks, MAX_ALLOCATION_KOPECKS),
+    ...readTaxChoice(body),
   };
-};
-
-const readRequestId = (value: unknown) => {
-  const requestId = readString(value);
-  return requestId.length <= 128 ? requestId : invalid("Слишком длинный ключ операции");
 };
 
 const readAmounts = (body: JsonObject, allowZero = false) => ({
@@ -76,9 +80,15 @@ export const parseCreatePaymentReceipt = (input: unknown): CreatePaymentReceipt 
   const body = readObject(input);
   const fields = readAmounts(body);
   const allocations = readItems(body.allocations).map(readNewShare);
+  const studentId = body.studentId === null ? null : readString(body.studentId);
+  if (body.standalone !== undefined && typeof body.standalone !== "boolean") return invalid();
+  if ((body.standalone || studentId === null) && allocations.length !== 1) {
+    return invalid("Самостоятельное поступление должно относиться к одному уроку");
+  }
   return {
     ...fields,
-    studentId: readString(body.studentId),
+    studentId,
+    ...(body.standalone === true && { standalone: true }),
     allocations: checkDistribution(allocations, fields.amountKopecks, (item) => item.lessonId),
   };
 };
@@ -98,6 +108,7 @@ export const parseEditPaymentReceipt = (input: unknown): EditPaymentReceipt => {
         fields.amountKopecks === 0 && item.amountKopecks === 0
           ? 0
           : readKopecks(item.amountKopecks, MAX_ALLOCATION_KOPECKS),
+      ...readTaxChoice(item),
     };
   });
   return {

@@ -15,6 +15,7 @@ import type { Lesson } from "@shared";
 
 import * as Styled from "./LessonDetails.styled";
 import { LessonCallList } from "../../../../videoCall";
+import { hasLinkedPayment } from "../../../models";
 import { HomeworkSentStatus } from "../../HomeworkSentStatus";
 import { PaymentLessonDetails } from "../../PaymentLessonDetails";
 import { LessonRefundSummary } from "../../PaymentRefund";
@@ -27,6 +28,7 @@ type LessonDetailsProps = {
 
 export const LessonDetails: FC<LessonDetailsProps> = ({ lesson }) => {
   const hasRefund = Boolean(lesson.refundedAmount);
+  const linked = hasLinkedPayment(lesson);
   return (
     <Styled.Container>
       <Box>
@@ -46,20 +48,17 @@ export const LessonDetails: FC<LessonDetailsProps> = ({ lesson }) => {
               receivedAmount={lesson.receivedAmount}
               price={lesson.price}
               variant="full"
-              linkedPayment={Boolean(lesson.paymentReceiptId)}
+              linkedPayment={linked}
             />
           )}
           <CommissionBadge credit={lesson.commissionCredit} variant="full" />
         </Styled.PriceGroup>
         {hasRefund && <LessonRefundSummary lesson={lesson} />}
         <Styled.PaymentStatusBox>
-          {lesson.paymentReceiptId ? (
-            <PaymentLessonDetails lesson={lesson} />
-          ) : (
-            <PaymentStatus lesson={lesson} />
-          )}
+          {!linked && <PaymentStatus lesson={lesson} />}
+          <PaymentLessonDetails lesson={lesson} canRefund />
         </Styled.PaymentStatusBox>
-        {!lesson.paymentReceiptId && lesson.isPaid && lesson.paymentDate && (
+        {!linked && lesson.isPaid && lesson.paymentDate && (
           <Typography variant="body2" color="success.main" gutterBottom>
             💳 Оплачено: {formatDate(lesson.paymentDate)}
           </Typography>

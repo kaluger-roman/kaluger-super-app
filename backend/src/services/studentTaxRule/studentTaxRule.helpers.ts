@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import type { ConfirmTaxRuleRequest, TaxRuleLesson, TaxRulePreviewPayment } from "../../types";
 import { StudentTaxRuleError } from "../../utils";
 import { toSavedLessonTax } from "../lessonTax";
+import { sumMoney } from "../paymentLedger";
 import { TAX_RULE_STUDENT_SELECT } from "./studentTaxRule.constants";
 import type { TaxRuleLessonRow } from "./studentTaxRule.types";
 
@@ -28,20 +29,27 @@ export const taxRuleConflict = () =>
 const kopecks = (amount: Prisma.Decimal | null) => amount?.mul(100).toNumber() ?? null;
 
 const paymentView = (lesson: TaxRuleLessonRow): TaxRulePreviewPayment => {
-  const { paymentAllocation, isPaid, receivedAmount, paymentDate } = lesson;
-  if (paymentAllocation) {
-    const { receipt, amount } = paymentAllocation;
+  const { paymentAllocations, isPaid, receivedAmount, paymentDate } = lesson;
+  const receipts = paymentAllocations.map(({ receipt, amount, taxIndependent }) => {
     if (receipt.tutorId !== lesson.tutorId || receipt.studentId !== lesson.studentId) {
       throw new Error("Payment receipt does not belong to the lesson's tutor and student");
     }
     return {
-      kind: "receipt",
       receiptId: receipt.id,
       isStandalone: receipt.isStandalone,
       receivedAmount: amount.toNumber(),
       paymentDate: receipt.receivedAt.toISOString(),
+      taxIndependent,
+    };
+  });
+  if (receipts.length > 1) {
+    return {
+      kind: "receipts",
+      receivedAmount: sumMoney(receipts.map(({ receivedAmount }) => receivedAmount)),
+      receipts,
     };
   }
+  if (receipts.length === 1) return { kind: "receipt", ...receipts[0] };
   if (!isPaid) return { kind: "unpaid" };
   return {
     kind: "single",
@@ -51,7 +59,7 @@ const paymentView = (lesson: TaxRuleLessonRow): TaxRulePreviewPayment => {
 };
 
 const lessonRevision = (lesson: TaxRuleLessonRow): string => {
-  const { paymentAllocation } = lesson;
+  const { paymentAllocations } = lesson;
   return createHash("sha256")
     .update(
       JSON.stringify([
@@ -69,15 +77,18 @@ const lessonRevision = (lesson: TaxRuleLessonRow): string => {
         lesson.isPaid,
         lesson.paymentDate,
         kopecks(lesson.receivedAmount),
-        paymentAllocation && [
-          paymentAllocation.id,
-          kopecks(paymentAllocation.amount),
-          paymentAllocation.sourcePaymentDate,
-          paymentAllocation.receipt.id,
-          paymentAllocation.receipt.isStandalone,
-          paymentAllocation.receipt.receivedAt,
-          kopecks(paymentAllocation.receipt.amount),
-        ],
+        paymentAllocations.map((allocation) => [
+          allocation.id,
+          kopecks(allocation.amount),
+          allocation.sourcePaymentDate,
+          allocation.hasPaymentDate,
+          allocation.isTaxExempt,
+          allocation.taxIndependent,
+          allocation.receipt.id,
+          allocation.receipt.isStandalone,
+          allocation.receipt.receivedAt,
+          kopecks(allocation.receipt.amount),
+        ]),
       ])
     )
     .digest("base64url");
@@ -102,7 +113,12 @@ export const canSelectTaxRuleLesson = (
   (includePaid || lesson.payment.kind === "unpaid") &&
   (resetExceptions || lesson.tax.source !== "manual");
 
-export const positivePaymentKey = ({ id, payment }: TaxRuleLesson): string | null => {
-  if (payment.kind === "unpaid" || !(Number(payment.receivedAmount) > 0)) return null;
-  return payment.kind === "receipt" ? `receipt:${payment.receiptId}` : `single:${id}`;
+export const affectedPaymentKeys = ({ id, payment }: TaxRuleLesson): string[] => {
+  if (payment.kind === "unpaid") return [];
+  if (payment.kind === "single") return Number(payment.receivedAmount) > 0 ? [`single:${id}`] : [];
+
+  const receipts = payment.kind === "receipts" ? payment.receipts : [payment];
+  return receipts
+    .filter(({ receivedAmount, taxIndependent }) => receivedAmount > 0 && !taxIndependent)
+    .map(({ receiptId }) => `receipt:${receiptId}`);
 };

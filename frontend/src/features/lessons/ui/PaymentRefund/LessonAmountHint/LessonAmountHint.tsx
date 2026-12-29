@@ -49,7 +49,7 @@ export const LessonAmountHint = ({ lesson }: Props) => {
         }
       >
         <Styled.Trigger
-          aria-label="Оплата отличается от стоимости урока"
+          aria-label={`Зачтено ${formatPaymentMoney(retained)}. Оплата отличается от стоимости урока`}
           onClick={handleClick}
           onPointerEnter={handlePointerEnter}
           onPointerLeave={handlePointerLeave}
@@ -61,6 +61,7 @@ export const LessonAmountHint = ({ lesson }: Props) => {
           }}
         >
           <ErrorRounded aria-hidden />
+          <span>Зачтено {formatPaymentMoney(retained)}</span>
         </Styled.Trigger>
       </Tooltip>
     </ClickAwayListener>

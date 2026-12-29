@@ -4,6 +4,33 @@ export const PAYMENT_CANDIDATE_PAGE_SIZE = 10;
 export const MAX_ALLOCATION_KOPECKS = 9_999_999_999;
 export const MAX_RECEIPT_KOPECKS = 999_999_999_999;
 
+export const PAYMENT_ALLOCATIONS_INCLUDE = {
+  paymentAllocations: {
+    select: {
+      id: true,
+      receiptId: true,
+      amount: true,
+      hasPaymentDate: true,
+      isTaxExempt: true,
+      taxIndependent: true,
+      receipt: {
+        select: {
+          receivedAt: true,
+          updatedAt: true,
+          refundRevision: true,
+          isStandalone: true,
+          studentId: true,
+        },
+      },
+      refundAllocations: {
+        where: { refund: { voidedAt: null } },
+        select: { amount: true },
+      },
+    },
+    orderBy: { id: "asc" },
+  },
+} as const satisfies Prisma.LessonInclude;
+
 export const RECEIPT_INCLUDE = {
   allocations: {
     include: {

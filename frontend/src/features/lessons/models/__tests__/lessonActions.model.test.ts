@@ -161,7 +161,11 @@ describe("lessonActions.model", () => {
       } else {
         await allSettled(lessonPaymentChanged, {
           scope,
-          params: { lessonId: initial.id, isPaid: false },
+          params: {
+            lessonId: initial.id,
+            isPaid: false,
+            expectedPaymentUpdatedAt: initial.updatedAt,
+          },
         });
       }
       expect(save).toHaveBeenCalledExactlyOnceWith(
@@ -498,6 +502,7 @@ describe("lessonActions.model", () => {
         scope,
         params: {
           lessonId: "lesson-1",
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
           isPaid: true,
           paymentDate: "2026-01-20",
         },
@@ -506,6 +511,7 @@ describe("lessonActions.model", () => {
       expect(updateLessonFn).toHaveBeenCalledWith({
         id: "lesson-1",
         data: {
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
           isPaid: true,
           paymentDate: new Date("2026-01-20").toISOString(),
         },
@@ -522,6 +528,7 @@ describe("lessonActions.model", () => {
         scope,
         params: {
           lessonId: "lesson-1",
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
           isPaid: true,
           paymentDate: "2026-01-20",
           receivedAmount: 1800,
@@ -531,6 +538,7 @@ describe("lessonActions.model", () => {
       expect(updateLessonFn).toHaveBeenCalledWith({
         id: "lesson-1",
         data: {
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
           isPaid: true,
           paymentDate: new Date("2026-01-20").toISOString(),
           receivedAmount: 1800,
@@ -548,6 +556,7 @@ describe("lessonActions.model", () => {
         scope,
         params: {
           lessonId: "lesson-1",
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
           isPaid: true,
           paymentDate: "2026-01-20",
           receivedAmount: 0,
@@ -567,12 +576,21 @@ describe("lessonActions.model", () => {
 
       await allSettled(lessonPaymentChanged, {
         scope,
-        params: { lessonId: "lesson-1", isPaid: false, receivedAmount: 1800 },
+        params: {
+          lessonId: "lesson-1",
+          isPaid: false,
+          receivedAmount: 1800,
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
+        },
       });
 
       expect(updateLessonFn).toHaveBeenCalledWith({
         id: "lesson-1",
-        data: { isPaid: false, paymentDate: undefined },
+        data: {
+          isPaid: false,
+          paymentDate: undefined,
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
+        },
       });
     });
 
@@ -586,6 +604,7 @@ describe("lessonActions.model", () => {
         scope,
         params: {
           lessonId: "lesson-1",
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
           isPaid: false,
         },
       });
@@ -593,6 +612,7 @@ describe("lessonActions.model", () => {
       expect(updateLessonFn).toHaveBeenCalledWith({
         id: "lesson-1",
         data: {
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
           isPaid: false,
           paymentDate: undefined,
         },
@@ -609,6 +629,7 @@ describe("lessonActions.model", () => {
         scope,
         params: {
           lessonId: "lesson-1",
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
           isPaid: true,
         },
       });
@@ -616,6 +637,7 @@ describe("lessonActions.model", () => {
       expect(updateLessonFn).toHaveBeenCalledWith({
         id: "lesson-1",
         data: {
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
           isPaid: true,
           paymentDate: undefined,
         },

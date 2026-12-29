@@ -61,7 +61,7 @@ export const PaymentMergeDialog: FC = () => {
             </Styled.SourceRow>
           ))}
         </Styled.Source>
-        <PaymentDistribution draft={draft} onChange={actions.change} />
+        <PaymentDistribution draft={draft} onChange={actions.change} allowTaxChange={false} />
         {error && (
           <Alert
             severity="error"

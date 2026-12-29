@@ -166,6 +166,24 @@ describe("student tax rule confirmation", () => {
     expect(await readStudent()).toEqual({ taxRule: "WITHOUT_TAX", taxRuleRevision: 1 });
   });
 
+  it("advances every selected lesson past the newest existing revision with one reported timestamp", async () => {
+    const first = await createLesson(-2);
+    const second = await createLesson(2);
+    const newerRevision = new Date(Date.now() + 60_000);
+    await prisma.lesson.update({ where: { id: first.id }, data: { updatedAt: newerRevision } });
+    const chosen = selected(await preview(), [first.id, second.id]);
+    const response = await putRule(
+      command({ lessons: chosen, expectedChangedLessonCount: 2 })
+    ).expect(200);
+    const updated = (await readLessons()).filter(({ id }) => id === first.id || id === second.id);
+    expect(new Set(updated.map(({ updatedAt }) => updatedAt.toISOString()))).toEqual(
+      new Set([response.body.changedLessonsUpdatedAt])
+    );
+    expect(Date.parse(response.body.changedLessonsUpdatedAt)).toBeGreaterThan(
+      newerRevision.getTime()
+    );
+  });
+
   it("requires both opt-ins for a paid manual exception and checks expected counts", async () => {
     const amount = await createLesson(-2, { isPaid: true, receivedAmount: 1800 });
     const zero = await createLesson(1, { isPaid: true, receivedAmount: 0 });

@@ -1,5 +1,6 @@
 import { ThemeProvider } from "@mui/material";
 import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { allSettled, fork } from "effector";
 import { Provider } from "effector-react";
 import { beforeEach, describe, it, expect, vi } from "vitest";
@@ -10,6 +11,8 @@ import { theme } from "@shared";
 import type { Lesson, User } from "@shared";
 
 import { LessonDetails } from "./LessonDetails";
+import { paymentRefundsModel } from "../../../models";
+import { groupPayment } from "../../../models/__tests__/refundFixtures";
 
 vi.mock("@entities/callRecord/api", () => ({
   getCallHistory: vi.fn(),
@@ -208,6 +211,67 @@ describe("LessonDetails", () => {
       await renderDetails({ ...mockLesson, isPaid: false, receivedAmount: 1800 });
 
       expect(screen.queryByText(/получено/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it("lists original receipts and lets the user choose the exact receipt for a refund", async () => {
+    const allocations = [
+      {
+        allocationId: "a",
+        receiptId: "first",
+        amount: 200,
+        refundedAmount: 0,
+        paymentDate: "2026-01-15T10:00:00.000Z",
+        isTaxExempt: true,
+        taxIndependent: true,
+        isStandalone: false,
+        refundRevision: 0,
+      },
+      {
+        allocationId: "b",
+        receiptId: "second",
+        amount: 1300,
+        refundedAmount: 0,
+        paymentDate: "2026-01-20T10:00:00.000Z",
+        isTaxExempt: false,
+        taxIndependent: true,
+        isStandalone: true,
+        refundRevision: 0,
+      },
+    ];
+    const lesson = {
+      ...mockLesson,
+      isPaid: true,
+      receivedAmount: 1500,
+      paymentReceiptId: null,
+      paymentAllocations: allocations,
+    };
+    const load = vi.fn(() => ({
+      ...groupPayment,
+      id: "second",
+      allocations: [
+        {
+          ...groupPayment.allocations[0],
+          lessonId: lesson.id,
+          allocationId: "b",
+          receivedAmount: 1300,
+        },
+      ],
+    }));
+    const scope = fork({ handlers: [[paymentRefundsModel.loadRefundSourceFx, load]] });
+    await renderDetails(lesson, scope);
+    expect(screen.getByText("Без налога")).toBeVisible();
+    expect(screen.getByText("С налогом")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /^Открыть поступление/ })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Добавить оплату" })).not.toBeInTheDocument();
+    const refunds = screen.getAllByRole("button", { name: /^Возврат / });
+    expect(refunds).toHaveLength(2);
+    await userEvent.click(refunds[1]);
+    expect(load).toHaveBeenCalledWith({
+      kind: "receipt",
+      id: "second",
+      lessonId: lesson.id,
+      location: "lesson",
     });
   });
 

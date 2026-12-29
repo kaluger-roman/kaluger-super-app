@@ -79,6 +79,9 @@ describe("Refunds in receipt details", () => {
         expect.objectContaining({ lessonId: null, receivedAmount: 800, refundedAmount: 800 }),
       ])
     );
+    expect(receipt.allocations.find(({ lessonId }) => lessonId === null)).not.toHaveProperty(
+      "lessonPaymentCount"
+    );
     expect((await tutor.history(NOVEMBER)).days[0].entries).toEqual([receipt]);
     const other = await createReportTutor();
     try {

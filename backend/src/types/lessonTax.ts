@@ -6,6 +6,14 @@ export type LessonTaxSource = "automatic" | "manual" | "legacy";
 export type LessonTaxChoice = LessonTaxMode | "inherited";
 export type LessonTaxSavedMode = { mode: LessonTaxMode; source: LessonTaxSource };
 
+type TaxRulePreviewReceipt = {
+  receiptId: string;
+  isStandalone: boolean;
+  receivedAmount: number;
+  paymentDate: string;
+  taxIndependent: boolean;
+};
+
 export type TaxRulePreviewPayment =
   | { kind: "unpaid" }
   | { kind: "single"; receivedAmount: number | null; paymentDate: string | null }
@@ -15,6 +23,12 @@ export type TaxRulePreviewPayment =
       isStandalone: boolean;
       receivedAmount: number;
       paymentDate: string;
+      taxIndependent?: boolean;
+    }
+  | {
+      kind: "receipts";
+      receivedAmount: number;
+      receipts: TaxRulePreviewReceipt[];
     };
 
 export type TaxRuleLesson = {

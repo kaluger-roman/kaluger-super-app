@@ -157,6 +157,59 @@ describe("student tax rule confirmation", () => {
     expect(scope.getState(model.$draft)).toBeNull();
   });
 
+  it("counts each dependent receipt once when a lesson has multiple payments with independent tax flags", async () => {
+    const paidAt = "2026-11-11T12:00:00Z";
+    const dependentReceipt = {
+      receiptId: "dependent-receipt",
+      receivedAmount: 200,
+      paymentDate: paidAt,
+      taxIndependent: false,
+    };
+    const independentReceipt = {
+      receiptId: "independent-receipt",
+      receivedAmount: 800,
+      paymentDate: paidAt,
+      taxIndependent: true,
+    };
+    const mixedPreview: StudentTaxRulePreview = {
+      ...preview,
+      lessons: [
+        lesson(1, {
+          payment: {
+            kind: "receipts",
+            receivedAmount: 1000,
+            receipts: [dependentReceipt, independentReceipt],
+          },
+        }),
+        lesson(2, { payment: { kind: "receipt", ...dependentReceipt } }),
+        lesson(3, { payment: { kind: "receipt", ...independentReceipt } }),
+      ],
+    };
+    const save = captureConfirmation();
+    const scope = fork({ handlers: [[model.loadTaxRulePreviewFx, async () => mixedPreview]] });
+    await allSettled(model.ruleChangeRequested, {
+      scope,
+      params: { student, newRule: "withoutTax" },
+    });
+    await allSettled(model.draftChanged, { scope, params: { kind: "apply", checked: true } });
+    await allSettled(model.draftChanged, { scope, params: { kind: "includePaid", checked: true } });
+    await allSettled(model.draftChanged, { scope, params: { kind: "selectGroup", checked: true } });
+
+    const draft = scope.getState(model.$draft);
+    if (!draft) throw new Error("Missing draft");
+    expect(taxRuleCounts(draft)).toEqual({
+      selectedCount: 3,
+      changedCount: 3,
+      affectedReceipts: 1,
+    });
+    await allSettled(model.confirmRequested, { scope });
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ expectedAffectedPaymentCount: 1 }),
+      })
+    );
+  });
+
   it("revalidates selections against a new snapshot after 409 and waits for another confirmation", async () => {
     const load = vi
       .fn()

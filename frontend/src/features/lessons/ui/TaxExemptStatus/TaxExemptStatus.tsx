@@ -23,6 +23,11 @@ export const TaxExemptStatus: FC<TaxExemptStatusProps> = ({ lesson }) => {
     <TaxExemptSwitch
       checked={Boolean(lesson.isTaxExempt)}
       disabled={isUpdating}
+      label={
+        lesson.paymentAllocations?.some(({ taxIndependent }) => taxIndependent)
+          ? "Новые оплаты без налога"
+          : undefined
+      }
       onChange={(isTaxExempt) =>
         actions.lessonTaxExemptChanged({ lessonId: lesson.id, isTaxExempt })
       }

@@ -14,6 +14,7 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { useUnit } from "effector-react";
 
 import { lessonsModel } from "@features";
+import { InfoTooltip } from "@shared";
 
 import { COARSE_POINTER_QUERY, PAYMENT_DATE_PRESETS } from "./LessonsFilters.constants";
 import * as Styled from "./LessonsFilters.styled";
@@ -58,16 +59,23 @@ export const LessonsFilters: FC = () => {
   return (
     <Styled.Container>
       <Styled.Row>
-        <FormControlLabel
-          control={
-            <Switch
-              checked={onlyUnpaid}
-              onChange={(e) => actions.setOnlyUnpaid(e.target.checked)}
-              size="small"
-            />
-          }
-          label="Только неоплаченные"
-        />
+        <Styled.SwitchWithInfo>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={onlyUnpaid}
+                onChange={(e) => actions.setOnlyUnpaid(e.target.checked)}
+                slotProps={{ input: { role: "switch" } }}
+                size="small"
+              />
+            }
+            label="Только неоплаченные"
+          />
+          <InfoTooltip
+            ariaLabel="Как работает фильтр «Только неоплаченные»"
+            title="Уроки с положительной стоимостью, за которые зачтено меньше стоимости. Включает частично оплаченные уроки и уроки с возвратами."
+          />
+        </Styled.SwitchWithInfo>
 
         <FormControlLabel
           control={

@@ -3,9 +3,8 @@ import type { CreatePaymentRefund } from "../../types";
 import { PaymentReceiptError } from "../../utils";
 import {
   fromKopecks,
-  lessonPaymentSnapshot,
   loadOwnedLessonsForPayment,
-  RECEIPT_INCLUDE,
+  materializeLegacyPayment,
   PAYMENT_CONFLICT,
   refundedKopecks,
 } from "../paymentReceipts";
@@ -57,30 +56,10 @@ export const materializeSingle = async (
   if (
     !lesson.isPaid ||
     !lesson.receivedAmount?.gt(0) ||
-    lesson.paymentAllocation ||
+    lesson.paymentAllocations.length > 0 ||
     lesson.updatedAt.toISOString() !== command.expectedRevision
   ) {
     throw new PaymentReceiptError(409, PAYMENT_CONFLICT);
   }
-  const receivedAt = lesson.paymentDate ?? lesson.startTime;
-  return tx.paymentReceipt.create({
-    data: {
-      tutorId,
-      studentId: lesson.studentId,
-      prospectName: lesson.studentId === null ? lesson.prospectName : null,
-      receivedAt,
-      amount: lesson.receivedAmount,
-      isStandalone: true,
-      allocations: {
-        create: {
-          ...lessonPaymentSnapshot(lesson),
-          lessonId: lesson.id,
-          amount: lesson.receivedAmount,
-          sourcePaymentDate: receivedAt,
-          hasPaymentDate: lesson.paymentDate !== null,
-        },
-      },
-    },
-    include: RECEIPT_INCLUDE,
-  });
+  return materializeLegacyPayment(tx, tutorId, lesson);
 };

@@ -12,6 +12,7 @@ type LessonTaxModeFieldProps = {
   hasStudent: boolean;
   isMobile: boolean;
   disabled: boolean;
+  independentPayments?: boolean;
   onChange: (choice: LessonTaxFormChoice) => void;
 };
 
@@ -22,6 +23,7 @@ export const LessonTaxModeField = ({
   hasStudent,
   isMobile,
   disabled,
+  independentPayments = false,
   onChange,
 }: LessonTaxModeFieldProps) => {
   const plannedMode = STUDENT_TAX_RULE_LABELS[inheritedMode];
@@ -32,6 +34,19 @@ export const LessonTaxModeField = ({
     savedChoice?.source === "automatic"
       ? "Сохранено автоматически"
       : savedChoice && LESSON_TAX_SOURCE_LABELS[savedChoice.source];
+  const modeHint =
+    savedSource ??
+    (hasManualChoice
+      ? `${LESSON_TAX_SOURCE_LABELS.manual}.`
+      : value === "inherited" && hasStudent && `Результат по настройке · ${plannedMode}`);
+  const helperText = independentPayments
+    ? [
+        modeHint,
+        "Для новых оплат. Налог по записанному поступлению можно изменить в его редакторе.",
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : modeHint;
 
   return (
     <TextField
@@ -55,12 +70,7 @@ export const LessonTaxModeField = ({
         },
       }}
       onChange={(event) => onChange(event.target.value as LessonTaxFormChoice)}
-      helperText={
-        savedSource ??
-        (hasManualChoice
-          ? `${LESSON_TAX_SOURCE_LABELS.manual}.`
-          : value === "inherited" && hasStudent && `Результат по настройке · ${plannedMode}`)
-      }
+      helperText={helperText}
     >
       {hasStudent && (
         <MenuItem value="inherited">
