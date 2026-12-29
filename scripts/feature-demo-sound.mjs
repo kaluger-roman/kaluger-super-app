@@ -9,27 +9,29 @@ import { checkMediaTools, loadNarrationManifest, probeMedia } from "./feature-de
 import { loadDemoScenario } from "./feature-demo/scenario.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const SPEECH_RATE = 140;
+const SPEECH_RATE = 110;
+const SHORT_TAKE_LIMIT_MS = 70_000;
+const PREVIOUS_TIMING = { speechRate: 140, shortTakeLimitMs: 60_000 };
 const LEAD_MS = 600;
 const GAP_MS = 1200;
 const TAIL_MS = 700;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const usage = "node scripts/feature-demo-sound.mjs plan|pack --slug <slug> [--standalone] [--take <audio.wav> ...]";
 
-const speechDurationMs = (text) => {
+const speechDurationMs = (text, speechRate) => {
   const words = text.trim().split(/\s+/).length;
-  return Math.max(1600, Math.ceil(words * 60_000 / SPEECH_RATE / 100) * 100 + 400);
+  return Math.max(1600, Math.ceil(words * 60_000 / speechRate / 100) * 100 + 400);
 };
 
 // Keep a short product demo in one generation. Split longer narrations at sentence boundaries
 // so a problem in one section need not consume a second generation of the whole video.
-export const buildSoundTakes = (chapters) => {
+export const buildSoundTakes = (chapters, { speechRate = SPEECH_RATE, shortTakeLimitMs = SHORT_TAKE_LIMIT_MS } = {}) => {
   const lines = chapters.flatMap((chapter, chapterIndex) => chapter.steps.map((step, stepIndex) => ({
-    chapterIndex, stepIndex, text: step.text, durationMs: speechDurationMs(step.text),
+    chapterIndex, stepIndex, text: step.text, durationMs: speechDurationMs(step.text, speechRate),
   })));
   const totalMs = LEAD_MS + TAIL_MS + lines.reduce((sum, line) => sum + line.durationMs, 0) +
     Math.max(0, lines.length - 1) * GAP_MS;
-  const limitMs = totalMs <= 60_000 ? 60_000 : 24_000;
+  const limitMs = totalMs <= shortTakeLimitMs ? shortTakeLimitMs : 24_000;
   const groups = [];
   let group = [];
   let durationMs = LEAD_MS + TAIL_MS;
@@ -127,6 +129,22 @@ export const parseSoundArgs = (args) => {
   return { command, slug, standalone, takes };
 };
 
+// Keep previously started recordings resumable when the default narration pace changes.
+export const loadOrCreateSoundPlan = (planPath, chapters, textHash, voiceHash) => {
+  const plan = { version: 1, textHash, voiceHash, takes: buildSoundTakes(chapters) };
+  if (!existsSync(planPath)) {
+    writeFileSync(planPath, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" });
+    return plan;
+  }
+  const saved = JSON.parse(readFileSync(planPath, "utf8"));
+  const previous = { ...plan, takes: buildSoundTakes(chapters, PREVIOUS_TIMING) };
+  const serialized = JSON.stringify(saved);
+  if (serialized !== JSON.stringify(plan) && serialized !== JSON.stringify(previous)) {
+    throw new Error("План озвучки отличается от сохранённой версии.");
+  }
+  return saved;
+};
+
 const preparePlan = async (options) => {
   const { directory, scenario, scenarioHash } = await loadDemoScenario(ROOT, options);
   const review = JSON.parse(readFileSync(join(directory, "review.json"), "utf8"));
@@ -145,11 +163,7 @@ const preparePlan = async (options) => {
   mkdirSync(soundDirectory, { recursive: true });
   // Only the fingerprint of the private voice reference is written to the local plan.
   const planPath = join(soundDirectory, "plan.json");
-  const plan = { version: 1, textHash, voiceHash, takes: buildSoundTakes(scenario.chapters) };
-  if (!existsSync(planPath)) writeFileSync(planPath, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" });
-  else if (JSON.stringify(JSON.parse(readFileSync(planPath, "utf8"))) !== JSON.stringify(plan)) {
-    throw new Error("План озвучки отличается от сохранённой версии.");
-  }
+  const plan = loadOrCreateSoundPlan(planPath, scenario.chapters, textHash, voiceHash);
   return { scenario, plan, planPath, directory: soundDirectory };
 };
 

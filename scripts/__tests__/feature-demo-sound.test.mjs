@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildSoundTakes, checkDemoReview, packSound, parseSoundArgs, soundCuts } from "../feature-demo-sound.mjs";
+import { buildSoundTakes, checkDemoReview, loadOrCreateSoundPlan, packSound, parseSoundArgs, soundCuts } from "../feature-demo-sound.mjs";
 import { loadNarrationManifest } from "../feature-demo/media.mjs";
 
 const chapter = (...texts) => ({ steps: texts.map((text) => ({ text })) });
@@ -28,6 +28,29 @@ test("a short demo uses one Sound take with the exact script and explicit quiet 
   assert.equal(take.transcript[0].start, 0.6);
   assert.equal(Math.round((take.transcript[1].start - take.transcript[0].end) * 1000), 1200);
   assert.ok(take.seconds > take.transcript.at(-1).end);
+});
+
+test("new demo plans leave more time for pronunciation and reuse existing plans", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "feature-demo-sound-pace-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const phrases = [
+    "Теперь возврат оплаты можно зафиксировать прямо в карточке урока. Откроем оплаченный урок Анны.",
+    "Нажмём «Возврат». По умолчанию подставлена вся доступная сумма — две тысячи рублей.",
+  ];
+  const chapters = [chapter(...phrases, ...phrases, ...phrases, ...phrases)];
+  const legacy = buildSoundTakes(chapters, { speechRate: 140, shortTakeLimitMs: 60_000 });
+  const current = buildSoundTakes(chapters);
+  assert.equal(legacy.length, 1);
+  assert.equal(current.length, 1);
+  assert.ok(current[0].seconds > legacy[0].seconds);
+  assert.ok(current[0].seconds <= 70);
+  assert.ok(current[0].transcript[0].end > legacy[0].transcript[0].end);
+  const path = join(directory, "plan.json");
+  const oldPlan = { version: 1, textHash: "text", voiceHash: "voice", takes: legacy };
+  writeFileSync(path, JSON.stringify(oldPlan));
+  assert.deepEqual(loadOrCreateSoundPlan(path, chapters, "text", "voice"), oldPlan);
+  assert.throws(() => loadOrCreateSoundPlan(path, chapters, "changed", "voice"), /отличается/);
+  assert.deepEqual(loadOrCreateSoundPlan(join(directory, "new.json"), chapters, "text", "voice").takes, current);
 });
 
 test("long demos use short independent takes and keep every phrase exactly once", () => {

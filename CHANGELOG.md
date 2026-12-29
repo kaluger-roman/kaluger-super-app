@@ -10,6 +10,7 @@
 - Allow reviewed, prepared voice tracks in feature demos and use a smooth click indicator without added focus outlines.
 - Use Terra Medium for feature demo scripts and their preflight review, reuse the saved Sound voice, and prepare synchronized narration tracks locally.
 - Make feature demos opt-in and expose the same workflow as a standalone feature-demo command for general product overviews.
+- Allow more time for Russian narration to articulate each phrase while preserving existing Sound recordings and resume plans.
 
 ## 2026-12-28
 
