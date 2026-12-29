@@ -61,6 +61,7 @@ export const attachPeerConnection = (
     config,
     role,
     localStream: null,
+    pendingRecoveryTracks: new Set(),
     remoteStream,
     cameraTrack: null,
     videoTransceiver: null,

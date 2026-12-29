@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-28
+
+### Added
+- Open a floating video-call window with two live participant tiles, a larger screen-share preview, microphone and camera controls, call return, and hangup in browsers supporting Document Picture-in-Picture.
+- Keep an available native peer-video Picture-in-Picture mode and supported system call controls in browsers without Document Picture-in-Picture.
+
+### Fixed
+- Mirror the local front-facing or unspecified camera preview while preserving the original orientation of shared screens, rear-camera previews, and transmitted video.
+- Keep participant previews and all four call controls visible in very short floating windows, and show accurate microphone and camera interruption and recovery states across call views.
+
 ## 2026-12-13
 
 ### Added

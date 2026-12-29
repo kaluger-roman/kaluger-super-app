@@ -1,7 +1,7 @@
 import type { FC } from "react";
 
 import { VideocamOff as VideocamOffIcon } from "@mui/icons-material";
-import { useMediaQuery } from "@mui/material";
+import { Tooltip, useMediaQuery } from "@mui/material";
 import { useUnit } from "effector-react";
 
 import { peerViewModel } from "../../model";
@@ -24,13 +24,14 @@ type TileContentProps = {
   media: CallMediaState;
   stream: MediaStream | null;
   config: TileVariantConfig;
+  videoStatus: string | null;
 };
 
-export const TileContent: FC<TileContentProps> = ({ name, media, stream, config }) => {
+export const TileContent: FC<TileContentProps> = ({ name, media, stream, config, videoStatus }) => {
   const isPeerInterrupted = useUnit(peerViewModel.$isPeerInterrupted);
   const interrupted = config.isPeer && isPeerInterrupted;
   const kind = getTileContentKind(media);
-  const showVideo = kind !== "placeholder";
+  const showVideo = kind !== "placeholder" && !videoStatus;
   const shortStage = useMediaQuery(SHORT_STAGE_QUERY);
 
   return (
@@ -48,7 +49,18 @@ export const TileContent: FC<TileContentProps> = ({ name, media, stream, config 
         <Styled.PlaceholderColumn>
           <CallAvatar name={name} size={config.avatarSize} isSelf={config.selfAvatar} />
           {interrupted && <InterruptionLabel />}
-          {!interrupted && config.showCameraLabel && (
+          {videoStatus && (
+            <Tooltip title={videoStatus}>
+              <Styled.SelfInterruptionLabel
+                variant="caption"
+                role="status"
+                aria-label={videoStatus}
+              >
+                {config.showCameraLabel ? videoStatus : <VideocamOffIcon fontSize="small" />}
+              </Styled.SelfInterruptionLabel>
+            </Tooltip>
+          )}
+          {!interrupted && !videoStatus && config.showCameraLabel && (
             <Styled.PlaceholderLabel variant="body2">
               <VideocamOffIcon fontSize="small" />
               {getCameraLabel(media)}

@@ -41,9 +41,48 @@ export const isStudentOnline = async (studentUserId: string): Promise<boolean> =
 };
 
 export const seedStudentAuthInBrowser = async (page: Page, token: string): Promise<void> => {
-  await page.addInitScript((studentToken) => {
-    window.localStorage.setItem("studentToken", studentToken);
-  }, token);
+  const marker = `e2eStudentAuth:${crypto.randomUUID()}`;
+  await page.addInitScript(
+    ({ studentToken, seedMarker }) => {
+      // Seed this page once so reloads, token rotation and logout use the real session lifecycle.
+      if (sessionStorage.getItem(seedMarker)) return;
+      sessionStorage.setItem(seedMarker, "1");
+      const ownerOf = (value: string): string | null => {
+        try {
+          const part = value.split(".")[1];
+          if (!part) return null;
+          const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/"))) as {
+            studentUserId?: unknown;
+          };
+          return typeof claims.studentUserId === "string" ? claims.studentUserId : null;
+        } catch {
+          return null;
+        }
+      };
+      type StoredSession = { role?: string; token?: string; id?: unknown };
+      let active: StoredSession | null = null;
+      try {
+        active = JSON.parse(localStorage.getItem("appSession") ?? "null") as StoredSession | null;
+      } catch {
+        // Re-seed invalid session storage just as for a different account.
+      }
+      const owner = ownerOf(studentToken);
+      const sameStudent =
+        active?.role === "student" &&
+        typeof active.token === "string" &&
+        typeof active.id === "string" &&
+        (active.token === studentToken || (owner !== null && ownerOf(active.token) === owner));
+      if (!sameStudent) {
+        localStorage.removeItem("appSession");
+        localStorage.removeItem("authToken");
+      }
+      // An explicit seed may reuse a tab previously bound to a different or signed-out session.
+      sessionStorage.removeItem("appTabSession");
+      sessionStorage.removeItem("sessionReplacedInThisTab");
+      localStorage.setItem("studentToken", studentToken);
+    },
+    { studentToken: token, seedMarker: marker }
+  );
 };
 
 export const deleteStudentCard = async (tutorToken: string, studentId: string): Promise<void> => {

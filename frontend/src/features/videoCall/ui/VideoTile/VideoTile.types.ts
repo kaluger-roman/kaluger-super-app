@@ -61,9 +61,3 @@ export type GestureInput = {
   scale: number;
   point: GesturePoint;
 };
-
-export type PipMediaSession = {
-  setActionHandler: (action: string, handler: (() => void) | null) => void;
-};
-
-export type AutoPictureInPictureVideo = HTMLVideoElement & { autoPictureInPicture: boolean };

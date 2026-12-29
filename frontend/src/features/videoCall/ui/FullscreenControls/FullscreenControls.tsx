@@ -6,7 +6,12 @@ import { FullscreenBottomBar } from "./FullscreenBottomBar";
 import { useControlsFocus } from "./FullscreenControls.hooks";
 import * as Styled from "./FullscreenControls.styled";
 import { FullscreenTopBar } from "./FullscreenTopBar";
-import { callBannerModel, callFullscreenModel, peerViewModel } from "../../model";
+import {
+  callBannerModel,
+  callFullscreenModel,
+  callPictureInPictureLifecycleModel,
+  peerViewModel,
+} from "../../model";
 import { CALL_CONTROLS_ATTR } from "../../videoCall.constants";
 import { CallStatusBanner } from "../CallStatusBanner";
 import { PeerAudioNotice } from "../PeerAudioNotice";
@@ -15,7 +20,9 @@ import { PeerAudioNotice } from "../PeerAudioNotice";
 // shown while the bars are hidden, as on the tile.
 export const FullscreenControls: FC = () => {
   const visible = useUnit(callFullscreenModel.$controlsVisible);
-  const bannerText = useUnit(callBannerModel.$callBannerText);
+  const callBanner = useUnit(callBannerModel.$callBannerText);
+  const pipError = useUnit(callPictureInPictureLifecycleModel.$errorText);
+  const bannerText = [callBanner, pipError].filter(Boolean).join(" ");
   const audioNotice = useUnit(peerViewModel.$peerAudioNotice);
   const focusHandlers = useControlsFocus();
 

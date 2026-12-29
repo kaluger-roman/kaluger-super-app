@@ -2,13 +2,22 @@ import type { FC } from "react";
 
 import { useUnit } from "effector-react";
 
-import { callBannerModel, callFullscreenModel, callModel, peerViewModel } from "../../model";
+import {
+  callBannerModel,
+  callFullscreenModel,
+  callModel,
+  callPictureInPictureMediaModel,
+  callPictureInPictureLifecycleModel,
+  peerViewModel,
+} from "../../model";
+import { CONNECTING_TEXT } from "../../videoCall.constants";
 import { formatCallDuration } from "../../videoCall.helpers";
 import { BackgroundAudioHint } from "../BackgroundAudioHint";
 import { CallControlBar } from "../CallControlBar";
 import { CallStatusBanner } from "../CallStatusBanner";
 import { FullscreenControls } from "../FullscreenControls";
 import { PeerAudio } from "../PeerAudio";
+import { PictureInPictureToggleButton } from "../PictureInPictureToggleButton";
 import { VideoTile } from "../VideoTile";
 import {
   useCallActivity,
@@ -26,7 +35,13 @@ export const ActiveCallScreen: FC = () => {
   const isPeerInterrupted = useUnit(peerViewModel.$isPeerInterrupted);
   const localStream = useUnit(callModel.$localTileStream);
   const remoteStream = useUnit(callModel.$remoteStream);
-  const bannerText = useUnit(callBannerModel.$callBannerText);
+  const selfTile = useUnit(callPictureInPictureMediaModel.$selfTile);
+  const peerTile = useUnit(callPictureInPictureMediaModel.$peerTile);
+  const selfVideoStatus =
+    localStream && selfTile.videoStatus !== CONNECTING_TEXT ? selfTile.videoStatus : null;
+  const callBanner = useUnit(callBannerModel.$callBannerText);
+  const pipError = useUnit(callPictureInPictureLifecycleModel.$errorText);
+  const bannerText = [callBanner, pipError].filter(Boolean).join(" ");
   const isFullscreen = useUnit(callFullscreenModel.$isFullscreen);
   const isCursorHidden = useUnit(callFullscreenModel.$isCursorHidden);
   const activityHandlers = useCallActivity();
@@ -52,11 +67,14 @@ export const ActiveCallScreen: FC = () => {
       {!isFullscreen && (
         <Styled.Header>
           <Styled.HeaderInfo>
-            <Styled.PeerName variant="h6">{peerName}</Styled.PeerName>
+            <Styled.PeerName variant="h6" noWrap title={peerName}>
+              {peerName}
+            </Styled.PeerName>
             <Styled.CallTimer variant="body2">
               {formatCallDuration(durationSeconds)}
             </Styled.CallTimer>
           </Styled.HeaderInfo>
+          <PictureInPictureToggleButton />
         </Styled.Header>
       )}
 
@@ -80,7 +98,7 @@ export const ActiveCallScreen: FC = () => {
             name={peerName}
             media={peerMedia}
             variant={isFullscreen ? "fullscreen" : "remote"}
-            stream={remoteStream}
+            stream={peerTile.stream ?? remoteStream}
           />
         </Styled.RemoteWrap>
 
@@ -90,7 +108,8 @@ export const ActiveCallScreen: FC = () => {
               name="Вы"
               media={selfMedia}
               variant={compactPip ? "selfCompact" : "self"}
-              stream={localStream}
+              stream={selfTile.stream ?? localStream}
+              videoStatus={selfVideoStatus}
             />
           </Styled.LocalPip>
         )}

@@ -2,16 +2,13 @@ import type { FC } from "react";
 
 import {
   CallEnd as CallEndIcon,
-  Mic as MicIcon,
-  MicOff as MicOffIcon,
   ScreenShare as ScreenShareIcon,
   StopScreenShare as StopScreenShareIcon,
-  Videocam as VideocamIcon,
-  VideocamOff as VideocamOffIcon,
 } from "@mui/icons-material";
 import { useUnit } from "effector-react";
 
 import { callModel } from "../../model";
+import { CallMediaDeviceButton } from "../CallMediaDeviceButton";
 import { RoundCallButton } from "../RoundCallButton";
 import * as Styled from "./CallControlBar.styled";
 
@@ -28,25 +25,8 @@ export const CallControlBar: FC = () => {
 
   return (
     <Styled.BarBox>
-      <RoundCallButton
-        $tone={selfMedia.micOn ? "neutral" : "danger"}
-        $size={56}
-        disabled={!localMediaReady}
-        onClick={() => actions.toggleMic()}
-        aria-label={selfMedia.micOn ? "Выключить микрофон" : "Включить микрофон"}
-      >
-        {selfMedia.micOn ? <MicIcon /> : <MicOffIcon />}
-      </RoundCallButton>
-
-      <RoundCallButton
-        $tone={selfMedia.cameraOn ? "neutral" : "danger"}
-        $size={56}
-        disabled={!localMediaReady}
-        onClick={() => actions.toggleCamera()}
-        aria-label={selfMedia.cameraOn ? "Выключить камеру" : "Включить камеру"}
-      >
-        {selfMedia.cameraOn ? <VideocamIcon /> : <VideocamOffIcon />}
-      </RoundCallButton>
+      <CallMediaDeviceButton device="mic" size={56} onToggle={() => actions.toggleMic()} />
+      <CallMediaDeviceButton device="camera" size={56} onToggle={() => actions.toggleCamera()} />
 
       {screenShareSupported && (
         <RoundCallButton

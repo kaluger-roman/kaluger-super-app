@@ -1,14 +1,25 @@
 // @vitest-isolate: a timed-out async act must not affect other React test files.
 import { ThemeProvider } from "@mui/material";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { createWatch, fork, scopeBind } from "effector";
+import { allSettled, createWatch, fork, scopeBind } from "effector";
 import type { Scope } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { theme } from "@shared";
 
-import { callFullscreenModel, callModel, callPresenceModel, callResumeModel } from "../../../model";
+import {
+  callFullscreenModel,
+  callModel,
+  callPictureInPictureLifecycleModel,
+  callPictureInPictureModel,
+  callPresenceModel,
+  callResumeModel,
+} from "../../../model";
+import {
+  createPictureInPictureWindow,
+  installDocumentPictureInPicture,
+} from "../../../model/__tests__/fakePictureInPicture";
 import {
   CONTROLS_AUTO_HIDE_MS,
   CONTROLS_REVEAL_GUARD_MS,
@@ -28,10 +39,16 @@ const peerMedia = (overrides: Partial<CallMediaState> = {}): CallMediaState => (
   ...overrides,
 });
 
-const createScope = (media: CallMediaState = peerMedia(), controlsVisible = true) =>
+const createScope = (
+  media: CallMediaState = peerMedia(),
+  controlsVisible = true,
+  callId: string | null = null
+) =>
   fork({
     values: [
       [callModel.$callPhase, "active"],
+      [callModel.$callId, callId],
+      [callModel.$callRole, callId ? "tutor" : null],
       [callModel.$outgoingCallPeer, { name: PEER_NAME, role: "student" }],
       [callModel.$callDurationSeconds, 65],
       [callModel.$peerMediaState, media],
@@ -97,6 +114,42 @@ afterEach(() => {
 
 // Rendering both control bars and resolving accessible roles can exceed 5s on a busy runner.
 describe("FullscreenControls", () => {
+  it("opens picture-in-picture through the fullscreen top bar and leaves fullscreen selected", async () => {
+    const opener = createPictureInPictureWindow();
+    const browser = installDocumentPictureInPicture(opener.window);
+    onTestFinished(() => {
+      browser.dispose();
+      opener.dispose();
+    });
+    const scope = createScope(peerMedia(), true, "call-fullscreen");
+    renderControls(scope);
+    const owner = { callId: "call-fullscreen", opener: opener.window };
+    try {
+      await act(async () => {
+        await allSettled(callPictureInPictureModel.hostMounted, { scope, params: owner });
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Картинка в картинке" }));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(browser.request).toHaveBeenCalledTimes(1);
+      const ticket = scope.getState(callPictureInPictureLifecycleModel.$openWindow)?.ticket;
+      if (!ticket) throw new Error("Expected a window");
+      await act(async () => {
+        await allSettled(callPictureInPictureLifecycleModel.returnRequested, {
+          scope,
+          params: ticket,
+        });
+      });
+      expect(scope.getState(callFullscreenModel.$isFullscreen)).toBe(true);
+      expect(screen.getByRole("button", { name: "Свернуть" })).toBeVisible();
+    } finally {
+      await act(async () => {
+        await allSettled(callPictureInPictureModel.hostUnmounted, { scope, params: owner });
+      });
+    }
+  });
+
   it("should show the peer, the call time and «Свернуть» on top and the call buttons below", () => {
     renderControls(createScope());
 

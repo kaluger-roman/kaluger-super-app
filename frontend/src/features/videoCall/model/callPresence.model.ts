@@ -1,4 +1,4 @@
-import { combine, createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, sample, scopeBind } from "effector";
 
 import type { PeerPresenceState } from "../videoCall.types";
 import * as callModel from "./call.model";
@@ -13,7 +13,7 @@ import {
   toShownPeerPresence,
   watchLocalTrackMutes,
 } from "./callPresence.helpers";
-import type { LocalTrackMutes, PresenceReport } from "./callPresence.types";
+import type { LocalPresenceStreams, LocalTrackMutes, PresenceReport } from "./callPresence.types";
 import type { CallRole } from "./signaling.types";
 
 export const $isVisible = createStore(readInitialVisibility());
@@ -41,14 +41,19 @@ export const mediaConnectionChanged = createEvent<boolean>();
 // The own microphone and camera tracks of the call, new ones after the system stopped the old.
 export const localTracksChanged = createEvent<MediaStream>();
 const localTrackMutesChanged = createEvent<LocalTrackMutes>();
+const trackMuteChanged = createEvent();
 
 export const reportPresenceFx = createEffect((report: PresenceReport) => reportPresence(report));
 
-// Track events fire outside any scope, as the rest of the call flow does.
-const watchLocalTracksFx = createEffect((stream: MediaStream): LocalTrackMutes => {
-  watchLocalTrackMutes(stream, () => localTrackMutesChanged(readLocalTrackMutes(stream)));
-  return readLocalTrackMutes(stream);
-});
+// Track callbacks read the current video source, even if a camera starts or stops sharing later.
+const watchLocalTracksFx = createEffect(
+  ({ local, screen }: LocalPresenceStreams): LocalTrackMutes => {
+    const changed = scopeBind(trackMuteChanged, { safe: true });
+    if (local) watchLocalTrackMutes(local, changed);
+    if (screen) watchLocalTrackMutes(screen, changed);
+    return readLocalTrackMutes(local, screen);
+  }
+);
 
 sample({ clock: visibilityChanged, target: $isVisible });
 
@@ -57,7 +62,11 @@ sample({
   fn: ({ localStream }) => localStream,
   target: localTracksChanged,
 });
-sample({ clock: localTracksChanged, target: watchLocalTracksFx });
+sample({
+  clock: [localTracksChanged, callModel.$screenStream.updates, trackMuteChanged],
+  source: { local: callModel.$localStream, screen: callModel.$screenStream },
+  target: watchLocalTracksFx,
+});
 sample({ clock: watchLocalTracksFx.doneData, target: localTrackMutesChanged });
 sample({
   clock: localTrackMutesChanged,

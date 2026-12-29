@@ -1,21 +1,37 @@
 import { ThemeProvider } from "@mui/material";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { fork } from "effector";
+import { allSettled, fork } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { theme } from "@shared";
 
-import { callFullscreenModel, callModel, callPresenceModel, callResumeModel } from "../../../model";
+import { createDomMediaStream, installPipMediaAdapter } from "../../../__tests__/FakePipCall";
+import {
+  callFullscreenModel,
+  callModel,
+  callPictureInPictureLifecycleModel,
+  callPictureInPictureModel,
+  callPresenceModel,
+  callResumeModel,
+} from "../../../model";
+import {
+  createPictureInPictureWindow,
+  installDocumentPictureInPicture,
+} from "../../../model/__tests__/fakePictureInPicture";
+import { createFakeTrack, setTrackMutedBySystem } from "../../../model/__tests__/fakeWebrtc";
 import type { CallPhase } from "../../../model/call.types";
+import { sendCallSignalFx } from "../../../model/callTransport.model";
 import type { CallRole } from "../../../model/signaling.types";
+import { resetWebRtcAdapter } from "../../../model/webrtc.helpers";
 import type { PeerPresenceState } from "../../../videoCall.types";
 import { ActiveCallScreen } from "../ActiveCallScreen";
 
 const PEER_NAME = "Иван Смирнов";
 
 type ScreenOptions = {
+  callId?: string | null;
   peerSharing?: boolean;
   selfCameraOn?: boolean;
   phase?: CallPhase;
@@ -35,6 +51,7 @@ const ON_SCREEN: PeerPresenceState = {
 };
 
 const renderScreen = ({
+  callId = null,
   peerSharing = false,
   selfCameraOn = true,
   phase = "active",
@@ -47,8 +64,10 @@ const renderScreen = ({
   ownTransportLost = false,
 }: ScreenOptions = {}) => {
   const scope = fork({
+    handlers: [[sendCallSignalFx, () => undefined]],
     values: [
       [callModel.$callRole, role],
+      [callModel.$callId, callId],
       [callPresenceModel.$peerPresence, peerPresence],
       [callPresenceModel.$mediaConnectionLost, mediaLost],
       [callResumeModel.$isOwnTransportLost, ownTransportLost],
@@ -91,6 +110,59 @@ const tap = (target: Element, pointerId = 1, x = 200) => {
 };
 
 describe("ActiveCallScreen", () => {
+  it("opens picture-in-picture from the header and leaves the same audio element and screen intact", async () => {
+    const opener = createPictureInPictureWindow();
+    const browser = installDocumentPictureInPicture(opener.window);
+    onTestFinished(() => {
+      browser.dispose();
+      opener.dispose();
+    });
+    const { scope } = renderScreen({ callId: "call-main-screen" });
+    const owner = { callId: "call-main-screen", opener: opener.window };
+    try {
+      await act(async () => {
+        await allSettled(callPictureInPictureModel.hostMounted, { scope, params: owner });
+      });
+      const audio = screen.getByTestId("peer-audio");
+      await userEvent.click(screen.getByRole("button", { name: "Картинка в картинке" }));
+      expect(browser.request).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByTestId("peer-audio")).toEqual([audio]);
+      expect(isFullscreen(scope)).toBe(false);
+    } finally {
+      await act(async () => {
+        await allSettled(callPictureInPictureModel.hostUnmounted, { scope, params: owner });
+      });
+    }
+  });
+
+  it("shows a denied picture-in-picture request together with the existing connecting status", async () => {
+    const opener = createPictureInPictureWindow();
+    const browser = installDocumentPictureInPicture(opener.window);
+    onTestFinished(() => {
+      browser.dispose();
+      opener.dispose();
+    });
+    browser.request.mockRejectedValueOnce(new DOMException("Denied", "NotAllowedError"));
+    const { scope } = renderScreen({ phase: "connecting", callId: "call-pip-denied" });
+    const owner = { callId: "call-pip-denied", opener: opener.window };
+    try {
+      await act(async () => {
+        await allSettled(callPictureInPictureModel.hostMounted, { scope, params: owner });
+        await allSettled(callPictureInPictureLifecycleModel.openRequested, {
+          scope,
+          params: owner,
+        });
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("Соединение…");
+      expect(screen.getByRole("status")).toHaveTextContent("Не удалось открыть");
+      expect(scope.getState(callModel.$callPhase)).toBe("connecting");
+    } finally {
+      await act(async () => {
+        await allSettled(callPictureInPictureModel.hostUnmounted, { scope, params: owner });
+      });
+    }
+  });
+
   it("should shrink the own tile while the peer shares a screen", () => {
     renderScreen({ peerSharing: true });
     expect(screen.getByTestId("local-pip")).toHaveAttribute("data-compact", "true");
@@ -110,6 +182,32 @@ describe("ActiveCallScreen", () => {
   it("should show the connecting banner until media connects", () => {
     renderScreen({ phase: "connecting" });
     expect(screen.getByRole("status")).toHaveTextContent("Соединение…");
+  });
+
+  it("keeps a single connecting message while the attached peer stream has no video track", async () => {
+    installPipMediaAdapter();
+    const { scope } = renderScreen({ callId: "call-connecting", phase: "connecting" });
+    const local = createDomMediaStream();
+    local.addTrack(createFakeTrack("audio") as unknown as MediaStreamTrack);
+    local.addTrack(createFakeTrack("video") as unknown as MediaStreamTrack);
+    try {
+      await act(async () => {
+        await allSettled(callModel.localMediaAttached, {
+          scope,
+          params: { localStream: local, remoteStream: createDomMediaStream() },
+        });
+      });
+      expect(screen.getAllByText("Соединение…")).toHaveLength(1);
+      expect(screen.getByRole("status")).toHaveTextContent("Соединение…");
+    } finally {
+      await act(async () => {
+        await allSettled(callModel.callTerminated, {
+          scope,
+          params: { address: { callId: "call-connecting", role: "tutor" }, signal: null },
+        });
+      });
+      resetWebRtcAdapter();
+    }
   });
 
   it("should not show the connecting banner once connected", () => {
@@ -168,6 +266,203 @@ describe("ActiveCallScreen", () => {
     renderScreen();
     expect(screen.queryByText("Восстанавливаем связь…")).not.toBeInTheDocument();
     expect(screen.queryByText("Ученик свернул приложение")).not.toBeInTheDocument();
+  });
+
+  it("shows a known video interruption before peer presence changes and restores the same tile", async () => {
+    installPipMediaAdapter();
+    const { scope } = renderScreen({ callId: "call-interrupted" });
+    const local = createDomMediaStream();
+    const remote = createDomMediaStream();
+    const peerCamera = createFakeTrack("video");
+    remote.addTrack(peerCamera as unknown as MediaStreamTrack);
+    remote.addTrack(createFakeTrack("audio") as unknown as MediaStreamTrack);
+    local.addTrack(createFakeTrack("video") as unknown as MediaStreamTrack);
+    local.addTrack(createFakeTrack("audio") as unknown as MediaStreamTrack);
+    try {
+      await act(async () => {
+        await allSettled(callModel.localMediaAttached, {
+          scope,
+          params: { localStream: local, remoteStream: remote },
+        });
+      });
+      const stage = screen.getByTestId("remote-stage");
+      const video = stage.querySelector("video");
+      expect(video).toBeVisible();
+      await act(async () => setTrackMutedBySystem(peerCamera, true));
+      expect(within(stage).getByText("Восстанавливаем связь…")).toBeVisible();
+      expect(video).not.toBeVisible();
+      await act(async () => setTrackMutedBySystem(peerCamera, false));
+      expect(within(stage).queryByText("Восстанавливаем связь…")).not.toBeInTheDocument();
+      expect(stage.querySelector("video")).toBe(video);
+      expect(video).toBeVisible();
+    } finally {
+      await act(async () => {
+        await allSettled(callModel.callTerminated, {
+          scope,
+          params: { address: { callId: "call-interrupted", role: "tutor" }, signal: null },
+        });
+      });
+      resetWebRtcAdapter();
+    }
+  });
+
+  it("shows own microphone and camera interruptions in both regular and fullscreen controls", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    installPipMediaAdapter();
+    const { scope } = renderScreen({ callId: "interrupted-own-devices" });
+    const local = createDomMediaStream();
+    const remote = createDomMediaStream();
+    const camera = createFakeTrack("video");
+    const mic = createFakeTrack("audio");
+    local.addTrack(camera as unknown as MediaStreamTrack);
+    local.addTrack(mic as unknown as MediaStreamTrack);
+    remote.addTrack(createFakeTrack("video") as unknown as MediaStreamTrack);
+    remote.addTrack(createFakeTrack("audio") as unknown as MediaStreamTrack);
+    try {
+      await act(async () => {
+        await allSettled(callModel.localMediaAttached, {
+          scope,
+          params: { localStream: local, remoteStream: remote },
+        });
+        setTrackMutedBySystem(camera, true);
+        setTrackMutedBySystem(mic, true);
+      });
+      const cameraButton = () => screen.getByRole("button", { name: "Выключить камеру" });
+      const micButton = () => screen.getByRole("button", { name: "Выключить микрофон" });
+      expect(cameraButton()).toHaveAccessibleDescription("Камера временно недоступна");
+      expect(micButton()).toHaveAccessibleDescription("Микрофон временно недоступен");
+      fireEvent.click(screen.getByRole("button", { name: "Во весь экран" }));
+      expect(cameraButton()).toHaveAccessibleDescription("Камера временно недоступна");
+      expect(micButton()).toHaveAccessibleDescription("Микрофон временно недоступен");
+      expect(cameraButton()).toBeEnabled();
+      expect(micButton()).toBeEnabled();
+      await act(async () => {
+        setTrackMutedBySystem(camera, false);
+        setTrackMutedBySystem(mic, false);
+      });
+      expect(cameraButton()).not.toHaveAttribute("aria-describedby");
+      expect(micButton()).not.toHaveAttribute("aria-describedby");
+    } finally {
+      await act(async () => {
+        const ending = allSettled(callModel.callTerminated, {
+          scope,
+          params: { address: { callId: "interrupted-own-devices", role: "tutor" }, signal: null },
+        });
+        await vi.runAllTimersAsync();
+        await ending;
+      });
+      resetWebRtcAdapter();
+    }
+  });
+
+  it.each([
+    { source: "camera", status: "Камера временно недоступна" },
+    { source: "screen", status: "Демонстрация экрана временно недоступна" },
+  ])(
+    "shows interruption of the own $source in the regular call and restores its preview",
+    async ({ source, status }) => {
+      installPipMediaAdapter();
+      const { scope } = renderScreen({ callId: "interrupted-own-video" });
+      const local = createDomMediaStream();
+      const remote = createDomMediaStream();
+      const camera = createFakeTrack("video");
+      const display = createDomMediaStream();
+      const displayTrack = createFakeTrack("video");
+      local.addTrack(camera as unknown as MediaStreamTrack);
+      local.addTrack(createFakeTrack("audio") as unknown as MediaStreamTrack);
+      remote.addTrack(createFakeTrack("video") as unknown as MediaStreamTrack);
+      remote.addTrack(createFakeTrack("audio") as unknown as MediaStreamTrack);
+      display.addTrack(displayTrack as unknown as MediaStreamTrack);
+      try {
+        await act(async () => {
+          await allSettled(callModel.localMediaAttached, {
+            scope,
+            params: { localStream: local, remoteStream: remote },
+          });
+          if (source === "screen") {
+            await allSettled(callModel.screenStreamChanged, { scope, params: display });
+            await allSettled(callModel.selfMediaStateChanged, {
+              scope,
+              params: { ...scope.getState(callModel.$selfMediaState), screenSharing: true },
+            });
+          }
+        });
+        const tile = screen.getByTestId("local-pip");
+        const video = tile.querySelector("video");
+        const track = source === "screen" ? displayTrack : camera;
+        expect(video).toBeVisible();
+        await act(async () => setTrackMutedBySystem(track, true));
+        expect(within(tile).getByRole("status", { name: status })).toBeVisible();
+        expect(video).not.toBeVisible();
+        expect(scope.getState(callModel.$selfMediaState).cameraOn).toBe(true);
+        expect(scope.getState(callModel.$selfMediaState).screenSharing).toBe(source === "screen");
+        await act(async () => setTrackMutedBySystem(track, false));
+        expect(within(tile).queryByRole("status", { name: status })).not.toBeInTheDocument();
+        expect(tile.querySelector("video")).toBe(video);
+        expect(video).toBeVisible();
+      } finally {
+        await act(async () => {
+          await allSettled(callModel.callTerminated, {
+            scope,
+            params: { address: { callId: "interrupted-own-video", role: "tutor" }, signal: null },
+          });
+        });
+        resetWebRtcAdapter();
+      }
+    }
+  );
+
+  it("hides sharing layout and zoom controls while the peer's shared screen track is interrupted", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    installPipMediaAdapter();
+    const { scope } = renderScreen({ callId: "call-interrupted-share", peerSharing: true });
+    const local = createDomMediaStream();
+    const remote = createDomMediaStream();
+    const sharedScreen = createFakeTrack("video");
+    remote.addTrack(sharedScreen as unknown as MediaStreamTrack);
+    remote.addTrack(createFakeTrack("audio") as unknown as MediaStreamTrack);
+    local.addTrack(createFakeTrack("video") as unknown as MediaStreamTrack);
+    local.addTrack(createFakeTrack("audio") as unknown as MediaStreamTrack);
+    try {
+      await act(async () => {
+        await allSettled(callModel.localMediaAttached, {
+          scope,
+          params: { localStream: local, remoteStream: remote },
+        });
+      });
+      expect(screen.getByTestId("local-pip")).toHaveAttribute("data-compact", "true");
+      expect(screen.getByText("Демонстрация экрана")).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Во весь экран" }));
+      expect(screen.getByRole("button", { name: "Увеличить" })).toBeVisible();
+      await act(async () => setTrackMutedBySystem(sharedScreen, true));
+      expect(screen.getByText("Восстанавливаем связь…")).toBeVisible();
+      expect(screen.queryByText("Демонстрация экрана")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Увеличить" })).not.toBeInTheDocument();
+      expect(isFullscreen(scope)).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Свернуть" }));
+      expect(screen.getByTestId("local-pip")).toHaveAttribute("data-compact", "false");
+      await act(async () => setTrackMutedBySystem(sharedScreen, false));
+      expect(screen.getByTestId("local-pip")).toHaveAttribute("data-compact", "true");
+      expect(screen.getByText("Демонстрация экрана")).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Во весь экран" }));
+      expect(screen.getByRole("button", { name: "Увеличить" })).toBeVisible();
+    } finally {
+      await act(async () => {
+        const ending = allSettled(callModel.callTerminated, {
+          scope,
+          params: { address: { callId: "call-interrupted-share", role: "tutor" }, signal: null },
+        });
+        await vi.runAllTimersAsync();
+        await ending;
+      });
+      resetWebRtcAdapter();
+    }
   });
 
   it("should drop the camera-off label from the compact own tile", () => {

@@ -33,6 +33,8 @@ export const Header = styled(Box)({
 export const HeaderInfo = styled(Box)({
   display: "flex",
   flexDirection: "column",
+  flex: 1,
+  minWidth: 0,
 });
 
 export const PeerName = styled(Typography)({
