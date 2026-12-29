@@ -1,7 +1,7 @@
 import type { FC, ReactNode } from "react";
 
 import type { NewsItem } from "@shared";
-import { formatDate } from "@shared";
+import { API_BASE_URL, formatDate } from "@shared";
 
 import * as Styled from "./NewsCard.styled";
 
@@ -34,6 +34,16 @@ export const NewsCard: FC<NewsCardProps> = ({ news }) => {
         </Styled.Title>
         <Styled.DateText variant="body2">{formatDate(new Date(news.publishedAt))}</Styled.DateText>
         <Styled.ContentBox>{renderContent(news.content)}</Styled.ContentBox>
+        {news.videoFile && (
+          <Styled.Video
+            src={`${API_BASE_URL}/news/videos/${encodeURIComponent(news.videoFile)}`}
+            aria-label={`Видео: ${news.title}`}
+            controls
+            playsInline
+            preload="none"
+            crossOrigin="anonymous"
+          />
+        )}
       </Styled.StyledCardContent>
     </Styled.StyledCard>
   );

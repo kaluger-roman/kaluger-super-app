@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 
 import { PrismaClient } from "@prisma/client";
+import { isNewsVideoFile, newsVideoExists } from "../utils/newsVideo";
 
 const prisma = new PrismaClient();
 const NEWS_DIR = path.resolve(__dirname, "../../prisma/news");
@@ -11,6 +12,7 @@ type NewsEntry = {
   content: string;
   version: string;
   publishedAt: string;
+  videoFile?: string;
 };
 
 const main = async () => {
@@ -32,6 +34,7 @@ const main = async () => {
 
     let created = 0;
     let skipped = 0;
+    let updated = 0;
 
     for (const file of files) {
       const filePath = path.join(NEWS_DIR, file);
@@ -41,8 +44,23 @@ const main = async () => {
         where: { version: entry.version },
       });
 
+      if (
+        entry.videoFile !== undefined &&
+        (!isNewsVideoFile(entry.videoFile) || !newsVideoExists(entry.videoFile))
+      ) {
+        throw new Error(`Видеофайл отсутствует или имеет неверное имя: ${file}`);
+      }
+
       if (existing) {
-        skipped++;
+        if (entry.videoFile !== undefined && existing.videoFile !== entry.videoFile) {
+          await prisma.newsItem.update({
+            where: { id: existing.id },
+            data: { videoFile: entry.videoFile },
+          });
+          updated++;
+        } else {
+          skipped++;
+        }
         continue;
       }
 
@@ -51,6 +69,7 @@ const main = async () => {
           title: entry.title,
           content: entry.content,
           version: entry.version,
+          videoFile: entry.videoFile,
           publishedAt: new Date(entry.publishedAt),
         },
       });
@@ -59,7 +78,9 @@ const main = async () => {
       console.log(`Создана новость: "${entry.title}" (версия: ${entry.version})`);
     }
 
-    console.log(`Синхронизация завершена: создано ${created}, пропущено ${skipped}`);
+    console.log(
+      `Синхронизация завершена: создано ${created}, дополнено видео ${updated}, пропущено ${skipped}`
+    );
   } catch (error) {
     console.error("Ошибка синхронизации новостей:", error);
     process.exit(1);

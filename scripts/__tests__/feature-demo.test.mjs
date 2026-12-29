@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs, sourceIdentity } from "../feature-demo.mjs";
+import { loadDemoScenario } from "../feature-demo/scenario.mjs";
 import { encodeChapter, joinChapters, loadNarrationManifest, prepareNarration, probeMedia } from "../feature-demo/media.mjs";
 import {
   chapterMetadata, formatTimecode, minimumStepMs, renderPlayer, resultHoldMs,
@@ -44,6 +45,26 @@ test("every documented story is mapped to a recorded chapter or an explicit omis
   const invalidStep = scenario();
   invalidStep.chapters[0].steps[0].run = null;
   assert.throws(() => validateScenario(invalidStep, ids), /text и run/);
+});
+
+test("a standalone overview can be loaded without a spec or auto-feature state", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "standalone-feature-demo-"));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const options = parseArgs(["--slug", "lessons-overview", "--standalone", "--silent"]);
+  assert.equal(options.standalone, true);
+  const directory = join(root, ".codex/workflow/feature-demo", "lessons-overview");
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, "scenario.mjs"), `export default {
+    title: "Уроки", chapters: [{ title: "Расписание", prepare() {}, steps: [{ text: "Откроем расписание.", run() {} }] }],
+    omitted: [{ topic: "Перенос урока", reason: "Отдельный обзор" }]
+  }`);
+  const loaded = await loadDemoScenario(root, options);
+  assert.equal(loaded.directory, directory);
+  assert.equal(loaded.scenario.chapters[0].title, "Расписание");
+  assert.throws(() => validateScenario(loaded.scenario, ["US1"]), /storyIds/);
+  const player = renderPlayer({ title: loaded.scenario.title, durationMs: 4000, narration: { mode: "captions-only" },
+    chapters: [{ title: "Расписание", startMs: 0, endMs: 4000 }], omitted: loaded.scenario.omitted });
+  assert.ok(player.includes("Перенос урока"));
 });
 
 test("voice length, reading time and a separate result hold set the demonstration pace", () => {

@@ -83,7 +83,7 @@ Read-only, draft/report-режимы и явно заданный пользов
 `$auto-feature`: spec → **согласование** → настоящие mockup-компоненты в целевых
 FSD-путях и screenshots desktop/mobile → **согласование** → clarify/plan/tasks →
 реализация с заменой mock/TODO на настоящий model → review → QA → changelog/Git/CI
-→ видеодемонстрация пользовательских возможностей.
+→ по явной просьбе видеодемонстрация пользовательских возможностей.
 `$auto-bug-fix`: диагностика → **согласование** → регрессия и фикс → review → QA →
 changelog/Git/CI. Backend-only фичи пропускают неприменимые mockups/браузер.
 
@@ -144,7 +144,9 @@ Impact × Effort и Quick Wins для улучшений; E2E hunt — до 25 j
 
 ## Видеодемонстрация
 
-В конце `$auto-feature` автоматически записывается MP4 по основным User Stories.
+По явному запросу (`$auto-feature --demo` или просьба после завершения фичи)
+записывается MP4 по основным User Stories. `$feature-demo <что показать>` запускает
+тот же процесс для самостоятельного обзора возможностей приложения.
 GPT-6.1 Terra Medium готовит сценарий на основе спецификации, E2E и QA и
 проверяет текст и действия на актуальном стенде до озвучки. Sound использует
 уже сохранённый русский голос. Скрипты рассчитывают тайминги и нарезку дорожек,
@@ -152,9 +154,10 @@ GPT-6.1 Terra Medium готовит сценарий на основе спец�
 HTML-плеер. В итогах даются ссылки на видео и плеер, таймкоды и существенные
 пропущенные сценарии.
 
-[Контракт сценария, команда записи и resume](../.agents/skills/auto-feature/references/demo.md).
+[Контракт сценария, команда записи и resume](../.agents/skills/feature-demo/references/procedure.md).
 Видео и подготовительный сценарий остаются в ignored
-`.codex/workflow/auto-feature/<slug>/demo/`.
+`.codex/workflow/auto-feature/<slug>/demo/` или `.codex/workflow/feature-demo/<slug>/`.
+По отдельному запросу готовый MP4 можно [прикрепить к новости](news-videos.md).
 
 ## QA
 

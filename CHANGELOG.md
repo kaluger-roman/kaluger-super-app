@@ -2,10 +2,14 @@
 
 ## 2026-12-29
 
+### Added
+- Show a requested feature demo as an inline video in a news entry, hosted on the app site in a persistent media directory.
+
 ### Infrastructure
 - Record a local guided feature demo after final QA and CI, with readable Playwright actions, a Russian voiceover, visible captions, and a chapter-based offline player.
 - Allow reviewed, prepared voice tracks in feature demos and use a smooth click indicator without added focus outlines.
 - Use Terra Medium for feature demo scripts and their preflight review, reuse the saved Sound voice, and prepare synchronized narration tracks locally.
+- Make feature demos opt-in and expose the same workflow as a standalone feature-demo command for general product overviews.
 
 ## 2026-12-28
 

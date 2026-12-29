@@ -52,11 +52,24 @@ Version filenames may contain letters, digits, dots, underscores and hyphens onl
 
    **Important**: The content argument should be properly escaped for shell. Prefer structured argv, or properly shell-quote every argument while preserving actual newlines and literal `$`/backticks. Never treat JSON.stringify as shell escaping.
 
-8. **Report the result** — show the generated title, version, and the full content. Parse the written JSON and verify title/content/version before reporting its path and full content. The script can report a duplicate with exit 0, so exit status alone does not prove creation. Never run `news:sync` or promise automatic delivery.
+8. **Optional video attachment.** If the user asks to include a demo, use its reviewed
+   local MP4 from `$feature-demo` (or from a requested auto-feature demo). Ensure it uses
+   fictional data, includes readable captions and has no secrets or personal data.
+   Choose a unique lowercase filename like `046-news-video.mp4` (letters, digits,
+   `_`, `-` and `.mp4` only). Supply `--video "046-news-video.mp4"` to the generator
+   or, for an explicitly requested attachment to an existing local news JSON, add
+   only `videoFile` to that file after verifying its version. Stage the reviewed copy
+   in the local QA catalog `.qa/news-videos/` if demonstrating the news locally.
+   The generated JSON stores just the filename; do not commit MP4 files.
+   The permanent site catalog and release steps are described in
+   [news videos](../../../../docs/news-videos.md). Upload to it and DB sync require
+   an explicit publication request. Do not copy the clip to a live site automatically.
+
+9. **Report the result** — show the generated title, version, and the full content. Parse the written JSON and verify title/content/version and `videoFile` when requested before reporting its path and full content. The script can report a duplicate with exit 0, so exit status alone does not prove creation. Never run `news:sync` or promise automatic delivery.
 
 ### Important
 - Do NOT include infrastructure/DevOps changes — users don't care about CI/CD
 - Write ONLY in Russian
 - Keep it concise — 1-2 sentences per change maximum
-- If the script reports a duplicate (version already exists), inform the user and stop
+- If the script reports a duplicate (version already exists), inform the user and stop. An explicitly requested video attachment to an existing local news JSON follows step 8 without generating another news item.
 - If `$ARGUMENTS` is provided, use it as additional context or instructions for generating the news

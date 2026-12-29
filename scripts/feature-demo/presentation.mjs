@@ -12,14 +12,15 @@ const isStoryId = (value) => typeof value === "string" && /^US[1-9]\d*$/.test(va
 export const storyIdsFromSpec = (spec) =>
   [...new Set([...spec.matchAll(/^#{2,6}\s+User Story\s+(\d+)\b/gim)].map((match) => `US${match[1]}`))];
 
-export const validateScenario = (scenario, storyIds = []) => {
+export const validateScenario = (scenario, storyIds = [], { standalone = false } = {}) => {
   if (!isText(scenario?.title) || !Array.isArray(scenario.chapters) || !scenario.chapters.length) {
     throw new Error("Сценарий должен содержать title и хотя бы одну главу chapters.");
   }
   const covered = new Set();
   for (const chapter of scenario.chapters) {
-    if (!isText(chapter?.title) || !Array.isArray(chapter.storyIds) || !chapter.storyIds.length ||
-        !chapter.storyIds.every(isStoryId) || typeof chapter.prepare !== "function" ||
+    const chapterStories = chapter?.storyIds ?? (standalone ? [] : null);
+    if (!isText(chapter?.title) || !Array.isArray(chapterStories) || (!standalone && !chapterStories.length) ||
+        !chapterStories.every(isStoryId) || typeof chapter.prepare !== "function" ||
         !Array.isArray(chapter.steps) || !chapter.steps.length) {
       throw new Error("Глава должна содержать title, storyIds (US1, US2…), prepare и steps.");
     }
@@ -34,13 +35,13 @@ export const validateScenario = (scenario, storyIds = []) => {
         throw new Error(`У каждого шага главы «${chapter.title}» нужны text и run.`);
       }
     }
-    chapter.storyIds.forEach((id) => covered.add(id));
+    chapterStories.forEach((id) => covered.add(id));
   }
   const omitted = scenario.omitted ?? [];
-  if (!Array.isArray(omitted) || omitted.some((entry) => !isStoryId(entry?.storyId) || !isText(entry.reason))) {
+  if (!Array.isArray(omitted) || omitted.some((entry) => !(isStoryId(entry?.storyId) || (standalone && isText(entry?.topic))) || !isText(entry.reason))) {
     throw new Error("Для пропущенных историй или вариантов укажите omitted: [{ storyId, reason }].");
   }
-  omitted.forEach(({ storyId }) => covered.add(storyId));
+  omitted.forEach(({ storyId }) => { if (storyId) covered.add(storyId); });
   if (storyIds.length) {
     const missing = storyIds.filter((id) => !covered.has(id));
     const unknown = [...covered].filter((id) => !storyIds.includes(id));
@@ -126,10 +127,10 @@ export const renderPlayer = ({ title, chapters, omitted = [], durationMs, narrat
     <video id="video" controls playsinline preload="metadata" src="demo.mp4"></video>
     <nav aria-label="Главы видео">
       <h2>Оглавление</h2>
-      ${chapters.map((chapter) => `<button type="button" data-time="${chapter.startMs / 1000}"><span class="time">${formatTimecode(chapter.startMs)}</span><span>${escapeHtml(chapter.title)}<small>${escapeHtml(chapter.storyIds.join(", "))}</small></span></button>`).join("\n      ")}
+      ${chapters.map((chapter) => `<button type="button" data-time="${chapter.startMs / 1000}"><span class="time">${formatTimecode(chapter.startMs)}</span><span>${escapeHtml(chapter.title)}${chapter.storyIds?.length ? `<small>${escapeHtml(chapter.storyIds.join(", "))}</small>` : ""}</span></button>`).join("\n      ")}
     </nav>
   </div>
-  ${omitted.length ? `<section class="omitted"><h2>Что в демо не показано</h2><ul>${omitted.map((item) => `<li>${escapeHtml(item.storyId)} — ${escapeHtml(item.reason)}</li>`).join("")}</ul></section>` : ""}
+  ${omitted.length ? `<section class="omitted"><h2>Что в демо не показано</h2><ul>${omitted.map((item) => `<li>${escapeHtml(item.storyId ?? item.topic)} — ${escapeHtml(item.reason)}</li>`).join("")}</ul></section>` : ""}
 </main>
 <script>
   const video = document.getElementById("video");

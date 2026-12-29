@@ -4,10 +4,18 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildSoundTakes, checkDemoReview, packSound, soundCuts } from "../feature-demo-sound.mjs";
+import { buildSoundTakes, checkDemoReview, packSound, parseSoundArgs, soundCuts } from "../feature-demo-sound.mjs";
 import { loadNarrationManifest } from "../feature-demo/media.mjs";
 
 const chapter = (...texts) => ({ steps: texts.map((text) => ({ text })) });
+
+test("Sound planning and packing accept the standalone overview directory flag", () => {
+  assert.deepEqual(parseSoundArgs(["plan", "--slug", "overview", "--standalone"]), {
+    command: "plan", slug: "overview", standalone: true, takes: [],
+  });
+  assert.equal(parseSoundArgs(["pack", "--standalone", "--slug", "overview", "--take", "sample.wav"]).standalone, true);
+  assert.throws(() => parseSoundArgs(["plan", "--standalone", "--slug", "../other"]));
+});
 
 test("a short demo uses one Sound take with the exact script and explicit quiet gaps", () => {
   const chapters = [chapter("Откроем урок.", "Выберем возврат."), chapter("Проверим итог.")];

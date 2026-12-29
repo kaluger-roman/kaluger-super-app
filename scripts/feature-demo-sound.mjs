@@ -3,10 +3,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { sourceIdentity } from "./feature-demo.mjs";
 import { checkMediaTools, loadNarrationManifest, probeMedia } from "./feature-demo/media.mjs";
-import { storyIdsFromSpec, validateScenario } from "./feature-demo/presentation.mjs";
+import { loadDemoScenario } from "./feature-demo/scenario.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const SPEECH_RATE = 140;
@@ -14,7 +14,7 @@ const LEAD_MS = 600;
 const GAP_MS = 1200;
 const TAIL_MS = 700;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
-const usage = "node scripts/feature-demo-sound.mjs plan|pack --slug <slug> [--take <audio.wav> ...]";
+const usage = "node scripts/feature-demo-sound.mjs plan|pack --slug <slug> [--standalone] [--take <audio.wav> ...]";
 
 const speechDurationMs = (text) => {
   const words = text.trim().split(/\s+/).length;
@@ -105,12 +105,18 @@ export const checkDemoReview = (review, evidence, scenarioHash, sourceHash) => {
   }
 };
 
-const parseArgs = (args) => {
+export const parseSoundArgs = (args) => {
   const [command, ...argv] = args;
   const takes = [];
   let slug;
-  for (let index = 0; index < argv.length; index += 2) {
-    const [option, value] = argv.slice(index, index + 2);
+  let standalone = false;
+  for (let index = 0; index < argv.length; index += 1) {
+    const option = argv[index];
+    if (option === "--standalone") {
+      standalone = true;
+      continue;
+    }
+    const value = argv[++index];
     if (!value || value.startsWith("--")) throw new Error(usage);
     if (option === "--slug") slug = value;
     else if (option === "--take") takes.push(resolve(value));
@@ -118,15 +124,11 @@ const parseArgs = (args) => {
   }
   if (!["plan", "pack"].includes(command) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug ?? "") ||
       (command === "plan" && takes.length)) throw new Error(usage);
-  return { command, slug, takes };
+  return { command, slug, standalone, takes };
 };
 
-const preparePlan = async (slug) => {
-  const directory = join(ROOT, ".codex/workflow/auto-feature", slug, "demo");
-  const scenarioPath = join(directory, "scenario.mjs");
-  const scenarioHash = digest(readFileSync(scenarioPath));
-  const { default: scenario } = await import(pathToFileURL(scenarioPath).href);
-  validateScenario(scenario, storyIdsFromSpec(readFileSync(join(ROOT, "specs", slug, "spec.md"), "utf8")));
+const preparePlan = async (options) => {
+  const { directory, scenario, scenarioHash } = await loadDemoScenario(ROOT, options);
   const review = JSON.parse(readFileSync(join(directory, "review.json"), "utf8"));
   if (typeof review?.dryRunResultPath !== "string") {
     throw new Error("Не указан результат предварительной проверки сценария.");
@@ -220,9 +222,9 @@ export const packSound = ({ scenario, plan, directory }, files) => {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const options = parseArgs(process.argv.slice(2));
+    const options = parseSoundArgs(process.argv.slice(2));
     checkMediaTools();
-    const prepared = await preparePlan(options.slug);
+    const prepared = await preparePlan(options);
     const manifestPath = options.command === "pack" ? packSound(prepared, options.takes) : findReadyManifest(prepared);
     console.log(JSON.stringify({ planPath: prepared.planPath, directory: prepared.directory, manifestPath, takes: prepared.plan.takes }, null, 2));
   } catch (error) {

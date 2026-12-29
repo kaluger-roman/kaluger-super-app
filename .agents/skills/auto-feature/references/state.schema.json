@@ -314,12 +314,13 @@
       ]
     },
     "demo": {
-      "description": "Optional feature demo, recorded on the final local QA build. Legacy states can omit it.",
+      "description": "Opt-in feature demo, recorded on the final local QA build. Legacy states can omit it.",
       "type": "object",
       "properties": {
         "status": {
           "enum": ["pending", "in_progress", "completed", "failed", "skipped"]
         },
+        "requested": { "type": "boolean" },
         "scenario_path": { "type": "string" },
         "scenario_hash": { "type": "string" },
         "scenario_model": { "type": "string" },

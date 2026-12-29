@@ -1,5 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
+import { isNewsVideoFile } from "../utils/newsVideo";
 
 const NEWS_DIR = path.resolve(__dirname, "../../prisma/news");
 
@@ -8,6 +9,7 @@ type NewsEntry = {
   content: string;
   version: string;
   publishedAt: string;
+  videoFile?: string;
 };
 
 const parseArgs = (): NewsEntry | null => {
@@ -15,6 +17,7 @@ const parseArgs = (): NewsEntry | null => {
   let title = "";
   let content = "";
   let version = "";
+  let videoFile: string | undefined;
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--title" && args[i + 1]) {
@@ -23,14 +26,22 @@ const parseArgs = (): NewsEntry | null => {
       content = args[++i];
     } else if (args[i] === "--version" && args[i + 1]) {
       version = args[++i];
+    } else if (args[i] === "--video") {
+      videoFile = args[++i] ?? "";
     }
   }
 
-  if (!title || !content || !version) {
+  if (!title || !content || !version || (videoFile !== undefined && !isNewsVideoFile(videoFile))) {
     return null;
   }
 
-  return { title, content, version, publishedAt: new Date().toISOString() };
+  return {
+    title,
+    content,
+    version,
+    publishedAt: new Date().toISOString(),
+    ...(videoFile ? { videoFile } : {}),
+  };
 };
 
 const main = () => {
@@ -38,7 +49,7 @@ const main = () => {
 
   if (!params) {
     console.error(
-      'Использование: npm run news:generate -- --title "Заголовок" --content "Текст" --version "2026-02-22"'
+      'Использование: npm run news:generate -- --title "Заголовок" --content "Текст" --version "2026-02-22" [--video "feature-demo.mp4"]'
     );
     process.exit(1);
   }

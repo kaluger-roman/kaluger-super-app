@@ -38,6 +38,7 @@ services:
         format: raw
     volumes:
       - ./.production/backups:/app/backups
+      - ./.production/news-videos:/app/news-videos:ro
     networks: [data, app]
     depends_on:
       db:

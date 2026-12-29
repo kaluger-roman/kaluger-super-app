@@ -3,6 +3,7 @@ export type NewsItem = {
   title: string;
   content: string;
   version: string | null;
+  videoFile?: string | null;
   publishedAt: string;
   createdAt: string;
 };

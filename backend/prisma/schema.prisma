@@ -486,6 +486,7 @@ model NewsItem {
   title       String   @db.VarChar(200)
   content     String
   version     String?
+  videoFile   String?  @db.VarChar(124)
   publishedAt DateTime
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

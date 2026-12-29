@@ -7,20 +7,21 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { recordChapter, renderCaptions } from "./feature-demo/browser.mjs";
 import { checkMediaTools, encodeChapter, joinChapters, prepareNarration } from "./feature-demo/media.mjs";
-import { renderPlayer, storyIdsFromSpec, validateScenario } from "./feature-demo/presentation.mjs";
+import { renderPlayer } from "./feature-demo/presentation.mjs";
+import { hashFile, loadDemoScenario } from "./feature-demo/scenario.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const usage = "node scripts/feature-demo.mjs --slug <feature-slug> [--voice Milena | --silent | --narration-manifest <file.json>]";
+const usage = "node scripts/feature-demo.mjs --slug <slug> [--standalone] [--voice Milena | --silent | --narration-manifest <file.json>]";
 
 export const parseArgs = (argv) => {
   const options = {};
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === "--silent") {
-      options.silent = true;
+    if (arg === "--silent" || arg === "--standalone") {
+      options[arg.slice(2)] = true;
       continue;
     }
     if (arg === "--slug" || arg === "--voice" || arg === "--narration-manifest") {
@@ -40,8 +41,6 @@ export const parseArgs = (argv) => {
   }
   return options;
 };
-
-const hashFile = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
 // Include uncommitted and new source files so a local-only feature can also identify its recording
 // and a resumed run can tell whether a previously recorded build has changed.
@@ -90,12 +89,7 @@ const log = (message) => process.stderr.write(`feature-demo: ${message}\n`);
 
 const runDemo = async (options) => {
   const { slug } = options;
-  const demoDirectory = join(ROOT, ".codex/workflow/auto-feature", slug, "demo");
-  const scenarioPath = join(demoDirectory, "scenario.mjs");
-  const spec = readFileSync(join(ROOT, "specs", slug, "spec.md"), "utf8");
-  const scenarioHash = hashFile(scenarioPath);
-  const { default: scenario } = await import(pathToFileURL(scenarioPath).href);
-  validateScenario(scenario, storyIdsFromSpec(spec));
+  const { directory: demoDirectory, scenarioPath, scenarioHash, scenario } = await loadDemoScenario(ROOT, options);
   checkMediaTools();
   const baseURL = currentQaUrl();
   const { chromium, expect } = loadPlaywright();
@@ -132,7 +126,7 @@ const runDemo = async (options) => {
         const clip = encodeChapter({ ...captured, directory });
         encoded.push({
           title: chapter.title,
-          storyIds: chapter.storyIds,
+          storyIds: chapter.storyIds ?? [],
           durationMs: clip.durationMs,
           relativePath: `chapter-${index + 1}/chapter.mp4`,
         });

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 import request from "supertest";
 import { faker } from "@faker-js/faker";
 import { app } from "../../../index";
@@ -155,12 +158,61 @@ describe("news integration tests", () => {
       expect(item.title).toBe("Test Title");
       expect(item.content).toBe("Test Content");
       expect(item.version).toBe("1.0.0");
+      expect(item.videoFile).toBeNull();
       expect(item.publishedAt).toBe("2024-06-15T12:00:00.000Z");
       expect(item.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     });
 
     it("should return 401 without auth token", async () => {
       await request(app).get("/api/news").expect(401);
+    });
+  });
+
+  describe("GET /api/news/videos/:file", () => {
+    const originalDirectory = process.env.NEWS_VIDEO_DIR;
+    let directory: string;
+
+    beforeEach(() => {
+      directory = mkdtempSync(join(tmpdir(), "news-video-"));
+      process.env.NEWS_VIDEO_DIR = directory;
+      writeFileSync(join(directory, "lesson-demo.mp4"), Buffer.from("0123456789"));
+      writeFileSync(join(directory, "draft-demo.mp4"), Buffer.from("draft"));
+    });
+
+    afterEach(() => {
+      rmSync(directory, { recursive: true, force: true });
+      if (originalDirectory === undefined) delete process.env.NEWS_VIDEO_DIR;
+      else process.env.NEWS_VIDEO_DIR = originalDirectory;
+    });
+
+    it("should expose the video filename in the news and serve byte ranges for playback", async () => {
+      await prisma.newsItem.create({
+        data: {
+          title: "News with video",
+          content: "Content",
+          publishedAt: new Date(),
+          videoFile: "lesson-demo.mp4",
+        },
+      });
+      const news = await request(app)
+        .get("/api/news")
+        .set("Authorization", `Bearer ${authToken}`)
+        .expect(200);
+      expect(news.body.news[0].videoFile).toBe("lesson-demo.mp4");
+
+      const video = await request(app)
+        .get("/api/news/videos/lesson-demo.mp4")
+        .set("Range", "bytes=0-4")
+        .expect(206);
+      expect(video.headers["content-type"]).toMatch(/video\/mp4/);
+      expect(video.headers["content-range"]).toBe("bytes 0-4/10");
+      expect(video.headers["content-length"]).toBe("5");
+    });
+
+    it("should hide unattached and invalid files", async () => {
+      await request(app).get("/api/news/videos/draft-demo.mp4").expect(404);
+      await request(app).get("/api/news/videos/missing.mp4").expect(404);
+      await request(app).get("/api/news/videos/%2e%2e%2fother.mp4").expect(404);
     });
   });
 
