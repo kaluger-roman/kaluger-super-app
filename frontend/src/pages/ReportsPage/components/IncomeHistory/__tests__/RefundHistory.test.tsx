@@ -12,7 +12,7 @@ import { paymentReceiptsModel, paymentRefundsModel, refundDraftModel } from "@fe
 import type { IncomeHistory as History, IncomeHistoryRefund, PaymentReceipt } from "@shared";
 import { theme } from "@shared";
 
-import { APPLIED_RANGE, makeEntry, makeHistory, money } from "./incomeHistory.fixtures";
+import { APPLIED_RANGE, makeDay, makeEntry, makeHistory, money } from "./incomeHistory.fixtures";
 import { server } from "../../../../../__tests__/mocks/server";
 import { incomeHistoryModel, incomeHistoryReloadModel, statisticsModel } from "../../../model";
 import { makeStatistics } from "../../../model/__tests__/statistics.fixtures";
@@ -64,7 +64,115 @@ const renderHistory = (scope: Scope) =>
     </Provider>
   );
 
+const groupedPayment = (firstReturned: number, secondReturned: number): PaymentReceipt => {
+  const allocations = [
+    {
+      ...makeEntry({ lessonId: "lesson-1", receivedAmount: 1800, price: 1800 }),
+      allocationId: "first",
+      refundedAmount: firstReturned,
+    },
+    {
+      ...makeEntry({ lessonId: "lesson-2", receivedAmount: 1800, price: 1800 }),
+      allocationId: "second",
+      refundedAmount: secondReturned,
+    },
+  ];
+  const returned = firstReturned + secondReturned;
+  return {
+    ...receipt,
+    id: "grouped-payment",
+    isStandalone: false,
+    receivedAmount: 3600,
+    allocations,
+    refunds: returned
+      ? [
+          {
+            id: "group-refund",
+            date: refund.date,
+            amount: returned,
+            allocations: allocations
+              .filter(({ refundedAmount }) => refundedAmount > 0)
+              .map(({ allocationId, refundedAmount }) => ({
+                allocationId,
+                amount: refundedAmount,
+              })),
+          },
+        ]
+      : [],
+  };
+};
+
 describe("Refunds in income history", () => {
+  it.each([
+    { firstReturned: 0, available: "3600", shares: ["1800", "1800"] },
+    { firstReturned: 500, available: "3100", shares: ["1300", "1800"] },
+  ])(
+    "opens a refund for the collapsed group with $available ₽ remaining",
+    async ({ firstReturned, available, shares }) => {
+      const grouped = groupedPayment(firstReturned, 0);
+      const scope = fork({
+        values: [
+          [incomeHistoryModel.$incomeHistory, makeHistory([makeDay(grouped.date, [grouped])])],
+        ],
+      });
+      renderHistory(scope);
+      const row = within(screen.getByRole("listitem"));
+      const header = row.getByRole("button", { name: /Анна Смирнова.*2\s+урока/ });
+      expect(header).toHaveAttribute("aria-expanded", "false");
+
+      await userEvent.click(row.getByRole("button", { name: /^Возврат$/ }));
+      expect(scope.getState(paymentRefundsModel.$target)).toEqual({
+        kind: "receipt",
+        id: grouped.id,
+        location: "history",
+      });
+      expect(scope.getState(refundDraftModel.$draft)).toMatchObject({
+        amount: available,
+        shares,
+        distribute: true,
+      });
+      expect(header).toHaveAttribute("aria-expanded", "false");
+      await allSettled(paymentRefundsModel.refundClosed, { scope });
+
+      await userEvent.click(header);
+      expect(header).toHaveAttribute("aria-expanded", "true");
+      expect(row.getByRole("button", { name: "Детали поступления" })).toBeVisible();
+      expect(row.getByRole("button", { name: /^Возврат$/ })).toBeVisible();
+    }
+  );
+
+  it("hides refunds for an exhausted group both collapsed and expanded", async () => {
+    const grouped = groupedPayment(1800, 1800);
+    const scope = fork({
+      values: [
+        [incomeHistoryModel.$incomeHistory, makeHistory([makeDay(grouped.date, [grouped])])],
+      ],
+    });
+    renderHistory(scope);
+    const row = within(screen.getByRole("listitem"));
+    const header = row.getByRole("button", { name: /Анна Смирнова.*2\s+урока/ });
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    expect(row.queryByRole("button", { name: /^Возврат$/ })).not.toBeInTheDocument();
+    expect(row.getByText(/Остаток/)).toHaveTextContent(/Остаток\s*0\s*₽/);
+    await userEvent.click(header);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(row.queryByRole("button", { name: /^Возврат$/ })).not.toBeInTheDocument();
+    expect(row.getByRole("button", { name: "Детали поступления" })).toBeVisible();
+  });
+
+  it("keeps refund actions out of receipt merge selection", async () => {
+    const grouped = groupedPayment(0, 0);
+    const single = makeEntry({ lessonId: "other-lesson" });
+    const history = makeHistory([makeDay(grouped.date, [grouped, single])]);
+    const scope = fork({ values: [[incomeHistoryModel.$incomeHistory, history]] });
+    renderHistory(scope);
+    expect(screen.getAllByRole("button", { name: /^Возврат$/ })).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Объединить оплаты" }));
+    expect(screen.queryAllByRole("button", { name: /^Возврат$/ })).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Отмена" }));
+    expect(screen.getAllByRole("button", { name: /^Возврат$/ })).toHaveLength(2);
+  });
+
   it("counts a refund-only day and requests its original receipt outside the applied period", async () => {
     const scope = fork({
       values: [

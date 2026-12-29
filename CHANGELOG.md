@@ -10,6 +10,11 @@
 - Mirror the local front-facing or unspecified camera preview while preserving the original orientation of shared screens, rear-camera previews, and transmitted video.
 - Keep participant previews and all four call controls visible in very short floating windows, and show accurate microphone and camera interruption and recovery states across call views.
 
+## 2026-12-27
+
+### Fixed
+- Show the refund action directly on grouped lesson payments in income history, including collapsed receipts, while a refundable balance remains.
+
 ## 2026-12-13
 
 ### Added

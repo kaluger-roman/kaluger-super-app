@@ -205,6 +205,36 @@ test.describe("Возвраты за уроки", { tag: ["@regression", "@repor
     await expect(refund).toHaveCount(0);
     await expect(totals.getByText("0 возвратов")).toBeVisible();
     await expect(totals.getByTestId("income-history-total")).toHaveText(/^2\s000\s₽$/);
+
+    await page.reload();
+    await page.getByRole("tab", { name: "История поступлений" }).click();
+    const grouped = history.getByRole("button", { name: /Ирина Касаткина.*2\s000/ });
+    const quickRefund = history.getByRole("button", { name: "Возврат", exact: true });
+    await expect(grouped).toHaveAttribute("aria-expanded", "false");
+    await quickRefund.click();
+    await expect(form.getByLabel("Сумма возврата")).toHaveValue("2000");
+    await form.getByLabel("Сумма возврата").fill("500");
+    await parts.first().fill("500");
+    await parts.last().fill("0");
+    await save.click();
+    await expect(form).toBeHidden();
+    await expect(history.getByText(/Записан возврат 500\s₽ от/)).toBeVisible();
+    await expect(history.getByText(/Остаток/)).toHaveText(/Остаток\s*1\s500\s*₽/);
+    await expect(grouped).toHaveAttribute("aria-expanded", "false");
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await quickRefund.click();
+    await expect(form.getByLabel("Сумма возврата")).toHaveValue("1500");
+    await expect(parts.first()).toHaveValue("700");
+    await expect(parts.last()).toHaveValue("800");
+    await save.click();
+    await expect(form).toBeHidden();
+    await expect(history.getByText(/Остаток/)).toHaveText(/Остаток\s*0\s*₽/);
+    await expect(quickRefund).toHaveCount(0);
+    await expect(grouped).toHaveAttribute("aria-expanded", "false");
+    await grouped.click();
+    await expect(history.getByRole("button", { name: "Детали поступления" })).toBeVisible();
+    await expect(quickRefund).toHaveCount(0);
   });
 
   test("на телефоне учитель возвращает всю отдельную оплату из истории и открывает связанный урок", async ({
