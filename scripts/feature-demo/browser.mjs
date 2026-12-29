@@ -13,19 +13,16 @@ const installCursor = () => {
   const shadow = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
   style.textContent = `
-    #pointer, #focus { position:fixed; pointer-events:none; box-sizing:border-box; display:none; }
-    #pointer { width:32px; height:32px; margin:-16px 0 0 -16px; border:3px solid #1177e8;
+    #pointer { position:fixed; pointer-events:none; box-sizing:border-box; display:none;
+      width:32px; height:32px; margin:-16px 0 0 -16px; border:3px solid #1177e8;
       border-radius:50%; background:rgba(38,142,255,.2); box-shadow:0 0 0 2px white;
       transition:left 220ms ease-out, top 220ms ease-out, transform 150ms ease, background 150ms ease; }
     #pointer::after { content:""; position:absolute; width:4px; height:4px; border-radius:50%;
       background:#095abc; top:11px; left:11px; }
-    #focus { border:2px solid #1177e8; border-radius:8px; box-shadow:0 0 0 2px rgba(255,255,255,.9); }
   `;
   const pointer = document.createElement("div");
   pointer.id = "pointer";
-  const focus = document.createElement("div");
-  focus.id = "focus";
-  shadow.append(style, focus, pointer);
+  shadow.append(style, pointer);
   const mount = () => document.documentElement.append(host);
   if (document.documentElement) mount();
   else document.addEventListener("DOMContentLoaded", mount, { once: true });
@@ -47,24 +44,11 @@ const installCursor = () => {
   }, true);
   window.__kalugerDemoCursor = {
     move,
-    highlight: ({ x, y, width, height }) => {
-      Object.assign(focus.style, {
-        display: "block",
-        left: `${x - 3}px`,
-        top: `${y - 3}px`,
-        width: `${width + 6}px`,
-        height: `${height + 6}px`,
-      });
-    },
-    clear: (hidePointer) => {
-      focus.style.display = "none";
-      if (hidePointer) pointer.style.display = "none";
-    },
+    hide: () => { pointer.style.display = "none"; },
   };
 };
 
-const clearFocus = (page, hidePointer = false) =>
-  page.evaluate((hide) => window.__kalugerDemoCursor?.clear(hide), hidePointer);
+const hideCursor = (page) => page.evaluate(() => window.__kalugerDemoCursor?.hide());
 
 const createActions = (page) => {
   const pointAt = async (locator, interact) => {
@@ -72,29 +56,28 @@ const createActions = (page) => {
     await locator.scrollIntoViewIfNeeded();
     const box = await locator.boundingBox();
     const viewport = page.viewportSize();
-    if (!box || !viewport) throw new Error("Не удалось подсветить элемент на экране.");
+    if (!box || !viewport) throw new Error("Не удалось указать на элемент на экране.");
     const x = Math.max(box.x, 0);
     const y = Math.max(box.y, 0);
     const width = Math.min(box.x + box.width, viewport.width) - x;
     const height = Math.min(box.y + box.height, viewport.height) - y;
     if (width <= 0 || height <= 0) throw new Error("Элемент находится за пределами экрана.");
     const center = { x: x + width / 2, y: y + height / 2 };
-    // On a result, keep the focus outline while pointing beside it, so small values remain readable.
+    // On a result, point beside it so small values remain readable.
     // The real mouse stays still to preserve hover-dependent UI such as tooltips.
     const resultPoints = [
-      { x: x + width + 20, y: center.y },
       { x: x - 20, y: center.y },
+      { x: x + width + 20, y: center.y },
       { x: center.x, y: y + height + 20 },
       { x: center.x, y: y - 20 },
     ];
     const point = interact ? center : resultPoints.find(({ x, y }) =>
       x >= 18 && x <= viewport.width - 18 && y >= 18 && y <= viewport.height - 18);
     if (interact) await page.mouse.move(center.x, center.y, { steps: 16 });
-    await page.evaluate(({ point, box }) => {
+    await page.evaluate((point) => {
       if (point) window.__kalugerDemoCursor?.move(point.x, point.y);
-      else window.__kalugerDemoCursor?.clear(true);
-      window.__kalugerDemoCursor?.highlight(box);
-    }, { point, box: { x, y, width, height } });
+      else window.__kalugerDemoCursor?.hide();
+    }, point);
     await wait(650);
   };
   return {
@@ -102,15 +85,12 @@ const createActions = (page) => {
     click: async (locator, options) => {
       await pointAt(locator, true);
       await locator.click(options);
-      await wait(350);
-      await clearFocus(page);
-      await wait(500);
+      await wait(850);
     },
     fill: async (locator, value) => {
       await pointAt(locator, true);
       await locator.fill(value);
       await wait(700);
-      await clearFocus(page);
     },
   };
 };
@@ -190,7 +170,7 @@ export const recordChapter = async ({ browser, baseURL, expect, chapter, directo
     await chapter.prepare(environment);
     checkPage();
     await page.evaluate(installCursor);
-    await clearFocus(page, true);
+    await hideCursor(page);
     // Login, seeding and initial navigation are cut out. Leave a margin of stable app frames
     // before the first narrated step to account for the recorder's initial frame timing.
     await wait(1000);
@@ -200,7 +180,6 @@ export const recordChapter = async ({ browser, baseURL, expect, chapter, directo
     const cues = [];
     for (const [index, step] of chapter.steps.entries()) {
       const startMs = index === 0 ? 0 : Math.round(performance.now() - chapterStart);
-      await clearFocus(page);
       // Allow the viewer to read the next caption before the pointer moves.
       await wait(ACTION_LEAD_MS);
       await step.run({ ...environment, ...actions });

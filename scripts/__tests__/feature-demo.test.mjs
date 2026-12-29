@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs, sourceIdentity } from "../feature-demo.mjs";
-import { encodeChapter, joinChapters, prepareNarration, probeMedia } from "../feature-demo/media.mjs";
+import { encodeChapter, joinChapters, loadNarrationManifest, prepareNarration, probeMedia } from "../feature-demo/media.mjs";
 import {
   chapterMetadata, formatTimecode, minimumStepMs, renderPlayer, resultHoldMs,
   storyIdsFromSpec, validateScenario,
@@ -30,6 +30,9 @@ test("the CLI accepts the scenario options and confines the slug to the workflow
     assert.throws(() => parseArgs(["--slug", slug]), /slug|значение/);
   }
   assert.throws(() => parseArgs(["--slug", "feature", "--voice"]), /значение/);
+  assert.deepEqual(parseArgs(["--slug", "feature", "--narration-manifest", "voice.json"]),
+    { slug: "feature", "narration-manifest": "voice.json" });
+  assert.throws(() => parseArgs(["--slug", "feature", "--narration-manifest", "voice.json", "--silent"]), /нельзя/);
 });
 
 test("every documented story is mapped to a recorded chapter or an explicit omission", () => {
@@ -101,6 +104,21 @@ test("silent mode still has a caption timeline for every step", () => {
   assert.deepEqual(tracks, [[null]]);
 });
 
+test("prepared narration rejects a stale or incomplete script before recording", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "feature-demo-narration-"));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const manifest = join(root, "voice.json");
+  writeFileSync(manifest, JSON.stringify({
+    voice: "Sound",
+    chapters: [[{ text: "Старый текст.", file: "unused.wav" }]],
+  }));
+  assert.throws(() => loadNarrationManifest(scenario().chapters, manifest), /не соответствует тексту/);
+  writeFileSync(manifest, JSON.stringify({ voice: "Sound", chapters: [[]] }));
+  assert.throws(() => loadNarrationManifest(scenario().chapters, manifest), /все шаги/);
+  writeFileSync(manifest, "null");
+  assert.throws(() => loadNarrationManifest(scenario().chapters, manifest), /все главы/);
+});
+
 const ffmpegCheck = spawnSync("ffmpeg", ["-hide_banner", "-encoders"], { encoding: "utf8" });
 const hasMediaTools = ffmpegCheck.status === 0 && ffmpegCheck.stdout.includes("libx264") &&
   spawnSync("ffprobe", ["-version"], { stdio: "ignore" }).status === 0;
@@ -121,6 +139,15 @@ test("FFmpeg combines visible timed captions, optional voice and a seekable chap
   }
   const voice = { path: join(root, "voice.aiff"), durationMs: 400 };
   ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-c:a", "pcm_s16be", voice.path);
+  const manifest = join(root, "voice.json");
+  writeFileSync(manifest, JSON.stringify({
+    voice: "Sound",
+    chapters: [[{ text: scenario().chapters[0].steps[0].text, file: "voice.aiff" }]],
+  }));
+  const prepared = loadNarrationManifest(scenario().chapters, manifest);
+  assert.equal(prepared.narration.voice, "Sound");
+  assert.equal(prepared.narration.source, "prepared");
+  assert.deepEqual(prepared.tracks, [[voice]]);
   const cues = [
     { startMs: 0, captionPath: join(directory, "caption-0.png"), voice },
     { startMs: 1000, captionPath: join(directory, "caption-1.png"), voice },

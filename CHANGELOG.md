@@ -4,6 +4,7 @@
 
 ### Infrastructure
 - Record a local guided feature demo after final QA and CI, with readable Playwright actions, a Russian voiceover, visible captions, and a chapter-based offline player.
+- Allow reviewed, prepared voice tracks in feature demos and use a smooth click indicator without added focus outlines.
 
 ## 2026-12-28
 

@@ -13,7 +13,7 @@ import { checkMediaTools, encodeChapter, joinChapters, prepareNarration } from "
 import { renderPlayer, storyIdsFromSpec, validateScenario } from "./feature-demo/presentation.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const usage = "node scripts/feature-demo.mjs --slug <feature-slug> [--voice Milena] [--silent]";
+const usage = "node scripts/feature-demo.mjs --slug <feature-slug> [--voice Milena | --silent | --narration-manifest <file.json>]";
 
 export const parseArgs = (argv) => {
   const options = {};
@@ -23,7 +23,7 @@ export const parseArgs = (argv) => {
       options.silent = true;
       continue;
     }
-    if (arg === "--slug" || arg === "--voice") {
+    if (arg === "--slug" || arg === "--voice" || arg === "--narration-manifest") {
       const value = argv[index + 1];
       if (!value || value.startsWith("--")) throw new Error(`Укажите значение ${arg}.`);
       options[arg.slice(2)] = value;
@@ -34,6 +34,9 @@ export const parseArgs = (argv) => {
   }
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.slug ?? "")) {
     throw new Error(`Укажите безопасный slug фичи. ${usage}`);
+  }
+  if (options["narration-manifest"] && (options.silent || options.voice)) {
+    throw new Error("Готовую озвучку нельзя объединять с --voice или --silent.");
   }
   return options;
 };
@@ -108,7 +111,7 @@ const runDemo = async (options) => {
     return path;
   });
   try {
-    log("Подготовка локальной озвучки и субтитров.");
+    log("Подготовка озвучки и субтитров.");
     const { narration, tracks } = prepareNarration(scenario.chapters, work, options);
     if (narration.mode !== "voice") log(narration.reason);
     // Use the same synthetic devices as the E2E Chromium project, never the Mac camera or microphone.

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   APP_HEIGHT, CAPTION_HEIGHT, FRAME_WIDTH, VOICE_LEAD_MS, VOICE_RATE, chapterMetadata,
 } from "./presentation.mjs";
@@ -36,7 +36,38 @@ const mediaDurationMs = (media) => {
   return duration;
 };
 
-export const prepareNarration = (chapters, directory, { silent = false, voice = "Milena" } = {}) => {
+export const loadNarrationManifest = (chapters, manifestPath) => {
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  if (typeof manifest?.voice !== "string" || !manifest.voice.trim() ||
+      !Array.isArray(manifest.chapters) || manifest.chapters.length !== chapters.length) {
+    throw new Error("В готовой озвучке должны быть указаны voice и все главы сценария.");
+  }
+  const tracks = chapters.map((chapter, chapterIndex) => {
+    const entries = manifest.chapters[chapterIndex];
+    if (!Array.isArray(entries) || entries.length !== chapter.steps.length) {
+      throw new Error(`Озвучка главы «${chapter.title}» должна содержать все шаги.`);
+    }
+    return chapter.steps.map((step, index) => {
+      const entry = entries[index];
+      if (entry?.text !== step.text || typeof entry.file !== "string" || !entry.file.trim()) {
+        throw new Error(`Готовая озвучка не соответствует тексту главы «${chapter.title}», шаг ${index + 1}.`);
+      }
+      const path = resolve(dirname(manifestPath), entry.file);
+      const media = probeMedia(path);
+      if (!media.streams?.some((stream) => stream.codec_type === "audio")) {
+        throw new Error(`В файле ${basename(path)} отсутствует аудиодорожка.`);
+      }
+      return { path, durationMs: mediaDurationMs(media) };
+    });
+  });
+  return {
+    narration: { mode: "voice", voice: manifest.voice, source: "prepared", manifestPath: resolve(manifestPath) },
+    tracks,
+  };
+};
+
+export const prepareNarration = (chapters, directory, { silent = false, voice = "Milena", "narration-manifest": manifestPath } = {}) => {
+  if (manifestPath) return loadNarrationManifest(chapters, manifestPath);
   const captionsOnly = (reason) => ({
     narration: { mode: "captions-only", reason },
     tracks: chapters.map((chapter) => chapter.steps.map(() => null)),
