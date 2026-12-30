@@ -1,18 +1,20 @@
 import { isAxiosError } from "axios";
-import { createEffect, createEvent, createStore, sample } from "effector";
+import { createEvent, createStore, sample } from "effector";
 
 import { userModel } from "@entities";
-import { extractAxiosError, lessonsApi, paymentReceiptsApi } from "@shared";
-import type { Lesson, PaymentReceipt } from "@shared";
+import { extractAxiosError } from "@shared";
+import type { Lesson } from "@shared";
 
 import * as view from "./lessonsViewDialog.model";
 import * as dialogs from "./paymentDialogsLifecycle.model";
 import * as receipts from "./paymentReceipts.model";
 import {
   historyPayment,
+  hasMultipleLessonPayments,
   isFromReceipt,
   lessonPayment,
   lessonRefundRequest,
+  lessonReceiptRefundRequest,
   refundConflictRefresh,
   receiptPayment,
   sourceError,
@@ -26,6 +28,9 @@ import type {
   RefundResolution,
   RefundTarget,
 } from "./paymentRefunds.types";
+import * as refundSource from "./paymentRefundSource.model";
+
+const { loadRefundSourceFx } = refundSource;
 
 export const $target = createStore<RefundTarget | null>(null);
 export const $source = createStore<RefundPayment | null>(null);
@@ -33,6 +38,7 @@ export const $error = createStore<string | null>(null);
 export const $confirmation = createStore<RefundConfirmation | null>(null);
 
 export const lessonRefundOpened = createEvent<Lesson>();
+export const lessonReceiptRefundOpened = createEvent<{ lessonId: string; receiptId: string }>();
 export const refundFormOpened = createEvent<RefundFormInput>();
 export const refundDetailsOpened = createEvent<RefundDetailsInput>();
 export const blockedRemovalOpened = createEvent<string>();
@@ -43,14 +49,6 @@ export const mutationFailed = createEvent<Error>();
 export const refundRecordSelected = createEvent<string>();
 const requested = createEvent<RefundRequest>();
 const resolved = createEvent<RefundResolution>();
-
-export const loadRefundSourceFx = createEffect(
-  async (target: RefundTarget): Promise<PaymentReceipt | Lesson> => {
-    if (target.kind === "receipt") return paymentReceiptsApi.getById(target.id);
-    const lesson = await lessonsApi.getById(target.id);
-    return lesson.paymentReceiptId ? paymentReceiptsApi.getById(lesson.paymentReceiptId) : lesson;
-  }
-);
 
 sample({
   clock: [dialogs.PaymentDialogsGate.close, userModel.logoutUser, userModel.tutorSessionCleared],
@@ -92,9 +90,11 @@ sample({
   target: $confirmation,
 });
 
+const lessonRefundRequested = lessonRefundOpened.filterMap((lesson) =>
+  hasMultipleLessonPayments(lesson) ? undefined : lessonRefundRequest(lesson)
+);
 sample({
-  clock: lessonRefundOpened,
-  fn: lessonRefundRequest,
+  clock: [lessonRefundRequested, lessonReceiptRefundOpened.map(lessonReceiptRefundRequest)],
   target: requested,
 });
 sample({
@@ -160,7 +160,9 @@ sample({
   source: $target,
   filter: (target, { params }) => target === params,
   fn: (_, { error }) =>
-    extractAxiosError(error, "Не удалось получить данные оплаты. Откройте её ещё раз."),
+    error instanceof Error && error.message === refundSource.selectReceiptError
+      ? error.message
+      : extractAxiosError(error, "Не удалось получить данные оплаты. Откройте её ещё раз."),
   target: $error,
 });
 

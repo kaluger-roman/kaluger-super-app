@@ -9,6 +9,13 @@
 
 ## 2026-12-29
 
+### Added
+- Record several separate receipts for a lesson, propose its remaining payment amount, retain each receipt's own date and tax treatment, and track expected outstanding amounts in lesson and financial reports (#250).
+
+### Fixed
+- Include underpaid lessons in the unpaid filter based on the received amount after refunds, explain the filter, and show payment discrepancies directly on mobile lesson cards.
+- Keep payment amounts and lesson versions consistent when candidate data arrives late, require a new confirmation after an edited payment changes, and preserve the payment-share indicator in income history after deleting a lesson.
+
 ### Changed
 - Combine type and cross-file review into one of eight independent reviewer roles, deduplicate findings before independent scoring, and set reasoning effort by reviewer, scorer, QA and test-only assignment.
 - Use fresh reviewer contexts, indexed local review snapshots, verified report assembly, and per-phase Codex usage reports across automated workflows.

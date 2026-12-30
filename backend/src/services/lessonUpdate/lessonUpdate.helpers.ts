@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import type { Lesson } from "@prisma/client";
 import type { UpdateLessonDto } from "../../types";
 import { truncateToMinute } from "../../utils/time";
@@ -6,7 +7,8 @@ import {
   getRecurringLessonTemplate,
   getRecurringTemplateStart,
 } from "../recurringHelpers";
-import type { PreparedLessonUpdate } from "./lessonUpdate.types";
+import { lessonPaymentAmounts, paymentRemainderAfterChange } from "../paymentReceipts";
+import type { PreparedLessonUpdate, UpdatedLesson } from "./lessonUpdate.types";
 
 export const resolveUpdatedTimes = (updateData: UpdateLessonDto, existingLesson: Lesson) => ({
   start: updateData.startTime
@@ -74,10 +76,42 @@ export const resolveReceivedAmount = (
   if (!wasPaid && willPay) {
     return updateData.receivedAmount ?? updateData.price ?? existingLesson.price?.toNumber() ?? 0;
   }
-  if (wasPaid && willPay && updateData.receivedAmount !== undefined) {
-    return updateData.receivedAmount;
+  if (wasPaid && willPay) {
+    if (updateData.receivedAmount !== undefined) return updateData.receivedAmount;
+    if (existingLesson.receivedAmount === null && updateData.price !== undefined) {
+      // Preserve the amount that startup reconciliation would have filled before the price edit.
+      return existingLesson.price?.toNumber() ?? 0;
+    }
   }
   return undefined;
+};
+
+export const paymentRemainderForLessonEdit = (update: UpdateLessonDto, lesson: UpdatedLesson) => {
+  const prior = lessonPaymentAmounts(lesson);
+  const isPaid = update.isPaid ?? lesson.isPaid;
+  const price =
+    update.price === undefined
+      ? lesson.price
+      : update.price === null
+        ? null
+        : new Prisma.Decimal(update.price).toDecimalPlaces(2);
+  const amount = lesson.paymentAllocations.length
+    ? undefined
+    : resolveReceivedAmount(update, lesson);
+  const netKopecks =
+    amount === undefined
+      ? prior.netKopecks
+      : new Prisma.Decimal(amount ?? 0).toDecimalPlaces(2).times(100).toNumber();
+  const changedPayment = isPaid && (!lesson.isPaid || netKopecks !== prior.netKopecks);
+  const reopenedByPrice =
+    update.price !== undefined && !lesson.price?.times(100).gt(prior.netKopecks);
+  return paymentRemainderAfterChange(
+    isPaid,
+    price,
+    netKopecks,
+    update.paymentRemainderExpected ??
+      (lesson.paymentRemainderExpected || changedPayment || reopenedByPrice)
+  );
 };
 
 const leavesRecurringPattern = (updateData: UpdateLessonDto, existingLesson: Lesson) =>
@@ -125,6 +159,8 @@ export const buildLessonUpdateData = (
   const { start, end } = resolveUpdatedTimes(updateData, existingLesson);
   const {
     receivedAmount: _rawReceivedAmount,
+    expectedPaymentUpdatedAt: _expectedPaymentUpdatedAt,
+    paymentRemainderExpected: _remainder,
     isTaxExempt: _legacyTax,
     taxChoice: _tax,
     ...fields

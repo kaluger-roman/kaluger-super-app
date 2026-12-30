@@ -1,4 +1,4 @@
-import { Box, Typography } from "@mui/material";
+import { Box, FormControlLabel, Typography } from "@mui/material";
 
 import { styled } from "@shared";
 
@@ -39,6 +39,15 @@ export const AllocationRow = styled("li")(({ theme }) => ({
     gap: theme.spacing(0.75),
     "& .MuiIconButton-root": { padding: theme.spacing(0.75) },
   },
+}));
+
+export const TaxChoice = styled(FormControlLabel)(({ theme }) => ({
+  display: "flex",
+  width: "fit-content",
+  margin: 0,
+  gap: theme.spacing(0.5),
+  "& .MuiCheckbox-root": { padding: theme.spacing(0.25), marginLeft: -2 },
+  "& .MuiFormControlLabel-label": { fontSize: "0.75rem", color: theme.palette.text.secondary },
 }));
 
 export const AllocationHeading = styled(Typography)(({ theme }) => ({

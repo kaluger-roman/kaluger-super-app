@@ -147,8 +147,16 @@ export const taxRuleCounts = (draft: TaxRuleDraft) => {
   for (const { id, tax, payment } of lessons) {
     const changedMode = tax.mode !== draft.newRule;
     if (changedMode || tax.source !== "automatic") changedCount += 1;
-    if (changedMode && payment.kind !== "unpaid" && (payment.receivedAmount ?? 0) > 0) {
-      affected.add(payment.kind === "receipt" ? `receipt:${payment.receiptId}` : `single:${id}`);
+    if (!changedMode || payment.kind === "unpaid") continue;
+    if (payment.kind === "single") {
+      if ((payment.receivedAmount ?? 0) > 0) affected.add(`single:${id}`);
+      continue;
+    }
+    const receipts = payment.kind === "receipts" ? payment.receipts : [payment];
+    for (const receipt of receipts) {
+      if (!receipt.taxIndependent && receipt.receivedAmount > 0) {
+        affected.add(`receipt:${receipt.receiptId}`);
+      }
     }
   }
 

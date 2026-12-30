@@ -1,4 +1,4 @@
-import { Alert, TextField } from "@mui/material";
+import { TextField } from "@mui/material";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { ru } from "date-fns/locale";
@@ -7,15 +7,13 @@ import type { Lesson } from "@shared";
 
 import { DateTimeSelector } from "./DateTimeSelector";
 import * as Styled from "./LessonFormContent.styled";
+import { LessonFormPayments } from "./LessonFormPayments";
 import { LessonStatusSection } from "./LessonStatusSection";
 import { LessonStudentSection } from "./LessonStudentSection";
-import { PaidDetailsFields } from "./PaidDetailsFields";
 import { PastDateNotice } from "./PastDateNotice";
 import { PriceInput } from "./PriceInput";
 import { RecurringCheckbox } from "./RecurringCheckbox";
 import { SubjectTypeSelector } from "./SubjectTypeSelector";
-import { PaymentLessonDetails } from "../../PaymentLessonDetails";
-import { LessonRefundSummary } from "../../PaymentRefund";
 import type { LessonFormData } from "../LessonForm.types";
 import { LessonTaxModeField, useLessonFormTax } from "../LessonTaxModeField";
 
@@ -41,6 +39,10 @@ export const LessonFormContent = ({
   setFormData,
 }: LessonFormContentProps) => {
   const { isTaxEnabled, ...taxField } = useLessonFormTax(formData, lesson);
+  const newPaymentTaxExempt =
+    (taxField.value === "inherited"
+      ? taxField.inheritedMode
+      : taxField.value || taxField.saved?.mode) === "withoutTax";
 
   return (
     <Styled.StyledDialogContent $isMobile={isMobile}>
@@ -97,29 +99,26 @@ export const LessonFormContent = ({
             onChange={handleChange}
           />
 
-          {Boolean(lesson?.refundedAmount) && (
-            <Alert severity="info">
-              Снять отметку об оплате нельзя. С оплатой связан возврат. Его можно открыть в
-              поступлении.
-            </Alert>
-          )}
-          {lesson && <LessonRefundSummary lesson={lesson} />}
-          {lesson?.paymentReceiptId && <PaymentLessonDetails lesson={lesson} />}
-          {formData.isPaid && !lesson?.paymentReceiptId && (
-            <PaidDetailsFields
-              formData={formData}
-              isLoading={isLoading}
-              isMobile={isMobile}
-              setFormData={setFormData}
-            />
-          )}
+          <LessonFormPayments
+            isLoading={isLoading}
+            isMobile={isMobile}
+            newPaymentTaxExempt={newPaymentTaxExempt}
+          />
 
-          <LessonStatusSection lesson={lesson} formData={formData} setFormData={setFormData} />
+          <LessonStatusSection
+            lesson={lesson}
+            formData={formData}
+            setFormData={setFormData}
+            newPaymentTaxExempt={newPaymentTaxExempt}
+          />
           {isTaxEnabled && (
             <LessonTaxModeField
               {...taxField}
               isMobile={isMobile}
               disabled={isLoading}
+              independentPayments={lesson?.paymentAllocations?.some(
+                ({ taxIndependent }) => taxIndependent
+              )}
               onChange={(choice) =>
                 setFormData((previous) => ({ ...previous, taxChoice: choice || undefined }))
               }

@@ -3,6 +3,13 @@ import type { Lesson, PrismaClient } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import type { ShiftResult } from "../types";
 import { truncateToMinute } from "../utils/time";
+import {
+  fromKopecks,
+  lessonPaymentAmounts,
+  nextLessonPaymentRevision,
+  paymentRemainderAfterChange,
+  PAYMENT_ALLOCATIONS_INCLUDE,
+} from "./paymentReceipts";
 
 type PrismaLike = PrismaClient | Prisma.TransactionClient;
 
@@ -252,6 +259,7 @@ export const updatePriceForFutureRecurringLessons = async (
         { status: "RESCHEDULED", recurringOriginalStartTime: { not: null } },
       ],
     },
+    include: PAYMENT_ALLOCATIONS_INCLUDE,
   });
 
   const series = futureLessons.filter(
@@ -267,6 +275,7 @@ export const updatePriceForFutureRecurringLessons = async (
     await client.lesson.update({
       where: { id: lesson.id },
       data: {
+        updatedAt: nextLessonPaymentRevision(lesson.updatedAt),
         recurringOriginalDetails: {
           ...getRecurringLessonTemplate(lesson),
           price: newPrice === null ? null : String(newPrice),
@@ -277,10 +286,58 @@ export const updatePriceForFutureRecurringLessons = async (
 
   if (toUpdate.length === 0) return { updated: 0 };
 
-  const { count } = await client.lesson.updateMany({
-    where: { id: { in: toUpdate.map(({ id }) => id) }, tutorId: existingLesson.tutorId },
-    data: { price: newPrice },
-  });
+  const price = newPrice === null ? null : new Prisma.Decimal(newPrice).toDecimalPlaces(2);
+  const unchangedAmounts = new Map<boolean, Lesson[]>();
+  for (const lesson of toUpdate) {
+    const { netKopecks, grossKopecks } = lessonPaymentAmounts(lesson);
+    const expected = paymentRemainderAfterChange(
+      lesson.isPaid,
+      price,
+      netKopecks,
+      lesson.paymentRemainderExpected || !lesson.price?.times(100).gt(netKopecks)
+    );
+    const legacyAmount =
+      lesson.isPaid && lesson.receivedAmount === null && !lesson.paymentAllocations.length
+        ? fromKopecks(grossKopecks)
+        : undefined;
+    if (
+      (price === null ? lesson.price === null : lesson.price?.equals(price)) &&
+      expected === lesson.paymentRemainderExpected &&
+      legacyAmount === undefined
+    ) {
+      continue;
+    }
+    if (legacyAmount !== undefined) {
+      await client.lesson.update({
+        where: { id: lesson.id, tutorId: existingLesson.tutorId },
+        data: {
+          price: newPrice,
+          paymentRemainderExpected: expected,
+          receivedAmount: legacyAmount,
+          updatedAt: nextLessonPaymentRevision(lesson.updatedAt),
+        },
+      });
+    } else {
+      const lessons = unchangedAmounts.get(expected) ?? [];
+      lessons.push(lesson);
+      unchangedAmounts.set(expected, lessons);
+    }
+  }
 
-  return { updated: count };
+  for (const [expected, lessons] of unchangedAmounts) {
+    const latestRevision = lessons.reduce(
+      (latest, lesson) => (lesson.updatedAt > latest ? lesson.updatedAt : latest),
+      lessons[0].updatedAt
+    );
+    await client.lesson.updateMany({
+      where: { id: { in: lessons.map(({ id }) => id) }, tutorId: existingLesson.tutorId },
+      data: {
+        price: newPrice,
+        paymentRemainderExpected: expected,
+        updatedAt: nextLessonPaymentRevision(latestRevision),
+      },
+    });
+  }
+
+  return { updated: toUpdate.length };
 };

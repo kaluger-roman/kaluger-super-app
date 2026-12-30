@@ -29,6 +29,8 @@ const part: PaymentReceiptAllocation = {
   price: 1200,
   receivedAmount: 1200,
   refundedAmount: 0,
+  isTaxExempt: false,
+  taxIndependent: false,
   tax: null,
   commissionCredit: null,
 };

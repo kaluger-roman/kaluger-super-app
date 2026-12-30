@@ -20,11 +20,37 @@ const subtractMoney = (amount: number, deduction: number) =>
   (Math.round(amount * 100) - Math.round(deduction * 100)) / 100;
 
 export const lessonBalance = (lesson: Lesson) => {
+  const amountKnown = lesson.receivedAmount != null;
   const received = lesson.isPaid ? Number(lesson.receivedAmount ?? 0) : 0;
   const returned = lesson.refundedAmount ?? 0;
   const retained = subtractMoney(received, returned);
-  const mismatch = lesson.isPaid && isReceivedAmountMismatch(retained, lesson.price);
-  return { received, returned, retained, mismatch };
+  // Treat old closed marks as settled until their received amount is known.
+  const mismatch = lesson.isPaid && amountKnown && isReceivedAmountMismatch(retained, lesson.price);
+  const remaining =
+    lesson.isPaid && !amountKnown ? 0 : Math.max(0, subtractMoney(lesson.price ?? 0, retained));
+  return { received, returned, retained, remaining, mismatch };
+};
+
+export const hasLinkedPayment = (lesson: Lesson | undefined): boolean =>
+  Boolean(lesson?.paymentReceiptId || lesson?.paymentAllocations?.length);
+
+export const canRecordLessonReceipt = (lesson: Lesson): boolean =>
+  lesson.status !== "CANCELLED" && (lesson.price ?? 0) > 0 && lessonBalance(lesson).remaining > 0;
+
+export const hasMultipleLessonPayments = (lesson: Lesson): boolean =>
+  (lesson.paymentAllocations?.length ?? 0) > 1;
+
+export const getLessonReceiptTaxes = (lesson: Lesson) => {
+  const allocations =
+    lesson.paymentAllocations?.filter(
+      ({ amount, refundedAmount }) => Math.round(amount * 100) > Math.round(refundedAmount * 100)
+    ) ?? [];
+  const exempt = allocations.some((allocation) => allocation.isTaxExempt);
+  const taxed = allocations.some((allocation) => !allocation.isTaxExempt);
+  return {
+    mixed: exempt && taxed,
+    exempt: allocations.length ? exempt && !taxed : Boolean(lesson.isTaxExempt),
+  };
 };
 
 export const refundDay = (day: string) => formatDate(new Date(`${day}T00:00:00`));
@@ -127,6 +153,16 @@ export const lessonRefundRequest = (lesson: Lesson): RefundRequest => ({
     location: "lesson",
   },
   source: lesson.paymentReceiptId ? undefined : lessonPayment(lesson),
+});
+
+export const lessonReceiptRefundRequest = ({
+  lessonId,
+  receiptId,
+}: {
+  lessonId: string;
+  receiptId: string;
+}): RefundRequest => ({
+  target: { kind: "receipt", id: receiptId, lessonId, location: "lesson" },
 });
 
 export const refundConflictRefresh = ({ target, payment }: RefundConflict) => {

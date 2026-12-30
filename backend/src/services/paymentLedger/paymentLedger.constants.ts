@@ -54,8 +54,16 @@ export const PAYMENT_RECEIPT_SELECT = {
       amount: true,
       sourcePaymentDate: true,
       hasPaymentDate: true,
+      taxIndependent: true,
       deletedCommissionCredit: true,
-      lesson: { select: { ...LESSON_FIELDS, updatedAt: true } },
+      deletedLessonPaymentCount: true,
+      lesson: {
+        select: {
+          ...LESSON_FIELDS,
+          updatedAt: true,
+          _count: { select: { paymentAllocations: true } },
+        },
+      },
     },
   },
 } as const satisfies Prisma.PaymentReceiptSelect;

@@ -1,6 +1,6 @@
 import type { LessonStatus, Prisma } from "@prisma/client";
 import { truncateToMinute } from "../../utils/time";
-import type { LessonsPagination, LessonsQueryParams } from "./lessonsQuery.types";
+import type { LessonsPagination, LessonsQueryParams, PaymentDateRange } from "./lessonsQuery.types";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_PAGE_SIZE = 100;
@@ -100,6 +100,14 @@ const buildStatusFilter = (
   };
 };
 
+export const buildPaymentDateRange = (params: LessonsQueryParams): PaymentDateRange | undefined =>
+  params.onlyUnpaid !== "true" && (params.paymentDateFrom || params.paymentDateTo)
+    ? {
+        ...(params.paymentDateFrom ? { gte: new Date(params.paymentDateFrom) } : {}),
+        ...(params.paymentDateTo ? { lte: new Date(params.paymentDateTo) } : {}),
+      }
+    : undefined;
+
 export const buildLessonsWhere = (
   userId: string,
   params: LessonsQueryParams
@@ -115,15 +123,27 @@ export const buildLessonsWhere = (
     where.studentId = params.studentId;
   }
 
+  const paymentDateRange = buildPaymentDateRange(params);
   if (params.onlyUnpaid === "true") {
-    where.isPaid = false;
+    // The numeric remainder predicate is added inside the read snapshot.
     where.price = { gt: 0 };
-  } else if (params.paymentDateFrom || params.paymentDateTo) {
-    where.paymentDate = {
-      not: null,
-      ...(params.paymentDateFrom ? { gte: new Date(params.paymentDateFrom) } : {}),
-      ...(params.paymentDateTo ? { lte: new Date(params.paymentDateTo) } : {}),
-    };
+  } else if (paymentDateRange) {
+    where.AND = [
+      {
+        OR: [
+          {
+            isPaid: true,
+            paymentAllocations: { none: {} },
+            paymentDate: { not: null, ...paymentDateRange },
+          },
+          {
+            paymentAllocations: {
+              some: { hasPaymentDate: true, receipt: { receivedAt: paymentDateRange } },
+            },
+          },
+        ],
+      },
+    ];
   }
 
   if (params.onlyWithoutHomework === "true") {

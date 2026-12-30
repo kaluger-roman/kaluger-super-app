@@ -725,6 +725,7 @@ describe("GET /api/statistics/income-history", () => {
                 lessonId: null,
                 lessonStartTime: explicit.startTime.toISOString(),
                 receivedAmount: 1000,
+                lessonPaymentCount: 1,
                 hasPaymentDate: true,
                 tax: { kind: "EXEMPT" },
                 commissionCredit: 250,
@@ -739,6 +740,7 @@ describe("GET /api/statistics/income-history", () => {
                 lessonId: null,
                 lessonStartTime: legacyEffectiveDate,
                 receivedAmount: 810.25,
+                lessonPaymentCount: 1,
                 hasPaymentDate: false,
                 tax: { kind: "TAXED", amount: 41, rate: 5 },
                 commissionCredit: 810.25,
@@ -749,8 +751,16 @@ describe("GET /api/statistics/income-history", () => {
             id: groupId,
             receivedAmount: 1200,
             allocations: [
-              expect.objectContaining({ lessonId: null, receivedAmount: 700 }),
-              expect.objectContaining({ lessonId: secondShare.id, receivedAmount: 500 }),
+              expect.objectContaining({
+                lessonId: null,
+                receivedAmount: 700,
+                lessonPaymentCount: 1,
+              }),
+              expect.objectContaining({
+                lessonId: secondShare.id,
+                receivedAmount: 500,
+                lessonPaymentCount: 1,
+              }),
             ],
           }),
         ])

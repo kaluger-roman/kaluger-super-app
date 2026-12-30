@@ -298,6 +298,7 @@ describe("LessonStatusIcons", () => {
         isPaid: true,
         paymentDate: "2026-02-15",
         receivedAmount: 2000,
+        expectedPaymentUpdatedAt: lesson.updatedAt,
       });
     });
 
@@ -324,6 +325,31 @@ describe("LessonStatusIcons", () => {
       expect(capturedPayload).toEqual({
         lessonId: "lesson-1",
         isPaid: false,
+        expectedPaymentUpdatedAt: lesson.updatedAt,
+      });
+    });
+
+    it("keeps the original payment version if the card updates during confirmation", async () => {
+      const scope = createLessonUpdateScope();
+      const lesson = createMockLesson({ isPaid: true, receivedAmount: 700 });
+      const update = vi.fn();
+      createWatch({ unit: lessonPaymentChanged, scope, fn: update });
+      const card = (value: Lesson) => (
+        <Provider value={scope}>
+          <ThemeProvider theme={theme}>
+            <LessonStatusIcons lesson={value} />
+            <LessonPaymentDialog />
+          </ThemeProvider>
+        </Provider>
+      );
+      const { rerender } = render(card(lesson));
+      await userEvent.click(screen.getByRole("button", { name: /оплачено/i }));
+      rerender(card({ ...lesson, receivedAmount: 800, updatedAt: "2026-01-02T00:00:00.000Z" }));
+      await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
+      expect(update).toHaveBeenCalledExactlyOnceWith({
+        lessonId: lesson.id,
+        isPaid: false,
+        expectedPaymentUpdatedAt: lesson.updatedAt,
       });
     });
 
@@ -697,7 +723,13 @@ describe("LessonStatusIcons", () => {
       await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
 
       expect(payloads).toEqual([
-        { lessonId: "lesson-1", isPaid: true, paymentDate: "2026-02-15", receivedAmount: 1800 },
+        {
+          lessonId: "lesson-1",
+          isPaid: true,
+          paymentDate: "2026-02-15",
+          receivedAmount: 1800,
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
+        },
       ]);
     });
 
@@ -722,7 +754,13 @@ describe("LessonStatusIcons", () => {
 
       expect(screen.queryByLabelText(/получено/i)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
-      expect(payloads).toEqual([{ lessonId: "lesson-1", isPaid: false }]);
+      expect(payloads).toEqual([
+        {
+          lessonId: "lesson-1",
+          isPaid: false,
+          expectedPaymentUpdatedAt: createMockLesson().updatedAt,
+        },
+      ]);
     });
   });
 });

@@ -5,18 +5,23 @@ import { extractAxiosError } from "@shared";
 import type { CreatePaymentReceiptDto } from "@shared";
 
 import * as lessonActionsModel from "./lessonActions.model";
-import { resolvePaymentAttempt } from "./paymentAttempt.helpers";
 import type { PaymentAttempt } from "./paymentAttempt.helpers";
 import * as paymentReceiptsModel from "./paymentReceipts.model";
-import { buildReceiptInput } from "./paymentWizard.helpers";
+import { canRecordLessonReceipt } from "./paymentRefunds.helpers";
+import {
+  createsStandaloneReceipt,
+  prepareGroupedReceipt,
+  prepareSingleReceipt,
+} from "./paymentWizard.helpers";
 import * as wizard from "./paymentWizard.model";
 import type { LessonPaymentChange } from "./paymentWizard.types";
+import * as wizardDraft from "./paymentWizardDraft.model";
 import * as wizardState from "./paymentWizardState.model";
 import { parseReceivedAmount } from "./receivedAmount.helpers";
 
 const $attempt = createStore<PaymentAttempt | null>(null);
 export const $error = createStore<string | null>(null);
-export const singlePaymentSubmitted = createEvent();
+export const singlePaymentSubmitted = createEvent<string>();
 export const groupedPaymentSubmitted = createEvent<string>();
 export const receiptDraftStaged = createEvent<{
   lessonId: string;
@@ -46,34 +51,51 @@ const singleConfirmed = sample({
     step: wizardState.$step,
     canContinue: wizardState.$canContinue,
     single: wizardState.$single,
+    previous: $attempt,
   },
-  filter: ({ entry, step, canContinue }) =>
-    entry?.kind === "lesson" && step === "single" && canContinue,
+  filter: ({ step, canContinue }) => step === "single" && canContinue,
+  fn: ({ entry, single, previous }, requestId) => ({ entry, single, previous, requestId }),
+}).filterMap(({ entry, ...payment }) =>
+  entry?.kind === "lesson" ? { ...payment, entry } : undefined
+);
+
+const legacySingle = sample({
+  clock: singleConfirmed,
+  filter: ({ entry, single }) => !createsStandaloneReceipt(entry, single),
   fn: ({ entry, single }) => ({
-    id: entry?.kind === "lesson" ? entry.lesson.id : "",
+    id: entry.lesson.id,
     date: single.date,
     amount: parseReceivedAmount(single.amount),
-    onPaymentChange: entry?.kind === "lesson" ? entry.onPaymentChange : undefined,
+    expectedPaymentUpdatedAt: entry.lesson.updatedAt,
+    onPaymentChange: entry.onPaymentChange,
   }),
 });
 
 sample({
-  clock: singleConfirmed,
+  clock: legacySingle,
   filter: (payment): payment is typeof payment & { onPaymentChange: LessonPaymentChange } =>
     Boolean(payment.onPaymentChange),
   target: saveDeferredSingleFx,
 });
 
 sample({
-  clock: singleConfirmed,
+  clock: legacySingle,
   filter: ({ onPaymentChange }) => !onPaymentChange,
-  fn: ({ id, date, amount }) => ({
+  fn: ({ id, date, amount, expectedPaymentUpdatedAt }) => ({
     lessonId: id,
     isPaid: true,
     paymentDate: date,
     receivedAmount: amount,
+    expectedPaymentUpdatedAt,
   }),
   target: lessonActionsModel.lessonPaymentChanged,
+});
+
+const standaloneConfirmed = sample({
+  clock: singleConfirmed,
+  filter: ({ entry, single }) => createsStandaloneReceipt(entry, single),
+  fn: ({ entry, single, previous, requestId }) =>
+    prepareSingleReceipt(entry, single, previous, requestId),
 });
 
 const groupConfirmed = sample({
@@ -89,26 +111,20 @@ const groupConfirmed = sample({
   },
   filter: ({ entry, step, studentId, canContinue }) =>
     Boolean(entry && step === "distribute" && studentId && canContinue),
-  fn: ({ entry, studentId, draft, chosen, previous }, requestId) => {
-    const input = buildReceiptInput(studentId!, draft, chosen);
-    const attempt = resolvePaymentAttempt(input, previous, requestId);
-    return {
-      attempt,
-      paymentReceipt: { ...input, requestId: attempt.requestId },
-      editingLessonId: entry?.kind === "lesson" && entry.onPaymentChange ? entry.lesson.id : null,
-    };
-  },
+  fn: ({ entry, studentId, draft, chosen, previous }, requestId) =>
+    prepareGroupedReceipt(studentId, draft, chosen, previous, requestId, entry),
 });
 
-sample({ clock: groupConfirmed, fn: ({ attempt }) => attempt, target: $attempt });
+const receiptConfirmed = sample({ clock: [groupConfirmed, standaloneConfirmed] });
+sample({ clock: receiptConfirmed, fn: ({ attempt }) => attempt, target: $attempt });
 sample({
-  clock: groupConfirmed,
-  filter: ({ editingLessonId }) => editingLessonId !== null,
-  fn: ({ editingLessonId, paymentReceipt }) => ({ lessonId: editingLessonId!, paymentReceipt }),
+  clock: receiptConfirmed.filterMap(({ editingLessonId, paymentReceipt }) =>
+    editingLessonId === null ? undefined : { lessonId: editingLessonId, paymentReceipt }
+  ),
   target: receiptDraftStaged,
 });
 sample({
-  clock: groupConfirmed,
+  clock: receiptConfirmed,
   filter: ({ editingLessonId }) => editingLessonId === null,
   fn: ({ paymentReceipt }) => paymentReceipt,
   target: paymentReceiptsModel.createReceiptFx,
@@ -120,7 +136,7 @@ const saved = sample({
   filter: (attempt, { params }) => attempt?.requestId === params.requestId,
 });
 
-sample({ clock: [singleConfirmed, receiptDraftStaged, saved], target: wizard.paymentWizardClosed });
+sample({ clock: [legacySingle, receiptDraftStaged, saved], target: wizard.paymentWizardClosed });
 
 const createFailed = sample({
   clock: paymentReceiptsModel.createReceiptFx.fail,
@@ -143,11 +159,11 @@ sample({
 sample({
   clock: wizardState.anchorRefreshed,
   source: $attempt,
-  filter: (attempt) => attempt !== null,
-  fn: (_, { groupStudentId }) =>
-    groupStudentId
-      ? "Текущий урок обновлён. Проверьте доли и подтвердите ещё раз."
-      : "Текущий урок больше недоступен для этого поступления.",
+  filter: (attempt, entry) => attempt !== null || Boolean(entry.invalidated),
+  fn: (_, entry) =>
+    entry.invalidated || entry.receiptAvailable === false || !canRecordLessonReceipt(entry.lesson)
+      ? "Текущий урок больше недоступен для этого поступления. Откройте оплату ещё раз."
+      : "Текущий урок обновлён. Проверьте доли и подтвердите ещё раз.",
   target: $error,
 });
 sample({
@@ -160,7 +176,12 @@ sample({
   target: [$attempt, $error],
 });
 sample({
-  clock: [wizard.draftChanged, wizard.wizardBackRequested, paymentReceiptsModel.createReceiptFx],
+  clock: [
+    wizardDraft.singleChanged,
+    wizardDraft.draftChanged,
+    wizard.wizardBackRequested,
+    paymentReceiptsModel.createReceiptFx,
+  ],
   fn: () => null,
   target: $error,
 });

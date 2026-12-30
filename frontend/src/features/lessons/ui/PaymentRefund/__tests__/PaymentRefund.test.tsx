@@ -11,10 +11,16 @@ import { lessonCallsModel } from "@entities";
 import { lessonListLoadHandlers } from "@entities/lesson/testSeams.helpers";
 import { theme, toDateKey } from "@shared";
 
-import { lessonsModel, paymentRefundsModel, refundDraftModel } from "../../../models";
+import {
+  lessonCancellationModel,
+  lessonsModel,
+  paymentRefundsModel,
+  refundDraftModel,
+} from "../../../models";
 import { groupPayment, paidLesson } from "../../../models/__tests__/refundFixtures";
 import { LessonDialogs } from "../../LessonDialogs";
 import { LessonCard } from "../../LessonsList/components/LessonCard";
+import { RefundCancellation } from "../RefundCancellation";
 import { RefundDialogs } from "../RefundDialogs";
 
 const showCard = (receivedAmount: number, refundedAmount: number, isPaid = true) => {
@@ -33,13 +39,50 @@ const showCard = (receivedAmount: number, refundedAmount: number, isPaid = true)
 };
 
 describe("Возврат из урока", () => {
+  it("shows the individual receipt dates when confirming a transfer after refunds", async () => {
+    const scope = fork({
+      handlers: [
+        [
+          lessonCancellationModel.getCancellationInfoFx,
+          () => ({
+            kind: "refund",
+            revision: "v1",
+            receivedAmount: 1000,
+            refundedAmount: 50,
+            remainingAmount: 950,
+            nextLesson: null,
+            payments: [
+              { receiptId: "first", amount: 200, date: "2025-11-25T10:00:00Z" },
+              { receiptId: "second", amount: 800, date: "2025-11-26T10:00:00Z" },
+            ],
+          }),
+        ],
+      ],
+    });
+    await allSettled(lessonCancellationModel.lessonCancelRequested, { scope, params: paidLesson });
+    render(
+      <Provider value={scope}>
+        <ThemeProvider theme={theme}>
+          <RefundCancellation />
+        </ThemeProvider>
+      </Provider>
+    );
+    const receipts = within(screen.getByRole("region", { name: "Поступления по уроку" }));
+    expect(receipts.getByText(/25\.11\.2025/)).toBeVisible();
+    expect(receipts.getByText(/26\.11\.2025/)).toBeVisible();
+    expect(receipts.getByText(/^200\s*₽$/)).toBeVisible();
+    expect(receipts.getByText(/^800\s*₽$/)).toBeVisible();
+  });
+
   it.each([
     [700, 0, "700 ₽"],
     [1200, 0, "1 200 ₽"],
     [1000, 1000, "0 ₽"],
   ])("показывает подсказку при получении %i и возврате %i", async (received, returned, display) => {
     const open = showCard(received, returned);
-    const button = screen.getByRole("button", { name: "Оплата отличается от стоимости урока" });
+    const button = screen.getByRole("button", {
+      name: /Зачтено .*Оплата отличается от стоимости урока/,
+    });
     await userEvent.tab();
     expect(button).toHaveFocus();
     const tooltip = within(await screen.findByRole("tooltip"));

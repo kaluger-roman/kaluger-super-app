@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-partial-lesson-payments",
+  "feature_id": "046-partial-lesson-payments",
+  "spec_path": "specs/046-partial-lesson-payments/spec.md",
+  "base_url": "http://localhost:53961",
+  "run_at": "2026-12-29T13:24:46.805Z",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3.md",
+  "readiness": "yellow",
+  "revision": "63d8a87a390ed216404855fa7881539279dd342c",
+  "working_tree_included": true,
+  "frontend_assets": [
+    "/static/js/main.5f1e161d.js"
+  ],
+  "build": {
+    "frontend": "native CRA optimized production build, sourcemaps disabled, eslint checked separately",
+    "asset_manifest_sha256": "2b2263c8dfbbf8f5aad0da25c38de90b8eae2e282faa9339c8cdaae76d36e5c5",
+    "backend_image": "sha256:0e8f7ee14b3fa37cc06ee9e773e9209648258a2977ffef1bd1fa3e0799490fb6"
+  },
+  "coverage": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "R1",
+        "title": "Повтор бага: частичная доля в фильтре «Только неоплаченные» и видимая сумма в мобильной карточке",
+        "priority": "P1",
+        "status": "pass",
+        "notes": "Вход тестового репетитора по UI успешен При сумме 2200 и исходных долях 3000 сохранение недоступно Из истории записано фактическое поступление 2200 ₽, три доли 1000/1000/200 ₽ без налога На ширине 390 px видимая сумма зачёта, подсказка фильтра не переключает его; в фильтре 1 из 3 уроков. Касание суммы открывает пояснение без открытия урока. В понедельном списке также виден зачёт 200 ₽ API-проверка после UI: зачтено 200 ₽, дата доли 2026-12-27T00:00:00.000Z",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/01-group-distribution.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/02-mobile-list-partial.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/03-mobile-filter-info.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/04-mobile-only-unpaid.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/05-mobile-amount-tooltip.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/06-mobile-weekly-partial.png"
+        ]
+      },
+      {
+        "id": "R2",
+        "title": "Повтор бага: отдельная доплата с другим налоговым признаком",
+        "priority": "P1",
+        "status": "pass",
+        "notes": "После добавления 800 ₽: две доли разных дат, отдельный налоговый признак, зачтено 1000 ₽ После доплаты фильтр пуст, история 2 200 и 800 ₽, сумма 3 000 ₽, налог 48 ₽.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/07-topup-independent-tax.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/08-two-payments-lesson.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/09-receipt-2200.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/10-receipt-800.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/11-reports-tax-48.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/12-history-two-receipts.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/27-reports-tax-48-visible.png"
+        ]
+      },
+      {
+        "id": "R3",
+        "title": "Соседний сценарий: снижение стоимости урока до фактической суммы",
+        "priority": "P1",
+        "status": "pass",
+        "notes": "Вход тестового репетитора по UI успешен Записано 200 ₽ через обычную отметку; фильтр включает до снижения цены и скрывает после. Цена и зачёт сохранены по 200 ₽.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/13-price-before-lowering.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/14-lower-price-to-200.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/15-after-lowering-filter.png"
+        ]
+      },
+      {
+        "id": "R4",
+        "title": "Соседний сценарий: возврат по конкретному поступлению и повторный отбор",
+        "priority": "P1",
+        "status": "pass",
+        "notes": "Лимит возврата 800 ₽ соблюдён. Возврат 100 ₽ отнесён только к облагаемой доле, зачёт 900 ₽, налог 42 ₽. После исключения зачёт 1000 ₽, налог 48 ₽, урок исчез.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/16-targeted-refund-100.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/17-lesson-after-refund.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/18-reports-tax-after-refund.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/19-refund-excluded-filter.png"
+        ]
+      },
+      {
+        "id": "R5",
+        "title": "Соседний сценарий: доплата в редакторе и ожидание оставшейся суммы",
+        "priority": "P1",
+        "status": "pass",
+        "notes": "Исходные 700 ₽, подготовленные 100 ₽, прогноз 800/200. Цена 700 ₽ блокирует сохранение с предупреждением и не удаляет черновик. Восстановление цены возвращает прогноз. После явного отключения ожидания зачтено 800 ₽, два поступления, фильтр сохраняет урок.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/20-staged-preview.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/21-staged-incompatible-price.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/22-staged-expectation-off.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/23-staged-saved-two-payments.png"
+        ]
+      },
+      {
+        "id": "R6",
+        "title": "Smoke авторизации отчётов",
+        "priority": "P2",
+        "status": "pass",
+        "notes": "Без авторизации отчёты перенаправляют на экран входа.",
+        "screenshots": []
+      },
+      {
+        "id": "R7",
+        "title": "Отбор уроков по каждой из отдельных дат поступления",
+        "priority": "P1",
+        "status": "pass",
+        "notes": "Фильтр по дате первого поступления включает все три урока. Фильтр по дате доплаты показывает только урок с двумя поступлениями.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/24-payment-date-filter-second.png"
+        ]
+      },
+      {
+        "id": "R8",
+        "title": "Коррекция налоговой отметки одного из двух поступлений независима",
+        "priority": "P1",
+        "status": "pass",
+        "notes": "Отдельная коррекция налоговой отметки доплаты 800 ₽ меняет налог 48 → 0 → 48 ₽. Доля 200 ₽ и итог оплаты сохранены.",
+        "screenshots": [
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/25-edit-topup-tax-off.png",
+          "docs/manual-qa-reports/2026-12-29-codex-fix-partial-lesson-payments-3/screenshots/26-edit-topup-tax-on.png"
+        ]
+      }
+    ],
+    "untested": [
+      {
+        "id": "S4.2",
+        "title": "Перенос оплаченных долей и возвратов при отмене урока",
+        "priority": "P1",
+        "reason": "В ручном круге проверен возврат, перенос не был отдельным браузерным сценарием."
+      },
+      {
+        "id": "S5.2",
+        "title": "Комиссия в нескольких периодах и удаление урока",
+        "priority": "P1",
+        "reason": "Проверены налог, отдельные даты и сумма по периодам; эти дополнительные UI-сценарии не прогонялись вручную."
+      },
+      {
+        "id": "S6.2",
+        "title": "Пограничные суммы, бесплатные/null уроки, переплата, копейки и ограничения доступа к чужим урокам",
+        "priority": "P1",
+        "reason": "Основной ручной круг покрывает прежнюю одиночную оплату, новую доплату и превышение лимита возврата. Остальные перечисленные варианты не прогонялись в браузере."
+      }
+    ]
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}

@@ -116,7 +116,15 @@ describe("IncomeHistoryRow", () => {
         studentName: "Анна Смирнова",
         date: "2026-09-25",
         receivedAmount: 1200,
-        allocations: [{ ...entry, allocationId: "one", refundedAmount: 200 }],
+        allocations: [
+          {
+            ...entry,
+            allocationId: "one",
+            refundedAmount: 200,
+            isTaxExempt: false,
+            taxIndependent: false,
+          },
+        ],
         refunds: [
           {
             id: "refund",

@@ -8,6 +8,7 @@ import { pluralize } from "@shared";
 import { PaymentReceiptDetails } from "./PaymentReceiptDetails";
 import { PaymentReceiptEditContent } from "./PaymentReceiptEditContent";
 import {
+  candidateRemaining,
   paymentReceiptEditorModel,
   paymentReceiptEditorSubmitModel,
   paymentReceiptsModel,
@@ -22,6 +23,7 @@ export const PaymentReceiptDialog: FC = () => {
   const loadError = useUnit(paymentReceiptsModel.$receiptError);
   const stage = useUnit(paymentReceiptEditorModel.$stage);
   const picked = useUnit(paymentReceiptEditorModel.$pickedCandidates);
+  const unavailableIds = useUnit(paymentReceiptEditorModel.$unavailableLessonIds);
   const canEdit = useUnit(paymentReceiptEditorSubmitModel.$canEdit);
   const canVoid = useUnit(paymentReceiptEditorSubmitModel.$canVoid);
   const saving = useUnit(paymentReceiptEditorModel.$saving);
@@ -69,9 +71,13 @@ export const PaymentReceiptDialog: FC = () => {
             studentName={receipt.studentName}
             referenceDate={receipt.date}
             selectedIds={picked.map(({ id: lessonId }) => lessonId)}
+            unavailableIds={unavailableIds}
             selectedLabel={pluralize(picked.length, ["урок", "урока", "уроков"])}
             selectedTotal={
-              picked.reduce((total, { price }) => total + Math.round(price * 100), 0) / 100
+              picked.reduce(
+                (total, lesson) => total + Math.round(candidateRemaining(lesson) * 100),
+                0
+              ) / 100
             }
             onToggle={actions.toggleCandidate}
           />

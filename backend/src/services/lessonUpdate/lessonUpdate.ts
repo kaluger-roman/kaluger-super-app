@@ -22,6 +22,8 @@ import {
   insertNewReceipt,
   loadNewAllocations,
   makePaymentOperationIdentity,
+  nextLessonPaymentRevision,
+  prepareExistingPaymentsForTopup,
   rememberPaymentOperation,
   singlePaymentResult,
   stageReceiptCreation,
@@ -33,6 +35,7 @@ import { UPDATED_LESSON_INCLUDE } from "./lessonUpdate.constants";
 import {
   buildLessonUpdateData,
   isTimeChanging,
+  paymentRemainderForLessonEdit,
   shouldPropagateRecurringPrice,
   shouldShiftRecurringSeries,
 } from "./lessonUpdate.helpers";
@@ -45,13 +48,17 @@ import { validateUpdateData } from "./lessonUpdate.validators";
 
 const isStandaloneTrial = (lesson: UpdatedLesson) =>
   lesson.studentId === null &&
-  lesson.paymentAllocation?.receipt.isStandalone === true &&
-  lesson.paymentAllocation.receipt.studentId === null;
+  lesson.paymentAllocations.length > 0 &&
+  lesson.paymentAllocations.every(
+    (share) => share.receipt.isStandalone && share.receipt.studentId === null
+  );
 
 const canChangeStandaloneStudent = (lesson: UpdatedLesson) =>
   isStandaloneTrial(lesson) ||
-  (lesson.paymentAllocation?.receipt.isStandalone === true &&
-    lesson.paymentAllocation.refundAllocations.length === 0);
+  (lesson.paymentAllocations.length > 0 &&
+    lesson.paymentAllocations.every(
+      (share) => share.receipt.isStandalone && share.refundAllocations.length === 0
+    ));
 
 const linkedPaymentWouldChange = (lesson: UpdatedLesson, update: UpdateLessonDto) =>
   (update.isPaid !== undefined && update.isPaid !== lesson.isPaid) ||
@@ -67,6 +74,7 @@ const withoutPaymentFields = ({
   isPaid: _isPaid,
   paymentDate: _paymentDate,
   receivedAmount: _receivedAmount,
+  expectedPaymentUpdatedAt: _expectedPaymentUpdatedAt,
   ...data
 }: UpdateLessonDto) => data;
 
@@ -80,8 +88,22 @@ const assertCanUpdateLesson = async (
   if (!validation.isValid) {
     throw new LessonUpdateError(400, validation.error || "Некорректные данные урока");
   }
-  if (lesson.paymentAllocation && linkedPaymentWouldChange(lesson, data)) {
-    if (lesson.paymentAllocation.refundAllocations.length > 0 && data.isPaid === false) {
+  if (data.expectedPaymentUpdatedAt !== undefined) {
+    const version =
+      typeof data.expectedPaymentUpdatedAt === "string"
+        ? Date.parse(data.expectedPaymentUpdatedAt)
+        : NaN;
+    if (!Number.isFinite(version))
+      throw new LessonUpdateError(400, "Некорректная версия оплаты урока");
+    if (version !== lesson.updatedAt.getTime()) {
+      throw new PaymentReceiptError(409, "Оплата урока изменилась. Откройте её ещё раз.");
+    }
+  }
+  if (lesson.paymentAllocations.length > 0 && linkedPaymentWouldChange(lesson, data)) {
+    if (
+      lesson.paymentAllocations.some((share) => share.refundAllocations.length > 0) &&
+      data.isPaid === false
+    ) {
       throw new PaymentReceiptError(
         409,
         "Нельзя снять отметку об оплате урока с возвратами. Проверьте возвраты в поступлении"
@@ -164,26 +186,29 @@ const changeLesson = async (
   const transferred =
     updateData.status === "CANCELLED" &&
     (await transferCancelledPayment(tx, existingLesson, refundCancellation));
+  if (existingLesson.paymentAllocations.length > 0) delete dataToUpdate.receivedAmount;
+  dataToUpdate.paymentRemainderExpected = paymentRemainderForLessonEdit(updateData, existingLesson);
+  dataToUpdate.updatedAt = nextLessonPaymentRevision(existingLesson.updatedAt);
   if (transferred) {
     dataToUpdate.isPaid = false;
     dataToUpdate.paymentDate = null;
     dataToUpdate.receivedAmount = null;
+    dataToUpdate.paymentRemainderExpected = false;
   }
 
   const studentChanged =
     updateData.studentId !== undefined && updateData.studentId !== existingLesson.studentId;
   if (
     !transferred &&
-    existingLesson.paymentAllocation &&
     canChangeStandaloneStudent(existingLesson) &&
     (studentChanged ||
       (isStandaloneTrial(existingLesson) &&
         updateData.prospectName !== undefined &&
         updateData.prospectName.trim() !== existingLesson.prospectName))
   ) {
-    await tx.paymentReceipt.update({
+    await tx.paymentReceipt.updateMany({
       where: {
-        id: existingLesson.paymentAllocation.receiptId,
+        id: { in: existingLesson.paymentAllocations.map((share) => share.receiptId) },
         tutorId: userId,
         studentId: existingLesson.studentId,
         isStandalone: true,
@@ -206,14 +231,22 @@ const changeLesson = async (
     data: { lessonId: null },
   });
 
-  if (shouldPropagateRecurringPrice(updateData, existingLesson)) {
+  const recurringPriceChanged = shouldPropagateRecurringPrice(updateData, existingLesson);
+  if (recurringPriceChanged) {
     await updatePriceForFutureRecurringLessons(existingLesson, updateData.price ?? null, tx);
   }
   const result: ShiftResult | undefined = plannedShift
     ? await applyShiftFutureRecurringLessons(tx, plannedShift.planned)
     : undefined;
 
-  return { lesson, result, plannedShift };
+  const finalLesson =
+    plannedShift || recurringPriceChanged
+      ? await tx.lesson.findUniqueOrThrow({
+          where: { id, tutorId: userId },
+          include: UPDATED_LESSON_INCLUDE,
+        })
+      : lesson;
+  return { lesson: finalLesson, result, plannedShift };
 };
 
 export const applyLessonUpdate = ({
@@ -268,13 +301,25 @@ export const applyLessonUpdate = ({
         "Сначала сохраните изменения урока, затем подтвердите перенос оплаты"
       );
     }
-    if (paymentReceipt) await stageReceiptCreation(tx, userId, paymentReceipt, id);
+    let lessonBeforeEdit = existingLesson;
+    if (paymentReceipt) {
+      await stageReceiptCreation(tx, userId, paymentReceipt, id);
+      await prepareExistingPaymentsForTopup(
+        tx,
+        userId,
+        paymentReceipt.allocations.map(({ lessonId }) => lessonId)
+      );
+      lessonBeforeEdit = await tx.lesson.findUniqueOrThrow({
+        where: { id, tutorId: userId },
+        include: UPDATED_LESSON_INCLUDE,
+      });
+    }
 
     const change = await changeLesson(
       tx,
       userId,
-      existingLesson,
-      existingLesson.paymentAllocation ? withoutPaymentFields(edit) : edit,
+      lessonBeforeEdit,
+      lessonBeforeEdit.paymentAllocations.length > 0 ? withoutPaymentFields(edit) : edit,
       studentTaxRule,
       refundCancellation
     );
@@ -289,7 +334,16 @@ export const applyLessonUpdate = ({
       paymentReceipt.allocations,
       { skipVersionCheck: true }
     );
-    const recorded = await insertNewReceipt(tx, userId, timezone, paymentReceipt, snapshot);
+    const recorded = await insertNewReceipt(
+      tx,
+      userId,
+      timezone,
+      paymentReceipt,
+      snapshot,
+      edit.paymentRemainderExpected === undefined
+        ? undefined
+        : { lessonId: id, expected: edit.paymentRemainderExpected }
+    );
     await rememberPaymentOperation(tx, identity, recorded);
     const lesson = await tx.lesson.findUniqueOrThrow({
       where: { id, tutorId: userId },

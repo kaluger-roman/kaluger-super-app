@@ -1,4 +1,4 @@
-import { toReceivedAmountInput } from "../../../../models";
+import { roundLessonPrice, toReceivedAmountInput } from "../../../../models";
 import type { LessonFormData } from "../../LessonForm.types";
 
 // A positive price typed in the form is the default "Получено" in the payment
@@ -8,7 +8,9 @@ export const getPaymentDialogPrice = (
   lessonPrice: number | undefined
 ): number | undefined => {
   const price = Number(formPrice);
-  return formPrice.trim() && Number.isFinite(price) && price > 0 ? price : lessonPrice;
+  return formPrice.trim() && Number.isFinite(price) && price > 0
+    ? roundLessonPrice(price)
+    : lessonPrice;
 };
 
 export const applyPaymentChange = (
@@ -21,4 +23,6 @@ export const applyPaymentChange = (
   isPaid,
   paymentDate,
   receivedAmount: isPaid ? toReceivedAmountInput(receivedAmount) : "",
+  ...(!isPaid &&
+    formData.paymentRemainderExpected !== undefined && { paymentRemainderExpected: undefined }),
 });

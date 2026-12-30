@@ -13,6 +13,18 @@ describe("POST /api/payment-receipts/refunds", () => {
     await prisma.user.delete({ where: { id: tutor.id } });
   });
 
+  it("should reject a refund for a legacy paid lesson with no recorded received amount", async () => {
+    const lesson = await makeLesson(tutor, "2020-11-25T10:00:00Z", {
+      ...paid,
+      receivedAmount: null,
+    });
+
+    await tutor.post(refundPath).send(singleRefund(lesson, 1)).expect(409);
+    expect(await prisma.paymentReceipt.count({ where: { tutorId: tutor.id } })).toBe(0);
+    expect(await prisma.paymentOperation.count({ where: { tutorId: tutor.id } })).toBe(0);
+    expect(await prisma.lesson.findUnique({ where: { id: lesson.id } })).toEqual(lesson);
+  });
+
   it("should preserve the original gross payment, lesson and inferred day for a paid trial", async () => {
     const lesson = await makeLesson(tutor, "2020-11-29T22:17:00Z", {
       ...paid,
@@ -30,7 +42,9 @@ describe("POST /api/payment-receipts/refunds", () => {
       .send({ ...singleRefund(lesson, 1), date: "2020-11-30" })
       .expect(200);
     expect(saved.body.affectedLessonIds).toEqual([lesson.id]);
-    expect(await prisma.lesson.findUnique({ where: { id: lesson.id } })).toEqual(lesson);
+    const updatedLesson = await prisma.lesson.findUniqueOrThrow({ where: { id: lesson.id } });
+    expect(updatedLesson.updatedAt.getTime()).toBeGreaterThan(lesson.updatedAt.getTime());
+    expect(updatedLesson).toEqual({ ...lesson, updatedAt: updatedLesson.updatedAt });
     const receipt = await prisma.paymentReceipt.findUniqueOrThrow({
       where: { id: saved.body.receiptId },
       include: { allocations: true, refunds: true },

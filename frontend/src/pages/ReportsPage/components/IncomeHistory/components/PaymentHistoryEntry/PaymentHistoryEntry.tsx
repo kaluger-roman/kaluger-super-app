@@ -41,7 +41,7 @@ export const PaymentHistoryEntry: FC<PaymentHistoryEntryProps> = ({ entry, date 
 
   const name = getIncomeHistoryItemName(entry);
   const amount = formatCurrency(entry.receivedAmount, { withKopecks: true });
-  const hint = selecting ? getMergeSelectionHint(entry, selection[0]?.entry.studentId) : undefined;
+  const hint = selecting ? getMergeSelectionHint(entry, selection) : undefined;
   const key = getIncomeHistoryItemKey(entry);
   const selected = selection?.some(({ entry: item }) => getIncomeHistoryItemKey(item) === key);
   const label =

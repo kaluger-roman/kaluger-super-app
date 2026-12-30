@@ -19,8 +19,13 @@ const LESSON_SELECT = {
   status: true,
   isPaid: true,
   paymentDate: true,
-  paymentAllocation: {
-    select: { sourcePaymentDate: true, receipt: { select: { receivedAt: true } } },
+  paymentAllocations: {
+    select: {
+      id: true,
+      amount: true,
+      sourcePaymentDate: true,
+      receipt: { select: { receivedAt: true } },
+    },
   },
 } as const;
 
@@ -29,11 +34,22 @@ const toAmount = (value: { toNumber: () => number } | null) => value?.toNumber()
 const toAllocatorInput = (lesson: CommissionLessonRow): CommissionLessonInput => ({
   id: lesson.id,
   startTime: lesson.startTime,
-  paymentDate: lesson.paymentAllocation?.sourcePaymentDate ?? lesson.paymentDate,
+  paymentDate: lesson.paymentDate,
   price: toAmount(lesson.price),
   receivedAmount: toAmount(lesson.receivedAmount),
   status: lesson.status,
   isPaid: lesson.isPaid,
+  paymentAllocations: lesson.paymentAllocations.map(
+    ({ id, amount, sourcePaymentDate, receipt }) => ({
+      id,
+      amount: amount.toNumber(),
+      // Keep the legacy source-date order for a single linked payment. A lesson's
+      // projected date cannot be a fallback for several different receipts.
+      paymentDate:
+        sourcePaymentDate ??
+        (lesson.paymentAllocations.length === 1 ? lesson.paymentDate : receipt.receivedAt),
+    })
+  ),
 });
 
 export const groupLessonsByStudent = (lessons: CommissionLessonRow[]) => {
@@ -145,12 +161,8 @@ export const loadStudentAllocations = async (
   });
 };
 
-export const isWithinPeriod = (lesson: CommissionLessonRow, period: CommissionPeriod) => {
-  const effectiveDate =
-    lesson.paymentAllocation?.receipt.receivedAt ?? lesson.paymentDate ?? lesson.startTime;
-
-  return effectiveDate >= period.gte && effectiveDate <= period.lte;
-};
+export const isWithinPeriod = (date: Date, period: CommissionPeriod) =>
+  date >= period.gte && date <= period.lte;
 
 // Sums are added up in whole kopecks so a long list of two-decimal amounts
 // cannot drift away from the exact total.

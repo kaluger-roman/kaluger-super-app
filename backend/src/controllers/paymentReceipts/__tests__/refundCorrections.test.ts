@@ -21,11 +21,12 @@ describe("payment refund corrections", () => {
     const next = storedRefund(receipt, [20000]);
     await tutor.post(refundPath).send(next).expect(200);
     const before = await getReceipt(tutor, receipt.id);
-    expect((await tutor.get("/lessons/" + lesson.id).expect(200)).body.lesson).toMatchObject({
+    const beforeLesson = (await tutor.get("/lessons/" + lesson.id).expect(200)).body.lesson;
+    expect(beforeLesson).toMatchObject({
       refundRevision: 2,
       refundedAmount: 500,
-      updatedAt: lesson.updatedAt.toISOString(),
     });
+    expect(new Date(beforeLesson.updatedAt).getTime()).toBeGreaterThan(lesson.updatedAt.getTime());
     const refund = before.refunds.find((item) => item.amount === 200)!;
     const uri = `/payment-receipts/${receipt.id}/refunds/${refund.id}/void`;
     const confirmation = {
@@ -44,24 +45,34 @@ describe("payment refund corrections", () => {
       .send({ ...confirmation, expectedRevision: receipt.revision })
       .expect(409);
     const response = await tutor.post(uri).send(confirmation).expect(200);
+    const afterVoid = await getReceipt(tutor, receipt.id);
+    const afterVoidLesson = (await tutor.get("/lessons/" + lesson.id).expect(200)).body.lesson;
     await tutor.post(uri).send(confirmation).expect(200, response.body);
     await tutor.post(refundPath).send(next).expect(200);
     const after = await getReceipt(tutor, receipt.id);
     expect(after.refunds).toEqual(receipt.refunds);
     expect(after.receivedAmount).toBe(1000);
     expect(after.allocations[0].refundedAmount).toBe(300);
-    expect((await tutor.get("/lessons/" + lesson.id).expect(200)).body.lesson).toMatchObject({
+    const afterLesson = (await tutor.get("/lessons/" + lesson.id).expect(200)).body.lesson;
+    expect(afterLesson).toMatchObject({
       refundRevision: 3,
       refundedAmount: 300,
-      updatedAt: lesson.updatedAt.toISOString(),
     });
+    expect(new Date(afterLesson.updatedAt).getTime()).toBeGreaterThan(
+      new Date(beforeLesson.updatedAt).getTime()
+    );
     expect(after.revision).not.toBe(receipt.revision);
     expect(after.revision).not.toBe(before.revision);
+    expect(after.revision).toBe(afterVoid.revision);
+    expect(afterLesson.updatedAt).toBe(afterVoidLesson.updatedAt);
     await tutor
       .post(uri)
       .send({ ...confirmation, expectedRevision: after.revision, requestId: randomUUID() })
       .expect(409);
-    expect(await prisma.lesson.findUnique({ where: { id: lesson.id } })).toEqual(lesson);
+    expect(await prisma.lesson.findUnique({ where: { id: lesson.id } })).toEqual({
+      ...lesson,
+      updatedAt: new Date(afterLesson.updatedAt),
+    });
   });
 
   it("should protect refunded shares and dates while allowing redistribution and splitting after void", async () => {

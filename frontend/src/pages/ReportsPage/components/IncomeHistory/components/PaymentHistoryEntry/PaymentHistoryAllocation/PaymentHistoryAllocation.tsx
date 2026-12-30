@@ -22,6 +22,7 @@ export const PaymentHistoryAllocation: FC<PaymentHistoryAllocationProps> = ({
   showPaymentDateHint,
 }) => {
   const { lessonId, receivedAmount, price, tax, commissionCredit } = allocation;
+  const isPaymentPart = (allocation.lessonPaymentCount ?? 0) > 1;
   const title = formatEntryLessonLine(allocation);
   const status = lessonId ? getEntryStatusLabel(allocation.lessonStatus) : "Урок удалён";
   return (
@@ -37,6 +38,11 @@ export const PaymentHistoryAllocation: FC<PaymentHistoryAllocationProps> = ({
         <Typography variant="caption" color="text.secondary">
           {status}
         </Typography>
+        {isPaymentPart && (
+          <Typography component="div" variant="caption" color="text.secondary">
+            Доля оплаты
+          </Typography>
+        )}
         {showPaymentDateHint && allocation.hasPaymentDate === false && (
           <Typography component="div" variant="caption" color="text.secondary">
             Дата оплаты не указана
@@ -51,7 +57,9 @@ export const PaymentHistoryAllocation: FC<PaymentHistoryAllocationProps> = ({
         </Styled.Meta>
       </Box>
       <Styled.Value>
-        <ReceivedAmountHint receivedAmount={receivedAmount} price={price} linkedPayment />
+        {!isPaymentPart && (
+          <ReceivedAmountHint receivedAmount={receivedAmount} price={price} linkedPayment />
+        )}
         <Styled.Amount variant="body2">
           {formatCurrency(receivedAmount, { withKopecks: true })}
         </Styled.Amount>

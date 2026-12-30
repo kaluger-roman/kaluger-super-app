@@ -20,6 +20,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const PLAIN: IncomeHistoryContext = {
   taxPeriods: null,
   commissionCredits: null,
+  allocationCommissionCredits: new Map(),
   deletedCommissionCredits: new Map(),
 };
 
@@ -523,7 +524,12 @@ describe("buildIncomeHistoryContext", () => {
     student: { id: "s1", commissionAmount: new Prisma.Decimal(3000), archived: false },
     lessons: [],
     deletedCredits: [],
-    allocation: { repaid: 0, remaining: 0, creditByLessonId: new Map(credits) },
+    allocation: {
+      repaid: 0,
+      remaining: 0,
+      creditByLessonId: new Map(credits),
+      creditByAllocationId: new Map(),
+    },
   });
 
   it("should switch tax off when the user has no tax accounting", () => {

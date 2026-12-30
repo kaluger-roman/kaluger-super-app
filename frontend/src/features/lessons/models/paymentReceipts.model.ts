@@ -126,7 +126,9 @@ sample({
 sample({ clock: receiptMutationSucceeded, target: receiptDataRefreshRequested });
 sample({
   clock: lessonModel.updateLessonFx.fail,
-  filter: ({ params, error }) => params.data.isPaid === false && isPaymentReceiptConflict(error),
+  filter: ({ params, error }) =>
+    (params.data.isPaid === false || params.data.expectedPaymentUpdatedAt !== undefined) &&
+    isPaymentReceiptConflict(error),
   fn: ({ params }) => ({ affectedLessonIds: [params.id] }),
   target: receiptDataRefreshRequested,
 });

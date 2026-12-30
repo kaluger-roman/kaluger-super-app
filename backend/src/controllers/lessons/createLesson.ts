@@ -4,7 +4,7 @@ import type { AuthRequest } from "../../middleware/auth";
 import { SchedulingConflictError } from "../../utils";
 import { createScheduledLessons, notifyLessonsCreated } from "../../services/lessonCreation";
 import { tryAttachCommissionToLessons } from "../../services/commission";
-import { toTutorLessonView } from "../../services/lessonsQuery";
+import { toLessonPaymentView } from "../../services/lessonsQuery";
 import { validateLessonData } from "./validators";
 
 export const createLesson = async (req: AuthRequest, res: Response) => {
@@ -21,7 +21,9 @@ export const createLesson = async (req: AuthRequest, res: Response) => {
     if (!result) return res.status(404).json({ error: "Ученик не найден" });
 
     const { created, first, firstTaxExceptionSkipped } = result;
-    const [lesson] = await tryAttachCommissionToLessons(userId, [toTutorLessonView(first)]);
+    const [lesson] = await tryAttachCommissionToLessons(userId, [
+      toLessonPaymentView({ ...first, paymentAllocations: [] }),
+    ]);
     res.status(201).json({
       lesson,
       ...(first.isRecurring && { message: `Создано ${created.length} регулярных уроков` }),

@@ -19,6 +19,7 @@ export type IncomeHistoryContext = {
   taxPeriods: TaxRatePeriodDto[] | null;
   // FACT credits by lesson id; null when no student has a commission
   commissionCredits: Map<string, number> | null;
+  allocationCommissionCredits: Map<string, number>;
   deletedCommissionCredits: Map<string, number>;
 };
 

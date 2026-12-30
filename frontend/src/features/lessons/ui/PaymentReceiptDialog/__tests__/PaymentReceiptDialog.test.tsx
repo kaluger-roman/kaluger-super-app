@@ -9,9 +9,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { lessonListLoadHandlers } from "@entities/lesson/testSeams.helpers";
 import { theme } from "@shared";
-import type { PaymentReceipt } from "@shared";
+import type { PaymentCandidate, PaymentReceipt } from "@shared";
 
-import { paymentReceiptsModel } from "../../../models";
+import {
+  paymentCandidatesModel,
+  paymentReceiptEditorModel,
+  paymentReceiptsModel,
+} from "../../../models";
+import type { CandidateRequest } from "../../../models/paymentCandidates.types";
 import { PaymentReceiptDialog } from "../PaymentReceiptDialog";
 
 const receipt: PaymentReceipt = {
@@ -37,6 +42,8 @@ const receipt: PaymentReceipt = {
       lessonStatus: "COMPLETED",
       price: 1200,
       receivedAmount: 1200,
+      isTaxExempt: false,
+      taxIndependent: false,
       tax: null,
       commissionCredit: null,
     },
@@ -51,6 +58,8 @@ const receipt: PaymentReceipt = {
       lessonStatus: "SCHEDULED",
       price: 1800,
       receivedAmount: 1800,
+      isTaxExempt: false,
+      taxIndependent: false,
       tax: null,
       commissionCredit: null,
     },
@@ -71,6 +80,114 @@ const renderReceipt = async (scope: ReturnType<typeof fork>) => {
 };
 
 describe("PaymentReceiptDialog", () => {
+  it("uses the current balance of a candidate that remains selected after a page reload", async () => {
+    const candidate: PaymentCandidate = {
+      id: "added-lesson",
+      subject: "MATHEMATICS",
+      lessonType: "SCHOOL",
+      status: "COMPLETED",
+      startTime: "2026-11-29T10:00:00.000Z",
+      endTime: "2026-11-29T11:00:00.000Z",
+      price: 1000,
+      receivedAmount: 200,
+      refundedAmount: 0,
+      remainingAmount: 800,
+      isTaxExempt: false,
+      updatedAt: "2026-11-29T09:00:00.000Z",
+    };
+    const latest = {
+      ...candidate,
+      receivedAmount: 700,
+      remainingAmount: 300,
+      updatedAt: "2026-11-30T09:00:00.000Z",
+    };
+    const scope = fork({
+      handlers: [
+        [paymentReceiptsModel.loadReceiptFx, () => receipt],
+        [
+          paymentCandidatesModel.loadCandidatesFx,
+          ({ query }: CandidateRequest) => ({
+            lessons: [query.mode === "after" ? latest : candidate],
+            total: 1,
+            nextCursor: null,
+          }),
+        ],
+      ],
+    });
+    await renderReceipt(scope);
+    await userEvent.click(screen.getByRole("button", { name: "Изменить поступление" }));
+    await userEvent.click(screen.getByRole("button", { name: "Добавить уроки" }));
+    const choices = await screen.findByRole("group", { name: "Доступные уроки" });
+    await userEvent.click(within(choices).getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("tab", { name: "Предстоящие" }));
+    const updatedChoices = await screen.findByRole("group", { name: "Доступные уроки" });
+    expect(within(updatedChoices).getByRole("checkbox")).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Добавить выбранные" }));
+    expect(scope.getState(paymentReceiptEditorModel.$addedCandidates)).toEqual([latest]);
+    expect(screen.getByRole("textbox", { name: /Зачтено за 29 ноября/ })).toHaveValue("300");
+  });
+
+  it("исправляет налог только выбранной доли поступления", async () => {
+    const update = vi.fn().mockResolvedValue({ receiptId: receipt.id, affectedLessonIds: [] });
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentReceiptsModel.loadReceiptFx, () => receipt],
+        [paymentReceiptsModel.updateReceiptFx, update],
+      ],
+    });
+    await renderReceipt(scope);
+    await userEvent.click(screen.getByRole("button", { name: "Изменить поступление" }));
+    const selected = screen.getByRole("checkbox", { name: /Без налога за 3 декабря/ });
+    expect(selected).not.toBeChecked();
+    await userEvent.click(selected);
+    await userEvent.click(screen.getByRole("button", { name: "Сохранить изменения" }));
+    expect(update).toHaveBeenCalledWith({
+      id: receipt.id,
+      input: {
+        requestId: expect.any(String),
+        expectedRevision: receipt.revision,
+        date: receipt.date,
+        amountKopecks: 300000,
+        allocations: [
+          { allocationId: "share-1", amountKopecks: 120000 },
+          { allocationId: "share-2", amountKopecks: 180000, isTaxExempt: true },
+        ],
+      },
+    });
+  });
+
+  it("preserves a dependent share's tax setting when its checkbox is returned to the starting value", async () => {
+    const update = vi.fn().mockResolvedValue({ receiptId: receipt.id, affectedLessonIds: [] });
+    const scope = fork({
+      handlers: [
+        ...lessonListLoadHandlers(),
+        [paymentReceiptsModel.loadReceiptFx, () => receipt],
+        [paymentReceiptsModel.updateReceiptFx, update],
+      ],
+    });
+    await renderReceipt(scope);
+    await userEvent.click(screen.getByRole("button", { name: "Изменить поступление" }));
+    const selected = screen.getByRole("checkbox", { name: /Без налога за 3 декабря/ });
+    await userEvent.click(selected);
+    await userEvent.click(selected);
+    expect(selected).not.toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Сохранить изменения" }));
+    expect(update).toHaveBeenCalledWith({
+      id: receipt.id,
+      input: {
+        requestId: expect.any(String),
+        expectedRevision: receipt.revision,
+        date: receipt.date,
+        amountKopecks: 300000,
+        allocations: [
+          { allocationId: "share-1", amountKopecks: 120000 },
+          { allocationId: "share-2", amountKopecks: 180000 },
+        ],
+      },
+    });
+  });
+
   it("помечает расчётную дату отдельной оплаты удалённого урока", async () => {
     const savedPayment = {
       ...receipt,

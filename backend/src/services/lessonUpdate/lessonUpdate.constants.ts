@@ -1,17 +1,6 @@
 import { LESSON_PAYMENT_INCLUDE } from "../lessonsQuery";
 
-export const CANCELLATION_INCLUDE = {
-  paymentAllocation: {
-    select: {
-      ...LESSON_PAYMENT_INCLUDE.paymentAllocation.select,
-      id: true,
-      amount: true,
-      receipt: {
-        select: { refundRevision: true, updatedAt: true, isStandalone: true, studentId: true },
-      },
-    },
-  },
-} as const;
+export const CANCELLATION_INCLUDE = LESSON_PAYMENT_INCLUDE;
 
 export const UPDATED_LESSON_INCLUDE = {
   student: {

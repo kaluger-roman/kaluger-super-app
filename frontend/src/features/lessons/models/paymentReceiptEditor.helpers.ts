@@ -48,12 +48,15 @@ export const buildReceiptUpdate = (
     draft.date === receipt.date &&
     isPaymentDateMissing(receipt) && { confirmDate: true }),
   amountKopecks: getPaymentKopecks(draft.amount),
-  allocations: draft.allocations.map(({ lesson, amount }) => {
+  allocations: draft.allocations.map(({ lesson, amount, taxOverride }) => {
     const candidate = added.find(({ id }) => id === lesson.id);
-    const amountKopecks = getPaymentKopecks(amount);
+    const values = {
+      amountKopecks: getPaymentKopecks(amount),
+      ...(taxOverride !== undefined && { isTaxExempt: taxOverride }),
+    };
     return candidate
-      ? { lessonId: candidate.id, expectedUpdatedAt: candidate.updatedAt, amountKopecks }
-      : { allocationId: lesson.id, amountKopecks };
+      ? { lessonId: candidate.id, expectedUpdatedAt: candidate.updatedAt, ...values }
+      : { allocationId: lesson.id, ...values };
   }),
 });
 
