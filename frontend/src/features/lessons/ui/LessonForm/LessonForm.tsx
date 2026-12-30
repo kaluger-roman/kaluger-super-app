@@ -1,7 +1,7 @@
 import type { FC, KeyboardEvent } from "react";
 import { useEffect } from "react";
 
-import { Alert, Box, useMediaQuery, useTheme } from "@mui/material";
+import { Alert, Box, Button, useMediaQuery, useTheme } from "@mui/material";
 import { useUnit } from "effector-react";
 
 import { lessonModel } from "@entities";
@@ -26,6 +26,7 @@ export const LessonForm: FC = () => {
   const lessonLoading = useUnit(lessonModel.$lessonApiIsLoading);
   const savingReceipt = useUnit(lessonFormReceiptModel.saveLessonWithReceiptFx.pending);
   const pendingReceipt = useUnit(lessonFormReceiptModel.$pendingReceipt);
+  const pendingReceiptValid = useUnit(lessonFormReceiptModel.$pendingReceiptValid);
   const receiptError = useUnit(lessonFormReceiptModel.$error);
   const isLoading = lessonLoading || savingReceipt;
 
@@ -42,6 +43,7 @@ export const LessonForm: FC = () => {
     dialogClosed: lessonsModel.dialogClosed,
     dialogCancellationRequested: lessonCancellationModel.dialogCancellationRequested,
     confirmDialogClosed: lessonFormModel.confirmDialogClosed,
+    resetPayment: lessonFormReceiptModel.editorPaymentReset,
   });
 
   useEffect(() => {
@@ -125,7 +127,18 @@ export const LessonForm: FC = () => {
         />
 
         {pendingReceipt && (
-          <Alert severity="info">Поступление будет записано при сохранении урока.</Alert>
+          <Alert
+            severity={pendingReceiptValid ? "info" : "warning"}
+            action={
+              <Button size="small" disabled={isLoading} onClick={actions.resetPayment}>
+                Отменить добавление
+              </Button>
+            }
+          >
+            {pendingReceiptValid
+              ? "Поступление будет записано при сохранении урока."
+              : "Стоимость урока больше не предполагает доплату. Измените стоимость или отмените добавление поступления."}
+          </Alert>
         )}
         {receiptError && <Alert severity="error">{receiptError}</Alert>}
 

@@ -7,6 +7,11 @@
       "type": "integer",
       "minimum": 1
     },
+    "setup_artifacts": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "preflight_path": { "type": "string" },
     "must_check": {
       "type": "array",
       "items": {

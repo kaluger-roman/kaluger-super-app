@@ -24,6 +24,13 @@ const withConfirmedTaxRule = (
   return {
     ...lesson,
     isTaxExempt: rule.taxRule === "withoutTax",
+    ...(lesson.paymentAllocations && {
+      paymentAllocations: lesson.paymentAllocations.map((allocation) =>
+        allocation.taxIndependent
+          ? allocation
+          : { ...allocation, isTaxExempt: rule.taxRule === "withoutTax" }
+      ),
+    }),
     tax: { mode: rule.taxRule, source: "automatic" },
     taxUpdatedAt,
     inheritedTaxMode: rule.taxRule,

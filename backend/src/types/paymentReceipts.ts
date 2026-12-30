@@ -2,16 +2,19 @@ export type NewPaymentAllocation = {
   lessonId: string;
   expectedUpdatedAt: string;
   amountKopecks: number;
+  isTaxExempt?: boolean;
 };
 
 export type ExistingPaymentAllocation = {
   allocationId: string;
   amountKopecks: number;
+  isTaxExempt?: boolean;
 };
 
 export type CreatePaymentReceipt = {
   requestId: string;
-  studentId: string;
+  studentId: string | null;
+  standalone?: boolean;
   date: string;
   amountKopecks: number;
   allocations: NewPaymentAllocation[];
@@ -22,13 +25,19 @@ export type VersionedPaymentReceipt = {
   expectedRevision: string;
 };
 
-export type EditPaymentReceipt = Omit<CreatePaymentReceipt, "studentId" | "allocations"> &
+export type EditPaymentReceipt = Omit<
+  CreatePaymentReceipt,
+  "studentId" | "standalone" | "allocations"
+> &
   VersionedPaymentReceipt & {
     confirmDate?: boolean;
     allocations: Array<NewPaymentAllocation | ExistingPaymentAllocation>;
   };
 
-export type MergePaymentReceipts = Omit<CreatePaymentReceipt, "studentId" | "allocations"> & {
+export type MergePaymentReceipts = Omit<
+  CreatePaymentReceipt,
+  "studentId" | "standalone" | "allocations"
+> & {
   sources: Array<{
     kind: "single" | "receipt";
     id: string;
@@ -49,7 +58,7 @@ export type CreatePaymentRefund = VersionedPaymentReceipt & {
   lessonId?: string;
   date: string;
   amountKopecks: number;
-  allocations: ExistingPaymentAllocation[];
+  allocations: Omit<ExistingPaymentAllocation, "isTaxExempt">[];
 };
 
 export type VoidPaymentRefund = VersionedPaymentReceipt & {

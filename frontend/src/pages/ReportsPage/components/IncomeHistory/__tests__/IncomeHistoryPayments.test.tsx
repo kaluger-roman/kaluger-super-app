@@ -22,6 +22,8 @@ const makeAllocation = (
 ): IncomeHistoryAllocation => ({
   allocationId: "allocation-1",
   refundedAmount: 0,
+  isTaxExempt: false,
+  taxIndependent: false,
   lessonId: "linked-lesson",
   subject: "MATHEMATICS",
   lessonType: "EGE",
@@ -76,6 +78,7 @@ describe("IncomeHistory receipt interactions", () => {
           price: 1800,
           receivedAmount: 1800.01,
           tax: { kind: "EXEMPT" },
+          isTaxExempt: true,
           hasPaymentDate: false,
         }),
       ],
@@ -167,6 +170,60 @@ describe("IncomeHistory receipt interactions", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Объединить оплаты" });
     expect(within(dialog).getAllByText("Дата оплаты не указана")).toHaveLength(2);
+    expect(
+      within(dialog).queryByRole("checkbox", { name: /Без налога за/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps independent receipts for the same lesson separate in the merge selection", () => {
+    const first = makeReceipt({
+      receivedAmount: 200,
+      allocations: [makeAllocation({ receivedAmount: 200 })],
+    });
+    const second = makeReceipt({
+      id: "receipt-2",
+      receivedAmount: 800,
+      allocations: [makeAllocation({ allocationId: "allocation-2", receivedAmount: 800 })],
+    });
+    const history = makeHistory([makeDay("2026-09-20", [first, second])]);
+    const scope = fork({
+      values: [[incomeHistoryModel.$incomeHistory, history]],
+    });
+    renderHistory(scope);
+
+    fireEvent.click(screen.getByRole("button", { name: "Объединить оплаты" }));
+    const firstPayment = screen.getByRole("checkbox", { name: /Выбрать Анна Смирнова, 200/ });
+    const secondPayment = screen.getByRole("checkbox", { name: /Выбрать Анна Смирнова, 800/ });
+    fireEvent.click(firstPayment);
+    expect(firstPayment).toBeChecked();
+    expect(secondPayment).toBeDisabled();
+    expect(screen.getByText("За этот урок уже выбрано поступление")).toBeVisible();
+    expect(screen.getByRole("button", { name: "К объединению" })).toBeDisabled();
+    fireEvent.click(firstPayment);
+    expect(secondPayment).toBeEnabled();
+  });
+
+  it("shows a receipt share as part of the lesson payment without a misleading whole-lesson mismatch", async () => {
+    const user = userEvent.setup();
+    const receipt = makeReceipt({
+      receivedAmount: 200,
+      allocations: [
+        makeAllocation({
+          price: 1000,
+          receivedAmount: 200,
+          lessonPaymentCount: 2,
+          tax: { kind: "EXEMPT" },
+          isTaxExempt: true,
+          taxIndependent: true,
+        }),
+      ],
+    });
+    const history = makeHistory([makeDay("2026-09-20", [receipt])]);
+    const scope = fork({ values: [[incomeHistoryModel.$incomeHistory, history]] });
+    renderHistory(scope);
+    await user.click(screen.getByRole("button", { name: /Анна Смирнова.*200/ }));
+    expect(screen.getByText("Доля оплаты", { exact: true })).toBeVisible();
+    expect(screen.queryByRole("img", { name: /^Получено 200/ })).not.toBeInTheDocument();
   });
 
   it("should merge selected payments across pages and retain the same request on retry", async () => {

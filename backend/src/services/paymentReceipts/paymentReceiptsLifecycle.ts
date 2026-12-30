@@ -1,12 +1,18 @@
 import type { Lesson, Prisma } from "@prisma/client";
 import { lessonPaymentSnapshot } from "./paymentReceipts.helpers";
 
-export const movePaymentAllocation = (
+export const movePaymentAllocations = async (
   tx: Prisma.TransactionClient,
   lessonId: string,
   recipient: Lesson
-) =>
-  tx.paymentAllocation.update({
-    where: { lessonId },
-    data: { lessonId: recipient.id, ...lessonPaymentSnapshot(recipient) },
+) => {
+  const { isTaxExempt, ...snapshot } = lessonPaymentSnapshot(recipient);
+  await tx.paymentAllocation.updateMany({
+    where: { lessonId, taxIndependent: false },
+    data: { lessonId: recipient.id, isTaxExempt, ...snapshot },
   });
+  await tx.paymentAllocation.updateMany({
+    where: { lessonId, taxIndependent: true },
+    data: { lessonId: recipient.id, ...snapshot },
+  });
+};

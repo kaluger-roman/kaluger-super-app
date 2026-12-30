@@ -33,6 +33,9 @@ export type IncomeHistorySingleDto = IncomeLessonFieldsDto & {
 
 export type IncomeHistoryAllocationDto = IncomeLessonFieldsDto & {
   allocationId: string;
+  isTaxExempt: boolean;
+  taxIndependent: boolean;
+  lessonPaymentCount?: number;
   refundedAmount: number;
   lessonId: string | null;
   hasPaymentDate: boolean;

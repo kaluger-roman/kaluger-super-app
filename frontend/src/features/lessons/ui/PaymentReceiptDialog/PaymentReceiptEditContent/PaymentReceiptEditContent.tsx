@@ -62,7 +62,9 @@ export const PaymentReceiptEditContent = ({ receipt }: Props) => {
       )}
       {refundError && <Alert severity="error">{refundError}</Alert>}
       {excluded && !refundError && (
-        <Alert severity="info">У исключённого урока будет снята отметка об оплате.</Alert>
+        <Alert severity="info">
+          У исключённого урока будет снята доля этого поступления. Остальные оплаты сохранятся.
+        </Alert>
       )}
     </>
   );

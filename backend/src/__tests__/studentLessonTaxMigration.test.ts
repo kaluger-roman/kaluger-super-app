@@ -12,6 +12,7 @@ const applyMigration = "20261204090100_apply_student_lesson_tax";
 const recurringMoveMigration = "20261204090200_track_individual_recurring_moves";
 const unknownRecurringSlotsMigration = "20261204090300_clear_unknown_recurring_tax_snapshots";
 const recurringTemplateMigration = "20261204090400_preserve_recurring_template_on_move";
+const partialPaymentMigration = "20261229090000_allow_partial_lesson_payments";
 const readMigration = (migration: string) =>
   readFileSync(resolve(migrationDir, migration, "migration.sql"), "utf8");
 
@@ -449,6 +450,94 @@ describe("student lesson tax migrations", () => {
         "--exit-code",
       ])
     ).toContain("No difference detected");
+  });
+
+  it("preserves legacy paid shortfalls and tax facts while allowing distinct receipts for one lesson", async () => {
+    execute(`
+      ${readMigration(applyMigration)}
+      ${readMigration(recurringMoveMigration)}
+      ${readMigration(unknownRecurringSlotsMigration)}
+      ${readMigration(recurringTemplateMigration)}
+      ${schemaMigrationSql((name) => name > recurringTemplateMigration && name < partialPaymentMigration)}
+      UPDATE "lessons" SET "price" = 300, "status" = 'COMPLETED'
+      WHERE "id" = 'current-live-taxable';
+      INSERT INTO "payment_receipts" ("id", "tutorId", "studentId", "receivedAt", "amount", "updatedAt")
+      VALUES ('partial-topup', 'tutor', 'mixed', ${currentUtc}, 200, ${currentUtc});
+    `);
+
+    const paidFacts = () => source.$queryRaw`
+      SELECT "isPaid", "receivedAmount"::float8 AS "receivedAmount", "price"::float8 AS "price", "paymentDate"
+      FROM "lessons" WHERE "id" = 'current-live-taxable'
+    `;
+    const allocationFacts = () => source.$queryRaw`
+      SELECT "id", "receiptId", "lessonId", "amount"::text, "sourcePaymentDate", "hasPaymentDate",
+             "deletedCommissionCredit"::text
+      FROM "payment_allocations" ORDER BY "id"
+    `;
+    const insertTopupShare = (id: string) => `
+      INSERT INTO "payment_allocations" ("id", "receiptId", "lessonId", "amount", "subject", "lessonType",
+        "startTime", "endTime", "status", "isTaxExempt")
+      SELECT '${id}', 'partial-topup', "lessonId", 200, "subject", "lessonType",
+        "startTime", "endTime", "status", false FROM "payment_allocations" WHERE "id" = 'live-taxable';
+    `;
+
+    const before = await paidFacts();
+    expect(before).toMatchObject([
+      { isPaid: true, receivedAmount: 100, price: 300, paymentDate: expect.any(Date) },
+    ]);
+    expect(
+      await source.$queryRaw`
+      SELECT "id", "isTaxExempt" FROM "payment_allocations"
+      WHERE "id" IN ('group-in', 'live-taxable') ORDER BY "id"
+    `
+    ).toEqual([
+      { id: "group-in", isTaxExempt: false },
+      { id: "live-taxable", isTaxExempt: true },
+    ]);
+    expect((await lessonRows()).get("current-live-taxable")?.isTaxExempt).toBe(false);
+    expect((await lessonRows()).get("linked-without-paid-flag")?.isTaxExempt).toBe(true);
+    const originalAllocations = await allocationFacts();
+    expect(() => execute(insertTopupShare("partial-share"))).toThrow(
+      /payment_allocations_lessonId_key/
+    );
+
+    execute(schemaMigrationSql((name) => name === partialPaymentMigration));
+
+    expect(await paidFacts()).toEqual(before);
+    expect(await allocationFacts()).toEqual(originalAllocations);
+    expect(
+      await source.lesson.findUniqueOrThrow({
+        where: { id: "current-live-taxable" },
+        select: { paymentRemainderExpected: true },
+      })
+    ).toEqual({ paymentRemainderExpected: false });
+    expect(
+      await source.paymentAllocation.findMany({
+        where: { id: { in: ["live-taxable", "group-in", "deleted-only", "deleted-taxable"] } },
+        orderBy: { id: "asc" },
+        select: { id: true, isTaxExempt: true, taxIndependent: true },
+      })
+    ).toEqual([
+      { id: "deleted-only", isTaxExempt: true, taxIndependent: false },
+      { id: "deleted-taxable", isTaxExempt: false, taxIndependent: false },
+      { id: "group-in", isTaxExempt: true, taxIndependent: false },
+      { id: "live-taxable", isTaxExempt: false, taxIndependent: false },
+    ]);
+
+    execute(insertTopupShare("partial-share"));
+    expect(() => execute(insertTopupShare("duplicate-share"))).toThrow(
+      /payment_allocations_receiptId_lessonId_key/
+    );
+    expect(
+      await source.paymentAllocation.findMany({
+        where: { lessonId: "current-live-taxable" },
+        orderBy: { id: "asc" },
+        select: { id: true, receiptId: true },
+      })
+    ).toEqual([
+      { id: "live-taxable", receiptId: "mixed-receipt" },
+      { id: "partial-share", receiptId: "partial-topup" },
+    ]);
   });
 
   it("rolls back a failed application, reuses the captured data and leaves later edits intact", async () => {

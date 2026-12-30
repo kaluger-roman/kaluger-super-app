@@ -1,5 +1,5 @@
 import { ThemeProvider } from "@mui/material";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { allSettled, fork } from "effector";
 import { Provider } from "effector-react";
@@ -9,7 +9,7 @@ import { lessonModel, userModel } from "@entities";
 import type { Lesson } from "@shared";
 import { theme } from "@shared";
 
-import { lessonFormModel, lessonsModel } from "../../../models";
+import { lessonFormModel, lessonsModel, paymentWizardSubmitModel } from "../../../models";
 import { LessonForm } from "../LessonForm";
 
 vi.mock("@mui/material", async () => {
@@ -127,6 +127,47 @@ describe("LessonForm", () => {
     );
     expect(field).toHaveTextContent("По настройке ученика");
     expect(screen.getByText("Результат по настройке · Без налога")).toBeInTheDocument();
+  });
+
+  it("explains a staged payment that cannot be saved after lowering the price", async () => {
+    const lesson = { ...mockLesson, price: 1000, isPaid: true, receivedAmount: 700 };
+    const scope = fork();
+    await allSettled(lessonsModel.$editingLesson, { scope, params: lesson });
+    await allSettled(lessonsModel.$isDialogOpen, { scope, params: true });
+    renderWithTheme(<LessonForm />, scope);
+    await act(async () => {
+      await allSettled(paymentWizardSubmitModel.receiptDraftStaged, {
+        scope,
+        params: {
+          lessonId: lesson.id,
+          paymentReceipt: {
+            requestId: "staged",
+            studentId: lesson.studentId,
+            date: "2026-02-15",
+            amountKopecks: 10000,
+            standalone: true,
+            allocations: [
+              { lessonId: lesson.id, expectedUpdatedAt: lesson.updatedAt, amountKopecks: 10000 },
+            ],
+          },
+        },
+      });
+    });
+    expect(screen.getByText("Поступление будет записано при сохранении урока.")).toBeVisible();
+    await act(async () => {
+      await allSettled(lessonFormModel.fieldChanged, {
+        scope,
+        params: { field: "price", value: "700" },
+      });
+    });
+    expect(screen.getByText(/Стоимость урока больше не предполагает доплату/)).toBeVisible();
+    expect(screen.queryByText(/^После сохранения зачтено/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Обновить урок" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Отменить добавление" }));
+    expect(screen.getByRole("button", { name: "Обновить урок" })).toBeEnabled();
+    expect(
+      screen.queryByText(/Стоимость урока больше не предполагает доплату/)
+    ).not.toBeInTheDocument();
   });
 
   describe("Form submission", () => {

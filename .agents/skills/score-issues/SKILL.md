@@ -8,3 +8,4 @@ description: "Score or rescore Kaluger Super App GitHub issues using the existin
 `[N ...] [--all] [--draft]` — default all open issues without a score; explicit numbers rescore.
 
 Read and follow the [complete procedure](references/workflow.md).
+Independent issue-priority scorers use `model: "gpt-6.2-sol"`, `fork_turns: "none"` and `reasoning_effort: "medium"`.

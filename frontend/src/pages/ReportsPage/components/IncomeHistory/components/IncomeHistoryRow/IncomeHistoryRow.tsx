@@ -26,6 +26,8 @@ export const IncomeHistoryRow: FC<IncomeHistoryRowProps> = ({ entry }) => {
 
   const lesson = entry.kind === "single" ? entry : entry.allocations[0];
   const lessonId = lesson.lessonId;
+  const isPaymentPart =
+    entry.kind === "receipt" && (entry.allocations[0]?.lessonPaymentCount ?? 0) > 1;
   if (!lessonId) return null;
   return (
     <ListItem disablePadding>
@@ -40,11 +42,13 @@ export const IncomeHistoryRow: FC<IncomeHistoryRowProps> = ({ entry }) => {
           </Styled.Name>
 
           <Styled.Amount>
-            <ReceivedAmountHint
-              receivedAmount={entry.receivedAmount}
-              price={lesson.price}
-              linkedPayment={entry.kind === "receipt"}
-            />
+            {!isPaymentPart && (
+              <ReceivedAmountHint
+                receivedAmount={entry.receivedAmount}
+                price={lesson.price}
+                linkedPayment={entry.kind === "receipt"}
+              />
+            )}
             <Styled.AmountValue variant="subtitle1">
               +{formatCurrency(entry.receivedAmount, { withKopecks: true })}
             </Styled.AmountValue>
@@ -52,6 +56,7 @@ export const IncomeHistoryRow: FC<IncomeHistoryRowProps> = ({ entry }) => {
 
           <Styled.Meta>
             <Styled.MetaText variant="body2">{formatEntryLessonLine(lesson)}</Styled.MetaText>
+            {isPaymentPart && <Chip label="Доля оплаты" size="small" variant="outlined" />}
             {lesson.lessonStatus !== "COMPLETED" && (
               <Chip
                 label={getEntryStatusLabel(lesson.lessonStatus)}

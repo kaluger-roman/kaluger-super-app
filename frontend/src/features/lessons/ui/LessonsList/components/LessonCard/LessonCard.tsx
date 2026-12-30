@@ -21,6 +21,7 @@ import {
 import type { Lesson } from "@shared";
 
 import * as Styled from "./LessonCard.styled";
+import { getLessonReceiptTaxes, hasMultipleLessonPayments } from "../../../../models";
 import { LessonStatusIcons } from "../../../LessonStatusIcons";
 import { LessonAmountHint } from "../../../PaymentRefund";
 import { LessonNotes, hasVisibleNotes } from "../LessonNotes";
@@ -33,7 +34,8 @@ type LessonCardProps = {
 
 export const LessonCard = memo<LessonCardProps>(({ lesson, onCardClick, onMenuClick }) => {
   const isTaxEnabled = useIsTaxEnabled();
-  const isTaxExempt = isTaxEnabled && Boolean(lesson.isTaxExempt);
+  const taxes = getLessonReceiptTaxes(lesson);
+  const isTaxExempt = isTaxEnabled && taxes.exempt;
 
   const handleCardClick = useCallback(() => {
     onCardClick?.(lesson);
@@ -80,12 +82,18 @@ export const LessonCard = memo<LessonCardProps>(({ lesson, onCardClick, onMenuCl
                 {lesson.isPaid && <LessonAmountHint lesson={lesson} />}
                 <CommissionBadge credit={lesson.commissionCredit} />
                 <TaxExemptBadge isTaxExempt={isTaxExempt} />
+                {isTaxEnabled && taxes.mixed && (
+                  <Typography variant="caption" color="text.secondary">
+                    Разный налог
+                  </Typography>
+                )}
               </Styled.PriceGroup>
             </Styled.InfoRow>
 
             {lesson.isPaid && lesson.paymentDate && (
               <Typography variant="caption" color="success.main">
-                💳 Оплачено: {formatDate(lesson.paymentDate)}
+                💳 {hasMultipleLessonPayments(lesson) ? "Последняя оплата" : "Оплачено"}:{" "}
+                {formatDate(lesson.paymentDate)}
               </Typography>
             )}
 

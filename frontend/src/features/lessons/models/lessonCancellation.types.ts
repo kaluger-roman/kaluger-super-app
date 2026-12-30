@@ -2,7 +2,6 @@ import type {
   Lesson,
   LessonCancellationInfo,
   RefundCancellationChoice,
-  RefundCancellationInfo,
   UpdateLessonDto,
 } from "@shared";
 
@@ -12,7 +11,7 @@ export type CancellationCommand = { id: string; data: UpdateLessonDto };
 export type CancellationResult = { lesson: Lesson; info: LessonCancellationInfo };
 export type CancellationState = {
   lesson: Lesson | null;
-  info: RefundCancellationInfo | null;
+  info: LessonCancellationInfo;
   choice: RefundCancellationChoice | null;
   loading: CancellationRequest | null;
   pending: boolean;

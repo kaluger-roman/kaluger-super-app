@@ -16,7 +16,12 @@ export type CommissionLessonRow = {
   status: LessonStatus;
   isPaid: boolean;
   paymentDate: Date | null;
-  paymentAllocation?: { sourcePaymentDate: Date | null; receipt: { receivedAt: Date } } | null;
+  paymentAllocations: {
+    id: string;
+    amount: Prisma.Decimal;
+    sourcePaymentDate: Date | null;
+    receipt: { receivedAt: Date };
+  }[];
 };
 
 export type DeletedCommissionCredit = {

@@ -135,6 +135,43 @@ describe("LessonStatusSection", () => {
       });
     });
 
+    it("keeps the legacy payment route when the edited price is zero", async () => {
+      renderWithTheme(
+        <LessonStatusSection
+          lesson={lesson}
+          formData={{ ...formData, price: "0" }}
+          setFormData={vi.fn()}
+        />
+      );
+      await userEvent.click(screen.getAllByRole("checkbox")[0]);
+      expect(screen.queryByRole("checkbox", { name: "Без налога" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Добавить уроки" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Подтвердить" })).toBeEnabled();
+    });
+
+    it("corrects an old payment in the form after its local removal", async () => {
+      const u = user();
+      const setFormData = vi.fn();
+      renderWithTheme(
+        <LessonStatusSection
+          lesson={{ ...lesson, isPaid: true, receivedAmount: 70 }}
+          formData={formData}
+          setFormData={setFormData}
+        />
+      );
+      await u.click(screen.getAllByRole("checkbox")[0]);
+      expect(screen.queryByRole("checkbox", { name: "Без налога" })).not.toBeInTheDocument();
+      const amount = screen.getByLabelText(/получено/i);
+      await u.clear(amount);
+      await u.type(amount, "30");
+      await u.click(screen.getByRole("button", { name: /подтвердить/i }));
+      expect(setFormData).toHaveBeenCalledOnce();
+      expect(setFormData.mock.calls[0][0](formData)).toMatchObject({
+        isPaid: true,
+        receivedAmount: "30",
+      });
+    });
+
     it("should clear the received amount when the payment is removed", async () => {
       const u = user();
       const setFormData = vi.fn();

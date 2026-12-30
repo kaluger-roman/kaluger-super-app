@@ -51,6 +51,11 @@ test("new demo plans leave more time for pronunciation and reuse existing plans"
   assert.deepEqual(loadOrCreateSoundPlan(path, chapters, "text", "voice"), oldPlan);
   assert.throws(() => loadOrCreateSoundPlan(path, chapters, "changed", "voice"), /отличается/);
   assert.deepEqual(loadOrCreateSoundPlan(join(directory, "new.json"), chapters, "text", "voice").takes, current);
+  const longLine = [chapter(Array(115).fill("слово").join(" "))];
+  const saved = { ...oldPlan, takes: buildSoundTakes(longLine, { speechRate: 140, shortTakeLimitMs: 60_000 }) };
+  writeFileSync(path, JSON.stringify(saved));
+  assert.throws(() => buildSoundTakes(longLine), /Сократите/);
+  assert.deepEqual(loadOrCreateSoundPlan(path, longLine, "text", "voice"), saved);
 });
 
 test("long demos use short independent takes and keep every phrase exactly once", () => {
@@ -78,13 +83,13 @@ test("Sound planning requires the reviewed script and evidence for the current s
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const videoPath = join(root, "preview.mp4");
   writeFileSync(videoPath, "fixture");
-  const review = { status: "passed", model: "gpt-6.1-terra", effort: "medium", scenarioHash: "scenario" };
+  const review = { status: "passed", model: "gpt-6.1-terra", effort: "high", scenarioHash: "scenario" };
   const evidence = { scenarioHash: "scenario", sourceHash: "source", narration: { mode: "captions-only" }, videoPath };
   assert.doesNotThrow(() => checkDemoReview(review, evidence, "scenario", "source"));
-  assert.throws(() => checkDemoReview({ ...review, effort: "xhigh" }, evidence, "scenario", "source"), /Terra Medium/);
-  assert.throws(() => checkDemoReview(review, evidence, "changed", "source"), /Terra Medium/);
-  assert.throws(() => checkDemoReview(review, evidence, "scenario", "changed"), /Terra Medium/);
-  assert.throws(() => checkDemoReview(review, { ...evidence, narration: { mode: "voice" } }, "scenario", "source"), /Terra Medium/);
+  assert.throws(() => checkDemoReview({ ...review, effort: "xhigh" }, evidence, "scenario", "source"), /Terra High/);
+  assert.throws(() => checkDemoReview(review, evidence, "changed", "source"), /Terra High/);
+  assert.throws(() => checkDemoReview(review, evidence, "scenario", "changed"), /Terra High/);
+  assert.throws(() => checkDemoReview(review, { ...evidence, narration: { mode: "voice" } }, "scenario", "source"), /Terra High/);
 });
 
 const hasFfmpeg = ["ffmpeg", "ffprobe"].every((tool) => spawnSync(tool, ["-version"], { stdio: "ignore" }).status === 0);

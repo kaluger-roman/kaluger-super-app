@@ -9,6 +9,12 @@ description: "Verify a Super App feature or branch in the browser against accept
 URL override, `--host`, `--fix`, `--teardown`, `--context <path>`.
 По умолчанию — локальный изолированный QA Docker stack; host URL брать из dev-stack
 ports. Пустая/отсутствующая спека не блокирует проверку по действительному diff.
+Для самостоятельного браузерного прогона предпочтителен Terra High.
+При делегировании browser QA задавать `model: "gpt-6.1-terra"`,
+`fork_turns: "none"` и `reasoning_effort: "high"`.
+Для повторной подготовки применяются `qa-stack.sh prepare` и выбранные fixture
+артефакты. До зависимых от устройств сценариев проверить возможности текущего
+браузерного окружения через `qa-browser-preflight.mjs`.
 
 План: все P1 и edge cases, negative/auth/realtime/role smoke; до 40 новых строк
 сценариев с сокращением только P2/некритичных cases. P1, must_check и recheck не

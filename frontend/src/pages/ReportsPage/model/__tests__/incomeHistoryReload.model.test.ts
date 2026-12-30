@@ -51,6 +51,8 @@ const RECEIPT: PaymentReceipt = {
     {
       allocationId: "alloc-1",
       refundedAmount: 0,
+      isTaxExempt: false,
+      taxIndependent: false,
       lessonId: LESSON.id,
       subject: LESSON.subject,
       lessonType: LESSON.lessonType,
@@ -106,7 +108,14 @@ const createScope = async ({
   const refreshLesson = vi.fn().mockResolvedValue(UPDATED_LESSON);
   const loadReceipt = vi.fn().mockResolvedValue({
     ...RECEIPT,
-    allocations: [{ ...RECEIPT.allocations[0], tax: { kind: "EXEMPT" } }],
+    allocations: [
+      {
+        ...RECEIPT.allocations[0],
+        isTaxExempt: true,
+        taxIndependent: false,
+        tax: { kind: "EXEMPT" },
+      },
+    ],
   });
   const scope = fork({
     handlers: [
@@ -245,8 +254,10 @@ describe("incomeHistoryReload.model after a lesson change", () => {
     expect(scope.getState(lessonsModel.$isViewDialogOpen)).toBe(true);
     expect(scope.getState(lessonsModel.$viewingLesson)).toEqual(UPDATED_LESSON);
     expect(loadReceipt).toHaveBeenCalledWith(expect.objectContaining({ id: RECEIPT.id }));
-    expect(scope.getState(paymentReceiptsModel.$receipt)?.allocations[0].tax).toEqual({
-      kind: "EXEMPT",
+    expect(scope.getState(paymentReceiptsModel.$receipt)?.allocations[0]).toMatchObject({
+      isTaxExempt: true,
+      taxIndependent: false,
+      tax: { kind: "EXEMPT" },
     });
   });
 

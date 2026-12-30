@@ -6,6 +6,7 @@ import {
   toLessonPaymentView,
   tryAttachCommissionToLessons,
   buildLessonsWhere,
+  buildPaymentDateRange,
   fetchLessonsPage,
   parseLessonsPagination,
   parseLessonsQuery,
@@ -38,7 +39,8 @@ export const getLessons = async (req: AuthRequest, res: Response) => {
         tutorId: userId,
         orderAsc: params.upcoming === "true" || isWeekly,
         pagination,
-        withPaymentsSummary: Boolean(params.paymentDateFrom || params.paymentDateTo),
+        onlyUnpaid: params.onlyUnpaid === "true",
+        paymentDateRange: buildPaymentDateRange(params),
       }
     );
 

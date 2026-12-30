@@ -14,9 +14,9 @@ Legacy `/project:frontend` и dotted `/speckit.*` также сопоставл�
 | Прежняя команда | Текущий навык / полный контракт | Проверяемые механики |
 | --- | --- | --- |
 | auto-feature | [procedure](../.agents/skills/auto-feature/references/procedure.md) | описание, пустой ввод, --new, --resume; spec/mockup approvals, state v1, mock→model, review5/QA3, CI, локальное демо по User Stories по запросу |
-| feature-demo | [procedure](../.agents/skills/feature-demo/references/procedure.md) | Самостоятельная запись обзора, Terra Medium, Sound и MP4 |
+| feature-demo | [procedure](../.agents/skills/feature-demo/references/procedure.md) | Самостоятельная запись обзора, Terra High, Sound и MP4 |
 | auto-bug-fix | [procedure](../.agents/skills/auto-bug-fix/references/procedure.md) | issue/описание, --new/--resume, диагноз approval, regression, review3/QA3, исходный баг — blocker |
-| code-review-local | [procedure](../.agents/skills/code-review-local/references/procedure.md) | --worktree, --base-ref, --threshold, --iter, --feature, --silent; 9 reviewers/scorers, JSON v1 |
+| code-review-local | [procedure](../.agents/skills/code-review-local/references/procedure.md) | --worktree, --base-ref, --threshold, --iter, --feature, --silent; 8 reviewers, scoring уникальных находок, JSON v1 |
 | manual-qa | [procedure](../.agents/skills/manual-qa/references/procedure.md) | feature/URL, --host/--fix/--teardown/--context; полная JSON v1, autofix границы, rechecks/coverage |
 | qa-roam | [procedure](../.agents/skills/qa-roam/references/procedure.md) | --budget N%, --host, --teardown; seeded выбор/модификаторы, 30-day dedupe, Impact×Effort |
 | bug-hunt | [workflow](../.agents/skills/bug-hunt/references/workflow.md) | area, --fix, --report, default issues; 7 workers, top10, bug-hunt label, review5/QA5 |
@@ -54,6 +54,10 @@ profiles снова есть в `.github/agents/`; доступность extens
 | PR hook | `.codex/hooks.json` + `scripts/changelog-gate.mjs --hook`; требуется штатное trust через /hooks. Guard `scripts/gh-pr.mjs` и CI — исполняемые дополнительные слои |
 | Pre-commit | Сохранены lint-staged, защита partially staged changes и проверки установленного formatter; зависимости каждого worktree самостоятельны |
 | QA budget | `scripts/qa-budget.mjs`: start/check, --budget/--source/--state, Codex refresh, stale/missing stop и window rollover. Проценты относятся к выбранному реальному окну аккаунта |
+| Локальное review | `scripts/review-context.mjs` фиксирует индексированный net diff без мутаций пользовательского индекса, включая spec и тесты. `scripts/review-report.mjs` проверяет результаты всех ролей, root-cause partition и независимые scores, формирует v1 report |
+| Расход auto-* | `scripts/workflow-usage.py` использует зарегистрированные ID и локальные token usage records, формирует `usage.json` по фазам, ролям, моделям и effort, учитывает длинный контекст, compactions и наблюдаемый недельный лимит аккаунта с явно указанными пробелами |
+| Итерационные проверки | `npm run check -- --static-only --reuse-static` переиспользует успешные tsc/eslint при строгом совпадении входных данных; полный `--full` и тесты выполняются штатно |
+| Подготовка QA | `qa-stack.sh prepare [--seed]` и `qa-browser-preflight.mjs` помогают переиспользовать проверенную подготовку в том же браузерном окружении и фиксировать ограничения |
 | repo-git | `scripts/repo-git.sh`: прежние Git аргументы локально; удалённое sshfs dispatch намеренно отсутствует, согласно переносу на Mac |
 | Agent context | `.specify/scripts/bash/update-agent-context.sh`: alias codex и прежние agent names, Bash3.2 wrapper, atomically updated managed block без стирания ручного текста |
 | Панель агентов | [VS Code extension](../scripts/vscode-agents/README.md): 3 views/14 commands, feed/status/notifications, issue board/start/resume; Codex app-server adapter |

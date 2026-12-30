@@ -93,13 +93,25 @@ export const summarizeCommissionStatistics = (
     }
 
     for (const { amount, paymentDate } of deletedCredits) {
-      if (paymentDate >= period.gte && paymentDate <= period.lte) writtenOff.push(amount);
+      if (isWithinPeriod(paymentDate, period)) writtenOff.push(amount);
     }
 
     for (const lesson of lessons) {
-      const credit = allocation.creditByLessonId.get(lesson.id);
-      if (credit?.state === "FACT" && isWithinPeriod(lesson, period)) {
-        writtenOff.push(credit.amount);
+      if (lesson.paymentAllocations.length) {
+        for (const { id, receipt } of lesson.paymentAllocations) {
+          const credit = allocation.creditByAllocationId.get(id);
+          if (credit?.state === "FACT" && isWithinPeriod(receipt.receivedAt, period)) {
+            writtenOff.push(credit.amount);
+          }
+        }
+      } else {
+        const credit = allocation.creditByLessonId.get(lesson.id);
+        if (
+          credit?.state === "FACT" &&
+          isWithinPeriod(lesson.paymentDate ?? lesson.startTime, period)
+        ) {
+          writtenOff.push(credit.amount);
+        }
       }
     }
   }

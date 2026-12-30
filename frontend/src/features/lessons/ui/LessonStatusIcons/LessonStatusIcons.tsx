@@ -8,7 +8,13 @@ import { ConfirmStatusDialog, getLessonDisplayName } from "@shared";
 
 import * as lessonStatusIconsModel from "./LessonStatusIcons.model";
 import * as Styled from "./LessonStatusIcons.styled";
-import { paymentReceiptsModel, paymentWizardModel, paymentRefundsModel } from "../../models";
+import {
+  hasLinkedPayment,
+  lessonsModel,
+  paymentReceiptsModel,
+  paymentWizardModel,
+  paymentRefundsModel,
+} from "../../models";
 import * as lessonActionsModel from "../../models/lessonActions.model";
 
 type Props = {
@@ -17,6 +23,7 @@ type Props = {
 
 export const LessonStatusIcons: FC<Props> = ({ lesson }) => {
   const openPaymentDialogFor = useUnit(lessonStatusIconsModel.$openPaymentDialogFor);
+  const paymentVersion = useUnit(lessonStatusIconsModel.$paymentDialogVersion);
   const openHomeworkDialogFor = useUnit(lessonStatusIconsModel.$openHomeworkDialogFor);
 
   const actions = useUnit({
@@ -26,6 +33,7 @@ export const LessonStatusIcons: FC<Props> = ({ lesson }) => {
     paymentDialogClosed: lessonStatusIconsModel.paymentDialogClosed,
     lessonPaymentOpened: paymentWizardModel.lessonPaymentOpened,
     receiptDialogOpened: paymentReceiptsModel.receiptDialogOpened,
+    viewLesson: lessonsModel.viewDialogOpened,
     blockedRemovalOpened: paymentRefundsModel.blockedRemovalOpened,
   });
 
@@ -38,14 +46,23 @@ export const LessonStatusIcons: FC<Props> = ({ lesson }) => {
       return;
     }
     if (lesson.paymentReceiptId) actions.receiptDialogOpened(lesson.paymentReceiptId);
+    else if (hasLinkedPayment(lesson)) actions.viewLesson(lesson);
     else if (lesson.isPaid)
-      actions.paymentDialogOpened({ lessonId: lesson.id, price: lesson.price });
+      actions.paymentDialogOpened({
+        lessonId: lesson.id,
+        price: lesson.price,
+        expectedPaymentUpdatedAt: lesson.updatedAt,
+      });
     else actions.lessonPaymentOpened({ kind: "lesson", lesson, groupStudentId: lesson.studentId });
   };
 
   const handlePaymentConfirm = () => {
     actions.paymentDialogClosed();
-    actions.lessonPaymentChanged({ lessonId: lesson.id, isPaid: false });
+    actions.lessonPaymentChanged({
+      lessonId: lesson.id,
+      isPaid: false,
+      expectedPaymentUpdatedAt: paymentVersion ?? lesson.updatedAt,
+    });
   };
 
   const handleHomeworkConfirm = () => {

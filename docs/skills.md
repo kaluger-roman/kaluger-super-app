@@ -54,7 +54,7 @@ $speckit-plan 039-call-fullscreen
 | `/e2e-check` | [e2e-check](../.agents/skills/e2e-check/SKILL.md) | Покрытие изменений Playwright-тестами, пробелы и опциональные draft-тесты |
 | `/e2e-hunt` | [e2e-hunt](../.agents/skills/e2e-hunt/SKILL.md) | Инвентаризация пользовательских сценариев и приоритет пробелов E2E |
 | `/auto-feature` | [auto-feature](../.agents/skills/auto-feature/SKILL.md) | Спецификация → макеты при необходимости → план → реализация → review/QA → changelog/Git/CI; видеодемонстрация по запросу |
-| `/feature-demo` | [feature-demo](../.agents/skills/feature-demo/SKILL.md) | Самостоятельный обзор приложения, Terra Medium, Sound, субтитры и MP4 |
+| `/feature-demo` | [feature-demo](../.agents/skills/feature-demo/SKILL.md) | Самостоятельный обзор приложения, Terra High, Sound, субтитры и MP4 |
 | `/auto-bug-fix` | [auto-bug-fix](../.agents/skills/auto-bug-fix/SKILL.md) | Диагностика → регрессия и исправление → review/QA → changelog |
 | `/speckit.specify` | [speckit-specify](../.agents/skills/speckit-specify/SKILL.md) | Спецификация и checklist требований |
 | `/speckit.clarify` | [speckit-clarify](../.agents/skills/speckit-clarify/SKILL.md) | Значимые вопросы и внесение ответов в спецификацию |
@@ -80,9 +80,14 @@ $speckit-plan 039-call-fullscreen
 - Старые `/name`, `/project:name` и `/speckit.name` в тексте запроса трактуются как
   соответствующие `$name` / `$speckit-name`. Это совместимость инструкций, а не
   регистрация чужих slash-команд в интерфейсе Codex.
-- Модель наследуется из Codex; analysis/coding/review используют max supported
-  reasoning. Девять reviewer-ролей + independent scoring, hunt-работники, пачки
-  issues, этапы auto-* и research выполняются сабагентами в пределах слотов.
+- Модель, reasoning effort и `fork_turns: "none"` для workers явно задаются по [карте ролей](subagents.md).
+  Восемь reviewer-ролей + independent scoring после дедупликации, hunt-работники,
+  пачки issues, этапы auto-* и research выполняются сабагентами в пределах слотов.
+- Для общих ревью используются `scripts/review-context.mjs` и
+  `scripts/review-report.mjs`. Каждый круг получает свежие workers и полный
+  актуальный снимок исходников, спецификаций, тестов и других релевантных
+  артефактов. `auto-feature` и `auto-bug-fix` сохраняют локальную статистику
+  токенов по фазам и ролям через `scripts/workflow-usage.py`.
 - `--checkpoints` — совместимый явный флаг; согласование spec/mockups/диагноза
   восстановлено **по умолчанию**, как в прежнем процессе.
 - `--resume` опирается на полный JSON state в ignored `.codex/workflow/`;

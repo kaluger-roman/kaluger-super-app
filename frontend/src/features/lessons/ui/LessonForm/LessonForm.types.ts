@@ -20,6 +20,7 @@ export type LessonFormData = {
   taxChoice?: LessonTaxChoice;
   paymentDate?: string;
   receivedAmount: string;
+  paymentRemainderExpected?: boolean;
 };
 
 export type LessonFormProps = {

@@ -30,6 +30,7 @@ const makeLesson = (overrides: Partial<Lesson> = {}): Lesson => ({
   isPaid: false,
   paymentDate: null,
   receivedAmount: null,
+  paymentRemainderExpected: false,
   isTaxExempt: false,
   taxSource: "AUTOMATIC",
   legacySeriesTaxExempt: null,

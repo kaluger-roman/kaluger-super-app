@@ -19,7 +19,9 @@ const $request = createStore<CancellationRequest | null>(null);
 const $submitted = createStore<CancellationCommand | null>(null);
 export const $cancellingLesson = createStore<Lesson | null>(null);
 export const $cancellationInfo = createStore<LessonCancellationInfo>(null);
-export const $refundInfo = $cancellationInfo.map((info) => (info && "kind" in info ? info : null));
+export const $refundInfo = $cancellationInfo.map((info) =>
+  info && "kind" in info && info.kind === "refund" ? info : null
+);
 export const $choice = createStore<RefundCancellationChoice | null>(null);
 export const $conflict = createStore<string | null>(null);
 
@@ -140,7 +142,7 @@ const prepared = sample({
   clock: lessonCancellationConfirmed,
   source: {
     lesson: $cancellingLesson,
-    info: $refundInfo,
+    info: $cancellationInfo,
     choice: $choice,
     loading: $request,
     pending: lessonModel.updateLessonFx.pending,

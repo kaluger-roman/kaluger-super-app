@@ -60,6 +60,19 @@ export const RefundCancellation = () => {
             <strong>{amount}</strong>
           </Styled.Row>
         </Styled.Panel>
+        {info.payments && (
+          <Box component="section" aria-label="Поступления по уроку">
+            <Typography variant="subtitle2" gutterBottom>
+              Поступления
+            </Typography>
+            {info.payments.map(({ receiptId, amount, date }) => (
+              <Styled.Row key={receiptId}>
+                <span>{date ? formatDate(date) : "Дата не указана"}</span>
+                <strong>{formatPaymentMoney(amount)}</strong>
+              </Styled.Row>
+            ))}
+          </Box>
+        )}
         {conflict && <Alert severity="warning">{conflict}</Alert>}
         {next && available > 0 ? (
           <RadioGroup

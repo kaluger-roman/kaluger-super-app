@@ -8,6 +8,7 @@
 //   node scripts/check.mjs --all          # include parts the branch does not touch
 //   node scripts/check.mjs --base <ref>   # what "changed" is compared to (default origin/main)
 //   node scripts/check.mjs --backend-tests npm|dev-stack
+//   node scripts/check.mjs --static-only --reuse-static  # iteration checks; cache identical successful tsc/eslint
 //
 // "Changed" = commits on top of <base> + staged + unstaged + untracked files. Related tests are
 // `vitest related` / `jest --findRelatedTests` on the changed source files; a change to a test
@@ -32,6 +33,7 @@ import { fileURLToPath } from "node:url";
 import { stackContext } from "./stack-context.mjs";
 
 import { ensurePrismaClient } from "./prisma-client.mjs";
+import { reuseStaticChecks } from "./static-check-cache.mjs";
 
 const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const TAIL_LINES = 40;
@@ -56,12 +58,16 @@ export const parseArgs = (argv) => {
     else if (arg === "--all") args.all = true;
     else if (arg === "--base") args.base = argv[(i += 1)];
     else if (arg === "--backend-tests") args.backendTests = argv[(i += 1)];
+    else if (arg === "--static-only") args.staticOnly = true;
+    else if (arg === "--reuse-static") args.reuseStatic = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
   if (!args.base) throw new Error("--base needs a ref");
   if (args.backendTests && !["npm", "dev-stack"].includes(args.backendTests)) {
     throw new Error("--backend-tests is npm or dev-stack");
   }
+  if (args.full && args.staticOnly) throw new Error("--full requires the complete checks, including tests");
+  if (args.reuseStatic && !args.staticOnly) throw new Error("--reuse-static is for --static-only iteration checks");
   return args;
 };
 
@@ -129,6 +135,8 @@ export const planChecks = ({ parts, changed, full, backendTests }) =>
       args: [
         "eslint",
         "--cache",
+        "--cache-strategy",
+        "content",
         "--cache-location",
         "node_modules/.cache/eslint/",
         ...(part === "frontend" ? ["src", "e2e", "playwright.config.ts"] : ["src"]),
@@ -252,7 +260,14 @@ const main = async () => {
   const backendTests = args.backendTests ?? "dev-stack";
   // Deletions can select a suite, but Prettier and related test commands need existing files.
   const existingFiles = changed.filter((file) => existsSync(join(REPO_ROOT, file)));
-  const checks = planChecks({ parts, changed: existingFiles, full: args.full, backendTests });
+  let checks = planChecks({ parts, changed: existingFiles, full: args.full, backendTests });
+  if (args.staticOnly) {
+    checks = checks.filter((check) => /:(?:tsc|eslint|prettier)$/.test(check.name));
+  }
+  if (checks.length === 0) {
+    console.log("No affected static checks.");
+    return 0;
+  }
   const logDir = join(tmpdir(), `check-${stackContext(REPO_ROOT).id}`);
   mkdirSync(logDir, { recursive: true });
   const testDb =
@@ -262,10 +277,15 @@ const main = async () => {
 
   console.log(`Running ${checks.length} checks in parallel (${parts.join(", ")}; logs in ${logDir})`);
   const started = Date.now();
-  const results = await runChecks(checks, {
+  const run = (requested) => runChecks(requested, {
     logDir,
     onDone: ({ name, ok, ms }) => console.log(`${ok ? "✓" : "✗"} ${name} ${formatDuration(ms)}`),
   });
+  const results = args.reuseStatic ? await reuseStaticChecks(checks, {
+    root: REPO_ROOT, run,
+    onCached: ({ name, observed_at }) => console.log("✓ " + name + " (reused successful check from " + observed_at + ")"),
+    onDisabled: (note) => console.log(note),
+  }) : await run(checks);
   const failed = results.filter((result) => !result.ok);
   for (const result of failed) {
     console.log(`\n── ${result.name} (${result.log}) ──\n${tailLines(readFileSync(result.log, "utf8"))}`);
@@ -278,7 +298,7 @@ const main = async () => {
   return failed.length === 0 ? 0 : 1;
 };
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().then(
     (code) => process.exit(code),
     (error) => {
