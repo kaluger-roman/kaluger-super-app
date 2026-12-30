@@ -7,6 +7,8 @@ import {
   browserSessionModel,
   extractAxiosError,
   navigate,
+  newsAuthPath,
+  newsReturnPath,
   notificationsModel,
 } from "@shared";
 import type { SignIn } from "@shared";
@@ -40,11 +42,11 @@ export const $isLoading = combine(
 );
 
 const navigateToVerificationFx = createEffect(() => {
-  navigate("/verify-email", { replace: true });
+  navigate(newsAuthPath("/verify-email", newsReturnPath()), { replace: true });
 });
 
 const navigateToHomeFx = createEffect(() => {
-  navigate("/", { replace: true });
+  if (!newsReturnPath()) navigate("/", { replace: true });
 });
 
 sample({
@@ -142,13 +144,14 @@ sample({
   target: navigateToVerificationFx,
 });
 
-sample({
+const verifiedLogin = sample({
   clock: browserSessionModel.signedIn,
   filter: (signIn) =>
     signIn.role === "tutor" && signIn.flow === "login" && signIn.user.isEmailVerified,
   fn: () => undefined,
-  target: navigateToHomeFx,
 });
+sample({ clock: verifiedLogin, fn: () => null, target: verificationModel.setVerificationEmail });
+sample({ clock: verifiedLogin, target: navigateToHomeFx });
 
 sample({
   clock: browserSessionModel.signInFailed,

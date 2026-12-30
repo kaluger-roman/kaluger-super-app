@@ -139,3 +139,10 @@ export class StudentTaxRuleError extends Error {
     this.name = "StudentTaxRuleError";
   }
 }
+
+export class NewsInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NewsInputError";
+  }
+}

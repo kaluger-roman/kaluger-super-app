@@ -1,0 +1,56 @@
+{
+  "snapshot_sha256": "908da8c43ce0502d38708e57d55937be3496cd3d72ec9eda51fe3548c1b2d242",
+  "complete": true,
+  "note": "Сравнены снимки late audit 1 (5895a880) и 2 (908da8c4), обнаружены ровно шесть изменённых тестовых файлов и отдельная правка frontend/nginx.qa.conf, которая исключена из test-only аудита. Хеши шести текущих тестовых файлов совпадают с текущим manifest, хеши backup совпадают с backup manifest. Замечание late-1 (score 100) устранено. Статически прослежены все пути записи epoch в указанных сценариях и критерии удаления. Самостоятельно тесты и сборки не выполнялись. Предоставленные ранее журналы late-audit-cleanup-tests.log и late-audit-cleanup-counts.log показывают 4/4 suites, 51/51 тестов и 0 записей push_endpoint_epochs до и после прогона.",
+  "findings": [],
+  "test_changes": [
+    {
+      "target": "backend/src/__tests__/helpers/pushEpochCleanup.ts:1–27 · scoped cleanup",
+      "before": "Общий тестовый helper очистки endpoint epoch отсутствовал. Epoch хранится независимо от FK пользователя и подписки.",
+      "after": "Новый helper нормализует только явно переданные endpoint, вычисляет endpoint identity и точные credential identities теми же функциями, что bind/remove, и удаляет строки с identity из конечного Set. При пустом наборе запрос не выполняется.",
+      "basis": "late-1, docs/conventions/backend-testing.md (Clean up after tests, Parallel-Safe Tests); pushSubscription.ts:50–56,141, removeTutorSubscription.ts:32–55,65–75, endpointIdentity.ts:pushEndpointIdentity/pushCredentialIdentity/recordEndpointEpoch.",
+      "regression": "Удаление ограничено точными хешами случайно сгенерированных собственных endpoint и конкретных переданных keys; отсутствует глобальная очистка по времени, владельцу или префиксу. Нормализация совпадает с production, включая localhost test sink.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/helpers/index.ts · экспорт helper",
+      "before": "В barrel отсутствовал helper очистки epoch.",
+      "after": "Добавлен один named export deletePushEpochsForTest, остальные exports сохранены.",
+      "basis": "Подключение scoped cleanup в три suites; существующий публичный barrel тестовых helpers.",
+      "regression": "Существующие тестовые импорты сохраняются; новый helper вызывается только явно, при импорте очистка не выполняется.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/push.test.ts:416–550 · очистка epoch news-compatible devices",
+      "before": "Два сценария создавали news-guard и news-protocol endpoints. Legacy DELETE для bindingEpoch и последовательные успешные регистрации записывали обычные epoch, которые не удалялись при очистке подписок.",
+      "after": "В обоих сценариях endpoint добавляется в локальный Set непосредственно после создания строки URL, до вызовов API. Scoped afterEach удаляет их endpoint identities и очищает Set. Прежняя NEWS lock, все тестовые API вызовы и assertions сохранены.",
+      "basis": "late-1, removeTutorSubscription.ts:68–72 (legacy DELETE переносит prior bindingEpoch); pushSubscription.ts:141 (bind записывает URL identity). Остальные сценарии этой suite не задают bindingEpoch и не создают epoch. DELETE этого блока не передаёт keys, поэтому credential fence здесь не создаётся.",
+      "regression": "Проверки active category, logout, legacy refresh, protocol, key changes, invalid epoch и status codes сохранены дословно. Удаляются две случайные fixture identity, чужие endpoint не выбираются.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/pushSubscriptionOwner.test.ts:10–44,110–367 · endpoint и credential identities",
+      "before": "uniqueEndpoint только возвращал URL, afterEach удалял собственные pushSubscription. Один сценарий отдельно удалял обычную endpoint identity, но не credential fence ошибочных keys. Alias bind/remove, DELETE до первого POST и stale session оставляли записи.",
+      "after": "uniqueEndpoint записывает каждый URL в Set. canonical/alias в двух тестах строятся из того же пути, normalization возвращает этот URL. До вызова remove с неверным auth (258–261) и remove до первого POST (316–319) сохраняются конкретные credential claims. afterEach удаляет собственные подписки и все собранные identity, затем очищает Set и claims. Предыдущий одиночный delete identity заменён общей очисткой.",
+      "basis": "late-1 и score-1, removeTutorSubscription.ts:53–55,68–75; pushSubscription.ts:141. В holder-proof wrong auth ветке создаётся credential fence, в успешных удалениях — обычный URL fence; в native-first DELETE — credential fence, затем две обычных endpoint identity от bind (327,341). DELETE unrelated без keys не создаёт credential fence. Старые bind без epoch ничего не записывают.",
+      "regression": "Assertions о совпадении alias, запрещённом/неоднозначном bind, holder-proof, stale session и unrelated keys остались без изменения. Cleanup срабатывает после сценариев и охватывает все success/negative paths записи epoch, включая случай, когда live row уже исчезла. Удаление чужих строк по owner/time отсутствует.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/services/newsDelivery/__tests__/newsDelivery.test.ts:33–81,116–171 · cleanup delivery fixture",
+      "before": "Сценарий retry после смены владельца дважды записывал endpoint epoch; afterEach удалял news item, настройки и собственные подписки без удаления epoch.",
+      "after": "В afterEach после прежней очистки helper получает ровно endpoint текущего newsId из beforeEach и из обоих rebind. Для каждого теста newsId генерируется randomUUID. Credential claims не требуются, т.к. DELETE через remove API отсутствует.",
+      "basis": "late-1 (scope cleanup), pushSubscription.ts:141, normalizePushEndpoint принимает приватный localhost test sink при NODE_ENV=test.",
+      "regression": "Тест по-прежнему проверяет возвращение владельца с неизменными endpoint/keys/protocol, смену bindingVersion, CANCELLED и ровно одну передачу. Все остальные сценарии delivery, retry и cancel неизменны. Остальные fixture identities остаются вне cleanup.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/newsMigration.test.ts:9–43,128–193 + backend/src/__tests__/pushSubscriptionOwner.test.ts · перенос retention-проверки",
+      "before": "Отдельный тест owner suite создавал три randomUUID identity: оба времени истекли; только recordedAt истёк; только epoch истёк. Вызывал реальный prune(now) в общей БД и ожидал строго две оставшиеся строки, затем чистил три fixtures. Prune мог удалить чужие устаревшие строки.",
+      "after": "Те же три строки, окна, единый now, вызов prune(now), select/orderBy и точный toEqual перенесены в уже существующий тест migration, после прежней проверки publication. private schema с randomUUID в URL создана до миграций, включая push_epoch_retention. В jest.isolateModulesAsync используется env DATABASE_URL этой схемы, fresh lib/prisma (NODE_ENV=test, без globalThis.__prisma cache) и fresh import prune из pushSubscription. source также создан с явным datasourceUrl этой схемы. Изолированный client отключается, URL восстанавливается в finally, afterAll отключает source и DROP SCHEMA только сгенерированной схемы.",
+      "basis": "late-1, score-1, docs/conventions/backend-testing.md (Parallel-Safe Tests), endpointIdentity.ts:prunePushEndpointEpochs удаляет по двум cutoff, lib/prisma.ts формирует новый клиент в test env.",
+      "regression": "Исходные три fixture и точное сравнение surviving identities сохранены: при ошибочной логике AND/OR, отсутствии удаления или преждевременном удалении expectation падает. Проверка выполняет реальную production-функцию на мигрированной схеме; unscoped prune действует только на строки этой private schema. Прежние migration/publication assertions не удалены.",
+      "verdict": "justified"
+    }
+  ]
+}

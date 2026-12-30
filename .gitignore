@@ -60,3 +60,5 @@ AGENTS.override.md
 
 # QA-report screenshots: храним локально для ревью, но в репозиторий не пушим.
 docs/**/screenshots/
+
+/backend/.news-drafts/

@@ -136,9 +136,11 @@ export const seedNews = async (
     content: string;
     publishedAt?: string | Date;
     version?: string;
+    summary?: string;
+    illustrated?: boolean;
   }>
-): Promise<void> => {
-  await apiRequest("/api/__test__/news", {
+): Promise<{ items: Array<{ id: string; title: string }> }> => {
+  return apiRequest("/api/__test__/news", {
     method: "POST",
     body: {
       items: items.map((item) => ({
@@ -205,7 +207,7 @@ export const getScheduledReminders = async (
 export const getPushSubscriptionsFor = async (
   userId: string
 ): Promise<{
-  subscriptions: Array<{ id: string; endpoint: string }>;
+  subscriptions: Array<{ id: string; endpoint: string; newsProtocol: number }>;
 }> => apiRequest(`/api/__test__/users/${userId}/push-subscriptions`);
 
 export const issueStudentInvitation = async (

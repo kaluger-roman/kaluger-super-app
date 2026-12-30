@@ -1,75 +1,36 @@
-Follow the [shared skill rules](../../../../docs/codex-workflow.md#выполнение-навыков) when running this procedure.
+Follow the [shared skill rules](../../../../docs/codex-workflow.md#выполнение-навыков). Work in the assigned local checkout. Use Russian in the draft and in the conversation.
 
-## Context
+## Select the update
 
-- Current CHANGELOG.md: `cat CHANGELOG.md 2>/dev/null || echo "File not found"`
-- Current date: `date +%Y-%m-%d`
+1. Read `CHANGELOG.md` and the user's instructions. Use the specified release or the first release heading. Accept both `## YYYY-MM-DD` and `## [version] - YYYY-MM-DD`. Preserve the exact version (the date for date-only headings) and date as separate fields. Resolve an ambiguous or missing date before preparing a reviewable package. A version must start with an ASCII letter or digit and use only letters, digits, dot, underscore and hyphen. Reject `..` and paths.
+2. Keep changes the tutor can experience under Added, Changed, Fixed, Removed or Security. Omit CI, internal tooling, implementation details, infrastructure, deployment and refactoring even in a mixed section. For an entirely technical entry, report that there are no product changes and stop without creating files.
+3. Check versions in `backend/prisma/news/*.json` and `backend/.news-drafts/drafts/`. Report a duplicate and stop unless the user specifically asked to edit that material. For an explicit request to attach or replace a reviewed video of an existing published article, check the exact version, show the file and its SHA-256, and prepare the address-specific `news:attach-video` command described in the release procedure. Preserve the article ID and date. The ordinary archive import never edits existing articles. If the article is only a local unpublished draft, edit its media fields and repeat preview and push approval as needed.
 
-## Your task
+## Prepare a draft
 
-Generate a user-facing news entry from the project changelog and save it as a local JSON file for a future release. Database sync and deployment require a separate request.
+Write a specific, concise Russian title (up to 200 characters), a standalone summary (one or two sentences, up to 220 characters), and the full text. Explain what the tutor can now do and where to find it. Use short paragraphs, separate `**Заголовок**` lines, `- ` items and inline emphasis. Do not insert HTML or markdown links. Propose a separate push title (1–60 characters) and body (1–150 characters) that convey the benefit. The address is generated from the version.
 
-### Instructions
+Use the [structured input and file rules](../../../../specs/047-news-feed/contracts/publication.md). Choose illustrations that help explain the workflow. Use reviewed local screenshots with fictional data, meaningful alt text and captions. Place each image after the appropriate nonempty text line (one-based, including headings and list items) or in the final gallery. Keep the cover separate. Attach an existing reviewed MP4 when requested. Create a new recording only on an explicit request through `$feature-demo` or `$auto-feature --demo`. Inspect the actual files for readable captions, personal data and secrets. Keep all media under unique immutable names in `NEWS_VIDEO_DIR` outside Git. See [media and release instructions](../../../../docs/news-videos.md).
 
-1. **Read `CHANGELOG.md`** and extract the requested entry, or the latest when unspecified (date-only `## YYYY-MM-DD` and bracketed `## [...]` headers are both valid).
+Use a temporary UTF-8 input JSON outside the scanned archive and run from `backend/` with literal argv. Do not interpolate draft text into shell commands.
 
-2. **Filter sections** — include ONLY user-visible changes:
-   - **Added** (new features)
-   - **Changed** (changes to existing functionality)
-   - **Fixed** (bug fixes)
-   - **Removed** (removed features)
-   - **Security** (security improvements)
+```bash
+npm run news:generate -- --input "$INPUT"
+npm run news:preview -- --version "$VERSION"
+```
 
-   **SKIP entirely**: Infrastructure, CI/CD, build, deploy, DevOps — these are NOT user-relevant.
+Check the actual draft file and the returned preview. A duplicate, failed validation or missing/unusable attachment stops the process. Do not overwrite or drop a file to pass validation. For a requested edit, edit only the correct draft and rerun preview. To prepare an amendment of a published article without an existing draft, use `news:generate -- --update --input "$INPUT"` with the actual `articleId` from a checked published archive or article URL. Verify that preview shows that exact URL.
 
-3. **If no user-visible changes exist** in the latest entry, report this and stop. Do not create a news item.
+## Owner decision
 
-4. **Generate the news content in Russian** — rewrite the changelog entries into a user-friendly, marketing-style announcement:
-   - Write in Russian, addressing the user informally (ты/вы depending on context)
-   - Replace technical jargon with user-understandable language
-   - Focus on USER VALUE — what improved for them, not how it was done
-   - Use friendly, conversational tone (not dry technical)
-   - Format as a plain text list with bold section headers (e.g., "**Новое**", "**Исправлено**")
-   - Do NOT use markdown headers (###) — use **bold** for section names instead
-   - Section name mapping: Added → "**Новое**", Changed → "**Изменено**", Fixed → "**Исправлено**", Removed → "**Удалено**", Security → "**Безопасность**"
-   - Skip empty sections
+Show the complete title, summary, full text with real local attachments inline in reading order, descriptions, captions, playable reviewed video if present, exact push title, body and article path. The local preview uses FFmpeg to check actual decoding. Open and inspect the images and play the video. If media cannot be checked, stop before approval. Present “С push” and “Без push”. Wait for the owner's explicit decision for this exact review or requested edits. Never infer approval from a request to prepare a draft.
 
-   **Examples of good rewrites:**
-   - "Add pagination to news list endpoint" → "Новости теперь загружаются постепенно — быстрее и удобнее"
-   - "Fix lesson duration calculation bug" → "Исправлен подсчёт длительности занятий"
-   - "Implement WebSocket reconnection logic" → "Улучшена стабильность обновлений в реальном времени"
+Only after that decision, use the matching `send` or `skip` digest P from the shown preview.
 
-5. **Generate the title** — format: `Обновление от DD.MM.YYYY` where the date comes from the changelog entry header.
+```bash
+npm run news:approve -- --version "$VERSION" --decision "$DECISION" --digest "$P"
+```
 
-6. **Extract the version** — use the version/date string from the changelog header (e.g., `2026-02-22`).
+Report the current package path, release digest D and expected push outcome. A material change invalidates the previous push decision. To request a new decision, show the current preview again. Never regenerate approval automatically. A separately authorized current release without valid approval publishes without push. There is no late or manual resend.
 
-Version filenames may contain letters, digits, dots, underscores and hyphens only; reject path separators/traversal. Preserve the selected entry date/version. Inspect existing `backend/prisma/news/*.json` examples; the generated `publishedAt` is the generation timestamp.
-
-7. **Run the generate script** from the `backend/` directory:
-   ```bash
-   cd backend && npm run news:generate -- --title "Обновление от DD.MM.YYYY" --content "markdown content here" --version "version-string"
-   ```
-
-   **Important**: The content argument should be properly escaped for shell. Prefer structured argv, or properly shell-quote every argument while preserving actual newlines and literal `$`/backticks. Never treat JSON.stringify as shell escaping.
-
-8. **Optional video attachment.** If the user asks to include a demo, use its reviewed
-   local MP4 from `$feature-demo` (or from a requested auto-feature demo). Ensure it uses
-   fictional data, includes readable captions and has no secrets or personal data.
-   Choose a unique lowercase filename like `048-news-video.mp4` (letters, digits,
-   `_`, `-` and `.mp4` only). Supply `--video "048-news-video.mp4"` to the generator
-   or, for an explicitly requested attachment to an existing local news JSON, add
-   only `videoFile` to that file after verifying its version. Stage the reviewed copy
-   in the local QA catalog `.qa/news-videos/` if demonstrating the news locally.
-   The generated JSON stores just the filename; do not commit MP4 files.
-   The permanent site catalog and release steps are described in
-   [news videos](../../../../docs/news-videos.md). Upload to it and DB sync require
-   an explicit publication request. Do not copy the clip to a live site automatically.
-
-9. **Report the result** — show the generated title, version, and the full content. Parse the written JSON and verify title/content/version and `videoFile` when requested before reporting its path and full content. The script can report a duplicate with exit 0, so exit status alone does not prove creation. Never run `news:sync` or promise automatic delivery.
-
-### Important
-- Do NOT include infrastructure/DevOps changes — users don't care about CI/CD
-- Write ONLY in Russian
-- Keep it concise — 1-2 sentences per change maximum
-- If the script reports a duplicate (version already exists), inform the user and stop. An explicitly requested video attachment to an existing local news JSON follows step 8 without generating another news item.
-- If `$ARGUMENTS` is provided, use it as additional context or instructions for generating the news
+Stop here. This skill creates no database entries or queues. Do not run `news:sync`, `news:publish`, `news:attach-video`, upload files, deploy, commit drafts, or deliver notifications. A future release needs explicit authorization for D and the trusted handoff in the [release procedure](../../../../docs/news-videos.md).

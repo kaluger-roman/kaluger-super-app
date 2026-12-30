@@ -16,6 +16,7 @@ export const getSubscriptions = async (req: AuthRequest, res: Response) => {
         id: sub.id,
         endpoint: sub.endpoint,
         deviceName: sub.deviceName,
+        newsProtocol: sub.newsProtocol,
         createdAt: sub.createdAt.toISOString(),
       })),
     });

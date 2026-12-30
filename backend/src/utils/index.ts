@@ -8,3 +8,4 @@ export * from "./prismaErrorHandler";
 export * from "./time";
 export * from "./verification";
 export * from "./lessonValidation";
+export * from "./newsVideo";

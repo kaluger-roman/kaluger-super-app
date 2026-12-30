@@ -12,6 +12,7 @@ import * as Styled from "./ReminderSettings.styled";
 // How to allow notifications the browser denied is explained once for the tab, in the calls card
 // below (CallNotificationSettings).
 export const ReminderSettings = () => {
+  const changing = useUnit(notificationsModel.$isChanging);
   const settings = useUnit(notificationsModel.$reminderSettings);
   const isPushSupported = useUnit(notificationsModel.$isPushSupported);
   const hasPushSubscriptionApis = useUnit(notificationsModel.$hasPushSubscriptionApis);
@@ -46,6 +47,7 @@ export const ReminderSettings = () => {
             </Styled.SettingDescription>
           </div>
           <Switch
+            disabled={changing}
             checked={settings.enabled}
             onChange={() => actions.remindersToggled()}
             slotProps={{ input: { "aria-labelledby": remindersLabelId } }}
@@ -59,6 +61,7 @@ export const ReminderSettings = () => {
           <Styled.IntervalsContainer>
             {AVAILABLE_INTERVALS.map((interval) => (
               <Styled.IntervalChip
+                disabled={changing}
                 key={interval}
                 label={formatInterval(interval)}
                 color={settings.intervals.includes(interval) ? "primary" : "default"}
@@ -78,6 +81,7 @@ export const ReminderSettings = () => {
               </Styled.SettingDescription>
             </div>
             <Switch
+              disabled={changing}
               checked={settings.muteWhenInLesson}
               onChange={() => actions.muteToggled()}
               slotProps={{ input: { "aria-labelledby": muteLabelId } }}

@@ -8,7 +8,7 @@ import { ru } from "date-fns/locale";
 import { useGate, useUnit } from "effector-react";
 import { BrowserRouter as Router, useNavigate } from "react-router-dom";
 
-import { studentUserModel, userModel } from "@entities";
+import { notificationsModel, studentUserModel, userModel } from "@entities";
 import { browserSessionModel, NotificationProvider, setNavigate } from "@shared";
 
 import { useAppSessionLifecycle } from "./App.hooks";
@@ -36,6 +36,13 @@ const AppRouter: FC = () => {
 
   useEffect(() => {
     setNavigate(navigate);
+    const openNews = (event: MessageEvent) => {
+      if (event.data?.type === "news_notification_opened" && event.ports[0]) {
+        appInitModel.newsNotificationClicked({ url: event.data.url, port: event.ports[0] });
+      }
+    };
+    navigator.serviceWorker?.addEventListener("message", openNews);
+    return () => navigator.serviceWorker?.removeEventListener("message", openNews);
   }, [navigate]);
 
   const isAuthenticated = useUnit(userModel.$isAuthenticated);
@@ -66,17 +73,20 @@ const App: FC = () => {
 
     const handleServiceWorkerMessage = (event: MessageEvent) =>
       appInitModel.serviceWorkerMessaged(event.data);
+    const handleWorkerActivated = () => notificationsModel.serviceWorkerActivated();
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     window.addEventListener("beforeinstallprompt", handleInstallPrompt);
     navigator.serviceWorker?.addEventListener("message", handleServiceWorkerMessage);
+    navigator.serviceWorker?.addEventListener("controllerchange", handleWorkerActivated);
 
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
       navigator.serviceWorker?.removeEventListener("message", handleServiceWorkerMessage);
+      navigator.serviceWorker?.removeEventListener("controllerchange", handleWorkerActivated);
     };
   }, []);
 

@@ -5,13 +5,19 @@ import { browserSessionModel, isCurrentSession, readBrowserSession } from "@shar
 import type { SessionRole } from "@shared";
 
 import { LOGOUT_CLEANUP_TIMEOUT_MS } from "./sessionCleanup.constants";
-import { removeDeviceSubscription, withTimeout } from "./sessionCleanup.helpers";
+import {
+  removeDeviceSubscription,
+  removeExpiredSubscription,
+  withTimeout,
+} from "./sessionCleanup.helpers";
 import type { CleanupParams } from "./sessionCleanup.types";
 
 export const tutorLogoutConfirmed = createEvent();
 export const studentLogoutRequested = createEvent();
 // Fires once per logout, before the session's token is dropped: the app ends a call in progress.
 export const logoutStarted = createEvent<SessionRole>();
+
+const removeExpiredSubscriptionFx = createEffect(removeExpiredSubscription);
 
 // Never fails: the logout happens whatever the cleanup managed to do.
 export const cleanupFx = createEffect(async (params: CleanupParams): Promise<void> => {
@@ -20,6 +26,15 @@ export const cleanupFx = createEffect(async (params: CleanupParams): Promise<voi
   } catch {
     // Best effort.
   }
+});
+
+sample({
+  clock: [
+    browserSessionModel.sessionExpired,
+    browserSessionModel.sessionRestored.filter({ fn: (session) => session === null }),
+  ],
+  source: notificationsModel.$serviceWorkerRegistration,
+  target: removeExpiredSubscriptionFx,
 });
 
 sample({

@@ -1,1 +1,1 @@
-export { CallNotificationSettings, ReminderSettings } from "./ui";
+export { CallNotificationSettings, ReminderSettings, NewsNotificationSettings } from "./ui";

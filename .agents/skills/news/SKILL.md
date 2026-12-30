@@ -1,6 +1,6 @@
 ---
 name: news
-description: "Create Russian user-facing Super App news JSON from a changelog entry with an optional requested video attachment; excludes infrastructure-only changes and does not publish to a database."
+description: "Prepare a local Russian news draft from a changelog release, preview verified media and a push, and record only the explicit owner decision. Never publish or send notifications."
 ---
 
 # news

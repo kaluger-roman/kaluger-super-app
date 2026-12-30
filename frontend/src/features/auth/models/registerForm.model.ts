@@ -2,7 +2,7 @@ import { createEffect, createEvent, sample, createStore } from "effector";
 import { createGate } from "effector-react";
 
 import { userModel, verificationModel } from "@entities";
-import { authApi, extractAxiosError, navigate, notificationsModel } from "@shared";
+import { authApi, extractAxiosError, navigate, newsReturnPath, notificationsModel } from "@shared";
 
 export const RegisterFormGate = createGate();
 
@@ -23,7 +23,8 @@ export const $isLoading = registerFx.pending;
 export const $registerError = createStore<string | null>(null);
 
 const navigateToVerificationFx = createEffect(() => {
-  navigate("/verify-email", { replace: true });
+  // A news sign-in owns its verification redirect, including the return address.
+  if (!newsReturnPath()) navigate("/verify-email", { replace: true });
 });
 
 const navigateToHomeFx = createEffect(() => {

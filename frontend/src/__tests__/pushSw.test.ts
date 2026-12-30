@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
+import { MessageChannel, MessagePort } from "node:worker_threads";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,7 +49,15 @@ const loadServiceWorker = () => {
     clients,
     skipWaiting: vi.fn(),
   };
-  runInNewContext(SOURCE, { self, console, caches: {}, fetch: vi.fn() });
+  runInNewContext(SOURCE, {
+    self,
+    console,
+    caches: {},
+    fetch: vi.fn(),
+    MessageChannel,
+    setTimeout,
+    clearTimeout,
+  });
 
   const dispatch = async (type: string, event: object): Promise<void> => {
     const pending: Promise<unknown>[] = [];
@@ -205,5 +214,66 @@ describe("push-sw.js — opening notifications", () => {
     await sw.click(undefined);
 
     expect(sw.clients.openWindow.mock.calls).toEqual([["/lessons"], ["/lessons"]]);
+  });
+});
+
+describe("push-sw.js — news", () => {
+  const data = { type: "news", url: "/news/n-2026-12-29-example" };
+  it("shows a quiet news notification without changing the open app", async () => {
+    const app = createWindow();
+    sw.windows.push(app);
+    await sw.push({ title: "Расписание", body: "Время", tag: "news-n-2026-12-29-example", data });
+    expect(sw.registration.showNotification).toHaveBeenCalledWith(
+      "Расписание",
+      expect.objectContaining({ data, body: "Время", renotify: false })
+    );
+    expect(sw.registration.showNotification.mock.calls[0][1]).not.toHaveProperty("vibrate");
+    expect(sw.registration.showNotification.mock.calls[0][1]).not.toHaveProperty(
+      "requireInteraction"
+    );
+    expect(app.focus).not.toHaveBeenCalled();
+    expect(app.postMessage).not.toHaveBeenCalled();
+    expect(sw.clients.openWindow).not.toHaveBeenCalled();
+  });
+
+  it("opens one confirmed SPA route without reloading an active call", async () => {
+    const app = createWindow();
+    const other = createWindow();
+    app.postMessage.mockImplementation((_, [port]) => port.postMessage("opened"));
+    sw.windows.push(app, other);
+    await sw.click(data);
+    expect(app.focus).toHaveBeenCalledOnce();
+    expect(app.postMessage).toHaveBeenCalledOnce();
+    const [message, ports] = app.postMessage.mock.calls[0];
+    expect(message).toEqual({ type: "news_notification_opened", url: data.url });
+    expect(Array.isArray(ports)).toBe(true);
+    expect(ports).toHaveLength(1);
+    expect(ports[0]).toBeInstanceOf(MessagePort);
+    expect(other.postMessage).not.toHaveBeenCalled();
+    expect(app.navigate).not.toHaveBeenCalled();
+    expect(sw.clients.openWindow).not.toHaveBeenCalled();
+  });
+
+  it("opens the article in a new window for a closed app or an unresponsive older client", async () => {
+    await sw.click(data);
+    expect(sw.clients.openWindow).toHaveBeenCalledWith(data.url);
+    const app = createWindow();
+    sw.windows.push(app);
+    await sw.click(data);
+    expect(sw.clients.openWindow.mock.calls).toEqual([[data.url], [data.url]]);
+    expect(app.navigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "https://example.com",
+    "/news/../admin",
+    "/news/a?x=1",
+    "/news/%2f",
+    "//other",
+    "/news/has-unread",
+    "/news/HAS-UNREAD",
+  ])("never navigates to %s", async (url) => {
+    await sw.click({ ...data, url });
+    expect(sw.clients.openWindow).not.toHaveBeenCalled();
   });
 });

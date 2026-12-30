@@ -1,7 +1,7 @@
 import { fork, allSettled } from "effector";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { notificationsModel, studentUserModel, userModel } from "@entities";
+import { newsReadModel, notificationsModel, studentUserModel, userModel } from "@entities";
 import { loginFormModel } from "@features/auth";
 import { callNotificationOpenModel } from "@features/videoCall";
 import { studentsApi, lessonsApi, authApi, studentAuthApi } from "@shared";
@@ -292,6 +292,39 @@ describe("app/model/appInit.model", () => {
   });
 
   describe("returning to the app", () => {
+    it("updates unread news even while unrelated app initialization is still pending", async () => {
+      let finish!: () => void;
+      const initialize = vi.fn(
+        () =>
+          new Promise<[]>((resolve) => {
+            finish = () => resolve([]);
+          })
+      );
+      const scope = fork({
+        values: [
+          [
+            userModel.$user,
+            {
+              id: "1",
+              email: "user@test.com",
+              name: "Test",
+              createdAt: "2024-01-01T00:00:00Z",
+              isEmailVerified: true,
+            },
+          ],
+        ],
+        handlers: [
+          [initializeAppFx, initialize],
+          [newsReadModel.checkUnreadFx, () => ({ hasUnread: true })],
+        ],
+      });
+      const resumed = allSettled(appResumed, { scope });
+      await vi.waitFor(() => expect(scope.getState(newsReadModel.$hasUnread)).toBe(true));
+      expect(scope.getState(initializeAppFx.pending)).toBe(true);
+      finish();
+      await resumed;
+    });
+
     it("should read the notification permission again for a signed-in tutor", async () => {
       vi.stubGlobal("Notification", { permission: "denied" });
       const scope = fork({

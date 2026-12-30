@@ -45,6 +45,50 @@ afterEach(() => {
 });
 
 describe("features/logoutConfirmation/models/sessionCleanup.model", () => {
+  it("drops the local subscription after session expiry without sending a stale credential", async () => {
+    const tutorRequests = recordUnsubscribes("push/unsubscribe");
+    const studentRequests = recordUnsubscribes("student-push/unsubscribe");
+    const { subscription, registration } = deviceWith(true);
+    const scope = fork({ values: [[notificationsModel.$serviceWorkerRegistration, registration]] });
+    await allSettled(browserSessionModel.sessionExpired, {
+      scope,
+      params: { role: "tutor", token: "expired", id: "old" },
+    });
+    expect(subscription.unsubscribe).toHaveBeenCalledOnce();
+    expect(tutorRequests).toEqual([]);
+    expect(studentRequests).toEqual([]);
+  });
+
+  it("retries a failed native unsubscribe after expiry without transmitting an expired token", async () => {
+    const calls = recordUnsubscribes("push/unsubscribe");
+    const { subscription, registration } = deviceWith(true);
+    subscription.unsubscribe.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const scope = fork({ values: [[notificationsModel.$serviceWorkerRegistration, registration]] });
+    await allSettled(browserSessionModel.sessionExpired, {
+      scope,
+      params: { role: "tutor", token: "expired", id: "old" },
+    });
+    expect(subscription.unsubscribe).toHaveBeenCalledTimes(2);
+    expect(calls).toEqual([]);
+  });
+
+  it("does not remove a new account's local subscription on late expiry", async () => {
+    const { subscription, registration } = deviceWith(true);
+    const scope = fork({ values: [[notificationsModel.$serviceWorkerRegistration, registration]] });
+    vi.spyOn(registration.pushManager, "getSubscription").mockImplementation(async () => {
+      localStorage.setItem(
+        "appSession",
+        JSON.stringify({ role: "student", token: "next", id: "next-id" })
+      );
+      return subscription as unknown as PushSubscription;
+    });
+    await allSettled(browserSessionModel.sessionExpired, {
+      scope,
+      params: { role: "tutor", token: "expired", id: "old" },
+    });
+    expect(subscription.unsubscribe).not.toHaveBeenCalled();
+  });
+
   it("should remove the tutor's device subscription with the token still set, then log out", async () => {
     localStorage.setItem("authToken", "tutor-token");
     vi.spyOn(console, "error").mockImplementation(() => undefined);

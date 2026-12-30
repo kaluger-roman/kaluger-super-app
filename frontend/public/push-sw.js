@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-globals */
 
 // Bump version on every deploy to invalidate stale caches
-var CACHE_NAME = "tutor-app-2026-10-27";
+var CACHE_NAME = "tutor-app-2026-12-30";
 
 var PRECACHE_URLS = ["/", "/manifest.json", "/logo192.png", "/logo512.png"];
 
@@ -96,7 +96,7 @@ var toNotificationOptions = function (payload) {
     options.requireInteraction = true;
     options.renotify = true;
     options.vibrate = CALL_VIBRATION;
-  } else if (data.type === "missed_call" || data.type === "call_closed") {
+  } else if (data.type === "missed_call" || data.type === "call_closed" || data.type === "news") {
     options.renotify = false;
   } else {
     options.requireInteraction = true;
@@ -154,12 +154,51 @@ var findAppWindow = function (clientList) {
   return null;
 };
 
-// Notification click handler. An incoming call opens in a running app without reloading it (the
-// page asks the server about the call itself); anything else focuses the app and navigates.
+var postNews = function (client, url) {
+  return new Promise(function (resolve) {
+    var channel = new MessageChannel();
+    var finish = function (handled) {
+      clearTimeout(timer);
+      channel.port1.close();
+      resolve(handled);
+    };
+    var timer = setTimeout(function () { finish(false); }, 1000);
+    channel.port1.onmessage = function (event) { finish(event.data === "opened"); };
+    client.postMessage({ type: "news_notification_opened", url: url }, [channel.port2]);
+  });
+};
+
+// A client running an older SPA may receive the message but never acknowledge it.
+// Never navigate that window: reloading it would tear down a call.
+var openNews = function (url) {
+  if (
+    typeof url !== "string" ||
+    !/^\/news\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(url) ||
+    url.includes("..") ||
+    url.toLowerCase() === "/news/has-unread"
+  ) return Promise.resolve();
+
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true })
+    .then(function (windows) {
+      var client = findAppWindow(windows);
+      if (!client || typeof MessageChannel === "undefined") return false;
+      return client.focus().then(function (focused) {
+        return postNews(focused || client, url);
+      });
+    })
+    .catch(function () { return false; })
+    .then(function (handled) {
+      if (!handled && self.clients.openWindow) return self.clients.openWindow(url);
+    });
+};
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
 
   var data = event.notification.data || {};
+  if (data.type === "news") {
+    event.waitUntil(openNews(data.url));
+    return;
+  }
   var url = data.url || "/lessons";
 
   event.waitUntil(

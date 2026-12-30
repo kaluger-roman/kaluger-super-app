@@ -1,0 +1,1088 @@
+{
+  "schema_version": 1,
+  "branch": "codex/047-news-feed",
+  "base_ref": "origin/main",
+  "merge_base": "e1e900584328ae55956c85724a23131396af10fe",
+  "snapshot_head": "78066dabe7d5ae1cd38800c5f5789a4119e90049",
+  "mode": "working-tree",
+  "snapshot_sha256": "3b133222d7abcde1ef6c9efa9b531f5db6f36d50c139bc962fb236ae149b1f45",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-30T11:20:11.748Z",
+  "diff_stats": {
+    "files_changed": 169,
+    "insertions": 7379,
+    "deletions": 1437
+  },
+  "summary": {
+    "raw_findings": 27,
+    "after_dedup": 19,
+    "after_score_filter": 18,
+    "by_severity": {
+      "high": 15,
+      "medium": 3
+    },
+    "by_category": {
+      "security": 2,
+      "bug": 4,
+      "logic": 6,
+      "convention": 5,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": [
+      "f24"
+    ]
+  },
+  "coverage": {
+    "complete": false,
+    "scoring_order": "dedup-first",
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "worker_id": "01a2c6a3-38f3-7b20-b4b1-0647a02612bc",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "worker_id": "01a2c696-06bc-7a90-a6d8-394d1ffe32a7",
+        "model": "gpt-6.2-sol",
+        "effort": "max",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "worker_id": "01a2c695-5909-7032-9ea6-031f40048aa9",
+        "model": "gpt-6.2-sol",
+        "effort": "max",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "worker_id": "01a2c695-ccdb-7ac1-996c-834cbc6a2e8d",
+        "model": "gpt-6.2-sol",
+        "effort": "max",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety-cross-file",
+        "worker_id": "01a2c69c-4f66-70b2-9960-0876c9fbd835",
+        "model": "gpt-6.2-sol",
+        "effort": "max",
+        "status": "completed",
+        "note": "Статическая сверка исходного снимка с контрактами, существующими вызывающими и историческим кодом. Визуальный просмотр бинарных макетов и запуск тестов не входят в назначенную проверку."
+      },
+      {
+        "role": "removed-behavior",
+        "worker_id": "01a2c69e-cdb5-7eb1-8f60-4c6f469f6dd6",
+        "model": "gpt-6.2-sol",
+        "effort": "max",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "worker_id": "01a2c6a3-9a5e-7720-9cca-bb1d48e126d9",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "worker_id": "01a2c69f-3d0f-7f82-80d7-13a3691748f7",
+        "model": "gpt-6.2-sol",
+        "effort": "max",
+        "status": "completed",
+        "note": "Сопоставлены snapshot hunks с реальными тестами базы e1e900584… и текущими проверками, в том числе все обязательные пути и смежные helper/config/тесты. Сверены независимые требования, журналы авторских целевых прогонов и диагностический E2E. Собственные тесты/сборки не запускались по заданию. E2E 38/39 в авторском логе; один новый сценарий не завершился из-за перекрытия retry кнопки, исходные проверки не изменяли. Выводы о гонках и изоляции — статический анализ."
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "AGENTS.md:52 требует public barrel imports, docs/conventions/backend.md:57–69 и 102–126 подтверждают правило. utils/index.ts:3 экспортирует errors, но новые потребители newsEditorial/index.ts:3 и другие напрямую импортируют utils/errors; utils/newsVideo также импортируется напрямую и пока не экспортируется barrel.",
+        "effort": "high",
+        "worker_id": "01a2c6ac-605f-7681-a59f-e1773c8288ec",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждено явное строгое правило docs/conventions/frontend.md:67–69 (каждый компонент в собственном каталоге с index.ts). NewsArticle.tsx и NewsImageViewer.tsx лежат непосредственно в pages/news и импортируются из этих файлов; git status подтверждает, что оба файла новые. NewsPicture, NewsBlock, NewsContent и NewsVideo импортируют общий NewsArticle.styled.ts, тогда как структура companion-файлов описана в строках 46–55.",
+        "effort": "high",
+        "worker_id": "01a2c6ac-94e5-7131-8c15-c9e41b03b5de",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Правило docs/conventions/frontend-testing.md:8 прямо требует изолированных проверок чистых функций. newsBlocks зависит только от аргументов; поиск символа по frontend/src находит только определение и вызов в NewsContent.tsx. NewsArticle.test.tsx проверяет отображение через renderArticle, изолированной проверки группировки списков и вставки иллюстраций нет.",
+        "effort": "high",
+        "worker_id": "01a2c6ac-c9f6-7112-b744-20ff2c09bf11",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В diff добавлен filter cleanupRequested с семью полями состояния, вложенными AND/OR и проверкой события. docs/conventions/frontend.md:222 прямо требует выносить сложные fn/filter в helpers; аналогичные предикаты подписки уже передаются именованными функциями.",
+        "effort": "high",
+        "worker_id": "01a2c6ac-f35c-7a41-967b-1aa3b3b64922",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Явный порядок Gates, Stores, Events, Effects, Samples задан в docs/conventions/frontend.md:157–163. В diff новый эффект и sample на строках 15–23 предшествуют событиям 25–28 и cleanupFx 31–37. Нарушение правила внесено текущим изменением.",
+        "effort": "high",
+        "worker_id": "01a2c6ad-4fc6-71a2-9af3-1371bc88a63d",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждено по коду: article.model.ts:61–70 разрешает запись B при ожидающей A; newsRead.model.ts:62 подменяет pending, а :64–77 отбрасывает поздний success A. Если checkUnread после B завершится до сохранения A, индикатор останется true до внешнего обновления, хотя прочитаны все статьи (FR-018, SC-004). NewsArticle.test.tsx:157–179 покрывает лишь поздний fail, checkUnreadFx в тесте возвращает false безусловно. Все четыре замечания описывают один сценарий.",
+        "effort": "high",
+        "worker_id": "01a2c6aa-a687-74d1-8e0c-ada1dadec8c3",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f14",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждены f14/f7/f25 по коду. При единственной категории новостей и granted $isChanging не учитывает autoSubscribePushFx; сохранение выключения отменяет контроллер, cleanupRequested пропускается при false в subscribed/local/failed. Нативный subscribe не получает сигнал отмены, после его завершения ensureActive выбрасывает ошибку, а finally отфильтровывается обнулённым контроллером. При отсутствии иных событий физическая подписка остаётся, что нарушает FR-021; отмена HTTP также не откатывает уже принятый bind. Новый тест подменяет autoSubscribePushFx и проверяет только store, поэтому не обнаруживает реальный endpoint. Новый сценарий категории новостей отсутствовал в HEAD.",
+        "effort": "high",
+        "worker_id": "01a2c6aa-1d02-7da3-b0d0-5308f685612f",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Проверено по коду: путь /news/HAS-UNREAD проходит isNewsArticlePath; Express Router() с флагом i сопоставляет /has-unread раньше /:id. API возвращает {hasUnread}, модель сохраняет ответ без $error, NewsArticle при отсутствии id постоянно показывает загрузку. Нарушен FR-004 о состоянии отсутствующей статьи.",
+        "effort": "high",
+        "worker_id": "01a2c6ab-725f-7352-a65c-62a23e9f89f8",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f27",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждено по format.ts: PNG ищет IDAT лишь в первых 64 КиБ и без проверки границ чанка, поэтому допустимый PNG с длинным iTXt будет отвергнут, а маркер IDAT внутри текста без данных изображения пройдёт. WebP с одним VP8X принимается без кадра. Это нарушает требование data-model § draft к структуре и непустым данным FR-008; openMedia применяется при импорте и выдаче. Тесты валидных обычных и усечённых файлов не покрывают эти случаи.",
+        "effort": "high",
+        "worker_id": "01a2c6aa-f8c6-78a3-b5b0-55f718f5e96d",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f15",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждены все три наблюдения: syncNews.ts:76–82 заменяет актуальный B или null из commitArticle.ts:46,53–59 на A из старого JSON без id (и падает при недоступном A). Экспорт report.ts:15–22 включает id, поэтому изменение videoFile по workflow.md:7 для такого архива пропускается; generateNews.ts:48–57 не позволит подготовить повторный черновик. Нарушен прямой контракт publication.md:38 о сохранении редакции и явном прикреплении; FR-013 по единственности статьи и рассылки здесь сохраняется.",
+        "effort": "high",
+        "worker_id": "01a2c6aa-410d-7293-8ec4-099b4f08294a",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f12",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждено по коду: ArticleGate.close сбрасывает $visibleWrite, но сохраняет $pendingWrite. При повторном монтировании статья непрочитана, однако pendingId блокирует запуск POST; последующий fail не проходит проверку visible === request, поэтому Alert с кнопкой «Повторить» не появляется. Нарушен FR-018.",
+        "effort": "high",
+        "worker_id": "01a2c6aa-d536-75f2-bd61-65239c036c48",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f13",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждена гонка нового порядка сохранения: settingsSaved с тремя false запускает cleanup, а DELETE удаляет по endpoint и userId без проверки актуальных категорий. Если другой клиент успел включить звонки после сохранения, removeDevice всё равно снимает запись и браузерную подписку, нарушая FR-021.",
+        "effort": "high",
+        "worker_id": "01a2c6a9-7d8c-72b1-be28-70207adc941b",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f16",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Валидатор подписок и на базовой ревизии допускает произвольный URL; web-push отправляет HTTPS-запрос на его hostname/port, старые напоминания уже используют этот транспорт. В новой рассылке появилась подтверждённая дополнительная автоматическая передача с повторами 429/503 после публикации владельцем. Оценка учитывает только расширение существующей уязвимости: требуются VAPID, корректные ключи, доверенный TLS и событие публикации.",
+        "effort": "high",
+        "worker_id": "01a2c6a9-2e8f-73e0-9949-8d28f4afc81f",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f17",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "FR-008 требует актуальную связь с опубликованной новостью. Новый общий обработчик выдаёт изображение с public, max-age=3600; --update заменяет связи images через deleteMany/create. В течение часа свежий HTTP-кэш может выдать ранее полученный файл после удаления последней связи, минуя проверку openPublishedMedia. Старый sendFile с maxAge=1h обслуживал только MP4, новые изображения и операция замены связей вводятся здесь.",
+        "effort": "high",
+        "worker_id": "01a2c6ab-958f-72d1-aef6-e360c5ac3c9f",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f19",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждено: миграция 113–119 включает новости обладателям прежних WEB_PUSH, commitArticle 34–38 не проверяет версию worker. В e1e9005 push-sw.js 101–104 любой неизвестный type получает requireInteraction=true и вибрацию, а 177–182 клик вызывает navigate текущего окна. Новый worker активируется лишь после получения обновления, поэтому при первой рассылке на прежнюю подписку FR-017 и контракт перехода могут нарушаться, вплоть до прерывания звонка.",
+        "effort": "high",
+        "worker_id": "01a2c6a9-579f-7863-9987-32b63f14595e",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f20",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Подтверждено по e1e9005: последний из двух переключателей вызывает unsubscribePushFx, removeDevice удаляет серверную и браузерную подписки, затем PUT передаёт обе старые категории false. Миграция включает новости владельцам текущих WEB_PUSH, новый DELETE удаляет запись без проверки категории, PUT оставляет новости включёнными. Открытая старая SPA нарушает FR-021 до переподключения устройства.",
+        "effort": "high",
+        "worker_id": "01a2c6a9-f765-7020-b0fe-0a5c92656192",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f22",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "В HEAD appResumed напрямую запускал newsModel.checkUnread. Сейчас refreshRequested обновляет только открытую ленту, вне её checkUnread ждёт initializeAppFx.finally (Promise.all трёх посторонних запросов). При зависании этих запросов индикатор не актуализируется, хотя FR-018 предусматривает обновление при возвращении. При нормальной загрузке проверка выполняется.",
+        "effort": "high",
+        "worker_id": "01a2c6ac-1b16-7771-b407-746ad731cc02",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f23",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "Подтверждено по generateNews.ts: parseArgs принимает --input=... и --title=... как два токена, проверка args.length > 2 не срабатывает, а prepareMaterial использует только JSON. Команда успешно создаёт черновик с данными файла. Контракт не описывает смешанный ввод явно; ошибка затрагивает редкий вызов CLI до отдельного согласования публикации.",
+        "effort": "high",
+        "worker_id": "01a2c6ac-3e11-7ca2-85cd-094376c8a501",
+        "model": "gpt-6.2-sol"
+      },
+      {
+        "finding_id": "f24",
+        "status": "timeout",
+        "score": null,
+        "verification_note": "timeout",
+        "effort": "high",
+        "worker_id": "01a2c6ab-4f04-7ad1-9140-ae42bca84bc3",
+        "model": "gpt-6.2-sol"
+      }
+    ],
+    "test_changes": [
+      {
+        "target": "backend/src/__tests__/helpers/globalTestLock.ts и использование в news.test.ts",
+        "before": "В общей таблице новости старый тест работал без отдельной advisory-блокировки.",
+        "after": "Добавлен самостоятельный ключ NEWS (35003), тот же acquireGlobalTestLock используется в трёх новых/расширенных глобальных группах; отдельный disconnect в news.test.ts заменён release, общий setup.ts сохраняет $disconnect.",
+        "basis": "docs/conventions/backend-testing.md, Parallel-Safe Tests: serialize global tables. Ключи BACKUP_SETTINGS и ADMIN_ALERTS и вся механика lock сохранены.",
+        "regression": "Блокировка защищает от параллельной очистки и импорта другой Jest-группой. Остальные блокировки и общий teardown не изменены. Это оправдывает lock, но не сохранение исходных newsItem, которое оценено отдельно.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/news/__tests__/news.test.ts: beforeEach/afterAll",
+        "before": "deleteMany() обеспечивал пустую таблицу newsItem перед каждой проверкой, в том числе при данных от предыдущего прогона.",
+        "after": "Удаляются записи, id которых отсутствует в existing, сохранённом перед группой. Проверки пустой таблицы и точных количеств остались прежними.",
+        "basis": "docs/conventions/backend-testing.md требует независимости. NEWS lock уместен, но сохранение произвольных исходных записей не следует из требований; test-backend и run-backend-e2e используют TEST_DB_URL, E2E reset выполняется только перед тестом.",
+        "regression": "Сами проверки по-прежнему ловят лишние/пропавшие записи, однако подготовка теперь не гарантирует своё условие. После E2E со свежесозданными новостями группа может стабильно падать, даже когда API исправен; похожая зависимость добавлена в publishNews.test.ts.",
+        "verdict": "unjustified"
+      },
+      {
+        "target": "backend/src/controllers/news/__tests__/news.test.ts: empty/default/list pagination",
+        "before": "Пустая лента и GET без параметров ожидали page=1, limit=20.",
+        "after": "Обе требуют limit=12; тест на 27 записей с одной датой сравнивает точные страницы 12/12/3, все ID, порядок, недопустимые и чрезмерные параметры.",
+        "basis": "FR-003, US1 AS1 и AS4–5, SC-001; OpenAPI GET /news default=12 с сохранением явного limit.",
+        "regression": "Пропуск, повтор, неверная сортировка, неверный default и неверная коррекция границы обнаруживаются. Существующие limit=2 и ограничение max=100 сохранены, то же для empty page=1/totalPages=0.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/news/__tests__/news.test.ts: GET /news/videos/:file",
+        "before": "Фиктивный lesson-demo.mp4 содержал 10 ASCII байтов, draft-demo.mp4 — draft; проверялись 206, MIME, bytes 0-4/10, длина 5 и запреты постороннего/неверного имени.",
+        "after": "Оба получают реальные байты синтетического MP4 из fixture, проверяются 206, MIME, точный диапазон с размером fixture, 5 байтов и их точное содержимое. Остались проверки отсутствия/непривязанных файлов; добавлены 416 и неправильный тип/симлинк.",
+        "basis": "FR-007–008, OpenAPI Range, data-model о проверке типа по содержимому. ASCII уже не является допустимым MP4, потому замена данных необходима.",
+        "regression": "Потеря поддержки Range, смещение или укорочение ответа, MIME и раздача произвольного файла остаются обнаруживаемыми. Отдельно выявлен недостаток новой структурной проверки медиа, который не следует из замены fixture.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/news/__tests__/news.test.ts: POST /news/mark-read first/subsequent",
+        "before": "POST без тела создавал NewsReadStatus; повтор продвигал lastReadAt; старый индикатор вычислялся по общей дате.",
+        "after": "Требуются явное all:true и записи NewsRead по ID. Проверяются 400 на старом/неверном запросе и сохранение 13 непрочитанных, повтор идемпотентен, отсутствие новой legacy boundary и сохранение имеющейся. Параллельное чтение одного ID и невидимая публикация проверяются отдельно.",
+        "basis": "FR-018–019, SC-004, OpenAPI POST /news/mark-read и /{id}/read, data-model: существующая дата только граница совместимости.",
+        "regression": "Прежний автоматический массовый сброс стал недопустим. Новые проверки ловят неявную отметку, потерю исходной даты, чужое чтение, повтор и поглощение незавершённой публикации. Проверки hasUnread до/после границы сохранены.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/news/__tests__/news.test.ts: Russian success message / hasUnread after mark all",
+        "before": "Успешный POST /news/mark-read без тела возвращал прежнее русское сообщение и снимает hasUnread.",
+        "after": "В двух оставшихся сценариях добавлено send({ all: true }); прежние ожидания сообщения и переход true→false неизменны.",
+        "basis": "OpenAPI: явное all:true; FR-019.",
+        "regression": "Потеря успешного русскоязычного ответа и несогласованность признака после явного действия по-прежнему приведут к падению тестов.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/__tests__/reminderSettings.test.ts: 5 точных ответов GET/PUT",
+        "before": "Пять точных объектов ответа из четырёх полей проверяли defaults, существующие settings, параллельный GET и сохранение звонков/напоминаний.",
+        "after": "Старые 4 поля и значения сохранены, во всех пяти объектах добавлено обязательное newsNotificationsEnabled:false. Удалён комментарий о конкретно upsert, два параллельных GET и проверка одной строки остаются. beforeEach сбрасывает историю моков планировщика.",
+        "basis": "FR-020, OpenAPI Settings и SettingsPatch — обязательный boolean, false у новых аккаунтов; FR-021 — независимость. Data-model о сохранении остальных категорий, включая legacy settings.",
+        "regression": "Ловится любое исчезнувшее поле, поломка defaults, лишнее публичное поле, гонка lazy-create и излишняя перезапись. Новые проверки true/false, пустых и NULL legacy intervals, внутренних версий, параллельных PATCH и side effects отдельно подтверждают исходные гарантии.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/lib/__tests__/webPush.test.ts: push service/network errors",
+        "before": "Мок логгера подавлял console.error; 500 и timeout возвращали failed, и запись устройства сохранялась.",
+        "after": "Мок всё ещё локален, дополнительно проверяется точный обезличенный журнал HTTP_500 и TRANSPORT. Оба старых failed и проверка сохранения подписки остались.",
+        "basis": "FR-015–016/Data-model требуют различимых причин для новостей; обёртка sendWebPush сохраняет результат звонков и напоминаний без раскрытия endpoint.",
+        "regression": "Успех при 500/timeout, лишнее удаление подписки или утечка через изменённый лог выявляются. Добавленные тесты детальной классификации и условного удаления не заменили прежние.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/e2e/helpers/db.ts: seedNews и backend/src/routes/testSupport.ts: POST /news",
+        "before": "Фикстура принимала title/content/дату/версию, сериализовала Date в ISO; await POST создавал новости через createMany, ответ уже содержал список.",
+        "after": "Сохранены прежние поля и преобразование даты, добавлены summary/illustrated и типизированный return списка ID из сервера. Серверный createMany заменён одной транзакцией create для вложений, прежнее время Date.now()-idx·60_000 и версия передаются. Добавлен детерминированный tie-breaker.",
+        "basis": "US1/US2, T015, стабильный URL и иллюстрации; сами E2E требуют прямой переход по реальному ID. freshDb сохраняет начальную изоляцию Playwright, тестовый роутер остался ограничен dev-stack test.",
+        "regression": "E2E news-pagination сопоставляет точный порядок всех заголовков, news-article открывает ID из результата и проверяет прямой URL, backend news.test проверяет даты, порядок и выдачу привязанных файлов. Ни один старый вызов seedNews не лишён факта создания данных.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/e2e/news/news-feed.spec.ts",
+        "before": "Три записи видны, hasUnread=true до посещения, ожидался POST mark-read при входе и hasUnread=false после открытия ленты.",
+        "after": "13 записей, отображаются первые 12 точных заголовков и первоначальный новый статус; лента сохраняет признак, ошибка чтения POST одной статьи 500 оставляет 13, явный повтор уменьшает счётчик до 12; отдельная вкладка выполняет mark-all на стр.2, обе страницы показывают результат, следующая публикация снова даёт признак.",
+        "basis": "FR-018–019, US5, SC-004. Успешное открытие статьи вместо чтения ленты и явная отметка всех являются изменённым требованием.",
+        "regression": "Открытие раздела без записи и потеря карточки проверяются; ложное скрытие badge после посещения/ошибки, пропуск отдельного чтения или распространения статуса между устройствами обнаруживаются. Вместо старого ожидаемого POST предотвращается он же.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/e2e/news/news-pagination.spec.ts",
+        "before": "Первые 20 из 25, №25 отсутствует, дозагрузка показывает №25 и последняя кнопка исчезает.",
+        "after": "Точное сравнение последовательностей всех 27 (12/12/3), disabled края, открытие карточки на второй странице, оба возврата, фокус/viewport, reload и коррекция неверного URL.",
+        "basis": "US1 AS1, AS3–4, FR-003–004, SC-001.",
+        "regression": "Старая гарантия доступности самой старой записи усилена точными списками по всем страницам; выявляются дубли/пропуски, недопустимое направление, потеря URL/позиции.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/__tests__/mocks/handlers.ts: signedInBackgroundHandlers",
+        "before": "Стандартный GET /reminder-settings отвечал четырьмя актуальными полями defaults.",
+        "after": "Добавлено только обязательное newsNotificationsEnabled:false; остальные значения и GET /news/has-unread unchanged.",
+        "basis": "OpenAPI Settings required, FR-020: для новых аккаунтов false.",
+        "regression": "Фикстура отражает реальный default. Старые UI/модельные сценарии выполняются с прежними включёнными звонками и выключенными напоминаниями, касания ожиданий или обработчиков неизвестных запросов отсутствуют.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/__tests__/pushSw.test.ts: виртуальная машина и прежние события",
+        "before": "В VM передавались self, console, caches, fetch; проверки звонков и напоминаний наблюдали регистрации, focus, postMessage и навигацию.",
+        "after": "Добавлены настоящие Node Message(Channel/Port) и таймеры для нового ACK, прежние тесты не изменены. В новом сценарии сравнение instanceof Array из разных VM realm заменено на Array.isArray + точную длину и MessagePort, единственность отправки и отсутствие reload/openWindow сохраняются.",
+        "basis": "FR-017, contracts/publication.md «Канал Web Push»; межконтекстные Array имеют разную принадлежность конструктору, но одинаковую семантику массива.",
+        "regression": "Потеря реакции на звонок/напоминание приводит к тем же старым проверкам; для новости дополнительно проверяются фактический ACK, точный адрес, канал одной вкладки и fallback.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/app/model/__tests__/blocking.model.test.ts: reminder settings fixture",
+        "before": "Фикстура активных напоминаний и выключенных звонков имела четыре поля.",
+        "after": "Добавлено newsNotificationsEnabled:false, все 30 прежних expect и mock registration сохранены.",
+        "basis": "OpenAPI Settings required, FR-020; состояние добавленной категории не должно изменить сценарий старой блокировки.",
+        "regression": "Проверка появления/скрытия overlay и восстановления подписки остаётся с прежними ожиданиями.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/news/__tests__/news.model.test.ts: loadNews, replacement and loadMore",
+        "before": "loadNews запрашивал 1 и заменял $news при первой странице, loadMore добавлял к прежним записям при page>1.",
+        "after": "NewsPageGate.open последовательно 1→2→1 с точным вызовом getAll(String(page),12) и полной структурой $feed, всегда заменяющей страницу. Добавлены отложенные старые success/fail.",
+        "basis": "FR-003, US1 AS1/AS6, OpenAPI GET /news, SC-001: отдельные страницы вместо накопления, фиксированный лимит 12.",
+        "regression": "Неверная выборка, склейка старой и следующей страницы, потеря старой страницы при возврате и поздний ответ выявляются. Старый clearAllMocks заменён resetAllMocks, что избегает течи queued ответов.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/news/__tests__/news.model.test.ts: запрет loadMore на последней странице / без pagination",
+        "before": "Модель не вызывала getAll по loadMoreNews, если достигнут конец или ещё нет pagination.",
+        "after": "loadMoreNews отсутствует. Гарантия перенесена в NewsList.test.tsx: пустой/одностраничный список без navigation, предыдущая disabled на первой и следующая disabled на последней; E2E news-pagination проверяет disabled края и clamp слишком большой страницы.",
+        "basis": "FR-003, FR-004, US1 AS4–5. Недоступные направления теперь явная навигация UI, а API корректирует неверные прямые URL.",
+        "regression": "Появление лишних страниц, доступного направления на краях и неверной canonical страницы обнаруживается UI/E2E/backend проверками.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/news/__tests__/news.model.test.ts: checkUnread / markRead / gate.open",
+        "before": "checkUnread выставлял true; markRead success ставил false; NewsPageGate.open обязан был вызвать markRead.",
+        "after": "checkUnread success true используется в сценарии ошибки и повтора; вход 1→2→1 показывает unread и запрещает markRead, явный markAllRead при отказе сохраняет badge и ошибку, повтор и отдельный hasUnread:false сбрасывают. Новая проверка завершения сессии очищает feed и badge.",
+        "basis": "FR-018–019, SC-004: сохранять при входе и отказе, явный POST, после success получить действительный статус из API.",
+        "regression": "Неявная отметка, скрытие индикатора при ошибке, неработающий повтор и игнорирование истинного статуса обнаруживаются. Дополнительная гонка двух успешных записей описана отдельно; это пробел новой логики, а не повод сохранять прежний markRead.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/notifications/__tests__/callNotificationsToggle.model.test.ts: recordUpdates/current",
+        "before": "PUT mock всегда начинал ответ с enabled:false, callNotificationsEnabled:true, даже в сценарии remindersOn:true или callsOn:false.",
+        "after": "recordUpdates получает исходные current настройки и смешивает только patch, все объекты дополнены newsNotificationsEnabled:false. При выключенных звонках и включённых напоминаниях сохраняется запрет unsubscribe и дополнительно проверяется settings.enabled===true.",
+        "basis": "OpenAPI SettingsPatch и FR-020–021: частичная запись возвращает полное состояние актуального аккаунта. В сценарии с включёнными напоминаниями прежний ответ самого мока был недостоверен.",
+        "regression": "Подмена соседней категории, лишняя отписка и неверная форма patch обнаруживаются; мок не обходит модель и по-прежнему отвечает через MSW.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/notifications/__tests__/callNotificationsToggle.model.test.ts: отключение последней категории (2 сценария)",
+        "before": "При отключении последних звонков/напоминаний ожидались PUT {enabled:false,callNotificationsEnabled:false}, конкретная registration передавалась unsubscribe.",
+        "after": "Ровно один patch только изменившегося поля, отдельно callNotificationsEnabled:false или enabled:false. Старая проверка конкретной registration сохранена, есть false у $isPushSubscribed для обеих ветвей.",
+        "basis": "FR-020–021, US6 AS2–3, OpenAPI SettingsPatch: настройка категории независима и не перезаписывает изменения с другого устройства.",
+        "regression": "Ловится лишнее поле, удаление при оставшейся категории, пропуск отписки последней и неверное итоговое состояние.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/notifications/__tests__/notifications.model.test.ts: старые fixtures",
+        "before": "Полные ReminderSettings в сценариях load/update, login, permission и auto-subscribe имели четыре поля.",
+        "after": "В прежних fixtures добавлено newsNotificationsEnabled:false; значения остальных параметров, сохранённые ожидания восстановления и числа вызовов не изменены.",
+        "basis": "OpenAPI Settings required и FR-020.",
+        "regression": "Ранее наблюдавшиеся ошибки восстановления при загрузке и смене сеанса по-прежнему видны через неизменённые проверки. Новое поле не изменяет старые условия.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/notifications/__tests__/notifications.model.test.ts: later subscription after failed unsubscribe",
+        "before": "settings.enabled=true, последняя категория выключается, unsubscribe эффект выбрасывает ошибку, затем прямой subscribe; ожидался полный запрет API updateSettings.",
+        "after": "При явном выключении сохраняется ровно один PUT {enabled:false} даже с ошибкой локальной очистки. Полный ответ мока соответствует false, поздняя прямая подписка не отправляет второго PUT и оставляет enabled=false.",
+        "basis": "FR-020–021, US6 AS3, OpenAPI независимая категория и data-model: выбор аккаунта сохраняется независимо от результата локального снятия. Вызов unsubscribe с ошибкой не должен сам менять аккаунт.",
+        "regression": "Поздняя подписка, вновь включившая reminders или повторившая запись, нарушает точный счётчик и payload. Сценарий прямого отказа unsubscribe без намеренного переключения отдельно по-прежнему проверяет 0 PUT и сообщение ошибки.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/notifications/__tests__/notifications.model.test.ts: требование no account write при device-only unsubscribe",
+        "before": "Сценарий был назван .finally→.done и комментарий запрещал подменять updateSettingsFx; отвергался вызов notificationsApi.updateSettings и требовался error toast.",
+        "after": "Переименован по гарантии device-only; комментарий удалён, фактический setup по-прежнему подменяет только unsubscribePushFx, ни одного ожидаемого вызова или сообщения не удалено.",
+        "basis": "FR-021/data-model, отделение настройки аккаунта от операции с устройством. Независимая старая гарантия нужна вне явного переключения.",
+        "regression": "Подмена error toast или незапрошенное выключение настройки при ошибке очистки по-прежнему провалят проверки реального API-эффекта.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/notifications/__tests__/notificationsToggle.model.test.ts: Device.settings fixture",
+        "before": "Тип требовал enabled/callNotificationsEnabled, helper смешивал DEFAULT_REMINDER_SETTINGS с переданными значениями.",
+        "after": "Добавлено необязательное newsNotificationsEnabled для новых сценариев; старый spread DEFAULT сохраняет news=false для прежних объектов. Все прежние утверждения сохранены.",
+        "basis": "FR-020–021; обязательное поле в итоговом settings, подготовка прежних двухкатегорийных сценариев без лишних изменений.",
+        "regression": "Старые проверки sync, запроса разрешения, регистрации и отключения сохраняют свои условия. Новые шесть порядков имеют строгие patch/endpoint-state утверждения. Отдельный новый тест отмены восстановления недостаточно проверяет физические операции (finding).",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/news/ui/NewsCard/__tests__/NewsCard.test.tsx: title/date",
+        "before": "Проверялись отдельные заголовок и день/год карточки, fixture — полный текст.",
+        "after": "Ссылка с заголовком и точным href, формат даты «15 июня 2024», самостоятельный summary, отсутствие полного текста и медиа без указателей, markers/cover/video preview.",
+        "basis": "FR-002, US1 AS2, утверждённые макеты v3, OpenAPI NewsItem: content остаётся в ответе, карточка показывает summary.",
+        "regression": "Исчезновение даты, заголовка, ссылки или анонса, появление полного текста либо ложного видео/признака фиксируется; дата проверяется точнее.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/news/ui/NewsCard/__tests__/NewsCard.test.tsx: перенос полного текста, bold/list/empty lines",
+        "before": "Карта рендерила strong для выделения, текст обычной строки, два пункта списка и два элемента при пустой строке между ними.",
+        "after": "Полный текст ушёл на NewsArticle. В frontend/src/pages/news/__tests__/NewsArticle.test.tsx тест legacy проверяет h1, h2, STRONG с точным словом, безопасный текст <img>, список ровно с 2 элементами, ровно 3 абзаца (включая lead), отсутствие лишнего плеера; другие сценарии проверяют позиции иллюстраций между рядами.",
+        "basis": "US2 AS1–2, FR-005–006, data-model: обычные строки — абзацы, непустые **…** — раздел, - — пункт.",
+        "regression": "Потеря/нарушение форматирования исходного текста, вставка HTML вместо текста, пустые строки и объединение пунктов мимо позиции заметны в заменяющих проверках. E2E отдельно наблюдает полный текст после перехода и reload.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/news/ui/NewsCard/__tests__/NewsCard.test.tsx: video player with/without",
+        "before": "При видео карточка имела src, controls и не имела autoplay; videoFile:null — player отсутствует.",
+        "after": "Карточка с videoFile проверяет текстовый признак и отсутствие любого video. В NewsArticle.test.tsx проверяются тот же src, controls, отсутствие autoplay, playsinline/preload:none и reset ошибочного видео. Legacy article без видео проверяет отсутствующий video label/player.",
+        "basis": "FR-007, US1 AS2 и US2 AS1/AS3: плеер переносится на полную страницу, в ленте только признак.",
+        "regression": "Прежний отказ от autoplay, URL и управление остаются проверяемыми там, где пользователь теперь воспроизводит ролик; новое лишнее монтирование video в карточке также обнаруживается.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/news/ui/NewsList/__tests__/NewsList.test.tsx: no news / card per item",
+        "before": "Пустой store показывал пустое сообщение; моки NewsCard позволяли увидеть ровно 2 карточки и обоих заголовка.",
+        "after": "Модель с управляемым запросом сначала показывает loading и запрещает пустой ответ, затем видимое пустое сообщение и отсутствие pagination. Без мока карточек проверяется 2 реальных ссылки и оба заголовка одной страницы.",
+        "basis": "US1 AS2/AS5–6, FR-002–004, макеты v3.",
+        "regression": "Прежние пустое состояние и потеря одной из карточек по-прежнему обнаруживаются, дополнительно ложная пустота во время запроса и невидимые/непереходимые карточки.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/news/ui/NewsList/__tests__/NewsList.test.tsx: больше страниц, край и кнопка loading",
+        "before": "Проверялась видимая «Загрузить ещё», её отсутствие на последней странице и disabled с «Загрузка...» при pending loadMore.",
+        "after": "Номерная навигация присутствует при нескольких страницах, предыдущая disabled в начале/следующая disabled в конце, текущая aria-current. Переход с клавиатуры заменяет First на Last. При запросе виден status «Загрузка», при отказе доступен retry. Неверные query нормализуются по четырём примерам.",
+        "basis": "FR-003–004, US1 AS4–7, макеты v3; дозагрузка и её отдельная кнопка упразднены, требование о различимости загрузки осталось.",
+        "regression": "Нерабочий переход или повтор, возможность уйти за край, неверный актуальный номер и ложное состояние загрузки проверяются. E2E и stale-result тесты дополняют это реальными переходами и конкурирующими запросами.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/notificationSettings/ui/CallNotificationSettings/__tests__/CallNotificationSettings.test.tsx: API и store fixtures",
+        "before": "Четыре поля в settingsScope и ответе MSW.",
+        "after": "Добавлено newsNotificationsEnabled:false в оба места; 22 предыдущих expect сохранены.",
+        "basis": "OpenAPI Settings required, FR-020. Старые вызовы и выборы звонков должны сохраняться при отключённой новой категории.",
+        "regression": "Проверки доступности переключателя, отказа, помощи, изменения звонков и подключения остались с прежними условиями.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/notificationSettings/ui/ReminderSettings/__tests__/ReminderSettings.test.tsx: fixture и последний toggle",
+        "before": "activeReminders содержал четыре поля, сценарий последнего выключения ожидал updateSettings({enabled:false,callNotificationsEnabled:false}), вызов unsubscribe с mockSwRegistration, выключенный switch.",
+        "after": "В activeReminders добавлено news=false, ожидание PUT с одним изменённым enabled:false. Прежние проверки фактического вызова отключения и switch unchecked оставлены без ослабления.",
+        "basis": "FR-020–021, US6 AS3, OpenAPI SettingsPatch — изменять только выбранную категорию, сохранённая callNotificationsEnabled уже false.",
+        "regression": "Сохранены прежние проверки UI и удаления последней подписки; появление лишнего поля по-прежнему провалит проверку вызова patch.",
+        "verdict": "justified"
+      }
+    ],
+    "test_scope": [
+      {
+        "path": "backend/package.json",
+        "status": "no-existing-check-changed",
+        "note": "Проверены все строки scripts на базе и в снимке. Jest/coverage/lint/build/db:migrate:test неизменны; tsx→установленный ts-node только для CLI news, добавлены preview/approve/publish/status. Ограничения/фильтры тестов не менялись."
+      },
+      {
+        "path": "backend/src/__tests__/crossRoleSecurity.test.ts",
+        "status": "no-existing-check-changed",
+        "note": "Добавлены пять проверок отказа 401 для студенческого токена на GET и POST новых маршрутов. Прежний список tutor endpoints и остальные проверки буквально сохранены."
+      },
+      {
+        "path": "backend/src/__tests__/helpers/globalTestLock.ts",
+        "status": "assessed",
+        "note": "Добавлен отдельный ключ NEWS. Проверена реальная общая БД, mechanism lock и teardown; проблему исходных строк оценил в news.test.ts."
+      },
+      {
+        "path": "backend/src/__tests__/pushSubscriptionOwner.test.ts",
+        "status": "no-existing-check-changed",
+        "note": "Добавлен round-trip владельцев и ключей с bindingVersion 0→1→2→3. Старые ограничения ровно одного владельца и уникальности сохранены."
+      },
+      {
+        "path": "backend/src/__tests__/reminderSettings.test.ts",
+        "status": "assessed",
+        "note": "Пять exact response обновлены только добавленным обязательным полем. Сценарии lazy-create, 4 поля, HTTP коды и старые проверки прежние. Новые side effects и mock clear локальны. Авторский implementation-targeted.log содержит PASS."
+      },
+      {
+        "path": "backend/src/controllers/news/__tests__/news.test.ts",
+        "status": "assessed",
+        "note": "Сопоставлены все hunks, включая setup, pagination, диапазон, двигающуюся границу чтения и два POST. Setup ломает независимость от ранее заполненной тестовой БД; остальные изменения обоснованы. Авторский implementation-targeted.log содержит PASS в его условиях."
+      },
+      {
+        "path": "backend/src/lib/__tests__/webPush.test.ts",
+        "status": "assessed",
+        "note": "Старые исходы и удаление/сохранение строк проверяются; добавлен точный безопасный лог и классификация. PASS наблюдался в авторском targeted log."
+      },
+      {
+        "path": "frontend/e2e/helpers/db.ts",
+        "status": "assessed",
+        "note": "Проверены передача полей и Date, return ID и обработчик POST /news; прочие E2E helpers неизменны."
+      },
+      {
+        "path": "frontend/e2e/news/news-feed.spec.ts",
+        "status": "assessed",
+        "note": "Сопоставлены заменённые end-to-end утверждения с FR-018–019, подтверждены сохранение признака, отдельное действие и две страницы."
+      },
+      {
+        "path": "frontend/e2e/news/news-pagination.spec.ts",
+        "status": "assessed",
+        "note": "Проверены точные последовательности, край, URL, возврат, позиция; в diff сохранены функциональные теги."
+      },
+      {
+        "path": "frontend/e2e/pwa/push-subscribe.spec.ts",
+        "status": "no-existing-check-changed",
+        "note": "Старый сценарий планировщика урока и подключения сохранил весь текст, setup и assertions. Добавлены три новых. В e2e-diagnostic-pwa-actions.log новый сценарий действительно падал на retry.click из-за перекрытия баннером «Использовать здесь»; assertions/selector на снимке не ослаблялись и нет force-click/skip. Причину и повторную QA координирует Main."
+      },
+      {
+        "path": "frontend/src/__tests__/mocks/handlers.ts",
+        "status": "assessed",
+        "note": "Новая обязательная строка общего ответа GET; проверены оба handler подписанного пользователя."
+      },
+      {
+        "path": "frontend/src/__tests__/pushSw.test.ts",
+        "status": "assessed",
+        "note": "Изменена среда запуска VM для настоящего канала и таймеров; старые assertion поведения без изменений, сравнение cross-realm относится к новому тесту."
+      },
+      {
+        "path": "frontend/src/app/model/__tests__/blocking.model.test.ts",
+        "status": "assessed",
+        "note": "Фикстура соответствует новому полному ответу; прежние expect сохранены."
+      },
+      {
+        "path": "frontend/src/entities/news/__tests__/news.model.test.ts",
+        "status": "assessed",
+        "note": "Сопоставлены все восемь заменённых сценариев, перенос проверок края в NewsList и явное чтение. Результат авторского targeted log 5 tests; новую гонку success первый после второго указал отдельно."
+      },
+      {
+        "path": "frontend/src/entities/notifications/__tests__/callNotificationsToggle.model.test.ts",
+        "status": "assessed",
+        "note": "Изменены payload ровно двух сценариев с последней категорией и фикстура фактического текущего ответа. Прежние гарантии отписки и оставшейся категории сохранены."
+      },
+      {
+        "path": "frontend/src/entities/notifications/__tests__/notifications.helpers.test.ts",
+        "status": "no-existing-check-changed",
+        "note": "Старые проверки этих помощников сохранены полностью; добавлены granted/denied/default, ложная локальная отписка и смена сеанса во время операций."
+      },
+      {
+        "path": "frontend/src/entities/notifications/__tests__/notifications.model.test.ts",
+        "status": "assessed",
+        "note": "Выявлены изменение ожидания PUT при явном выключении, rename device-only и обязательные поля. Проверки не изменённого аккаунта при самостоятельном unsubscribe и прежних pending-сценариев сохранены."
+      },
+      {
+        "path": "frontend/src/entities/notifications/__tests__/notificationsToggle.model.test.ts",
+        "status": "assessed",
+        "note": "Единственное изменение старого текста — тип Device.settings; проверено сохранение spread DEFAULT. Добавленные тесты, в том числе слабая проверка отмены физической подписки, оценены. Старые ожидания сохранены."
+      },
+      {
+        "path": "frontend/src/features/logoutConfirmation/models/__tests__/sessionCleanup.model.test.ts",
+        "status": "no-existing-check-changed",
+        "note": "Два добавленных теста expiry, новый cast только в уже типизированном локальном mock PushSubscription; старые cleanup/outstanding session assertions без изменений."
+      },
+      {
+        "path": "frontend/src/features/news/ui/NewsCard/__tests__/NewsCard.test.tsx",
+        "status": "assessed",
+        "note": "Все 8 заменённых тестов прослежены до двух тестов новой карточки и NewsArticle.test.tsx, включая форматирование и оба состояния видео."
+      },
+      {
+        "path": "frontend/src/features/news/ui/NewsList/__tests__/NewsList.test.tsx",
+        "status": "assessed",
+        "note": "Все 5 заменённых сценариев сопоставлены с новыми UX и проверками; фактическое направление на последней странице проверяется также E2E."
+      },
+      {
+        "path": "frontend/src/features/notificationSettings/ui/CallNotificationSettings/__tests__/CallNotificationSettings.test.tsx",
+        "status": "assessed",
+        "note": "Только два добавления обязательного поля в fixtures, прежние проверки компонента сохранены."
+      },
+      {
+        "path": "frontend/src/features/notificationSettings/ui/ReminderSettings/__tests__/ReminderSettings.test.tsx",
+        "status": "assessed",
+        "note": "Отдельно оценены форма fixture и частичное обновление в прежнем сценарии выключения последней категории, UI/registration ожидаются прежние."
+      },
+      {
+        "path": "backend/src/routes/testSupport.ts",
+        "status": "assessed",
+        "note": "Общий seed news сохраняет поля, меняет способ атомарной вставки, возвращает реальный ID; новые test-only publish/check-push помимо верхнего mount защищены NODE_ENV=test/E2E=1 и вызывают реальные сервисы. Существующие reset и другие маршруты сохранились; остаточное состояние тестовой БД после E2E учитывается в finding."
+      },
+      {
+        "path": "backend/.dockerignore",
+        "status": "no-existing-check-changed",
+        "note": "Добавлено исключение исключительно backend/.news-drafts, test fixture directory и команды сборки не исключены."
+      },
+      {
+        "path": ".gitignore",
+        "status": "no-existing-check-changed",
+        "note": "Добавлено исключение локальных редакционных черновиков; test scripts, актуальные test paths и существующие fixtures не отфильтрованы."
+      },
+      {
+        "path": "frontend/src/pages/news/__tests__/NewsArticle.test.tsx",
+        "status": "no-existing-check-changed",
+        "note": "Новый файл проверен как место переноса старых NewsCard expectations и как проверка конкурирующих записей. Нет старых проверок; выявлен пробел позднего success перед refresh."
+      },
+      {
+        "path": "backend/src/scripts/__tests__/publishNews.test.ts",
+        "status": "no-existing-check-changed",
+        "note": "Новый файл без старых assertion, проверен как дополнительный потребитель общей NEWS fixture и реальный путь publish. Та же зависимость начальной test DB от остаточных новостей/аудитории."
+      },
+      {
+        "path": "backend/src/scripts/__tests__/generateNews.test.ts",
+        "status": "no-existing-check-changed",
+        "note": "Новый файл сопоставлен с заменой CLI и проверкой медиавложений. Структурный пробел media validator описан в finding; реальный decode подтверждается отдельной ручной процедурой."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "title": "Откреплённое медиа может оставаться доступным по публичному адресу из HTTP-кэша",
+      "category": "security",
+      "file": "backend/src/controllers/news/getNewsVideo.ts",
+      "line_start": 38,
+      "line_end": 41,
+      "snippet": "        res\n          .type(type)\n          .set(\"Content-Length\", String(end - start + 1))\n          .set(\"Cache-Control\", \"public, max-age=3600\");",
+      "rationale": "При успешной выдаче нового изображения сервер разрешает его публичное кэширование на час. После разрешённого news:publish --update, удаляющего последнюю связь с этим изображением, openPublishedMedia уже возвращает 404 на origin, но ранее заполненный общий HTTP-кэш может продолжать выдавать файл по тому же адресу даже другим посетителям без повторной проверки связи. Это нарушает ограничение FR-008 на доступ только к вложениям опубликованных новостей. Часовое кэширование было у старого MP4, однако общий ответ для изображений и явное открепление/замена при редакции статьи вводятся этим изменением.",
+      "fix_hint": "Потребовать проверки актуальной связи на origin при каждом повторном запросе к медиа, например через Cache-Control: no-cache либо no-store, и проверить сценарий удаления последней связи с ранее запрошенным вложением.",
+      "agent": "security",
+      "id": "f17",
+      "related_findings": [],
+      "score": 75,
+      "verification_note": "FR-008 требует актуальную связь с опубликованной новостью. Новый общий обработчик выдаёт изображение с public, max-age=3600; --update заменяет связи images через deleteMany/create. В течение часа свежий HTTP-кэш может выдать ранее полученный файл после удаления последней связи, минуя проверку openPublishedMedia. Старый sendFile с maxAge=1h обслуживал только MP4, новые изображения и операция замены связей вводятся здесь.",
+      "severity": "high"
+    },
+    {
+      "title": "Старая открытая SPA может удалить подписку при включённых новостях",
+      "category": "bug",
+      "file": "backend/src/controllers/push/unsubscribe.ts",
+      "line_start": 15,
+      "line_end": 18,
+      "snippet": "    const { count } = await prisma.pushSubscription.deleteMany({\n      where: { endpoint: data.endpoint, userId },\n    });\n    if (!count) return res.status(404).json({ error: \"Подписка не найдена\" });",
+      "rationale": "После миграции у старой подписки newsNotificationsEnabled=true. Открытая предыдущая SPA продолжает считать только два вида уведомлений. Например, при выключенных уроках отключение звонков в прежнем callNotificationsToggle.model.ts вызывает unsubscribePushFx, прежний removeDevice отправляет DELETE /push/unsubscribe и затем снимает локальную подписку, а после этого PUT сохраняет обе старые категории false, не передавая поле новостей. Новый backend принимает этот DELETE, поэтому устройство исчезает, хотя категория новостей остаётся включённой. Новая публикация между этим действием и восстановлением подписки при обновлении приложения не дойдёт. FR-021 требует сохранять подписку при любой оставшейся включённой категории. Контракт уже учитывает существование старой SPA для mark-read.",
+      "fix_hint": "Согласовать переходный контракт для удаления устройства: различать отключение последней категории и явный выход/отзыв устройства, предусмотреть обновление старого клиента перед переключением категорий, чтобы сохранённая категория новостей продолжала работать.",
+      "agent": "type-safety-cross-file",
+      "id": "f20",
+      "related_findings": [],
+      "score": 75,
+      "verification_note": "Подтверждено по e1e9005: последний из двух переключателей вызывает unsubscribePushFx, removeDevice удаляет серверную и браузерную подписки, затем PUT передаёт обе старые категории false. Миграция включает новости владельцам текущих WEB_PUSH, новый DELETE удаляет запись без проверки категории, PUT оставляет новости включёнными. Открытая старая SPA нарушает FR-021 до переподключения устройства.",
+      "severity": "high"
+    },
+    {
+      "title": "Импорт архива не отличает явное изменение ролика от повторного старого снимка",
+      "category": "logic",
+      "file": "backend/src/scripts/syncNews.ts",
+      "line_start": 76,
+      "line_end": 80,
+      "snippet": "      if (!id && videoFile && existing.videoFile !== videoFile) {\n        await inspectNewsMedia(videoFile);\n        const result = await db.newsItem.updateMany({\n          where: { id: existing.id, videoFile: existing.videoFile },\n          data: { videoFile },",
+      "rationale": "После исправления существующей статьи через news:publish --update с заменой или удалением ролика следующий штатный news:sync (scripts/production/deploy-release.sh:146) вернёт ролик из прежнего JSON без id, если там было указано старое имя; если старый файл уже недоступен, импорт упадёт. У выгружаемого ныне архива с id, напротив, явное добавление videoFile согласно .agents/skills/news/references/workflow.md:7 совсем проигнорируется, поэтому различение по наличию id не удовлетворяет обоим требованиям контракта публикации (строка 38).",
+      "fix_hint": "Отделить повторный импорт опубликованного снимка от явной операции добавления или изменения видео, учитывающей текущую редакцию и работающей с любым сохранённым ID. Проверить повтор старого импорта после --update и явное дополнение новой архивной статьи без новой рассылки.",
+      "agent": "deep-logic",
+      "id": "f15",
+      "related_findings": [
+        {
+          "title": "Обычная синхронизация старого архива может вернуть предыдущий ролик исправленной новости",
+          "category": "logic",
+          "file": "backend/src/scripts/syncNews.ts",
+          "line_start": 76,
+          "line_end": 80,
+          "snippet": "      if (!id && videoFile && existing.videoFile !== videoFile) {\n        await inspectNewsMedia(videoFile);\n        const result = await db.newsItem.updateMany({\n          where: { id: existing.id, videoFile: existing.videoFile },\n          data: { videoFile },",
+          "rationale": "Исторический JSON без id содержит ролик A. Репетитор видит опубликованную статью, затем редактор штатной командой news:publish --update заменяет ролик на B (commitArticle.ts:53–59). При повторном news:sync того же ранее импортированного JSON с A, пока его архивный снимок ещё хранит старые данные, отсутствие id рассматривается как указание заново обновить videoFile. Условное updateMany успешно заменит B на A, если оба файла сохранены в каталоге. То же произойдёт при намеренном удалении ролика через --update. В contracts/publication.md отдельно требуются повторная синхронизация без отката действующей редакции и явное добавление MP4. Обычный релиз вызывает syncNews.js в scripts/production/deploy-release.sh:146, то есть отдельного явного решения о возвращении A здесь нет.",
+          "fix_hint": "Отделить явное прикрепление или замену видео прежнего JSON от повторной синхронизации снимка, например ограничить автоматическую ветку безопасным дополнением отсутствующего поля с учётом уже исправленной редакции и использовать адресную явную команду для замены. Проверить импорт старого файла A после изменения на B и после удаления ролика.",
+          "agent": "shallow-bug",
+          "id": "f10"
+        },
+        {
+          "title": "Редакционная инструкция добавляет видео в архив, который импорт больше не обновляет",
+          "category": "logic",
+          "file": "backend/src/scripts/syncNews.ts",
+          "line_start": 75,
+          "line_end": 79,
+          "snippet": "      // Exported snapshots must never revert an edit. Only the legacy explicit video field patches an existing article.\n      if (!id && videoFile && existing.videoFile !== videoFile) {\n        await inspectNewsMedia(videoFile);\n        const result = await db.newsItem.updateMany({\n          where: { id: existing.id, videoFile: existing.videoFile },",
+          "rationale": "После нового выпуска exportArticle (newsPublication/report.ts:15–25) сохраняет архивный JSON с id, как описано в docs/news-videos.md. При явной просьбе прикрепить готовый ролик к такому материалу п. 7 .agents/skills/news/references/workflow.md разрешает изменить только videoFile в архиве, сохранив ID. Импорт этот файл с id пропустит, а news:generate (стр. 48–57) откажется создать черновик существующей версии и previewNews читает только локальный черновик. В результате следующий обычный импорт не прикрепит согласованный ролик; при этом в редакционной инструкции для существующего архива не сформирован пакет `--update`. publication.md и FR-013 предусматривают явное прикрепление материала к существующей новости без новой рассылки.",
+          "fix_hint": "Для архивов с ID описать и реализовать явный путь подготовки текущего материала для `news:publish --update`, сохраняя ID, дату и существующее задание. Оставить импорт снимков без отката редакций и отдельно сохранять прежнее явное добавление MP4 для JSON без ID.",
+          "agent": "type-safety-cross-file",
+          "id": "f21"
+        }
+      ],
+      "group_note": "Same conflation of ordinary historical snapshot import and explicit editorial video attachment, causing rollback or dropped action.",
+      "score": 75,
+      "verification_note": "Подтверждены все три наблюдения: syncNews.ts:76–82 заменяет актуальный B или null из commitArticle.ts:46,53–59 на A из старого JSON без id (и падает при недоступном A). Экспорт report.ts:15–22 включает id, поэтому изменение videoFile по workflow.md:7 для такого архива пропускается; generateNews.ts:48–57 не позволит подготовить повторный черновик. Нарушен прямой контракт publication.md:38 о сохранении редакции и явном прикреплении; FR-013 по единственности статьи и рассылки здесь сохраняется.",
+      "severity": "high"
+    },
+    {
+      "title": "Новый класс ошибки импортируется в обход публичного barrel",
+      "category": "convention",
+      "file": "backend/src/services/newsEditorial/index.ts",
+      "line_start": 3,
+      "line_end": 3,
+      "snippet": "import { NewsInputError } from \"../../utils/errors\";",
+      "rationale": "В docs/conventions/backend.md:102–108 и примере на строках 125–126 предписано использовать общий src/utils/index.ts для импорта доменных классов ошибок. NewsInputError уже переэкспортируется через существующий backend/src/utils/index.ts:3, однако новый код напрямую обращается к utils/errors. Аналогичные новые импорты есть в newsEditorial/material.ts, newsEditorial/newsEditorial.validators.ts, newsMedia/{index,openMedia,format}.ts, newsPublication/{commitArticle,report}.ts и CLI новостей. В результате потребители привязаны к внутреннему файлу utils вместо публичного API модуля; исправление не требует изменения поведения.",
+      "fix_hint": "Заменить новые импорты NewsInputError из ../utils/errors или ../../utils/errors на соответствующие импорты из ../utils или ../../utils. Заодно экспортировать новые функции из utils/newsVideo через utils/index.ts и импортировать через него там, где изменённый код использует их извне модуля, согласно docs/conventions/backend.md:57–69.",
+      "agent": "claude-md",
+      "id": "f1",
+      "related_findings": [],
+      "score": 75,
+      "verification_note": "AGENTS.md:52 требует public barrel imports, docs/conventions/backend.md:57–69 и 102–126 подтверждают правило. utils/index.ts:3 экспортирует errors, но новые потребители newsEditorial/index.ts:3 и другие напрямую импортируют utils/errors; utils/newsVideo также импортируется напрямую и пока не экспортируется barrel.",
+      "severity": "high"
+    },
+    {
+      "title": "Проверка медиа по префиксу отклоняет корректные изображения и принимает неверную структуру",
+      "category": "hack",
+      "file": "backend/src/services/newsMedia/format.ts",
+      "line_start": 40,
+      "line_end": 44,
+      "snippet": "    return (\n      head.subarray(0, 16).toString(\"hex\") === \"89504e470d0a1a0a0000000d49484452\" &&\n      head.readUInt32BE(16) > 0 &&\n      head.readUInt32BE(20) > 0 &&\n      head.includes(\"IDAT\") &&",
+      "rationale": "Data-model требует проверять структуру разрешённых JPEG/PNG/WebP/MP4 и открывать реальные вложения перед согласованием; FR-008 допускает эти форматы. PNG с допустимым длинным ancillary chunk (например iTXt >64 КиБ перед первым IDAT) остаётся декодируемым, однако поиск IDAT только в первых 65536 байтах гарантирует false и блокирует preview/import, а для уже опубликованного файла даёт 404. JPEG также ищет SOS только в префиксе. В другую сторону, ветка WebP на строках 56–62 принимает RIFF размером ≥32 с первым VP8X chunk и ненулевой длиной даже без какого-либо VP8/VP8L или кадра: проверка не обходит структуру. Ручной просмотр в skill требуется отдельно, но не устраняет ложный отказ валидному файлу и не заменяет требуемую структурную проверку сервера. Новые fixture-тесты маленьких файлов, bad и отрезанного хвоста не ловят эти случаи. Вывод по коду.",
+      "fix_hint": "Проверять границы и обязательные блоки по реальной структуре каждого формата без необоснованного лимита положения первого блока изображения. Сохранить дешёвую проверку при выдаче и отдельный декодируемый просмотр перед выпуском. Добавить корректный PNG с длинным ancillary chunk и структурно неполный WebP.",
+      "agent": "hacks",
+      "id": "f27",
+      "related_findings": [
+        {
+          "title": "Проверка формата PNG пропускает контейнер без данных изображения и отклоняет корректный PNG с метаданными",
+          "category": "bug",
+          "file": "backend/src/services/newsMedia/format.ts",
+          "line_start": 41,
+          "line_end": 45,
+          "snippet": "      head.subarray(0, 16).toString(\"hex\") === \"89504e470d0a1a0a0000000d49484452\" &&\n      head.readUInt32BE(16) > 0 &&\n      head.readUInt32BE(20) > 0 &&\n      head.includes(\"IDAT\") &&\n      (await readAt(handle, size - 12, 12)).toString(\"hex\") === \"0000000049454e44ae426082\"",
+          "rationale": "head ограничен первыми 65536 байтами. Достаточно PNG-сигнатуры, полей размера, произвольной подстроки IDAT и фиксированных последних 12 байтов IEND, чтобы пройти проверку. Например, PNG без чанка IDAT, содержащий текст IDAT только в tEXt, будет принят несмотря на отсутствие пиксельных данных. И наоборот, валидный PNG с большим допустимым текстовым или цветовым профилем до первого чанка IDAT будет отклонён, если сам IDAT находится после первых 65536 байт. inspectNewsMedia использует эту проверку в подготовке и выпуске, а openPublishedMedia при выдаче ранее утверждённого вложения. В инвариантах data-model.md требуется проверка структуры формата и непустых данных, в FR-008 допускаются PNG без ограничения метаданных.",
+          "fix_hint": "Обрабатывать действительные границы и типы PNG-чанков, проверять обязательные IHDR, непустой поток IDAT и IEND, их допустимость и контрольные суммы, без ограничения позиции IDAT первыми 64 КБ. Сохранить ручную проверку декодирования в редакции. Добавить валидный PNG с большим ancillary-чанком и повреждённый файл, имитирующий маркеры.",
+          "agent": "shallow-bug",
+          "id": "f9"
+        }
+      ],
+      "group_note": "Same prefix-marker media-format validator; false acceptance/rejection; shallow adds PNG evidence, hacks adds JPEG/WebP.",
+      "score": 75,
+      "verification_note": "Подтверждено по format.ts: PNG ищет IDAT лишь в первых 64 КиБ и без проверки границ чанка, поэтому допустимый PNG с длинным iTXt будет отвергнут, а маркер IDAT внутри текста без данных изображения пройдёт. WebP с одним VP8X принимается без кадра. Это нарушает требование data-model § draft к структуре и непустым данным FR-008; openMedia применяется при импорте и выдаче. Тесты валидных обычных и усечённых файлов не покрывают эти случаи.",
+      "severity": "high"
+    },
+    {
+      "title": "Первая рассылка после обновления несовместима с прежним service worker",
+      "category": "bug",
+      "file": "backend/src/services/newsPublication/commitArticle.ts",
+      "line_start": 34,
+      "line_end": 38,
+      "snippet": "  await tx.$executeRaw`\n    INSERT INTO news_deliveries (\"newsId\",\"subscriptionId\",\"userId\",\"bindingVersion\",\"newsConsentVersion\")\n    SELECT ${newsId}, p.id,p.\"userId\",p.\"bindingVersion\",r.\"newsConsentVersion\"\n    FROM push_subscriptions p JOIN reminder_settings r ON r.\"userId\"=p.\"userId\"\n    WHERE p.channel='WEB_PUSH' AND p.\"studentUserId\" IS NULL AND r.\"newsNotificationsEnabled\" ${localOnly}",
+      "rationale": "Миграция (стр. 113–119) включает новости для всех известных старых подписок. Снимок получателей и повторная проверка не различают устройства с прежним и новым worker. При первой публикации на устройство, где активен старый push-sw.js из базы e1e9005, поступит data.type='news'. В прежнем worker для неизвестного типа выполняются requireInteraction=true и REMINDER_VIBRATION (стр. 101–104), а при клике — WindowClient.navigate(url) (стр. 177–182), с перезагрузкой окна, в котором может идти звонок. FR-017 и контракт publication.md требуют спокойное уведомление и переход через сообщение SPA без перезагрузки. Размещение нового файла на сервере само по себе не подтверждает, что устройства уже активировали его.",
+      "fix_hint": "Предусмотреть совместимость переходного выпуска: фиксировать поддержку новостного протокола установленным worker перед доставкой и согласовать поведение устройств, где ещё работает старая версия. Проверить первую рассылку со старым worker и работающим звонком, а также обновление worker.",
+      "agent": "type-safety-cross-file",
+      "id": "f19",
+      "related_findings": [],
+      "score": 75,
+      "verification_note": "Подтверждено: миграция 113–119 включает новости обладателям прежних WEB_PUSH, commitArticle 34–38 не проверяет версию worker. В e1e9005 push-sw.js 101–104 любой неизвестный type получает requireInteraction=true и вибрацию, а 177–182 клик вызывает navigate текущего окна. Новый worker активируется лишь после получения обновления, поэтому при первой рассылке на прежнюю подписку FR-017 и контракт перехода могут нарушаться, вплоть до прерывания звонка.",
+      "severity": "high"
+    },
+    {
+      "title": "Повторно открытая статья теряет возможность повторить неудачную запись прочтения",
+      "category": "logic",
+      "file": "frontend/src/entities/news/article.model.ts",
+      "line_start": 65,
+      "line_end": 70,
+      "snippet": "  },\n  filter: ({ article, shown, pendingId }) =>\n    !!article?.unread && article.id === shown.id && pendingId !== shown.id,\n  fn: ({ shown }) => shown.id,\n  target: newsReadModel.markArticleRead,",
+      "rationale": "Если пользователь откроет непрочитанную статью, вернётся через историю браузера и снова откроет её до завершения POST /read, pendingId запретит новую запись. При уходе pageLeft уже сбросил $visibleWrite (newsRead.model.ts:38–39), поэтому последующий отказ имеющегося запроса не попадёт в $readError (78–83): статья останется непрочитанной без сообщения о сбое и кнопки повтора (FR-018).",
+      "fix_hint": "При повторном отображении статьи связать её с уже ожидающей записью или определять видимость ошибки по идентификатору текущей статьи и сессии. Проверить возврат к статье до отказа первоначального POST.",
+      "agent": "deep-logic",
+      "id": "f12",
+      "related_findings": [],
+      "group_note": "Separate failure visibility after re-opening same pending article, independent from late success refresh.",
+      "score": 75,
+      "verification_note": "Подтверждено по коду: ArticleGate.close сбрасывает $visibleWrite, но сохраняет $pendingWrite. При повторном монтировании статья непрочитана, однако pendingId блокирует запуск POST; последующий fail не проходит проверку visible === request, поэтому Alert с кнопкой «Повторить» не появляется. Нарушен FR-018.",
+      "severity": "high"
+    },
+    {
+      "title": "Поздняя успешная отметка прочтения оставляет индикатор непрочитанного",
+      "category": "logic",
+      "file": "frontend/src/entities/news/newsRead.model.ts",
+      "line_start": 64,
+      "line_end": 68,
+      "snippet": "export const readSaved = sample({\n  clock: saveReadFx.done,\n  source: $pendingWrite,\n  filter: (pending, { params }) => pending === params,\n  fn: (_, { params }) => params,",
+      "rationale": "При открытии двух разных непрочитанных статей подряд модель допускает две параллельные записи (article.model.ts:61–70). Если вторая сохранится и запустит checkUnread раньше первой, сервер ещё вернёт наличие непрочитанной новости, а завершение первой будет проигнорировано здесь из-за замены или сброса $pendingWrite, поэтому проверка не повторится и индикатор останется неверным после сохранения обеих отметок (FR-018).",
+      "fix_hint": "Учитывать успешное завершение каждой записи текущей сессии и заново загружать статус, даже если пользователь уже открыл другую статью. Отдельно ограничить отображение ошибок текущей статьёй и протестировать обратный порядок двух завершений.",
+      "agent": "deep-logic",
+      "id": "f11",
+      "related_findings": [
+        {
+          "title": "Индикатор непрочитанного остаётся после успешного чтения двух статей",
+          "category": "logic",
+          "file": "frontend/src/entities/news/newsRead.model.ts",
+          "line_start": 64,
+          "line_end": 68,
+          "snippet": "export const readSaved = sample({\n  clock: saveReadFx.done,\n  source: $pendingWrite,\n  filter: (pending, { params }) => pending === params,\n  fn: (_, { params }) => params,",
+          "rationale": "Прочтение первой из двух непрочитанных статей A ещё сохраняется, а репетитор открывает статью B, например из другого push. Новая запись эффекта на строке 62 заменяет $pendingWrite. Если запись B завершится первой, вызванный ею hasUnread вернёт true из-за ещё не сохранённой A. При последующем успешном завершении A фильтр игнорирует ответ, поэтому повторная загрузка индикатора и ленты (строка 77) не происходит. Обе статьи прочитаны в БД, а индикатор в меню остаётся до следующего обновления данных. Существующий тест NewsArticle.test.tsx:157 прямо допускает открытие B во время записи A; он проверяет только позднюю ошибку, а не успешную запись.",
+          "fix_hint": "Для актуального сеанса инициировать обновление статуса при каждом успешном сохранении, даже если пользователь уже открыл другую статью. Отдельно ограничить видимую ошибку и состояние текущей операции последним запросом, сохранив защиту от результатов предыдущей сессии. Проверить завершение B до A и повторное вычисление индикатора после A.",
+          "agent": "shallow-bug",
+          "id": "f6"
+        },
+        {
+          "title": "Поздняя успешная отметка прочтения не обновляет индикатор новостей",
+          "category": "logic",
+          "file": "frontend/src/entities/news/newsRead.model.ts",
+          "line_start": 64,
+          "line_end": 68,
+          "snippet": "export const readSaved = sample({\n  clock: saveReadFx.done,\n  source: $pendingWrite,\n  filter: (pending, { params }) => pending === params,\n  fn: (_, { params }) => params,",
+          "rationale": "Если репетитор открыл первую непрочитанную статью, пока её POST /read ещё выполняется, и перешёл ко второй (например, по push или через историю), article.model.ts разрешает новый запрос для другого ID. Вторая отметка подменяет $pendingWrite. Пусть вторая запись сохранилась раньше первой: checkUnread вернёт true, а поздний успешный ответ первой записи отсеется фильтром и не вызовет ни checkUnread, ни refreshRequested (стр. 77). В БД обе статьи уже прочитаны, но меню продолжает показывать непрочитанные до внешнего обновления. US5 AS2 и FR-018 требуют отражать успешное чтение последней статьи.",
+          "fix_hint": "Отделить обновление индикатора и открытой ленты при любом успешном сохранении текущего сеанса от фильтрации UI-состояния конкретной активной попытки. Проверить две успешные записи, завершающиеся в обратном порядке.",
+          "agent": "type-safety-cross-file",
+          "id": "f18"
+        },
+        {
+          "title": "Запоздалое успешное прочтение не обновляет индикатор",
+          "category": "logic",
+          "file": "frontend/src/entities/news/newsRead.model.ts",
+          "line_start": 65,
+          "line_end": 68,
+          "snippet": "  clock: saveReadFx.done,\n  source: $pendingWrite,\n  filter: (pending, { params }) => pending === params,\n  fn: (_, { params }) => params,",
+          "rationale": "При двух открытых подряд непрочитанных статьях A и B модель заменяет $pendingWrite запросом B. Если сохранение B завершается первым, checkUnread может вернуть true, поскольку POST A ещё ожидается. Затем POST A успешно сохраняет последнее непрочитанное в БД, но фильтр readSaved сравнивает его с уже сброшенным или другим $pendingWrite и не вызывает checkUnread/refreshRequested (строка 77). В меню остаётся индикатор при фактическом нуле, пока пользователь вновь не откроет ленту или не вернётся в приложение. FR-018 и SC-004 связывают индикатор с успешным прочтением. Новый тест NewsArticle.test.tsx про предыдущую запись, которая завершается с fail, проверяет только отсутствие устаревшей ошибки; противоположная последовательность success и серверный счётчик отсутствуют. Установлено по коду.",
+          "fix_hint": "Отделить актуальность ошибки/индикатора ожидания конкретной открытой статьи от необходимости обновлять данные при каждом успешном сохранении для действующей сессии. Проверить A→B с разрешением ответа B до A и реальным изменением hasUnread/unreadCount.",
+          "agent": "hacks",
+          "id": "f26"
+        }
+      ],
+      "group_note": "Один pending write suppresses late success and status refresh; four roles independently traced same race.",
+      "score": 75,
+      "verification_note": "Подтверждено по коду: article.model.ts:61–70 разрешает запись B при ожидающей A; newsRead.model.ts:62 подменяет pending, а :64–77 отбрасывает поздний success A. Если checkUnread после B завершится до сохранения A, индикатор останется true до внешнего обновления, хотя прочитаны все статьи (FR-018, SC-004). NewsArticle.test.tsx:157–179 покрывает лишь поздний fail, checkUnreadFx в тесте возвращает false безусловно. Все четыре замечания описывают один сценарий.",
+      "severity": "high"
+    },
+    {
+      "title": "Отмена автоматической подписки может оставить созданную браузером подписку при отключённых категориях",
+      "category": "logic",
+      "file": "frontend/src/entities/notifications/notifications.helpers.ts",
+      "line_start": 140,
+      "line_end": 144,
+      "snippet": "  const existing = await params.registration.pushManager.getSubscription();\n  const subscription = await subscriptionForKey(params, existing, ensureActive);\n  ensureActive();\n  await sendSubscription(toSubscribeRequest(subscription));\n  ensureActive();",
+      "rationale": "При единственной включённой категории новостей и ранее выданном системном разрешении автоматическое восстановление запускает асинхронный pushManager.subscribe, не блокируя переключатель. Если выключить новости до его завершения, cleanupRequested пропускается из-за false в subscribed/local, а после создания подписки ensureActive выбросит ошибку из-за отменённого контроллера и ничего не отпишет, оставив активную локальную подписку до новой проверки браузера при всех выключенных категориях (FR-021).",
+      "fix_hint": "При завершении отменённой операции подписки проверять актуальную сессию и категорию и сразу снимать созданную ею подписку, когда все категории по-прежнему выключены. Не трогать подписку, перехваченную другой сессией или новой активной настройкой.",
+      "agent": "deep-logic",
+      "id": "f14",
+      "related_findings": [
+        {
+          "title": "Выключение последней категории пропускает подписку, которую браузер создаёт в этот момент",
+          "category": "logic",
+          "file": "frontend/src/entities/notifications/notificationsToggle.model.ts",
+          "line_start": 89,
+          "line_end": 93,
+          "snippet": "  filter: ({ loaded, active, subscribed, local, failed, denied, removing }, change) =>\n    loaded &&\n    (!active || denied || (change === \"default\" && subscribed)) &&\n    (subscribed || local || failed) &&\n    !removing,",
+          "rationale": "У репетитора включены только новости, разрешение granted, а подписки на текущем устройстве ещё нет. При загрузке начинается autoSubscribePushFx, который не учитывается в $isChanging. Репетитор выключает новости, пока нативный pushManager.subscribe() ещё не завершился. cleanupRequested не запускает отписку, поскольку и subscribed, и local, и failed равны false. autoSubscribeCancelled в notificationsSubscription.model.ts:146–165 останавливает контроллер и сбрасывает его, поэтому завершение автоподключения больше не обрабатывается. Но нативный вызов в notifications.helpers.ts:123 нельзя отменить. Он может создать подписку, после чего ensureActive на строке 142 отменяет дальнейшую привязку. Текущий браузер сохраняет подписку, интерфейс считает устройство отключённым, повторного контроля до следующей регистрации SW нет. FR-021 требует снять подписку после отключения всех трёх категорий.",
+          "fix_hint": "После завершения или отмены автооперации перепроверять фактическую подписку для той же сессии и актуального выбора категорий, включая случай её позднего создания. При всех выключенных категориях завершать штатную отписку с доступным повтором, учитывая конкурирующее новое подключение или смену аккаунта. Добавить тест с отложенным pushManager.subscribe().",
+          "agent": "shallow-bug",
+          "id": "f7"
+        },
+        {
+          "title": "Отмена восстановления подписки не снимает поздно созданную браузером подписку",
+          "category": "hack",
+          "file": "frontend/src/entities/notifications/notificationsToggle.model.ts",
+          "line_start": 89,
+          "line_end": 93,
+          "snippet": "  filter: ({ loaded, active, subscribed, local, failed, denied, removing }, change) =>\n    loaded &&\n    (!active || denied || (change === \"default\" && subscribed)) &&\n    (subscribed || local || failed) &&\n    !removing,",
+          "rationale": "FR-021 требует штатно снять подписку текущего устройства после выключения последней категории и дать повтор при сбое. При восстановлении с granted API pushManager.subscribe может быть ещё pending (notifications.helpers.ts:140–144). Репетитор уже может выключить последнюю категорию, так как autoSubscribePushFx не входит в changing; на момент settingsSaved значения subscribed, local и failed ещё false, поэтому cleanupRequested ничего не делает. Обработчик отмены notificationsSubscription.model.ts:146–159 вызывает AbortController.abort(), но он не отменяет обещание браузера. Поздно созданная физическая подписка остаётся: ensureActive() после subscriptionForKey выбрасывает ошибку, а результат эффекта игнорируется. Если отмена происходит чуть позже, запрос bind уже мог быть принят сервером, а отмена его ответа не откатит запись. Новый тест notificationsToggle.model.test.ts:541–572 полностью подменяет autoSubscribePushFx, завершает pending Promise и проверяет только false в клиентском store, что выполняется даже при существующем endpoint. В UI показано, что уведомления выключены, фактическое снятие не подтверждено и повтор отсутствует. Вывод по коду.",
+          "fix_hint": "Координировать снятие подписки с завершением запущенных браузерных/серверных операций и повторно проверить фактическую подписку для той же сессии, если все категории отключены. Не удалять endpoint нового аккаунта. Добавить проверку с реальным subscribeDevice и управляемым pending PushManager, а также случая принятого сервером bind: после завершения должен отсутствовать физический endpoint/серверная привязка либо показываться доступный повтор.",
+          "agent": "hacks",
+          "id": "f25"
+        }
+      ],
+      "group_note": "Same late native subscription after cancellation; cleanup gate sees no local subscription before completion.",
+      "score": 75,
+      "verification_note": "Подтверждены f14/f7/f25 по коду. При единственной категории новостей и granted $isChanging не учитывает autoSubscribePushFx; сохранение выключения отменяет контроллер, cleanupRequested пропускается при false в subscribed/local/failed. Нативный subscribe не получает сигнал отмены, после его завершения ensureActive выбрасывает ошибку, а finally отфильтровывается обнулённым контроллером. При отсутствии иных событий физическая подписка остаётся, что нарушает FR-021; отмена HTTP также не откатывает уже принятый bind. Новый тест подменяет autoSubscribePushFx и проверяет только store, поэтому не обнаруживает реальный endpoint. Новый сценарий категории новостей отсутствовал в HEAD.",
+      "severity": "high"
+    },
+    {
+      "title": "Сложный предикат отключения общей подписки оставлен внутри sample",
+      "category": "convention",
+      "file": "frontend/src/entities/notifications/notificationsToggle.model.ts",
+      "line_start": 89,
+      "line_end": 93,
+      "snippet": "  filter: ({ loaded, active, subscribed, local, failed, denied, removing }, change) =>\n    loaded &&\n    (!active || denied || (change === \"default\" && subscribed)) &&\n    (subscribed || local || failed) &&\n    !removing,",
+      "rationale": "docs/conventions/frontend.md:222–244 отдельно требует извлекать сложные fn/filter в helpers. Новый filter одновременно учитывает семь значений состояния и событие изменения разрешения, сочетая условия загрузки, категорий, разрешения, наличия локальной/серверной подписки, предыдущей ошибки и текущего отключения. Это самостоятельная предметная проверка общей подписки, скрытая внутри wiring модели, тогда как сходные shouldAutoSubscribe и shouldSyncSubscription уже находятся в notifications.helpers.ts.",
+      "fix_hint": "Выделить именованный чистый предикат в notifications.helpers.ts, описать форму аргумента в notifications.types.ts при необходимости и передать его в sample как filter без изменения условий. Проверить граничные комбинации в notifications.helpers.test.ts.",
+      "agent": "claude-md",
+      "id": "f4",
+      "related_findings": [],
+      "score": 75,
+      "verification_note": "В diff добавлен filter cleanupRequested с семью полями состояния, вложенными AND/OR и проверкой события. docs/conventions/frontend.md:222 прямо требует выносить сложные fn/filter в helpers; аналогичные предикаты подписки уже передаются именованными функциями.",
+      "severity": "high"
+    },
+    {
+      "title": "Отписка после последнего переключателя может отключить устройство с вновь включённой категорией",
+      "category": "logic",
+      "file": "frontend/src/entities/notifications/notificationsToggle.model.ts",
+      "line_start": 89,
+      "line_end": 93,
+      "snippet": "  filter: ({ loaded, active, subscribed, local, failed, denied, removing }, change) =>\n    loaded &&\n    (!active || denied || (change === \"default\" && subscribed)) &&\n    (subscribed || local || failed) &&\n    !removing,",
+      "rationale": "На устройстве A выключают последние включённые новости и получают ответ с тремя false, на устройстве B сразу после этого включают звонки, а затем A выполняет начатый cleanupRequested: DELETE /push/unsubscribe удаляет подписку только по endpoint и userId (backend/src/controllers/push/unsubscribe.ts:15–17) и браузер тоже отписывается. В результате при включённой категории звонков устройство A теряет действующую подписку, хотя FR-021 требует сохранять её при наличии другой активной категории.",
+      "fix_hint": "Для отписки по причине отсутствия категорий предусмотреть условное серверное удаление с атомарной проверкой актуальных настроек аккаунта. При обнаружении включённой категории сохранить браузерную подписку и актуализировать настройки, сохранив отдельную безусловную отписку для выхода и отзыва разрешения.",
+      "agent": "deep-logic",
+      "id": "f13",
+      "related_findings": [],
+      "group_note": "Separate cross-device race on conditional removal.",
+      "score": 75,
+      "verification_note": "Подтверждена гонка нового порядка сохранения: settingsSaved с тремя false запускает cleanup, а DELETE удаляет по endpoint и userId без проверки актуальных категорий. Если другой клиент успел включить звонки после сохранения, removeDevice всё равно снимает запись и браузерную подписку, нарушая FR-021.",
+      "severity": "high"
+    },
+    {
+      "title": "Новый обработчик sample предшествует объявлениям событий и эффектов",
+      "category": "convention",
+      "file": "frontend/src/features/logoutConfirmation/models/sessionCleanup.model.ts",
+      "line_start": 15,
+      "line_end": 19,
+      "snippet": "const removeExpiredSubscriptionFx = createEffect(removeExpiredSubscription);\nsample({\n  clock: [\n    browserSessionModel.sessionExpired,\n    browserSessionModel.sessionRestored.filter({ fn: (session) => session === null }),",
+      "rationale": "docs/conventions/frontend.md:157–163 задаёт порядок модели: Gates, Stores, Events, Effects, Samples. При добавлении удаления подписки при истечении сессии новый sample размещён на строках 16–23 перед объявлениями событий на строках 25–28 и cleanupFx на строках 31–37. Нарушена существующая читаемая структура подключения обработчиков: здесь эффект и первое соединение вынесены наверх, хотя дальнейшие соединения находятся после остальных объявлений.",
+      "fix_hint": "Перенести объявление removeExpiredSubscriptionFx в существующую секцию Effects, а sample с sessionExpired/sessionRestored — ниже объявлений cleanupFx рядом с остальными sample.",
+      "agent": "claude-md",
+      "id": "f5",
+      "related_findings": [],
+      "score": 75,
+      "verification_note": "Явный порядок Gates, Stores, Events, Effects, Samples задан в docs/conventions/frontend.md:157–163. В diff новый эффект и sample на строках 15–23 предшествуют событиям 25–28 и cleanupFx 31–37. Нарушение правила внесено текущим изменением.",
+      "severity": "high"
+    },
+    {
+      "title": "У новых компонентов полной новости отсутствуют собственные каталоги",
+      "category": "convention",
+      "file": "frontend/src/pages/news/NewsArticle.tsx",
+      "line_start": 17,
+      "line_end": 17,
+      "snippet": "export const NewsArticle = ({ id }: { id: string }) => {",
+      "rationale": "docs/conventions/frontend.md:46–55 и 67–69 требуют для каждого компонента собственный каталог и публичный index.ts. Новые NewsArticle.tsx и NewsImageViewer.tsx лежат непосредственно рядом с NewsPage.tsx в pages/news и импортируются из реализации, без отдельных index.ts. При этом остальные новые компоненты статьи (NewsPicture, NewsBlock, NewsVideo) уже оформлены отдельными каталогами. В NewsArticle.styled.ts дополнительно собраны стили всех этих независимых компонентов, из-за чего они импортируют стили другого компонента, а не свои companion-файлы.",
+      "fix_hint": "Оформить NewsArticle и NewsImageViewer отдельными каталогами с index.ts, распределить принадлежащие отдельным компонентам стили по соответствующим *.styled.ts и сохранить публичные импорты, не меняя разметку и поведение.",
+      "agent": "claude-md",
+      "id": "f2",
+      "related_findings": [],
+      "score": 75,
+      "verification_note": "Подтверждено явное строгое правило docs/conventions/frontend.md:67–69 (каждый компонент в собственном каталоге с index.ts). NewsArticle.tsx и NewsImageViewer.tsx лежат непосредственно в pages/news и импортируются из этих файлов; git status подтверждает, что оба файла новые. NewsPicture, NewsBlock, NewsContent и NewsVideo импортируют общий NewsArticle.styled.ts, тогда как структура companion-файлов описана в строках 46–55.",
+      "severity": "high"
+    },
+    {
+      "title": "У нового преобразования текста и иллюстраций нет изолированного unit-теста",
+      "category": "convention",
+      "file": "frontend/src/pages/news/NewsContent/newsContent.helpers.ts",
+      "line_start": 5,
+      "line_end": 9,
+      "snippet": "export const newsBlocks = (content: string, illustrations: NewsIllustration[]): ContentBlock[] => {\n  const blocks: ContentBlock[] = [];\n  let nextImage = 0;\n  content\n    .split(\"\\n\")",
+      "rationale": "docs/conventions/frontend-testing.md:8 требует проверять чистые функции изолированно. newsBlocks группирует списки, вставляет иллюстрации по номеру непустой строки и добавляет конечную галерею. По поиску символа во всём frontend/src его единственный потребитель — NewsContent.tsx; проверки есть только через разметку NewsArticle.test.tsx:59–88. Ошибки этой чистой функции сложнее локализовать, а граничные случаи удобно проверять без монтирования статьи и модели.",
+      "fix_hint": "Добавить расположенный рядом unit-тест newsBlocks. Проверить пустые строки, размещение нескольких иллюстраций на одной границе, иллюстрацию между пунктами списка и конечную галерею, сохранив компонентные проверки видимого поведения.",
+      "agent": "claude-md",
+      "id": "f3",
+      "related_findings": [],
+      "score": 75,
+      "verification_note": "Правило docs/conventions/frontend-testing.md:8 прямо требует изолированных проверок чистых функций. newsBlocks зависит только от аргументов; поиск символа по frontend/src находит только определение и вызов в NewsContent.tsx. NewsArticle.test.tsx проверяет отображение через renderArticle, изолированной проверки группировки списков и вставки иллюстраций нет.",
+      "severity": "high"
+    },
+    {
+      "title": "Адрес /news/HAS-UNREAD навсегда показывает загрузку вместо сообщения об отсутствующей новости",
+      "category": "bug",
+      "file": "frontend/src/shared/auth/newsNavigation.helpers.ts",
+      "line_start": 1,
+      "line_end": 5,
+      "snippet": "export const isNewsArticlePath = (path: unknown): path is string =>\n  typeof path === \"string\" &&\n  /^\\/news\\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(path) &&\n  !path.includes(\"..\") &&\n  path !== \"/news/has-unread\";",
+      "rationale": "Авторизованный репетитор вводит /news/HAS-UNREAD. Клиент исключает зарезервированный адрес только в точном нижнем регистре и запрашивает /api/news/HAS-UNREAD как статью. Express Router в backend/src/routes/news.ts создан без caseSensitive, а его путь /has-unread сопоставляется без учёта регистра (это подтверждено кодом установленного express/path-to-regexp). Сервер отвечает 200 с {hasUnread}, а не статьёй. $article получает этот результат без ошибки, id отсутствует, поэтому NewsArticle.tsx:63 бесконечно отображает «Загрузка новости…». FR-004 требует состояние отсутствующей статьи и возврат в ленту.",
+      "fix_hint": "Согласовать проверку зарезервированного имени с регистрозависимостью маршрутов и продублировать правило в service worker либо сделать серверные маршруты регистрозависимыми. Для ответа, не являющегося запрошенной статьёй, выводить состояние отсутствия или ошибки вместо вечной загрузки. Проверить смешанный и верхний регистр has-unread.",
+      "agent": "shallow-bug",
+      "id": "f8",
+      "related_findings": [],
+      "score": 75,
+      "verification_note": "Проверено по коду: путь /news/HAS-UNREAD проходит isNewsArticlePath; Express Router() с флагом i сопоставляет /has-unread раньше /:id. API возвращает {hasUnread}, модель сохраняет ответ без $error, NewsArticle при отсутствии id постоянно показывает загрузку. Нарушен FR-004 о состоянии отсутствующей статьи.",
+      "severity": "high"
+    },
+    {
+      "title": "Команда генерации молча теряет дополнительный аргумент при форме --input=...",
+      "category": "bug",
+      "file": "backend/src/scripts/generateNews.ts",
+      "line_start": 29,
+      "line_end": 33,
+      "snippet": "  if (values.input && args.length > 2)\n    throw new NewsInputError(\"Передайте только --input с путём к JSON\");\n  const input = values.input\n    ? (await prepareMaterial(readJson(values.input))).draft\n    : {",
+      "rationale": "Встроенный parseArgs принимает как отдельные токены, так и форму --имя=значение. Например, при вызове news:generate -- --input=article.json --title=Новый_заголовок длина args равна двум, поэтому проверка не срабатывает. Далее ветка values.input передаёт только содержимое файла в prepareMaterial и сохраняет старый заголовок; команда сообщает об успешном создании черновика, хотя переданный параметр проигнорирован. Аналогично теряются --version, --summary, --content; --video проверяется, но не попадает в черновик.",
+      "fix_hint": "Проверять состав разобранных values: в режиме --input запретить наличие любого другого параметра независимо от синтаксиса токенов. Проверять наличие input по undefined. Проверить обе формы записи аргументов.",
+      "agent": "wrapper-proxy",
+      "id": "f23",
+      "related_findings": [],
+      "score": 50,
+      "verification_note": "Подтверждено по generateNews.ts: parseArgs принимает --input=... и --title=... как два токена, проверка args.length > 2 не срабатывает, а prepareMaterial использует только JSON. Команда успешно создаёт черновик с данными файла. Контракт не описывает смешанный ввод явно; ошибка затрагивает редкий вызов CLI до отдельного согласования публикации.",
+      "severity": "medium"
+    },
+    {
+      "title": "Автоматическая рассылка новостей выполняет запросы на произвольные HTTPS-адреса подписок",
+      "category": "security",
+      "file": "backend/src/services/newsDelivery/attemptDelivery.ts",
+      "line_start": 73,
+      "line_end": 77,
+      "snippet": "          await sendWebPushDetailed(\n            device,\n            { title, body, tag: \"news-\" + newsId, data: { type: \"news\", url } },\n            { TTL: Math.min(86400, ttl), urgency: \"low\" }\n          ),",
+      "rationale": "Авторизованный репетитор может через POST /api/push/subscribe зарегистрировать произвольный URL с самостоятельно сгенерированными валидными ключами, а затем включить newsNotificationsEnabled. Существующий backend/src/controllers/push/validators.ts проверяет только возможность разобрать URL и непустые ключи. При разрешённой публикации новая очередь автоматически передаёт этот endpoint в web-push, который делает HTTPS POST к указанному хосту и порту без ограничения назначения. При доступном VAPID это создаёт новый путь SSRF в том числе к доступному серверу внутреннему HTTPS-сервису с доверенным сертификатом; ответ 429/503 также запускает повторы. Недостаточная проверка endpoint существовала до задачи для звонков и напоминаний, но автоматический широковещательный путь новостей добавляется здесь и обрабатывает уже сохранённые адреса.",
+      "fix_hint": "Проверять допустимость HTTPS-назначения в общем транспорте непосредственно перед отправкой, включая уже сохранённые endpoint, с ограничением поддерживаемыми push-провайдерами или с проверкой реального сетевого назначения и защитой от DNS rebinding. Аналогично отклонять недопустимые новые подписки при регистрации. Локальный тестовый приёмник оставить только в тестовом режиме.",
+      "agent": "security",
+      "id": "f16",
+      "related_findings": [],
+      "score": 50,
+      "verification_note": "Валидатор подписок и на базовой ревизии допускает произвольный URL; web-push отправляет HTTPS-запрос на его hostname/port, старые напоминания уже используют этот транспорт. В новой рассылке появилась подтверждённая дополнительная автоматическая передача с повторами 429/503 после публикации владельцем. Оценка учитывает только расширение существующей уязвимости: требуются VAPID, корректные ключи, доверенный TLS и событие публикации.",
+      "severity": "medium"
+    },
+    {
+      "title": "Индикатор новостей при возвращении в приложение зависит от загрузки уроков и учеников",
+      "category": "logic",
+      "file": "frontend/src/app/model/appInit.model.ts",
+      "line_start": 228,
+      "line_end": 232,
+      "snippet": "  target: [\n    notificationsModel.loadSettings,\n    notificationsModel.readPushPermissionFx,\n    newsReadModel.refreshRequested,\n  ],",
+      "rationale": "До изменения appResumed непосредственно вызывал newsModel.checkUnread. Сейчас newsReadModel.refreshRequested обрабатывает лишь смонтированная лента (news.model.ts:37–43), а вне ленты, например на главной или странице статьи, проверка индикатора снова будет вызвана только из initializeAppFx.finally, после Promise.all запросов учеников и уроков (appInit.model.ts:35–42,156–162). Если один из этих запросов завис, индикатор не актуализируется несмотря на доступность GET /news/has-unread. Это потеря независимой проверки при возобновлении приложения, требуемой FR-018.",
+      "fix_hint": "В том же обработчике appResumed запускать newsReadModel.checkUnread независимо от обновления видимой ленты и связанных с запуском приложения запросов. Проверить возврат на главную с незавершённой загрузкой учеников/уроков и доступным API новостей.",
+      "agent": "removed-behavior",
+      "id": "f22",
+      "related_findings": [],
+      "score": 50,
+      "verification_note": "В HEAD appResumed напрямую запускал newsModel.checkUnread. Сейчас refreshRequested обновляет только открытую ленту, вне её checkUnread ждёт initializeAppFx.finally (Promise.all трёх посторонних запросов). При зависании этих запросов индикатор не актуализируется, хотя FR-018 предусматривает обновление при возвращении. При нормальной загрузке проверка выполняется.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": [
+    {
+      "title": "Изоляция старых интеграционных тестов нарушается после браузерного сценария",
+      "category": "hack",
+      "file": "backend/src/controllers/news/__tests__/news.test.ts",
+      "line_start": 38,
+      "line_end": 41,
+      "snippet": "  beforeEach(async () => {\n    await prisma.newsReadStatus.deleteMany({ where: { userId } });\n    await prisma.newsItem.deleteMany({ where: { id: { notIn: existing } } });\n  });",
+      "rationale": "В базе e1e900… перед каждым тестом делали deleteMany() для newsItem, поэтому проверка пустой ленты была независима от ранее запущенных сценариев. Теперь перед началом сохраняются все existing ID (строка 25), а beforeEach их исключает из очистки. И run-backend-e2e, и test-backend используют TEST_DB_URL (scripts/dev-stack.sh); freshDb в frontend/e2e/fixtures/index.ts делает reset только ДО сценария. После отдельного запуска news-pagination.spec.ts в той же тестовой БД остаются 27 записей. Следующий Jest-тест should return empty list when no news exist, а затем проверки точных 2 и 27 записей гарантированно получают лишние строки. Новая группа publishNews.test.ts также сохраняет existing и сравнивает total со всеми 27 архивными файлами. Активные E2E-подписки из предыдущего прогона могут дополнительно попасть в её тестовую аудиторию. GLOBAL_TEST_LOCK.NEWS сериализует группы, но не обеспечивает пустой набор. Установлено сравнением с базой и кодом инфраструктуры, запуск не выполнялся.",
+      "fix_hint": "При захваченном NEWS lock использовать контролируемый пустой набор новостей в выделенном тестовом окружении. Для публикации так же изолировать начальную тестовую аудиторию. Проверить повторяемость обеих групп после отдельного E2E с данными, оставшимися в TEST_DB_URL.",
+      "agent": "hacks",
+      "id": "f24",
+      "related_findings": [],
+      "score": null,
+      "verification_note": "timeout",
+      "reason": "timeout"
+    }
+  ]
+}

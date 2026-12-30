@@ -218,6 +218,17 @@ describe("callNotification service", () => {
       expect(delivery.mock.calls.map(([endpoint]) => endpoint)).toEqual([other.endpoint]);
     });
 
+    it("also excludes an equivalent endpoint spelling from the closing push", async () => {
+      const answering = await addDevice({ studentUserId });
+      const other = await addDevice({ studentUserId });
+      const spelling = answering.endpoint.replace(
+        "https://push.example.com",
+        "https://PUSH.EXAMPLE.COM:443"
+      );
+      await notifyCallClosed(student(), message("call_closed"), { exceptEndpoint: spelling });
+      expect(delivery.mock.calls.map(([endpoint]) => endpoint)).toEqual([other.endpoint]);
+    });
+
     it("should send nothing when the only device is the one that answered", async () => {
       const answering = await addDevice({ studentUserId });
 

@@ -1,9 +1,19 @@
+import "./notificationSettings.model";
+import "./newsNotificationsToggle.model";
 import "./notificationsToggle.model";
 import "./notificationsSubscription.model";
+import "./notificationsSync.model";
 import "./callNotificationsToggle.model";
 
 export * as notificationsModel from "./notifications.model";
-export { removeDevice, subscribeDevice, syncDevice } from "./notifications.helpers";
+export * as newsDeviceModel from "./newsDevice.model";
+export * as notificationSettingsModel from "./notificationSettings.model";
+export {
+  removeDevice,
+  subscribeDevice,
+  subscriptionKeys,
+  syncDevice,
+} from "./notifications.helpers";
 export type {
   ReminderSettings,
   PushPermissionState,

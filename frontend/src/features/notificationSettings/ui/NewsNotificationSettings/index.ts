@@ -1,0 +1,1 @@
+export { NewsNotificationSettings } from "./NewsNotificationSettings";

@@ -16,6 +16,7 @@ const activeReminders: ReminderSettingsResponse = {
   intervals: [30],
   muteWhenInLesson: false,
   callNotificationsEnabled: true,
+  newsNotificationsEnabled: false,
 };
 const disabledReminders = { ...activeReminders, enabled: false, intervals: [] };
 
@@ -220,10 +221,7 @@ describe("ReminderSettings", () => {
     await user.click(screen.getByRole("checkbox", { name: "Включить напоминания", checked: true }));
 
     expect(unsubscribeMock).toHaveBeenCalledWith(mockSwRegistration);
-    expect(updateSettings).toHaveBeenCalledWith({
-      enabled: false,
-      callNotificationsEnabled: false,
-    });
+    expect(updateSettings).toHaveBeenCalledWith({ enabled: false });
     expect(screen.getByRole("checkbox", { name: "Включить напоминания" })).not.toBeChecked();
   });
 

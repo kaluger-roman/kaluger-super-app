@@ -2,7 +2,7 @@ import { allSettled, createWatch, fork } from "effector";
 import type { EventCallable, Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { studentUserModel, userModel } from "@entities";
+import { notificationsModel, studentUserModel, userModel } from "@entities";
 import { sessionCleanupModel } from "@features/logoutConfirmation";
 import {
   callEntryModel,
@@ -49,6 +49,17 @@ afterEach(() => {
 });
 
 describe("app/model/sessionLogout.model", () => {
+  it.each([userModel.logoutUser, userModel.tutorSessionCleared])(
+    "resets tutor notification state through the app when the tutor session ends",
+    async (endSession) => {
+      const scope = inCall("idle", null);
+      const reset = vi.fn();
+      createWatch({ unit: notificationsModel.sessionEnded, fn: reset, scope });
+      await settle(endSession, scope);
+      expect(reset).toHaveBeenCalledOnce();
+    }
+  );
+
   describe.each([
     ["tutor", sessionCleanupModel.tutorLogoutConfirmed],
     ["student", sessionCleanupModel.studentLogoutRequested],

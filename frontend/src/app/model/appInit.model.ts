@@ -1,8 +1,9 @@
 import { combine, createStore, createEvent, createEffect, sample } from "effector";
 
 import {
+  articleModel,
   lessonModel,
-  newsModel,
+  newsReadModel,
   notificationsModel,
   studentModel,
   studentUserModel,
@@ -10,9 +11,19 @@ import {
 } from "@entities";
 import { callNotificationsModel } from "@features/callNotifications";
 import { callNotificationOpenModel, callPresenceModel } from "@features/videoCall";
-import { browserSessionModel, isIos, isInStandaloneMode } from "@shared";
+import {
+  browserSessionModel,
+  isIos,
+  isInStandaloneMode,
+  isNewsArticlePath,
+  navigate,
+} from "@shared";
 
-import type { InitializeAppParams, BeforeInstallPromptEvent } from "./appInit.types";
+import type {
+  InitializeAppParams,
+  BeforeInstallPromptEvent,
+  NewsNotificationClick,
+} from "./appInit.types";
 
 export const initializeApp = createEvent<InitializeAppParams>();
 export const appBootedUnauthenticated = createEvent();
@@ -37,7 +48,7 @@ export const registerServiceWorkerFx = createEffect(async () => {
   }
 
   try {
-    const registration = await navigator.serviceWorker.register("/push-sw.js");
+    const registration = await navigator.serviceWorker.register("/push-sw.js?news=1");
     return registration;
   } catch (error) {
     console.error("Service worker registration failed:", error);
@@ -55,6 +66,11 @@ export const appResumed = createEvent();
 // The page was shown or hidden (minimized, another app, screen lock).
 export const appVisibilityChanged = createEvent<boolean>();
 export const serviceWorkerMessaged = createEvent<unknown>();
+export const newsNotificationClicked = createEvent<NewsNotificationClick>();
+const openNewsFx = createEffect(({ url, port }: NewsNotificationClick) => {
+  navigate(url);
+  port.postMessage("opened");
+});
 
 // Online/offline detection
 export const onlineStatusChanged = createEvent<boolean>();
@@ -90,7 +106,12 @@ sample({
 });
 
 sample({
-  clock: initializeAppFx.doneData,
+  clock: [
+    initializeAppFx.finally,
+    appBootedUnauthenticated,
+    userModel.getProfileFx.fail,
+    studentUserModel.getCurrentStudentFx.finally,
+  ],
   fn: () => true,
   target: $appInitialized,
 });
@@ -114,7 +135,11 @@ sample({
   clock: registerServiceWorkerFx.doneData,
   source: userModel.$isAuthenticated,
   filter: (isAuthenticated) => isAuthenticated,
-  target: [notificationsModel.loadVapidKeyFx, notificationsModel.loadSettings],
+  target: [
+    notificationsModel.loadVapidKeyFx,
+    notificationsModel.loadSettings,
+    notificationsModel.readPushPermissionFx,
+  ],
 });
 
 // A student gets call notifications (US4): the worker and the server keys once signed in.
@@ -138,10 +163,17 @@ sample({
   clock: initializeAppFx.finally,
   source: userModel.$isAuthenticated,
   filter: (isAuthenticated) => isAuthenticated,
-  target: newsModel.checkUnread,
+  target: newsReadModel.checkUnread,
 });
 
 sample({ clock: appVisibilityChanged, target: callPresenceModel.visibilityChanged });
+sample({
+  clock: newsNotificationClicked,
+  source: studentUserModel.$isStudentAuthenticated,
+  filter: (student, { url }) => !student && isNewsArticlePath(url),
+  fn: (_, message) => message,
+  target: openNewsFx,
+});
 
 sample({
   clock: serviceWorkerMessaged,
@@ -201,15 +233,10 @@ sample({
   target: [
     notificationsModel.loadSettings,
     notificationsModel.readPushPermissionFx,
-    newsModel.checkUnread,
+    newsReadModel.checkUnread,
+    newsReadModel.refreshRequested,
+    articleModel.refreshArticle,
   ],
-});
-
-// Handle errors — still mark app as initialized so user can reach login page
-sample({
-  clock: initializeAppFx.failData,
-  fn: () => true,
-  target: $appInitialized,
 });
 
 sample({
@@ -217,12 +244,6 @@ sample({
   filter: (signIn) => signIn.role === "tutor" && signIn.flow === "login",
   fn: (): InitializeAppParams => ({}),
   target: initializeApp,
-});
-
-sample({
-  clock: appBootedUnauthenticated,
-  fn: () => true,
-  target: $appInitialized,
 });
 
 sample({
@@ -234,18 +255,6 @@ sample({
 sample({
   clock: userModel.getProfileFx.doneData,
   filter: (user) => user === null,
-  fn: () => true,
-  target: $appInitialized,
-});
-
-sample({
-  clock: userModel.getProfileFx.fail,
-  fn: () => true,
-  target: $appInitialized,
-});
-
-sample({
-  clock: studentUserModel.getCurrentStudentFx.finally,
   fn: () => true,
   target: $appInitialized,
 });

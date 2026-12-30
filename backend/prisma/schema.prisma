@@ -33,6 +33,7 @@ model User {
   students            Student[]
   lessons             Lesson[]
   newsReadStatus      NewsReadStatus?
+  newsReads           NewsRead[]
   pushSubscriptions   PushSubscription[]
   reminderSettings    ReminderSettings?
   scheduledReminders  ScheduledReminder[]
@@ -367,13 +368,17 @@ enum PushChannel {
 // Exactly one owner: a tutor (userId) or a student (studentUserId), enforced by a CHECK in the
 // 039_call_background_push migration.
 model PushSubscription {
-  id         String      @id @default(cuid())
-  channel    PushChannel @default(WEB_PUSH)
-  endpoint   String      @unique
-  p256dh     String
-  auth       String
-  deviceName String?
-  createdAt  DateTime    @default(now())
+  id               String      @id @default(cuid())
+  channel          PushChannel @default(WEB_PUSH)
+  endpoint         String      @unique
+  bindingVersion   Int         @default(0)
+  newsProtocol     Int         @default(0)
+  bindingEpoch     DateTime?
+  endpointIdentity String?
+  p256dh           String
+  auth             String
+  deviceName       String?
+  createdAt        DateTime    @default(now())
 
   userId String?
   user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -383,7 +388,17 @@ model PushSubscription {
 
   @@index([userId])
   @@index([studentUserId])
+  @@index([endpointIdentity])
   @@map("push_subscriptions")
+}
+
+model PushEndpointEpoch {
+  identity   String   @id
+  epoch      DateTime
+  recordedAt DateTime @default(now())
+
+  @@index([recordedAt])
+  @@map("push_endpoint_epochs")
 }
 
 model ReminderSettings {
@@ -392,6 +407,8 @@ model ReminderSettings {
   intervals                Int[]    @default([])
   muteWhenInLesson         Boolean  @default(false)
   callNotificationsEnabled Boolean  @default(true)
+  newsNotificationsEnabled Boolean  @default(false)
+  newsConsentVersion       Int      @default(0)
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 
@@ -487,17 +504,91 @@ model AdminSettings {
 }
 
 model NewsItem {
-  id          String   @id @default(cuid())
-  title       String   @db.VarChar(200)
-  content     String
-  version     String?
-  videoFile   String?  @db.VarChar(124)
-  publishedAt DateTime
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String        @id @default(cuid())
+  title          String        @db.VarChar(200)
+  content        String
+  version        String?       @unique
+  summary        String?       @db.VarChar(220)
+  pushSkipReason String?
+  images         NewsImage[]
+  reads          NewsRead[]
+  campaign       NewsCampaign?
+  videoFile      String?       @db.VarChar(124)
+  publishedAt    DateTime
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
-  @@index([publishedAt(sort: Desc)])
+  @@index([publishedAt(sort: Desc), id(sort: Desc)])
   @@map("news_items")
+}
+
+model NewsImage {
+  newsId     String
+  news       NewsItem @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  position   Int
+  file       String
+  alt        String
+  caption    String?
+  afterBlock Int?
+
+  @@id([newsId, position])
+  @@index([file])
+  @@map("news_images")
+}
+
+model NewsRead {
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  newsId String
+  news   NewsItem @relation(fields: [newsId], references: [id], onDelete: Cascade)
+
+  @@id([userId, newsId])
+  @@index([newsId])
+  @@map("news_reads")
+}
+
+model NewsCampaign {
+  newsId     String         @id
+  news       NewsItem       @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  title      String         @db.VarChar(60)
+  body       String         @db.VarChar(150)
+  url        String
+  digest     String
+  expiresAt  DateTime
+  deliveries NewsDelivery[]
+
+  @@map("news_campaigns")
+}
+
+enum NewsDeliveryStatus {
+  PENDING
+  RETRY
+  IN_FLIGHT
+  ACCEPTED
+  GONE
+  FAILED
+  UNKNOWN
+  NO_CHANNEL
+  CANCELLED
+}
+
+model NewsDelivery {
+  newsId             String
+  campaign           NewsCampaign       @relation(fields: [newsId], references: [newsId], onDelete: Cascade)
+  subscriptionId     String
+  userId             String
+  bindingVersion     Int
+  newsConsentVersion Int
+  status             NewsDeliveryStatus @default(PENDING)
+  attempts           Int                @default(0)
+  nextAttemptAt      DateTime?
+  claimToken         String?
+  claimedAt          DateTime?
+  reason             String?
+
+  @@id([newsId, subscriptionId])
+  @@index([status, nextAttemptAt])
+  @@map("news_deliveries")
 }
 
 model NewsReadStatus {

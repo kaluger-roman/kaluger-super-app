@@ -1,9 +1,15 @@
-import { createECDH, randomBytes } from "crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { createECDH, randomBytes, randomUUID } from "crypto";
 import type { Request, Response } from "express";
 import { Router } from "express";
 import { findLatestMailFor, clearTestMailbox } from "../lib/testMailbox";
 import { clearTestPushSink, listTestPushes } from "../lib/testPushSink";
 import { prisma } from "../lib/prisma";
+import { prepareMaterial, approvalDigest, publicationDigest } from "../services/newsEditorial";
+import { publishNews } from "../services/newsPublication";
+import { notifyIncomingCall } from "../services/callNotification";
+import { sendPushToUser } from "../services/pushNotification";
 import { getWebSocketManager } from "../lib/wsManager";
 import { generateAdminToken } from "../utils/auth";
 import { generateStudentToken } from "../utils/studentAuth";
@@ -24,6 +30,7 @@ export const testRouter = Router();
 testRouter.post("/reset", async (_req: Request, res: Response) => {
   await prisma.scheduledReminder.deleteMany();
   await prisma.pushSubscription.deleteMany();
+  await prisma.pushEndpointEpoch.deleteMany();
   await prisma.reminderSettings.deleteMany();
   await prisma.callRecord.deleteMany();
   await prisma.lesson.deleteMany();
@@ -203,21 +210,119 @@ testRouter.post("/news", async (req: Request, res: Response) => {
     content: string;
     publishedAt?: string;
     version?: string;
+    summary?: string;
+    illustrated?: boolean;
   }>;
-  await prisma.newsItem.createMany({
-    data: items.map((item, idx) => ({
-      title: item.title,
-      content: item.content,
-      version: item.version ?? null,
-      publishedAt: item.publishedAt
-        ? new Date(item.publishedAt)
-        : new Date(Date.now() - idx * 60_000),
-    })),
-  });
+  const fixture = "e2e-news.png";
+  if (items.some((item) => item.illustrated)) {
+    const directory = resolve(process.env.NEWS_VIDEO_DIR || "news-videos");
+    await mkdir(directory, { recursive: true });
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAACXBIWXMAAAABAAAAAQBPJcTWAAAAGUlEQVR4nGNkYPjPQApgIUn1qIZRDUNKAwBsIAE94xryDgAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    await writeFile(resolve(directory, fixture), png, { flag: "wx" }).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EEXIST") throw error;
+      }
+    );
+  }
+  await prisma.$transaction(
+    items.map((item, idx) =>
+      prisma.newsItem.create({
+        data: {
+          id: randomUUID(),
+          summary: item.summary,
+          images: item.illustrated
+            ? {
+                create: [
+                  {
+                    position: 1,
+                    file: fixture,
+                    alt: "Первый пример",
+                    caption: "Первая иллюстрация",
+                    afterBlock: 1,
+                  },
+                  {
+                    position: 2,
+                    file: fixture,
+                    alt: "Второй пример",
+                    caption: "Вторая иллюстрация",
+                  },
+                ],
+              }
+            : undefined,
+          title: item.title,
+          content: item.content,
+          version: item.version ?? null,
+          publishedAt: item.publishedAt
+            ? new Date(item.publishedAt)
+            : new Date(Date.now() - idx * 60_000),
+        },
+      })
+    )
+  );
   const stored = await prisma.newsItem.findMany({
-    orderBy: { publishedAt: "desc" },
+    orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
   });
   res.json({ items: stored });
+});
+
+testRouter.post("/news/publish", async (_req: Request, res: Response) => {
+  if (process.env.NODE_ENV !== "test" || process.env.E2E !== "1") return res.sendStatus(404);
+  try {
+    const title = "Новый обзор расписания";
+    const body = "Откройте расписание на неделю.";
+    const version = "e2e-" + randomUUID();
+    const material = await prepareMaterial({
+      version,
+      releaseDate: new Date().toISOString().slice(0, 10),
+      title,
+      content: body,
+      summary: body,
+      push: { title, body },
+    });
+    const testPackage = {
+      ...material,
+      approval: {
+        decision: "send" as const,
+        approvedAt: new Date().toISOString(),
+        digest: approvalDigest(material, "send"),
+      },
+    };
+    const { id } = await publishNews(testPackage, version, publicationDigest(testPackage));
+    return res.json({ id, title, url: material.url, body });
+  } catch {
+    return res.status(500).json({ error: "Не удалось подготовить тестовую новость" });
+  }
+});
+
+testRouter.post("/users/:userId/check-push", async (req: Request, res: Response) => {
+  if (process.env.NODE_ENV !== "test" || process.env.E2E !== "1") return res.sendStatus(404);
+  const { userId } = req.params;
+  const kind = req.body.kind;
+  try {
+    if (kind === "incoming_call") {
+      const sent = await notifyIncomingCall(
+        { kind: "tutor", id: userId },
+        { kind, callId: randomUUID(), callerName: "Тест", recipientKind: "tutor" }
+      );
+      return res.json({ sent });
+    }
+    if (kind !== "lesson_reminder") return res.sendStatus(400);
+    const settings = await prisma.reminderSettings.findUnique({ where: { userId } });
+    if (!settings?.enabled) return res.json({ sent: 0 });
+    return res.json(
+      await sendPushToUser(userId, {
+        title: "Тест",
+        body: "Проверка напоминания",
+        tag: "test-lesson",
+        data: { type: kind, lessonId: randomUUID(), url: "/schedule" },
+      })
+    );
+  } catch {
+    return res.status(500).json({ error: "Не удалось проверить уведомление" });
+  }
 });
 
 testRouter.post("/run-lesson-status-tick", async (_req: Request, res: Response) => {
@@ -311,7 +416,7 @@ testRouter.post("/ws/tutors/:userId/drop", (req: Request, res: Response) => {
 // Seeds a device subscription of a student (`studentUserId`) or a tutor (`userId`). The keys are
 // a real P-256 pair, so the backend can encrypt pushes to it like to a browser.
 testRouter.post("/push-subscriptions", async (req: Request, res: Response) => {
-  const { endpoint, userId, studentUserId } = req.body;
+  const { endpoint, userId, studentUserId, newsProtocol } = req.body;
   const ecdh = createECDH("prime256v1");
   ecdh.generateKeys();
   const subscription = await prisma.pushSubscription.create({
@@ -321,6 +426,8 @@ testRouter.post("/push-subscriptions", async (req: Request, res: Response) => {
       auth: randomBytes(16).toString("base64url"),
       userId: userId ?? null,
       studentUserId: studentUserId ?? null,
+      newsProtocol: userId && newsProtocol === 1 ? 1 : 0,
+      bindingEpoch: userId && newsProtocol === 1 ? new Date() : null,
     },
   });
   res.status(201).json({ id: subscription.id, endpoint: subscription.endpoint });

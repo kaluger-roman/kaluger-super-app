@@ -22,6 +22,7 @@ export const CallNotificationSettings: FC = () => {
   const vapidKey = useUnit(notificationsModel.$vapidKey);
   const enabled = useUnit(notificationsModel.$isCallNotificationsOn);
   const isPermissionDenied = useUnit(notificationsModel.$isPushPermissionDenied);
+  const changing = useUnit(notificationsModel.$isChanging);
   const toggle = useUnit(notificationsModel.callNotificationsToggled);
 
   const canChangeAccountSetting = hasPushSubscriptionApis && registration === null;
@@ -37,7 +38,7 @@ export const CallNotificationSettings: FC = () => {
         </div>
         <Switch
           checked={enabled}
-          disabled={isPermissionDenied}
+          disabled={isPermissionDenied || changing}
           onChange={() => toggle()}
           slotProps={{ input: { "aria-label": CALL_NOTIFICATIONS_LABEL } }}
         />

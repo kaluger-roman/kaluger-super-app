@@ -9,10 +9,15 @@ export type PushSubscriptionDto = {
     };
   };
   deviceName?: string;
+  newsProtocol?: 0 | 1;
+  bindingEpoch?: number;
 };
 
 export type PushUnsubscribeDto = {
   endpoint: string;
+  reason?: "inactive" | "permission" | "logout";
+  keys?: PushSubscriptionDto["subscription"]["keys"];
+  bindingEpoch?: number;
 };
 
 export type ReminderSettingsDto = {
@@ -20,6 +25,7 @@ export type ReminderSettingsDto = {
   intervals?: number[];
   muteWhenInLesson?: boolean;
   callNotificationsEnabled?: boolean;
+  newsNotificationsEnabled?: boolean;
 };
 
 export type ReminderSettingsResponse = {
@@ -27,6 +33,7 @@ export type ReminderSettingsResponse = {
   intervals: number[];
   muteWhenInLesson: boolean;
   callNotificationsEnabled: boolean;
+  newsNotificationsEnabled: boolean;
 };
 
 export type PushSubscriptionResponse = {
@@ -59,4 +66,12 @@ export type WebPushOptions = {
 // "gone": the push service no longer knows the subscription, and it was deleted.
 export type WebPushOutcome = "delivered" | "gone" | "failed";
 
-export type WebPushDevice = Pick<PushSubscription, "id" | "endpoint" | "p256dh" | "auth">;
+export type WebPushResult =
+  | { status: "ACCEPTED" }
+  | { status: "RETRY"; reason: string; retryAt?: Date }
+  | { status: "GONE" | "FAILED" | "UNKNOWN" | "NO_CHANNEL"; reason: string };
+
+export type WebPushDevice = Pick<
+  PushSubscription,
+  "id" | "endpoint" | "p256dh" | "auth" | "bindingVersion"
+>;

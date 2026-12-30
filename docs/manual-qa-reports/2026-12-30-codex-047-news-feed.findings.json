@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "branch": "codex/047-news-feed",
+  "feature_id": "047-news-feed",
+  "spec_path": "specs/047-news-feed/spec.md",
+  "base_url": "http://localhost:62776",
+  "run_at": "2026-12-30T15:10:17.505465+00:00",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-30-codex-047-news-feed.md",
+  "readiness": "yellow",
+  "coverage": {
+    "total": 11,
+    "passed": 4,
+    "failed": 0,
+    "warned": 7,
+    "scenarios": [
+      {
+        "id": "SC-001",
+        "title": "Лента из 27 новостей, переходы и восстановление места",
+        "priority": "P1",
+        "status": "warn"
+      },
+      {
+        "id": "SC-002-UI",
+        "title": "Адаптивная лента и отдельная статья по утверждённому макету",
+        "priority": "P1",
+        "status": "pass"
+      },
+      {
+        "id": "SC-002-MEDIA",
+        "title": "Иллюстрации и воспроизведение видео",
+        "priority": "P1",
+        "status": "pass"
+      },
+      {
+        "id": "US1-US2-ERROR",
+        "title": "Ошибки и пустое состояние",
+        "priority": "P1",
+        "status": "warn"
+      },
+      {
+        "id": "SC-003",
+        "title": "Время готовности ленты и текста статьи",
+        "priority": "P1",
+        "status": "pass"
+      },
+      {
+        "id": "SC-004",
+        "title": "Непрочитанное отдельно на пользователя и между сеансами",
+        "priority": "P2",
+        "status": "warn"
+      },
+      {
+        "id": "SC-008-ROUTE",
+        "title": "Доступ к точной статье и роли",
+        "priority": "P2",
+        "status": "pass"
+      },
+      {
+        "id": "US6-SETTINGS",
+        "title": "Третья категория уведомлений и статус устройства",
+        "priority": "P2",
+        "status": "warn"
+      },
+      {
+        "id": "SC-005-EDITORIAL",
+        "title": "Редакционное согласование и изменения точной версии",
+        "priority": "P1",
+        "status": "warn"
+      },
+      {
+        "id": "SC-006-DELIVERY",
+        "title": "Первая публикация и исключение неподходящих устройств",
+        "priority": "P1",
+        "status": "warn"
+      },
+      {
+        "id": "SC-007-STATUS",
+        "title": "Различимые результаты доставки и временные повторы",
+        "priority": "P1",
+        "status": "warn"
+      }
+    ],
+    "untested": [
+      {
+        "id": "P1-history-scroll",
+        "title": "Возврат средствами истории и точная позиция после сдвига",
+        "priority": "P1",
+        "reason": "Проверена кнопка и номер страницы; позиция и browser back после сдвига не измерялись."
+      },
+      {
+        "id": "P1-page-12",
+        "title": "Ровно 12 публикаций и запоздалый ответ страницы",
+        "priority": "P1",
+        "reason": "Набор содержал 27 публикаций; задержка ответа не моделировалась."
+      },
+      {
+        "id": "P1-article-video-error",
+        "title": "Недоступное видео и повтор",
+        "priority": "P1",
+        "reason": "Искусственный отказ выполнен только для изображения."
+      },
+      {
+        "id": "P1-editorial",
+        "title": "Редакционный CLI и согласование вручную",
+        "priority": "P1",
+        "reason": "CLI в ручном прогоне не запускался; см. отдельные серверные тесты."
+      },
+      {
+        "id": "P1-push-system",
+        "title": "Физическое системное получение push и переход из закрытого приложения",
+        "priority": "P1",
+        "reason": "Headless Chromium, разрешение denied; реальное устройство и системное уведомление не проверены."
+      },
+      {
+        "id": "P2-new-news",
+        "title": "Новая публикация после массовой отметки",
+        "priority": "P2",
+        "reason": "Новая запись в существующий набор не добавлялась; сохранены 27 фикстур."
+      },
+      {
+        "id": "P2-settings-devices",
+        "title": "Подписка двух устройств, по одной категории и retry отключения",
+        "priority": "P2",
+        "reason": "В headless окружении разрешение denied; ручной сценарий с реальными устройствами недоступен."
+      },
+      {
+        "id": "P2-read-legacy",
+        "title": "Миграция границ прежнего чтения",
+        "priority": "P2",
+        "reason": "Не создавались отдельные аккаунты с разными датами границы."
+      },
+      {
+        "id": "P1-safe-content",
+        "title": "Спецсимволы и произвольный файл каталога",
+        "priority": "P1",
+        "reason": "Не проверялись отдельно в ручном браузере."
+      },
+      {
+        "id": "P1-keyboard",
+        "title": "Полная клавиатурная навигация и фокус пагинации",
+        "priority": "P1",
+        "reason": "Наблюдались Esc и возврат фокуса из просмотра, полный обход не выполнен."
+      }
+    ]
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": []
+}

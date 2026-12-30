@@ -6,6 +6,7 @@ import {
   browserSessionModel,
   isPublicAuthPage,
   matchesSession,
+  newsReturnPath,
   readRequestBrowserSession,
   readTabSessionId,
   rememberTabSessionId,
@@ -41,7 +42,9 @@ const resetDisplacedTabFx = createEffect((keepInvitation: boolean) => {
 
 const reopenForSessionFx = createEffect(({ role, id }: { role: SessionRole; id: string }) => {
   rememberTabSessionId(id);
-  window.location.replace(role === "student" ? "/student/cabinet" : "/dashboard");
+  window.location.replace(
+    role === "student" ? "/student/cabinet" : (newsReturnPath() ?? "/dashboard")
+  );
 });
 
 const rememberTabSessionIdFx = createEffect(rememberTabSessionId);

@@ -12,12 +12,14 @@ export type SubscribeRequest = {
     };
   };
   deviceName?: string;
+  newsProtocol?: 0 | 1;
 };
 
 export type PushSubscriptionInfo = {
   id: string;
   endpoint: string;
   deviceName: string | null;
+  newsProtocol?: number;
   createdAt: string;
 };
 
@@ -26,11 +28,7 @@ export type ReminderSettingsResponse = {
   intervals: number[];
   muteWhenInLesson: boolean;
   callNotificationsEnabled: boolean;
+  newsNotificationsEnabled: boolean;
 };
 
-export type UpdateReminderSettingsRequest = {
-  enabled?: boolean;
-  intervals?: number[];
-  muteWhenInLesson?: boolean;
-  callNotificationsEnabled?: boolean;
-};
+export type UpdateReminderSettingsRequest = Partial<ReminderSettingsResponse>;

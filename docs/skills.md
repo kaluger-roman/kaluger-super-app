@@ -41,7 +41,7 @@ $speckit-plan 039-call-fullscreen
 | Правила создания issues в `CLAUDE.md` и hunt-командах | [create-issue](../.agents/skills/create-issue/SKILL.md) | Подтверждение проблемы, поиск дублей, русский issue, приоритет, проверка записи |
 | `/score-issues` | [score-issues](../.agents/skills/score-issues/SKILL.md) | Шкала 0–100, четыре критерия, блок в описании и метки P0–P4 |
 | `/changelog` | [changelog](../.agents/skills/changelog/SKILL.md) | История изменений по diff/коммитам, группировка и сохранение старых записей |
-| `/news` | [news](../.agents/skills/news/SKILL.md) | Русские продуктовые новости из changelog в JSON через существующий генератор |
+| `/news` | [news](../.agents/skills/news/SKILL.md) | Локальный черновик из changelog, проверка медиа и согласование точного push |
 | `/frontend` | [frontend](../.agents/skills/frontend/SKILL.md) | React, FSD, Effector, Material UI и проверка поведения |
 | `/backend` | [backend](../.agents/skills/backend/SKILL.md) | Express, сервисы, Prisma, права доступа и миграции |
 | `/test-frontend` | [test-frontend](../.agents/skills/test-frontend/SKILL.md) | Vitest, Effector, RTL, MSW, изоляция состояния |
@@ -100,7 +100,7 @@ $speckit-plan 039-call-fullscreen
   собственные зависимости и БД. `repo-git.sh` сохранён как локальный CLI adapter.
 - Task-start draft PR, финальные commit/push/CI, changelog gate, генератор контекста
   и панель агентов восстановлены; установка hook trust/панели описана отдельно.
-- Навык news создаёт локальный JSON для будущего релиза. Публикация требует отдельной команды.
+- Навык news показывает полный черновик и сохраняет только явное решение владельца о push. [Публикация конкретного пакета](news-videos.md) требует отдельного разрешения.
 
 [Матрица совместимости](workflow-compatibility.md) перечисляет замены и проверенные
 границы. [Политика задачи](codex-workflow.md) задаёт Git, approvals и окружение.

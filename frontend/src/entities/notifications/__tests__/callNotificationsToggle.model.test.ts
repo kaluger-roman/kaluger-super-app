@@ -18,7 +18,7 @@ type Device = {
   permission?: PushPermissionState;
 };
 
-const recordUpdates = () => {
+const recordUpdates = (current: Partial<ReminderSettings> = {}) => {
   const updates: Partial<ReminderSettings>[] = [];
   server.use(
     http.put("*/api/reminder-settings", async ({ request }) => {
@@ -29,6 +29,8 @@ const recordUpdates = () => {
         intervals: [],
         muteWhenInLesson: false,
         callNotificationsEnabled: true,
+        newsNotificationsEnabled: false,
+        ...current,
         ...body,
       });
     })
@@ -48,6 +50,7 @@ const deviceScope = ({ remindersOn, callsOn, subscribed, permission = "default" 
           intervals: remindersOn ? [30] : [],
           muteWhenInLesson: false,
           callNotificationsEnabled: callsOn,
+          newsNotificationsEnabled: false,
         },
       ],
       [notificationsModel.$isPushSubscribed, subscribed],
@@ -74,6 +77,7 @@ describe("entities/notifications/callNotificationsToggle.model", () => {
           intervals: [30],
           muteWhenInLesson: false,
           callNotificationsEnabled: false,
+          newsNotificationsEnabled: false,
         })
       )
     );
@@ -86,7 +90,7 @@ describe("entities/notifications/callNotificationsToggle.model", () => {
 
   describe("turning call notifications off", () => {
     it("should keep the device subscribed while reminders are on", async () => {
-      const updates = recordUpdates();
+      const updates = recordUpdates({ enabled: true, intervals: [30] });
       const { scope, unsubscribe } = deviceScope({
         remindersOn: true,
         callsOn: true,
@@ -97,6 +101,7 @@ describe("entities/notifications/callNotificationsToggle.model", () => {
 
       expect(unsubscribe).not.toHaveBeenCalled();
       expect(updates).toEqual([{ callNotificationsEnabled: false }]);
+      expect(scope.getState(notificationsModel.$reminderSettings).enabled).toBe(true);
       expect(scope.getState(notificationsModel.$callNotificationsEnabled)).toBe(false);
     });
 
@@ -111,7 +116,7 @@ describe("entities/notifications/callNotificationsToggle.model", () => {
       await allSettled(notificationsModel.callNotificationsToggled, { scope });
 
       expect(unsubscribe).toHaveBeenCalledWith(REGISTRATION);
-      expect(updates).toEqual([{ enabled: false, callNotificationsEnabled: false }]);
+      expect(updates).toEqual([{ callNotificationsEnabled: false }]);
       expect(scope.getState(notificationsModel.$isPushSubscribed)).toBe(false);
     });
   });
@@ -283,7 +288,7 @@ describe("entities/notifications/callNotificationsToggle.model", () => {
     });
 
     it("should unsubscribe the device when calls are off too", async () => {
-      const updates = recordUpdates();
+      const updates = recordUpdates({ callNotificationsEnabled: false });
       const { scope, unsubscribe } = deviceScope({
         remindersOn: true,
         callsOn: false,
@@ -293,7 +298,8 @@ describe("entities/notifications/callNotificationsToggle.model", () => {
       await allSettled(notificationsModel.remindersToggled, { scope });
 
       expect(unsubscribe).toHaveBeenCalledWith(REGISTRATION);
-      expect(updates).toEqual([{ enabled: false, callNotificationsEnabled: false }]);
+      expect(updates).toEqual([{ enabled: false }]);
+      expect(scope.getState(notificationsModel.$isPushSubscribed)).toBe(false);
     });
   });
 });

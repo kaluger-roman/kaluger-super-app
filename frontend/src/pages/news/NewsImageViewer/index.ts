@@ -1,0 +1,1 @@
+export { NewsImageViewer } from "./NewsImageViewer";

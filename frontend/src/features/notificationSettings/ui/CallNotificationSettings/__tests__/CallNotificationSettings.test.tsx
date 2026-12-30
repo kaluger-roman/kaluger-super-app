@@ -49,6 +49,7 @@ const settingsScope = ({
           intervals: [],
           muteWhenInLesson: false,
           callNotificationsEnabled: enabled,
+          newsNotificationsEnabled: false,
         },
       ],
     ],
@@ -94,6 +95,7 @@ describe("CallNotificationSettings", () => {
             intervals: [],
             muteWhenInLesson: false,
             callNotificationsEnabled: false,
+            newsNotificationsEnabled: false,
           })
         )
       );

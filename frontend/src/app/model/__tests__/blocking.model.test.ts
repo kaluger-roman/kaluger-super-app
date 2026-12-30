@@ -1,7 +1,8 @@
 import { fork, allSettled, scopeBind } from "effector";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { notificationsModel } from "@entities/notifications";
+import { articleModel, newsReadModel } from "@entities/news";
+import { newsDeviceModel, notificationsModel } from "@entities/notifications";
 import { studentUserModel } from "@entities/studentUser";
 import { userModel } from "@entities/user";
 import { adminAuthModel, adminDataModel } from "@features/admin";
@@ -23,6 +24,64 @@ describe("app/model/blocking.model — $isBlocking", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(scope.getState($isBlocking)).toBe(true);
+  });
+
+  it("blocks for an explicit news device verification but not background confirmation", async () => {
+    const registration = {} as ServiceWorkerRegistration;
+    const background = fork({
+      handlers: [[newsDeviceModel.checkNewsDeviceFx, () => new Promise(() => undefined)]],
+    });
+    void allSettled(newsDeviceModel.checkNewsDeviceFx, {
+      scope: background,
+      params: { registration },
+    });
+    expect(background.getState($isBlocking)).toBe(false);
+    const manual = fork({
+      handlers: [[newsDeviceModel.checkNewsDeviceFx, () => new Promise(() => undefined)]],
+    });
+    void allSettled(newsDeviceModel.checkNewsDeviceManualFx, {
+      scope: manual,
+      params: { registration },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(manual.getState($isBlocking)).toBe(true);
+  });
+
+  it("blocks manual notification settings retries and leaves background settings loading non-blocking", async () => {
+    const pending = () => new Promise(() => undefined);
+    const background = fork({ handlers: [[notificationsModel.loadSettingsFx, pending]] });
+    void allSettled(notificationsModel.loadSettings, { scope: background });
+    expect(background.getState($isBlocking)).toBe(false);
+    for (const action of [notificationsModel.reloadSettings, notificationsModel.retryUnsubscribe]) {
+      const manual = fork({ handlers: [[notificationsModel.loadSettingsFx, pending]] });
+      void allSettled(action, { scope: manual });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(manual.getState($isBlocking)).toBe(true);
+    }
+  });
+
+  it("blocks manual news read and article refresh requests while background ones are non-blocking", async () => {
+    const handler = () => new Promise(() => undefined);
+    const badge = fork({ handlers: [[newsReadModel.checkUnreadFx, handler]] });
+    void allSettled(newsReadModel.checkUnread, { scope: badge });
+    expect(badge.getState($isBlocking)).toBe(false);
+    const manualBadge = fork({ handlers: [[newsReadModel.checkUnreadFx, handler]] });
+    void allSettled(newsReadModel.checkUnreadManually, { scope: manualBadge });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(manualBadge.getState($isBlocking)).toBe(true);
+
+    const automatic = fork({ handlers: [[articleModel.loadArticleFx, handler]] });
+    void allSettled(articleModel.loadArticleFx, {
+      scope: automatic,
+      params: { id: "n-example", background: true },
+    });
+    expect(automatic.getState($isBlocking)).toBe(false);
+    const manual = fork({ handlers: [[articleModel.loadArticleFx, handler]] });
+    void allSettled(articleModel.loadArticleFx, {
+      scope: manual,
+      params: { id: "n-example", background: true, manual: true },
+    });
+    expect(manual.getState($isBlocking)).toBe(true);
   });
 
   it("blocks while the first income history page is loading", async () => {
@@ -174,6 +233,7 @@ describe("app/model/blocking.model — $isBlockingVisible (300ms delayed overlay
       intervals: [5],
       muteWhenInLesson: false,
       callNotificationsEnabled: false,
+      newsNotificationsEnabled: false,
     };
     const scope = fork({
       values: [

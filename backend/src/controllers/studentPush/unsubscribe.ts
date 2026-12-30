@@ -1,6 +1,7 @@
 import type { Response } from "express";
 import type { PushUnsubscribeDto, StudentRequest } from "../../types";
-import { prisma } from "../../lib/prisma";
+import { removeStudentSubscription } from "../../services";
+import { validateUnsubscribeData } from "../push/validators";
 
 export const studentPushUnsubscribe = async (req: StudentRequest, res: Response) => {
   try {
@@ -10,15 +11,15 @@ export const studentPushUnsubscribe = async (req: StudentRequest, res: Response)
     }
 
     const data: PushUnsubscribeDto | undefined = req.body;
-    if (typeof data?.endpoint !== "string" || !data.endpoint) {
+    if (!validateUnsubscribeData(data)) {
       return res.status(400).json({ error: "Некорректные данные подписки" });
     }
 
-    const { count } = await prisma.pushSubscription.deleteMany({
-      where: { endpoint: data.endpoint, studentUserId },
-    });
+    const { outcome } = await removeStudentSubscription(studentUserId, data);
+    if (outcome === "kept")
+      return res.status(409).json({ error: "Привязка устройства изменилась" });
 
-    if (count === 0) {
+    if (outcome === "missing") {
       return res.status(404).json({ error: "Подписка не найдена" });
     }
 
