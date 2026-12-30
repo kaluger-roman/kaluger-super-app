@@ -7,6 +7,7 @@ export type VideoLayout = "framed" | "overlay";
 
 export type TileVariant =
   | "remote"
+  | "remoteScreen"
   | "fullscreen"
   | "self"
   | "selfCompact"
@@ -40,12 +41,6 @@ export type TileVariantConfig = {
 export type MediaPlayback = {
   isBlocked: boolean;
   resume: () => void;
-};
-
-export type ContinueCallParams = {
-  videoBlocked: boolean;
-  soundBlocked: boolean;
-  interrupted: boolean;
 };
 
 export type TileBackgroundParams = {

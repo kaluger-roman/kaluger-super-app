@@ -80,11 +80,12 @@ export const readLocalTrackMutes = (
 // source when screen sharing starts or ends before the next presence arrives.
 export const primaryVideoSuspended = (
   media: CallMediaState,
-  presence: PeerPresenceState
+  presence: PeerPresenceState,
+  hasCurrentPrimaryReport: boolean
 ): boolean =>
   media.screenSharing
-    ? (media.screenSuspended ?? (media.screenSharingSeparate ? false : presence.videoSuspended))
-    : (media.cameraSuspended ?? presence.videoSuspended);
+    ? (media.screenSuspended ?? (hasCurrentPrimaryReport && presence.videoSuspended))
+    : (media.cameraSuspended ?? (hasCurrentPrimaryReport && presence.videoSuspended));
 
 // The derived track status is part of the current call's media state, never a
 // participant-wide presence fact shared with another role or a ringing caller.

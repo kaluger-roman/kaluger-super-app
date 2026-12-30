@@ -1,0 +1,79 @@
+{
+  "snapshot_sha256": "1f7991c1ff0e9047538df5eba0fa979f8f8c3a6d55b618d29dc64b91225d954d",
+  "complete": true,
+  "findings": [],
+  "test_changes": [
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/callPictureInPictureMedia.model.test.ts · uses independently reported source suspension even while the receiver’s tracks remain live; uses a fresh primary presence report when separate display suspension is omitted",
+      "before": "Проверялась независимая пауза камеры и экрана с явно заданными cameraSuspended/screenSuspended, в том числе устаревшее presence при смене источника. Последними были проверки возврата камеры и доступности native-видео, затем terminate(scope).",
+      "after": "Все прежние проверки и terminate(scope) сохранены. Новый отдельный scope получает разрешённое состояние separate:true без обоих отдельных флагов; первичная плитка после смены источника игнорирует старый отчёт, после нового идентичного videoSuspended:true становится пустой, отдельная камера остаётся живой; fresh false возвращает экран. Обратная смена источника сначала сохраняет камеру и затем учитывает новый true.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, раздел «Передача экрана и камеры»: отдельные флаги опциональны, videoSuspended описывает текущее основное видео. 045 FR-004/010 и 039-video-call-background FR-033 требуют фактической доступности отдельных источников. iter-5.json, замечание №4. В r5-red.log первичная плитка осталась с потоком при свежем true, в r5-green.log тест прошёл.",
+      "regression": "Устаревший отчёт, применённый к новому источнику, свежее сообщение true, проигнорированное при живом receiver track, ошибочная пауза отдельной камеры или неработающее возобновление делают новое ожидание ложным. Прежняя защита явно переданных отдельных флагов и native-плитки сохранена.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/mediaRobustness.model.test.ts · startAudioOnlySeparateShare, resends an unacknowledged late camera offer, allows retrying a late camera after invalid answer / receive-only answer",
+      "before": "Общий setup обеспечивал первоначальный вызов с микрофоном, позднюю доступность камеры, активный раздельный показ и sender экрана. Оба старых теста повторной попытки проверяли cameraOn:false, available:true, screenSharing:true, recvonly, живой экран; повторное включение должно послать один offer, получить sendrecv, включить дорожку и сохранить экран. Отдельный сценарий проверял повтор прежнего offer после возврата сигналинга.",
+      "after": "Общий setup получил необязательный acquireCamera, который при undefined проходит в штатный default audioOnlyGetUserMedia (возвращает свежую видеодорожку). Все прежние вызовы без второго аргумента, ожидания и последовательность сохранены. В обоих вариантах ошибки добавлена проверка текста $mediaError до и после localTracksChanged с реальным localStream и null после успешного повторного согласования.",
+      "basis": "Сравнение с точной копией review-fix-5/before-all и существующим helper audioOnlyGetUserMedia подтверждает неизменность сценариев без аргумента. review-fix-4/approved-fixes.md о сохранении активного показа и повторном включении камеры; 045 FR-006/011 и контракт Media controls требуют видимой ошибки; iter-5.json №1 требует сохранять её до повторного действия/успешного согласования. r5-red.log содержит два падения на null вместо текста, r5-green.log оба прошли.",
+      "regression": "Оба исходных варианта продолжают отклонять потерю экрана, недоступность оставленной камеры и отсутствие повторного согласования. Теперь отклоняется также потеря сообщения PiP, преждевременная очистка при обычном локальном наблюдении и оставшаяся ошибка после успешного согласования.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/mediaRobustness.model.test.ts · retries a rejected camera m-line with a new transceiver and keeps the screen slot",
+      "before": "Прежние проверки ошибки обработки SDP и направления recvonly не моделировали port 0 с остановленным слотом. Они сохранены.",
+      "after": "Новый тест задаёт camera/display MID и модулирует применение SDP m-line с портом 0: выключает и удаляет camera transceiver, его replaceTrack отклоняется InvalidStateError. Проверяет cameraOn:false, затем новый camera слот, присутствующий в PC и отличный от display и старого слота, сохранённый локальный track, отсутствие повторного вызова replaceTrack старого sender, один offer, после ответа sendrecv и cameraOn:true, прежний экран и его track.",
+      "basis": "diagnosis.md §6.1, review-fix-4/approved-fixes.md о повторном включении камеры после неудачного ответа, 045 FR-006/011. iter-5.json №3 фиксирует требования JSEP RFC 9429 §4.2.2 и WebRTC replaceTrack для остановленной m-line. Локальный mock изменяет браузерный эффект, а не модель: RED упал на повторном использовании старого объекта; GREEN прошёл.",
+      "regression": "Повторное использование остановленного sender, присоединение камеры к экранному слоту, потеря сохранённой дорожки, отсутствие offer или восстановление cameraOn при recvonly приводят к падению.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/mediaRobustness.model.test.ts · negotiates the recovered camera after a failed answer and a retry during system recovery",
+      "before": "Отдельно проверялись повтор камеры после неудачного ответа и её системное восстановление при glare. Сценарий сочетания failed SDP с завершением сохранённой камеры и действием пользователя до окончания recovery отсутствовал.",
+      "after": "Новый вариант async acquireCamera даёт первую камеру и управляемую deferred-последующую, оставляет recvonly после неудачного ответа, завершает старый track системным событием и включает камеру во время получения свежей. После resolve проверяются актуальный свежий session/camera sender track, ровно один offer, sendrecv после ответа, cameraOn:true, экран остаётся на прежнем sender.",
+      "basis": "039-video-call-background FR-007, diagnosis.md §6.1, review-fix-4/approved-fixes.md о системном восстановлении и повторном согласовании, 045 FR-006/011. iter-5.json №5. RED ожидал один offer, получено ноль; GREEN прошёл. Временная зависимость создана deferred в fake getUserMedia, реальные события модели идут штатным путём.",
+      "regression": "Восстановление только локального preview или replaceTrack при оставшемся recvonly, потеря выбранной камеры, лишнее согласование либо замена/утрата экрана отклоняются проверками; сохранены остальные проверки glare и восстановления.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/screenShare.model.test.ts · offers the active display again when answering a colliding offer fails; restores the original camera and display reservations when rollback removes adopted incoming slots",
+      "before": "Старый тест проверял rollback, повторный offer и успешный ответ/живой экран после createAnswer failure на существующем соединении, общий fake не останавливал созданные входящим offer слоты.",
+      "after": "Старый тест полностью сохранён. Новый сценарий предварительно устанавливает раздельный экран, перестраивает соединение через peerResumed и выделяет два incoming offer slot с MID; при rollback локальный mock setLocalDescription удаляет и останавливает эти слоты, сбрасывает descriptions. После ошибки проверены rollback, отсутствие stop первоначальных camera/display reservations, session identity и sender tracks обоих резервирований, один следующий offer, активное состояние показа и отсутствие stop дорожки экрана.",
+      "basis": "diagnosis.md §6.1 и контракт 045 «Передача экрана и камеры» о сохранении дорожек при перестроении и корректном принятии SDP m-line; iter-5.json №2 и RFC 9429 §5.7 задают здесь реальный эффект rollback для удалённо созданных слотов с replaceTrack. RED зафиксировал уничтожение первоначальной камеры, GREEN прошёл. Старый happy-retry дополнительно проверяет применённый повторный ответ и sendrecv.",
+      "regression": "Ранняя остановка локальных резервирований, сохранение ссылок на удалённые слоты, потеря любого sender track, отсутствие повторного offer, завершение screen track или сброс sharing не пройдут. Прежняя защита полным циклом согласования на первоначальном соединении сохранена.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/perfectNegotiation.test.ts · answers a replayed offer once while createAnswer is pending and resends the cached answer afterwards",
+      "before": "Существующие тесты различали impolite-игнорирование glare и polite-ответ с последующей выдачей собственного offer. Отдельного сценария повторного сообщения с тем же offerId не было.",
+      "after": "Существующие два теста сохранены. Новый тест останавливает реальный ход модели на асинхронном createAnswer в have-remote-offer, повторяет то же сообщение; после разрешения проверяет ровно один точный answer (callId, offerId, SDP) и одно применение offer. После ещё одного повтора требует строго [answer, answer], с неизменными счётчиками createAnswer и setRemoteDescription.",
+      "basis": "review-fix-4/approved-fixes.md требует при возврате сигналинга повторять незавершённое предложение с прежним offerId; 045 FR-013/SC-006 и 039-video-call-background FR-004. iter-5.json №6 требует не прерывать исходный ответ и повторно отправлять связанный answer. RED получил пустой список ответов, GREEN прошёл.",
+      "regression": "Отмена первоначального ответа на replay, двойное применение SDP, ошибочный offerId/SDP, создание повторного другого ответа либо отсутствие replay ответа отклоняются. Не ослаблены проверки различных коллизий.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/perfectNegotiation.test.ts · does not acquire local media again for an identical offer received during the permission prompt; frontend/src/features/videoCall/model/__tests__/mediaRecovery.model.test.ts · should answer only the latest offer when media for an old offer arrives late (не изменён)",
+      "before": "Отдельный исходный тест mediaRecovery требовал два независимых запроса медиа для разных offerId и ответ только на current при обратном порядке выдачи медиа. Для одинакового offerId при незавершённом запросе защиты не было.",
+      "after": "Дополнительный тест запускает принятый incoming call и повтор одного и того же offer дважды до завершения getUserMedia. Требует один запрос медиа, после resolve одно применение remoteDescription и ровно один answer с original offerId. Исходный latest-offer тест не менялся, включая строгий release.length === 2, порядок разрешений, SDP current и единственный answer current.",
+      "basis": "Тот же согласованный повтор сигналинга с тем же offerId и iter-5.json №6; независимая существующая гарантия последнего отличающегося предложения подтверждена оригиналом mediaRecovery.model.test.ts. r5-area.log фиксирует первоначальный регресс release.length 1 вместо 2, после исправления реализации при сохранении исходного теста r5-offer-regression.log фиксирует 63/63 прошедших в двух наборах (включая новый duplicate-before-local-media). Производственные правила различают одинаковый и новый offerId.",
+      "regression": "Запуск повторного запроса разрешения на идентичное предложение, повторная установка SDP, несвязанный/двойной ответ отклоняются новым тестом. Новое требование не стирает защиту последовательности различных offerId: изменение входа, пропускающее второй запрос или отвечающее на old, по-прежнему выявится старым тестом.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/e2e/students/video-call-pip.spec.ts · ученик и учитель показывают экран в увеличенной плитке, камера остаётся отдельной; Продолжение камеры в минимальном PiP видно и доступно с клавиатуры — воспроизведение и расположение",
+      "before": "Исходный E2E проверял увеличенную плитку экрана при двух независимых камерах в разных размерах окна и продолжал шаги остановки, повтора показа, работы обеих ролей. Входящая демонстрация до правки не проверяла заблокированную камеру в минимальном размере 240×66.",
+      "after": "Добавлен промежуточный шаг с реальным окном и живым видео камеры до вмешательства. Подменён только play конкретного элемента до клика, после pause ожидание на видимой единственной кнопке с понятным accessible name внутри нужной камеры, полностью в viewport. DOM bounding rect и реальные rect текста проверяют видимость иконки и отсутствие выступающего текста, допустимо скрыть подпись при сохранении accessible name. После Enter кнопка удалена, камера и экран снова дают живые видео с прежним cover/contain. Исходные шаги и размеры после добавленного блока сохранены.",
+      "basis": "045 FR-003/004/006/010, SC-001/003; контракт 045 continueCall и 039-video-call-background FR-009 требуют одной кнопки, возобновляющей видео и звук. review-fix-4/approved-fixes.md про размещение в заблокированной плитке. iter-5.json №7: допустим компактный значок с aria-label. r5-ui-red.log подтвердил labelFitsOrHidden:false при сохранении iconFits:true; окончательный r5-e2e.log завершился 12 passed. Проверяется реальная геометрия DOM, а не числа styled-файла.",
+      "regression": "Обрезанная кнопка, выступающая за область кнопки подпись, отсутствие видимой иконки/доступного имени, несколько кнопок, неправильная плитка и неработающее возобновление не проходят. Сохраняются существующие проверки плиток и реальных потоков после прежних действий.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/e2e/students/video-call-pip.spec.ts · Продолжение камеры в минимальном PiP видно и доступно с клавиатуры — доступность фокуса",
+      "before": "Исходный E2E не проверял видимую индикацию клавиатурного фокуса кнопки продолжения внутри плитки при минимальном размере.",
+      "after": "В новом шаге кнопка получает исходный фокус, Tab и Shift+Tab выполняют реальное перемещение клавиатурой, затем toBeFocused и проверка :focus-visible вместе с ненулевым outline и внутренним расположением проверяют стили вычисленного DOM. Enter выполняет действие, после которого кнопка исчезает и возобновляется живое видео.",
+      "basis": "045 FR-003, SC-003; 039-call-fullscreen FR-004/008/012 о видимом фокусе и работающем возобновлении. iter-5.json №8 требует внутренний видимый контур в компактной кнопке. r5-ui-red.log подтвердил keyboardFocusVisible:false при фактической фокусировке; итоговый E2E, r5-e2e.log — 12 passed.",
+      "regression": "Кнопка вне последовательности Tab, невидимый клавиатурный фокус либо отсутствующий внутренний контур и действие Enter без возобновления видео приводят к падению.",
+      "verdict": "justified"
+    }
+  ]
+}

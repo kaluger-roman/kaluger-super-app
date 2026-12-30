@@ -702,6 +702,80 @@ test.describe(
         await expectLargerShare(peerSharePip, "Пётр Демонстрация", "student");
         await peerSharePip.setViewportSize({ width: 240, height: 320 });
         await expectLargerShare(peerSharePip, "Пётр Демонстрация", "student");
+        await test.step("Продолжение камеры в минимальном PiP видно и доступно с клавиатуры", async () => {
+          await peerSharePip.setViewportSize({ width: 240, height: 66 });
+          const camera = participantTile(peerSharePip, "Пётр Демонстрация");
+          await expectLiveVideo(camera, false, "cover");
+          // Model a browser requiring a gesture for this video alone, leaving screen and audio running.
+          await camera.evaluate((tile) => {
+            const video = tile.querySelector("video");
+            if (!video || !video.parentElement) throw new Error("Missing peer camera");
+            const originalPlay = video.play;
+            video.play = () =>
+              Promise.reject(new DOMException("User gesture needed", "NotAllowedError"));
+            video.parentElement.addEventListener(
+              "click",
+              () => {
+                video.play = originalPlay;
+              },
+              { capture: true, once: true }
+            );
+            video.pause();
+          });
+          const resume = camera.getByRole("button", { name: "Продолжить звонок" });
+          await expect(resume).toBeVisible();
+          await expect(resume).toBeInViewport({ ratio: 1 });
+          await expect(peerSharePip.getByRole("button", { name: "Продолжить звонок" })).toHaveCount(
+            1
+          );
+          await resume.focus();
+          await peerSharePip.keyboard.press("Tab");
+          await peerSharePip.keyboard.press("Shift+Tab");
+          await expect(resume).toBeFocused();
+          await expect
+            .poll(() =>
+              resume.evaluate((button) => {
+                const bounds = button.getBoundingClientRect();
+                const icon = button.querySelector("svg")?.getBoundingClientRect();
+                const inside = (rect: DOMRect | DOMRectReadOnly) =>
+                  rect.left >= bounds.left - 1 &&
+                  rect.right <= bounds.right + 1 &&
+                  rect.top >= bounds.top - 1 &&
+                  rect.bottom <= bounds.bottom + 1;
+                const text = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+                const labelRects: DOMRect[] = [];
+                for (let node = text.nextNode(); node; node = text.nextNode()) {
+                  if (!node.textContent?.trim()) continue;
+                  const range = document.createRange();
+                  range.selectNodeContents(node);
+                  labelRects.push(
+                    ...Array.from(range.getClientRects()).filter(
+                      (rect) => rect.width > 0 && rect.height > 0
+                    )
+                  );
+                }
+                const style = getComputedStyle(button);
+                return {
+                  iconFits: Boolean(icon && icon.width > 0 && icon.height > 0 && inside(icon)),
+                  labelFitsOrHidden: labelRects.every(inside),
+                  keyboardFocusVisible:
+                    button.matches(":focus-visible") &&
+                    style.outlineStyle !== "none" &&
+                    parseFloat(style.outlineWidth) >= 1 &&
+                    parseFloat(style.outlineOffset) <= 0,
+                };
+              })
+            )
+            .toEqual({ iconFits: true, labelFitsOrHidden: true, keyboardFocusVisible: true });
+          await peerSharePip.keyboard.press("Enter");
+          await expect(resume).toHaveCount(0);
+          await expectLiveVideo(camera, false, "cover");
+          await expectLiveVideo(
+            peerSharePip.getByRole("group", { name: "Демонстрация экрана" }),
+            false,
+            "contain"
+          );
+        });
         await peerSharePip.setViewportSize({ width: 480, height: 270 });
         await expectFiveControls(peerSharePip);
         await studentPage.getByRole("button", { name: "Остановить демонстрацию экрана" }).click();
@@ -734,16 +808,59 @@ test.describe(
           false,
           "cover"
         );
+        const beforeCameraOff = await Promise.all([
+          participantTile(selfSharePip, tutor.credentials.name).boundingBox(),
+          participantTile(selfSharePip, "Вы").boundingBox(),
+        ]);
         await selfSharePip.getByRole("button", { name: "Выключить камеру" }).click();
         await expect(studentPage.getByRole("button", { name: "Включить камеру" })).toBeVisible();
         await expect(
           participantTile(selfSharePip, "Вы").getByText("Камера выключена")
         ).toBeVisible();
+        await expectEqualTiles(selfSharePip, tutor.credentials.name, true);
+        await expect
+          .poll(() =>
+            Promise.all([
+              participantTile(selfSharePip, tutor.credentials.name).boundingBox(),
+              participantTile(selfSharePip, "Вы").boundingBox(),
+            ])
+          )
+          .toEqual(beforeCameraOff);
+        await expectLiveVideo(
+          participantTile(selfSharePip, tutor.credentials.name),
+          false,
+          "cover"
+        );
+        await expectOriginalFrame(participantTile(selfSharePip, tutor.credentials.name), "tutor");
         await expectLiveVideo(page.getByTestId("remote-stage"), false, "contain");
         await expectOriginalFrame(page.getByTestId("remote-stage"), "student", true);
         await selfSharePip.getByRole("button", { name: "Вернуться к звонку" }).click();
         await expectPipClosed(studentPage, selfSharePip);
         await expectLiveVideo(page.getByTestId("remote-stage"), false, "contain");
+        const reopenedStudentPip = await openPip(studentPage);
+        await reopenedStudentPip.setViewportSize({ width: 240, height: 320 });
+        await expect(
+          reopenedStudentPip.getByRole("group", { name: "Участники звонка" })
+        ).toHaveAttribute("data-share-side", "self");
+        await expect(
+          reopenedStudentPip.getByRole("group", { name: "Демонстрация экрана" })
+        ).toHaveCount(0);
+        await expect(
+          participantTile(reopenedStudentPip, "Вы").getByText("Камера выключена")
+        ).toBeVisible();
+        await expectEqualTiles(reopenedStudentPip, tutor.credentials.name, true);
+        await expectLiveVideo(
+          participantTile(reopenedStudentPip, tutor.credentials.name),
+          false,
+          "cover"
+        );
+        await expectOriginalFrame(
+          participantTile(reopenedStudentPip, tutor.credentials.name),
+          "tutor"
+        );
+        await expectFiveControls(reopenedStudentPip);
+        await reopenedStudentPip.getByRole("button", { name: "Вернуться к звонку" }).click();
+        await expectPipClosed(studentPage, reopenedStudentPip);
         await studentPage.getByRole("button", { name: "Включить камеру" }).click();
         await expectSharedCallViews(studentPage, "student", "student");
         await expectSharedCallViews(page, "tutor", "student");
@@ -819,6 +936,18 @@ test.describe(
         await expectSharedCallViews(page, "tutor", "tutor");
         await expectSharedCallViews(studentPage, "student", "tutor");
         const stopPip = await openPip(page);
+        await stopPip.setViewportSize({ width: 480, height: 270 });
+        await expect(stopPip.getByRole("group", { name: "Участники звонка" })).toHaveAttribute(
+          "data-share-side",
+          "self"
+        );
+        await expect(stopPip.getByRole("group", { name: "Демонстрация экрана" })).toHaveCount(0);
+        await expectEqualTiles(stopPip, "Пётр Демонстрация");
+        await expectLiveVideo(participantTile(stopPip, "Вы"), true, "cover");
+        await expectLiveVideo(participantTile(stopPip, "Пётр Демонстрация"), false, "cover");
+        await expectOriginalFrame(participantTile(stopPip, "Вы"), "tutor");
+        await expectOriginalFrame(participantTile(stopPip, "Пётр Демонстрация"), "student");
+        await expectFiveControls(stopPip);
         await stopPip.getByRole("button", { name: "Остановить демонстрацию экрана" }).click();
         await expect(page.getByRole("button", { name: "Демонстрация экрана" })).toBeVisible();
         await stopPip.close();

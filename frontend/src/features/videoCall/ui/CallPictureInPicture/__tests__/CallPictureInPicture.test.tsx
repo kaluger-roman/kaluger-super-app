@@ -29,6 +29,7 @@ import {
 import {
   connectCallerSession,
   installTransport,
+  receive,
   resetCallFlow,
   settleMicrotasks,
 } from "../../../model/__tests__/callFlow";
@@ -91,7 +92,8 @@ describe("CallPictureInPicture", () => {
     expect(shared.paused).toBe(true);
     await act(async () => await allSettled(peerAudioModel.peerAudioBlocked, { scope }));
     playback.allow();
-    await userEvent.click(resume);
+    expect(resume).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Продолжить звонок" }));
     expect(camera.paused).toBe(false);
     expect(shared.paused).toBe(false);
     expect(screen.queryByRole("button", { name: "Продолжить звонок" })).not.toBeInTheDocument();
@@ -167,8 +169,10 @@ describe("CallPictureInPicture", () => {
 
   it("starts capture synchronously in the call, shows failure in PiP and can retry and stop", async () => {
     const stream = createFakeStream(["video"]);
+    const waiting = createFakeStream(["video"]);
     const picker = vi.fn(async () => stream);
     picker.mockRejectedValueOnce(new DOMException("busy", "NotReadableError"));
+    picker.mockResolvedValueOnce(waiting);
     const adapter = createFakeAdapter({ getDisplayMedia: picker });
     setWebRtcAdapter({ ...adapter, createMediaStream: createDomMediaStream });
     await connectCallerSession("share-from-pip");
@@ -191,6 +195,26 @@ describe("CallPictureInPicture", () => {
     fireEvent.click(start);
     await act(settleMicrotasks);
     expect(screen.queryByText("Не удалось начать демонстрацию экрана")).not.toBeInTheDocument();
+    expect(readStore(callModel.$screenStream)).toBeNull();
+    const cancel = screen.getByRole("button", { name: "Отменить демонстрацию экрана" });
+    expect(cancel).toBeEnabled();
+    fireEvent.click(cancel);
+    await act(settleMicrotasks);
+    expect(waiting.getVideoTracks()[0].stop).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Демонстрация экрана" }));
+    await act(settleMicrotasks);
+    await act(async () => {
+      receive({
+        type: "call_media_state",
+        callId: "share-from-pip",
+        micOn: true,
+        cameraOn: true,
+        cameraAvailable: true,
+        screenSharing: false,
+        screenSharingSeparate: false,
+      });
+      await settleMicrotasks();
+    });
     expect(readStore(callModel.$screenStream)).toBe(stream);
     expect(screen.getByLabelText("Видео: Вы")).toHaveAttribute("data-mirrored", "true");
     fireEvent.click(screen.getByRole("button", { name: "Остановить демонстрацию экрана" }));

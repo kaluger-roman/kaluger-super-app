@@ -27,7 +27,10 @@ export const StageBox = styled(Box)<{ $fullscreen: boolean; $sharing: boolean }>
 );
 
 const cameraBox = { minWidth: 0, minHeight: 0, height: "100%", width: "100%", gridArea: "peer" };
-export const PeerCamera = styled(Box)(cameraBox);
+export const PeerCamera = styled(Box)<{ $fullscreen: boolean }>(({ $fullscreen }) => ({
+  ...cameraBox,
+  touchAction: $fullscreen ? "none" : "manipulation",
+}));
 export const LocalScreen = styled(Box)({
   ...cameraBox,
   gridArea: "screen",
@@ -52,7 +55,7 @@ export const RemoteWrap = styled(Box)<RemoteWrapProps>(
     maxHeight: "100%",
     minHeight: 0,
     minWidth: 0,
-    ...($screen && { gridArea: "screen", "& > div": { minHeight: 0 } }),
+    ...($screen && { gridArea: "screen" }),
     ...($compact && cameraBox),
     // A double tap toggles the mode instead of zooming the page, and taps are not delayed. In the
     // mode a pinch must not zoom the page either: only a shared screen zooms, inside the video.

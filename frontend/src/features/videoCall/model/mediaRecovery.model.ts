@@ -18,6 +18,7 @@ import {
   updateIceConfig,
 } from "./mediaRecovery.helpers";
 import type { IceRestartParams, RecoveryCheck } from "./mediaRecovery.types";
+import * as negotiationModel from "./negotiation.model";
 import * as peerConnectionModel from "./peerConnection.model";
 import * as peerSessionModel from "./peerSession.model";
 import * as peerStateModel from "./peerState.model";
@@ -123,7 +124,7 @@ sample({
     resumeSendModel.returnedWithoutAcknowledgement,
     mediaUp.map(({ callId }) => callId),
   ],
-  target: peerConnectionModel.resendStartingScreenOfferFx,
+  target: negotiationModel.resendPendingVideoOfferFx,
 });
 // A restart offer while the server is handling a return can reach a peer that already reloaded.
 // Check the connection on acknowledgement, once any missed request to rebuild has arrived.

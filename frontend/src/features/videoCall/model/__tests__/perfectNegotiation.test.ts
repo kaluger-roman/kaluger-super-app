@@ -5,6 +5,7 @@ import { callModel } from "../index";
 import type { CallSignalingInbound } from "../signaling.types";
 import { getSession, setWebRtcAdapter } from "../webrtc.helpers";
 import {
+  connectCallerSession,
   installTransport,
   receive,
   resetCallFlow,
@@ -13,7 +14,7 @@ import {
   startCallerSession,
 } from "./callFlow";
 import { createFakeAdapter, createFakeStream } from "./fakeWebrtc";
-import type { FakeAdapter } from "./fakeWebrtc";
+import type { FakeAdapter, FakeStream } from "./fakeWebrtc";
 
 describe("features/videoCall perfect negotiation (glare)", () => {
   let sent: CallSignalingInbound[];
@@ -42,6 +43,90 @@ describe("features/videoCall perfect negotiation (glare)", () => {
 
     expect(sent.find((m) => m.type === "webrtc_answer")).toBeUndefined();
     expect(getSession("c-impolite")?.ignoreOffer).toBe(true);
+  });
+
+  it("answers a replayed offer once while createAnswer is pending and resends the cached answer afterwards", async () => {
+    const adapter = createFakeAdapter();
+    setWebRtcAdapter(adapter);
+    const callId = "replayed-offer";
+    await connectCallerSession(callId);
+    const pc = adapter.peerConnections[0];
+    let finishAnswer: (answer: RTCSessionDescriptionInit) => void = () => undefined;
+    pc.createAnswer.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishAnswer = resolve;
+        })
+    );
+    const offer = {
+      type: "webrtc_offer" as const,
+      callId,
+      offerId: "same-offer",
+      sdp: { type: "offer" as const, sdp: "late-camera" },
+    };
+    sent.length = 0;
+    pc.setRemoteDescription.mockClear();
+    receive(offer);
+    await settleMicrotasks();
+    expect(pc.createAnswer).toHaveBeenCalledTimes(1);
+    expect(pc.signalingState).toBe("have-remote-offer");
+    receive(offer);
+    await settleMicrotasks();
+    finishAnswer({ type: "answer", sdp: "accepted-camera" });
+    await settleMicrotasks();
+    const answer = {
+      type: "webrtc_answer",
+      callId,
+      offerId: "same-offer",
+      sdp: { type: "answer", sdp: "accepted-camera" },
+    };
+    expect(sent.filter(({ type }) => type === "webrtc_answer")).toEqual([answer]);
+    expect(pc.setRemoteDescription).toHaveBeenCalledTimes(1);
+
+    receive(offer);
+    await settleMicrotasks();
+    expect(sent.filter(({ type }) => type === "webrtc_answer")).toEqual([answer, answer]);
+    expect(pc.createAnswer).toHaveBeenCalledTimes(1);
+    expect(pc.setRemoteDescription).toHaveBeenCalledTimes(1);
+
+    receive({ ...offer, offerId: "newer-offer", sdp: { type: "offer", sdp: "newer" } });
+    await settleMicrotasks();
+    expect(pc.setRemoteDescription).toHaveBeenCalledTimes(2);
+    expect(sent.filter(({ type }) => type === "webrtc_answer")).toHaveLength(3);
+    receive(offer);
+    await settleMicrotasks();
+    expect(pc.setRemoteDescription).toHaveBeenCalledTimes(2);
+    expect(sent.filter(({ type }) => type === "webrtc_answer")).toHaveLength(3);
+  });
+
+  it("does not acquire local media again for an identical offer received during the permission prompt", async () => {
+    let resolveMedia: (stream: FakeStream) => void = () => undefined;
+    const adapter = createFakeAdapter({
+      getUserMedia: () =>
+        new Promise((resolve) => {
+          resolveMedia = resolve;
+        }),
+    });
+    setWebRtcAdapter(adapter);
+    const callId = "duplicate-before-local-media";
+    receive({ type: "call_incoming", callId, callerName: "Анна", lesson: null, iceServers: [] });
+    callModel.acceptCall();
+    const offer = {
+      type: "webrtc_offer" as const,
+      callId,
+      offerId: "initial-offer",
+      sdp: { type: "offer" as const, sdp: "initial" },
+    };
+    receive(offer);
+    receive(offer);
+    await settleMicrotasks();
+    expect(adapter.getUserMedia).toHaveBeenCalledTimes(1);
+    resolveMedia(createFakeStream());
+    await settleMicrotasks();
+    expect(adapter.peerConnections[0].setRemoteDescription).toHaveBeenCalledTimes(1);
+    expect(sent.filter(({ type }) => type === "webrtc_answer")).toEqual([
+      expect.objectContaining({ offerId: "initial-offer" }),
+    ]);
   });
 
   it("should answer a glaring offer on the polite side and then resend its own offer", async () => {

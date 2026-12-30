@@ -3,7 +3,6 @@ import { useRef } from "react";
 
 import { useUnit } from "effector-react";
 
-import { isContinueCallShown } from "./VideoTile.helpers";
 import {
   useCallVideoPlayback,
   usePeerVideoRegistration,
@@ -18,7 +17,6 @@ import {
   callPictureInPictureLifecycleModel,
   callPictureInPictureMediaModel,
   callZoomModel,
-  peerAudioModel,
   peerViewModel,
 } from "../../model";
 import { shouldMirrorCamera } from "../../videoCall.helpers";
@@ -33,6 +31,7 @@ type CallVideoProps = {
   isPeer: boolean;
   isSelf: boolean;
   ariaLabel: string;
+  videoInterrupted?: boolean;
 };
 
 export const CallVideo: FC<CallVideoProps> = ({
@@ -43,22 +42,14 @@ export const CallVideo: FC<CallVideoProps> = ({
   isPeer,
   isSelf,
   ariaLabel,
+  videoInterrupted = false,
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const { isBlocked, resume } = useCallVideoPlayback(videoRef, stream);
-  const isPeerAudioBlocked = useUnit(peerAudioModel.$peerAudioBlocked);
   const isPeerInterrupted = useUnit(peerViewModel.$isPeerInterrupted);
-  const { continueCallClicked } = useUnit({
-    continueCallClicked: peerAudioModel.continueCallClicked,
-  });
-  const showContinue = isContinueCallShown({
-    videoBlocked: (!hidden || isPeer) && isBlocked,
-    soundBlocked: isPeer && isPeerAudioBlocked,
-    interrupted: isPeer && isPeerInterrupted,
-  });
-  const grouped = useCallPlaybackParticipant(
+  const continueCall = useCallPlaybackParticipant(
     resume,
-    (!hidden || isPeer) && isBlocked && !(isPeer && isPeerInterrupted)
+    (!hidden || isPeer) && isBlocked && !videoInterrupted && !(isPeer && isPeerInterrupted)
   );
   const zoomAvailable = useUnit(callZoomModel.$isZoomAvailable);
   const zoomable = zoomAvailable && fit === "contain";
@@ -102,14 +93,7 @@ export const CallVideo: FC<CallVideoProps> = ({
         $grabbable={grabbable}
         $mirrored={mirrored}
       />
-      {!grouped && showContinue && (
-        <ContinueCallOverlay
-          onContinue={() => {
-            resume();
-            continueCallClicked();
-          }}
-        />
-      )}
+      {continueCall && <ContinueCallOverlay onContinue={continueCall} />}
     </>
   );
 };

@@ -20,14 +20,14 @@ export const CallPlaybackGroup: FC<CallPlaybackGroupProps> = ({
 }) => {
   const peerAudioBlocked = useUnit(peerAudioModel.$peerAudioBlocked);
   const entries = useRef(new Set<PlaybackEntry>());
-  const [videoBlocked, setVideoBlocked] = useState(false);
+  const [blockedVideoId, setBlockedVideoId] = useState<string | null>(null);
   const updateBlocked = useCallback(
-    () => setVideoBlocked(Array.from(entries.current).some((entry) => entry.blocked)),
+    () => setBlockedVideoId(Array.from(entries.current).find((entry) => entry.blocked)?.id ?? null),
     []
   );
   const register = useCallback(
-    (resume: () => void) => {
-      const entry = { resume, blocked: false };
+    (id: string, resume: () => void) => {
+      const entry = { id, resume, blocked: false };
       entries.current.add(entry);
       return {
         setBlocked: (blocked: boolean) => {
@@ -42,18 +42,21 @@ export const CallPlaybackGroup: FC<CallPlaybackGroupProps> = ({
     },
     [updateBlocked]
   );
-  const context = useMemo(() => ({ register }), [register]);
-  const continueCall = () => {
+  const continueCall = useCallback(() => {
     entries.current.forEach(({ resume }) => resume());
     onContinueAudio();
-  };
+  }, [onContinueAudio]);
+  // Sound belongs to the whole call; a video-only refusal belongs to one blocked tile.
+  const videoPromptId = peerAudioBlocked ? null : blockedVideoId;
+  const context = useMemo(
+    () => ({ register, videoPromptId, continueCall }),
+    [register, videoPromptId, continueCall]
+  );
 
   return (
     <CallPlaybackContext.Provider value={context}>
       {children}
-      {(videoBlocked || peerAudioBlocked) && (
-        <ContinueCallOverlay compact={compact} onContinue={continueCall} />
-      )}
+      {peerAudioBlocked && <ContinueCallOverlay compact={compact} onContinue={continueCall} />}
     </CallPlaybackContext.Provider>
   );
 };

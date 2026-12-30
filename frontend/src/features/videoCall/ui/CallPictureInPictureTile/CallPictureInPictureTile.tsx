@@ -3,39 +3,30 @@ import { useRef } from "react";
 
 import {
   MicOff as MicOffIcon,
-  PlayArrow as PlayArrowIcon,
   ScreenShare as ScreenShareIcon,
   VideocamOff as VideocamOffIcon,
 } from "@mui/icons-material";
 import { Tooltip } from "@mui/material";
-import { useUnit } from "effector-react";
 
 import * as Styled from "./CallPictureInPictureTile.styled";
-import { callPictureInPictureLifecycleModel, peerAudioModel } from "../../model";
-import type { CallPictureInPictureParticipant, PictureInPictureTicket } from "../../model";
+import type { CallPictureInPictureParticipant } from "../../model";
 import { CONNECTING_TEXT, STUDENT_MIC_SUSPENDED_TEXT } from "../../videoCall.constants";
 import { CallAvatar } from "../CallAvatar";
 import { useCallPlaybackParticipant } from "../CallPlaybackGroup";
+import { ContinueCallOverlay } from "../ContinueCallOverlay";
 import { useCallVideoPlayback } from "../VideoTile";
 
 type CallPictureInPictureTileProps = {
   participant: CallPictureInPictureParticipant;
-  ticket: PictureInPictureTicket;
 };
 
-export const CallPictureInPictureTile: FC<CallPictureInPictureTileProps> = ({
-  participant,
-  ticket,
-}) => {
+export const CallPictureInPictureTile: FC<CallPictureInPictureTileProps> = ({ participant }) => {
   const { name, media, isSelf, mirrorCamera, videoStatus, audioStatus, stream, videoKind } =
     participant;
   const videoRef = useRef<HTMLVideoElement>(null);
   const { isBlocked, resume } = useCallVideoPlayback(videoRef, stream);
-  const peerSoundBlocked = useUnit(peerAudioModel.$peerAudioBlocked);
-  const actionRequested = useUnit(callPictureInPictureLifecycleModel.actionRequested);
   const sharing = media.screenSharing || videoKind === "screen";
-  const grouped = useCallPlaybackParticipant(resume, Boolean(stream) && isBlocked);
-  const needsContinue = (Boolean(stream) && isBlocked) || (!sharing && !isSelf && peerSoundBlocked);
+  const continueCall = useCallPlaybackParticipant(resume, Boolean(stream) && isBlocked);
   const placeholderText =
     videoStatus ?? (media.cameraAvailable ? "Камера выключена" : "Камера недоступна");
 
@@ -71,17 +62,7 @@ export const CallPictureInPictureTile: FC<CallPictureInPictureTileProps> = ({
             </Styled.PlaceholderLabel>
           </Styled.Placeholder>
         )}
-        {!grouped && needsContinue && (
-          <Styled.ContinueButton
-            onClick={() => {
-              resume();
-              actionRequested({ ticket, action: "continue" });
-            }}
-          >
-            <PlayArrowIcon />
-            Продолжить звонок
-          </Styled.ContinueButton>
-        )}
+        {continueCall && <ContinueCallOverlay compact onContinue={continueCall} />}
       </Styled.Content>
       <Styled.Caption>
         <Styled.NameLine>

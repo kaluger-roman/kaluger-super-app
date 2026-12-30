@@ -44,6 +44,7 @@ export const TileContent: FC<TileContentProps> = ({ name, media, stream, config,
           layout={getVideoLayout(kind, config, shortStage)}
           isPeer={config.isPeer}
           isSelf={config.selfAvatar}
+          videoInterrupted={Boolean(videoStatus)}
           ariaLabel={kind === "screen" ? `Демонстрация экрана: ${name}` : `Видео: ${name}`}
         />
       )}

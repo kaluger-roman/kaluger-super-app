@@ -6,6 +6,7 @@ import { CALL_ROLES, DEFAULT_PEER_PRESENCE, NO_TRACK_MUTES } from "./callPresenc
 import {
   getBackgroundMediaCapability,
   isSameTrackMutes,
+  primaryVideoSuspended,
   readInitialVisibility,
   readLocalTrackMutes,
   reportPresence,
@@ -37,6 +38,19 @@ export const $shownPeerPresence = combine(
   $mediaConnectionLost,
   callModel.$callPhase,
   toShownPeerPresence
+);
+// On entering or leaving a separate display, the last primary presence can still describe
+// the previous source. The next actual report belongs to the current source, even if its flag
+// has not changed. Legacy single-track clients retain their original presence semantics.
+const $peerSeparateDisplay = callModel.$peerMediaState.map(
+  (media) => media.screenSharing && media.screenSharingSeparate === true
+);
+const $hasCurrentPrimaryReport = createStore(true);
+export const $primaryVideoSuspended = combine(
+  callModel.$peerMediaState,
+  $shownPeerPresence,
+  $hasCurrentPrimaryReport,
+  primaryVideoSuspended
 );
 
 export const visibilityChanged = createEvent<boolean>();
@@ -130,6 +144,18 @@ sample({
 });
 
 sample({ clock: peerPresenceReceived, target: $peerPresence });
+sample({ clock: $peerSeparateDisplay.updates, fn: () => false, target: $hasCurrentPrimaryReport });
+sample({ clock: peerPresenceReceived, fn: () => true, target: $hasCurrentPrimaryReport });
+sample({
+  clock: [
+    callModel.callStarted,
+    callModel.incomingCallReceived,
+    callModel.callRestored,
+    callModel.callTerminated,
+  ],
+  fn: () => true,
+  target: $hasCurrentPrimaryReport,
+});
 sample({
   clock: [callModel.callStarted, callModel.incomingCallReceived, callModel.callTerminated],
   fn: () => DEFAULT_PEER_PRESENCE,

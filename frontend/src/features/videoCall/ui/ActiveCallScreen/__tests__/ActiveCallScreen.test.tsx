@@ -31,6 +31,11 @@ import { ActiveCallScreen } from "../ActiveCallScreen";
 
 const PEER_NAME = "Иван Смирнов";
 
+const installTestPipMediaAdapter = () => {
+  onTestFinished(resetWebRtcAdapter);
+  installPipMediaAdapter();
+};
+
 type ScreenOptions = {
   callId?: string | null;
   peerSharing?: boolean;
@@ -205,7 +210,7 @@ describe("ActiveCallScreen", () => {
   });
 
   it("keeps a single connecting message while the attached peer stream has no video track", async () => {
-    installPipMediaAdapter();
+    installTestPipMediaAdapter();
     const { scope } = renderScreen({ callId: "call-connecting", phase: "connecting" });
     const local = createDomMediaStream();
     local.addTrack(createFakeTrack("audio") as unknown as MediaStreamTrack);
@@ -226,12 +231,11 @@ describe("ActiveCallScreen", () => {
           params: { address: { callId: "call-connecting", role: "tutor" }, signal: null },
         });
       });
-      resetWebRtcAdapter();
     }
   });
 
   it("resumes both incoming videos and audio with one continuation during screen sharing", async () => {
-    installPipMediaAdapter();
+    installTestPipMediaAdapter();
     const playback = stubIndependentMediaPlayback();
     onTestFinished(() => {
       vi.restoreAllMocks();
@@ -274,12 +278,11 @@ describe("ActiveCallScreen", () => {
           params: { address: { callId: "blocked-display", role: "tutor" }, signal: null },
         });
       });
-      resetWebRtcAdapter();
     }
   });
 
   it("offers a continuation for blocked peer audio before a separate display arrives without a camera", async () => {
-    installPipMediaAdapter();
+    installTestPipMediaAdapter();
     const playback = stubIndependentMediaPlayback();
     onTestFinished(() => {
       vi.restoreAllMocks();
@@ -315,12 +318,11 @@ describe("ActiveCallScreen", () => {
           params: { address: { callId: "audio-wait-display", role: "tutor" }, signal: null },
         });
       });
-      resetWebRtcAdapter();
     }
   });
 
   it("shows a waiting display tile instead of duplicating the live peer camera", async () => {
-    installPipMediaAdapter();
+    installTestPipMediaAdapter();
     const { scope } = renderScreen({
       callId: "call-display-wait",
       phase: "connecting",
@@ -349,7 +351,6 @@ describe("ActiveCallScreen", () => {
           params: { address: { callId: "call-display-wait", role: "tutor" }, signal: null },
         });
       });
-      resetWebRtcAdapter();
     }
   });
 
@@ -373,6 +374,52 @@ describe("ActiveCallScreen", () => {
     expect(
       screen.getByText("Микрофон ученика приостановлен — ученик свернул приложение")
     ).toBeInTheDocument();
+  });
+
+  it("keeps the interrupted peer status uncovered when only the own camera needs a continuation", async () => {
+    installTestPipMediaAdapter();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const playback = stubIndependentMediaPlayback((element) => element.tagName === "AUDIO");
+    const callId = "own-camera-blocked-peer-interrupted";
+    const { scope } = renderScreen({
+      callId,
+      peerPresence: { presence: "background", audioSuspended: false, videoSuspended: true },
+    });
+    const local = createDomMediaStream();
+    const remote = createDomMediaStream();
+    local.addTrack(createFakeTrack("video") as unknown as MediaStreamTrack);
+    remote.addTrack(createFakeTrack("audio") as unknown as MediaStreamTrack);
+    remote.addTrack(createFakeTrack("video") as unknown as MediaStreamTrack);
+    try {
+      await act(async () => {
+        await allSettled(callModel.localMediaAttached, {
+          scope,
+          params: { localStream: local, remoteStream: remote },
+        });
+      });
+      const peer = screen.getByTestId("remote-stage");
+      const own = screen.getByTestId("local-pip");
+      const prompt = await screen.findByRole("button", { name: /продолжить звонок/i });
+      expect(screen.getAllByRole("button", { name: /продолжить звонок/i })).toEqual([prompt]);
+      expect(within(peer).getByText("Ученик свернул приложение")).toBeVisible();
+      expect(screen.getByTestId("peer-audio")).toHaveProperty("paused", false);
+      expect(within(own).getByRole("button", { name: /продолжить звонок/i })).toBe(prompt);
+
+      playback.allow();
+      await userEvent.click(prompt);
+      expect(own.querySelector("video")).toHaveProperty("paused", false);
+      expect(within(peer).getByText("Ученик свернул приложение")).toBeVisible();
+      expect(screen.queryByRole("button", { name: /продолжить звонок/i })).not.toBeInTheDocument();
+    } finally {
+      await act(async () => {
+        await allSettled(callModel.callTerminated, {
+          scope,
+          params: { address: { callId, role: "tutor" }, signal: null },
+        });
+      });
+    }
   });
 
   it("should never tell the student that the tutor minimized the app (FR-032)", () => {
@@ -443,7 +490,7 @@ describe("ActiveCallScreen", () => {
   });
 
   it("shows a known video interruption before peer presence changes and restores the same tile", async () => {
-    installPipMediaAdapter();
+    installTestPipMediaAdapter();
     const { scope } = renderScreen({ callId: "call-interrupted" });
     const local = createDomMediaStream();
     const remote = createDomMediaStream();
@@ -476,7 +523,6 @@ describe("ActiveCallScreen", () => {
           params: { address: { callId: "call-interrupted", role: "tutor" }, signal: null },
         });
       });
-      resetWebRtcAdapter();
     }
   });
 
@@ -485,7 +531,7 @@ describe("ActiveCallScreen", () => {
     onTestFinished(() => {
       vi.useRealTimers();
     });
-    installPipMediaAdapter();
+    installTestPipMediaAdapter();
     const { scope } = renderScreen({ callId: "interrupted-own-devices" });
     const local = createDomMediaStream();
     const remote = createDomMediaStream();
@@ -528,7 +574,6 @@ describe("ActiveCallScreen", () => {
         await vi.runAllTimersAsync();
         await ending;
       });
-      resetWebRtcAdapter();
     }
   });
 
@@ -538,7 +583,7 @@ describe("ActiveCallScreen", () => {
   ])(
     "shows interruption of the own $source in the regular call and restores its preview",
     async ({ source, status }) => {
-      installPipMediaAdapter();
+      installTestPipMediaAdapter();
       const { scope } = renderScreen({ callId: "interrupted-own-video" });
       const local = createDomMediaStream();
       const remote = createDomMediaStream();
@@ -588,7 +633,6 @@ describe("ActiveCallScreen", () => {
             params: { address: { callId: "interrupted-own-video", role: "tutor" }, signal: null },
           });
         });
-        resetWebRtcAdapter();
       }
     }
   );
@@ -598,7 +642,7 @@ describe("ActiveCallScreen", () => {
     onTestFinished(() => {
       vi.useRealTimers();
     });
-    installPipMediaAdapter();
+    installTestPipMediaAdapter();
     const { scope } = renderScreen({ callId: "call-interrupted-share", peerSharing: true });
     const local = createDomMediaStream();
     const remote = createDomMediaStream();
@@ -641,7 +685,6 @@ describe("ActiveCallScreen", () => {
         await vi.runAllTimersAsync();
         await ending;
       });
-      resetWebRtcAdapter();
     }
   });
 
@@ -740,6 +783,43 @@ describe("ActiveCallScreen", () => {
     await userEvent.dblClick(screen.getByTestId("remote-stage"));
     expect(isFullscreen(scope)).toBe(false);
   });
+
+  it.each(["mouse", "touch"])(
+    "switches fullscreen from the separate peer camera during incoming sharing by %s",
+    async (pointer) => {
+      installTestPipMediaAdapter();
+      const callId = "double-press-peer-camera";
+      const { scope } = renderScreen({ callId, peerSharing: true, peerSharingSeparate: true });
+      const remote = createDomMediaStream();
+      remote.addTrack(createFakeTrack("video") as unknown as MediaStreamTrack);
+      try {
+        await act(async () => {
+          await allSettled(callModel.localMediaAttached, {
+            scope,
+            params: { localStream: createDomMediaStream(), remoteStream: remote },
+          });
+        });
+        const camera = screen.getByTestId("peer-camera").querySelector("video");
+        if (!camera) throw new Error("Expected the separate peer camera");
+        expect(camera).toBeVisible();
+        for (const fullscreen of [true, false]) {
+          if (pointer === "mouse") await userEvent.dblClick(camera);
+          else {
+            tap(camera);
+            tap(camera);
+          }
+          expect(isFullscreen(scope)).toBe(fullscreen);
+        }
+      } finally {
+        await act(async () => {
+          await allSettled(callModel.callTerminated, {
+            scope,
+            params: { address: { callId, role: "tutor" }, signal: null },
+          });
+        });
+      }
+    }
+  );
 
   it("should not switch back when the second press of a double click on the button hits the video", () => {
     const { scope } = renderScreen();

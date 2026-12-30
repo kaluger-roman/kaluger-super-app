@@ -40,11 +40,9 @@ export const CallPictureInPicture: FC<CallPictureInPictureProps> = ({ ticket }) 
           compact
           onContinueAudio={() => actionRequested({ ticket, action: "continue" })}
         >
-          {shareSide === "peer" && (
-            <CallPictureInPictureTile participant={display} ticket={ticket} />
-          )}
-          <CallPictureInPictureTile participant={peer} ticket={ticket} />
-          <CallPictureInPictureTile participant={self} ticket={ticket} />
+          {shareSide === "peer" && <CallPictureInPictureTile participant={display} />}
+          <CallPictureInPictureTile participant={peer} />
+          <CallPictureInPictureTile participant={self} />
         </CallPlaybackGroup>
       </Styled.Tiles>
       <CallPictureInPictureControls ticket={ticket} />

@@ -1,5 +1,5 @@
 import type { CallMediaState } from "../videoCall.types";
-import { sendVideoTrack } from "./peerConnection.helpers";
+import { currentVideoTransceiver, sendVideoTrack } from "./peerConnection.helpers";
 import { getDisplayMediaSafe, getSession } from "./webrtc.helpers";
 import type { CallSession, ScreenSelection } from "./webrtc.types";
 
@@ -21,7 +21,7 @@ export const releaseScreen = async (session: CallSession): Promise<void> => {
   session.screenStream = null;
   session.screenSharingSeparate = false;
   const pc = session.pc;
-  const sender = (separate ? session.screenTransceiver : session.videoTransceiver)?.sender;
+  const sender = currentVideoTransceiver(session, separate)?.sender;
   try {
     await sender?.replaceTrack(separate ? null : session.cameraTrack);
   } catch (error) {

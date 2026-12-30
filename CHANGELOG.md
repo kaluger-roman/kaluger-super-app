@@ -4,6 +4,7 @@
 
 ### Fixed
 - Keep both cameras visible during screen sharing in calls and Document PiP, show only incoming displays in PiP, and let either participant start or stop sharing there when capture is supported.
+- Preserve camera and display negotiation across reconnects and rejected offers, report camera transmission failures in PiP, and keep the continuation action visible and keyboard-accessible in very small floating windows.
 
 ### Changed
 - Route planning research through the main orchestrator to Astra High workers and document separate QA startup, recheck and demo reset procedures.

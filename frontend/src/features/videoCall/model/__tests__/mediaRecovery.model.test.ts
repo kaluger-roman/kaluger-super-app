@@ -23,6 +23,7 @@ import {
   connectCallerSession,
   installTransport,
   receive,
+  receiveLegacyPeerMedia,
   resetCallFlow,
   ringCurrentInvite,
   settleMicrotasks,
@@ -1289,6 +1290,7 @@ describe("features/videoCall/model track recovery (FR-007)", () => {
     it("should keep the shared screen on the connection and send the fresh camera after the share", async () => {
       const { session, pc } = await activeWith(async () => createFakeStream(["audio"]));
       const camera = session?.cameraTrack as unknown as FakeTrack;
+      receiveLegacyPeerMedia("tracks");
       callModel.toggleScreenShare();
       await settleMicrotasks();
       const screen = session?.screenStream?.getVideoTracks()[0];

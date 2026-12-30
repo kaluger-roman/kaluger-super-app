@@ -70,6 +70,7 @@ const BASE_VARIANTS = {
 
 export const TILE_VARIANTS: Record<TileVariant, TileVariantConfig> = {
   ...BASE_VARIANTS,
+  remoteScreen: { ...BASE_VARIANTS.remote, minHeight: 0 },
   remoteCompact: {
     ...BASE_VARIANTS.selfCompact,
     isPeer: true,

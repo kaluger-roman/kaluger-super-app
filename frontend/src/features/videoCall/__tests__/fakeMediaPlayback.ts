@@ -26,7 +26,9 @@ export type MediaPlaybackStub = ReturnType<typeof stubMediaPlayback>;
 
 // Multiple streams may be refused independently by the browser. The shared
 // continuation tests must not use a single paused flag for every media element.
-export const stubIndependentMediaPlayback = () => {
+export const stubIndependentMediaPlayback = (
+  initiallyAllowed: (element: HTMLMediaElement) => boolean = () => false
+) => {
   const playing = new WeakSet<HTMLMediaElement>();
   let allowed = false;
   vi.spyOn(HTMLMediaElement.prototype, "paused", "get").mockImplementation(function (
@@ -37,7 +39,7 @@ export const stubIndependentMediaPlayback = () => {
   const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async function (
     this: HTMLMediaElement
   ) {
-    if (!allowed) throw new DOMException("refused", "NotAllowedError");
+    if (!allowed && !initiallyAllowed(this)) throw new DOMException("refused", "NotAllowedError");
     playing.add(this);
     this.dispatchEvent(new Event("playing"));
   });

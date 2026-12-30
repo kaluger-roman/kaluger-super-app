@@ -16,19 +16,24 @@ export const ScreenShareButton: FC<ScreenShareButtonProps> = ({ size, onToggle }
   const ready = useUnit(callModel.$localMediaReady);
   const { screenSharing } = useUnit(callModel.$selfMediaState);
   const pending = useUnit(screenShareModel.$pending);
+  const waiting = useUnit(screenShareModel.$waitingForPeer);
   if (!supported) return null;
-  const label = screenSharing ? "Остановить демонстрацию экрана" : "Демонстрация экрана";
+  const label = waiting
+    ? "Отменить демонстрацию экрана"
+    : screenSharing
+      ? "Остановить демонстрацию экрана"
+      : "Демонстрация экрана";
   return (
     <RoundCallButton
       $tone={screenSharing ? "active" : "neutral"}
       $size={size}
-      disabled={!ready || pending}
+      disabled={!ready || (pending && !waiting)}
       aria-label={label}
       aria-pressed={screenSharing}
       title={label}
       onClick={onToggle}
     >
-      {screenSharing ? <StopScreenShareIcon /> : <ScreenShareIcon />}
+      {screenSharing || waiting ? <StopScreenShareIcon /> : <ScreenShareIcon />}
     </RoundCallButton>
   );
 };

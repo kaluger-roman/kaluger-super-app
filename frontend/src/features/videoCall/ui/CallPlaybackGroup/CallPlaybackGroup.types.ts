@@ -1,4 +1,5 @@
 export type PlaybackEntry = {
+  id: string;
   resume: () => void;
   blocked: boolean;
 };
@@ -9,5 +10,7 @@ export type PlaybackRegistration = {
 };
 
 export type PlaybackContext = {
-  register: (resume: () => void) => PlaybackRegistration;
+  register: (id: string, resume: () => void) => PlaybackRegistration;
+  videoPromptId: string | null;
+  continueCall: () => void;
 };

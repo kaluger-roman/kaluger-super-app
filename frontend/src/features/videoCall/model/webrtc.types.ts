@@ -1,3 +1,4 @@
+import type { OfferParams } from "./call.types";
 import type { CallRole, InstalledTransport } from "./signaling.types";
 
 export type WebRtcAdapter = {
@@ -6,6 +7,11 @@ export type WebRtcAdapter = {
   getDisplayMedia: () => Promise<MediaStream>;
   supportsDisplayMedia: () => boolean;
   createMediaStream: () => MediaStream;
+};
+
+type VideoSlots = {
+  camera: RTCRtpTransceiver | null;
+  screen: RTCRtpTransceiver | null;
 };
 
 export type CallSession = {
@@ -26,7 +32,11 @@ export type CallSession = {
   pendingIce: RTCIceCandidateInit[];
   polite: boolean;
   makingOffer: boolean;
-  answeringOffer: symbol | null;
+  answeringOffer: OfferParams | null;
+  queuedIncomingOffer: OfferParams | null;
+  lastAnswer: { offerId: string; sdp: RTCSessionDescriptionInit } | null;
+  retiredIncomingOfferIds: Set<string>;
+  answerVideoSlots: VideoSlots | null;
   applyingAnswer: boolean;
   offerPending: boolean;
   iceRestartRequested: boolean;
@@ -36,6 +46,7 @@ export type CallSession = {
     transport: InstalledTransport | undefined;
     restoresMedia: boolean;
     startingScreen: MediaStream | null;
+    startingCamera: boolean;
   } | null;
   ignoreOffer: boolean;
 };

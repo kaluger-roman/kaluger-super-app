@@ -190,25 +190,35 @@ export const useStageGeometry = (
   videoRef: RefObject<HTMLVideoElement | null>,
   enabled: boolean
 ): void => {
-  const { geometryChanged } = useUnit({ geometryChanged: callZoomModel.stageGeometryChanged });
+  const { geometryChanged, orientationChanged } = useUnit({
+    geometryChanged: callZoomModel.stageGeometryChanged,
+    orientationChanged: callZoomModel.windowOrientationChanged,
+  });
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !enabled) return;
     const report = () => geometryChanged(getStageGeometry(video));
     const observer = new ResizeObserver(report);
+    const view = video.ownerDocument.defaultView;
+    const reportOrientation = () => {
+      if (view) orientationChanged(view.innerHeight >= view.innerWidth ? "portrait" : "landscape");
+    };
 
     observer.observe(video);
     video.addEventListener("loadedmetadata", report);
     video.addEventListener("resize", report);
+    view?.addEventListener("resize", reportOrientation);
     report();
+    reportOrientation();
     return () => {
       observer.disconnect();
       video.removeEventListener("loadedmetadata", report);
       video.removeEventListener("resize", report);
+      view?.removeEventListener("resize", reportOrientation);
       geometryChanged(null);
     };
-  }, [videoRef, enabled, geometryChanged]);
+  }, [videoRef, enabled, geometryChanged, orientationChanged]);
 };
 
 export const usePeerVideoRegistration = (

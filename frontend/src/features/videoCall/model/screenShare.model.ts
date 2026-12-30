@@ -8,13 +8,14 @@ import {
   SCREEN_SHARE_FAILED_TEXT,
   SCREEN_SHARE_STOP_FAILED_TEXT,
 } from "./call.constants";
-import { hasCallId, isPickerDismissed } from "./call.helpers";
+import { hasCallId } from "./call.helpers";
 import * as callModel from "./call.model";
 import { readLocalTrackMutes, toSelfPresence, withVideoSuspensions } from "./callPresence.helpers";
 import * as callPresenceModel from "./callPresence.model";
 import * as currentCallModel from "./currentCall.model";
 import * as peerConnectionModel from "./peerConnection.model";
-import { attachScreen, pickScreen, releaseScreen, stoppedScreenMedia } from "./screenShare.helpers";
+import * as screenSelectionModel from "./screenSelection.model";
+import { attachScreen, releaseScreen, stoppedScreenMedia } from "./screenShare.helpers";
 import { getSession } from "./webrtc.helpers";
 import type { ScreenSelection } from "./webrtc.types";
 
@@ -23,13 +24,14 @@ const $selfSharing = callModel.$selfMediaState.map((media) => media.screenSharin
 const screenShareEnded = createEvent<MediaStream>();
 const busy = createEvent<string>();
 
-// Run in the opener's click task. Closing Document PiP must not stop the capture.
-const pickScreenFx = createEffect(pickScreen);
-
 const startScreenShareFx = createEffect(
   async ({ selection, peer }: { selection: ScreenSelection; peer: CallMediaState }) => {
     const { callId, stream, session } = selection;
-    if (getSession(callId) !== session || session.screenStream) {
+    if (
+      getSession(callId) !== session ||
+      session.screenStream ||
+      selection.track.readyState === "ended"
+    ) {
       stream.getTracks().forEach((item) => item.stop());
       return null;
     }
@@ -52,45 +54,43 @@ const stopScreenShareFx = createEffect(async (callId: string) => {
   if (session?.screenStream) await releaseScreen(session);
 });
 
+export const $waitingForPeer = screenSelectionModel.$waitingSelection.map(Boolean);
 export const $pending = combine(
-  pickScreenFx.pending,
+  screenSelectionModel.pickScreenFx.pending,
   startScreenShareFx.pending,
   stopScreenShareFx.pending,
-  (picking, starting, stopping) => picking || starting || stopping
+  $waitingForPeer,
+  (picking, starting, stopping, waiting) => picking || starting || stopping || waiting
 );
 
-sample({
-  clock: callModel.toggleScreenShare,
-  source: { selfSharing: $selfSharing, peerSharing: $peerSharing },
-  filter: ({ selfSharing, peerSharing }) => !selfSharing && peerSharing,
-  fn: () => SCREEN_SHARE_BUSY_TEXT,
-  target: busy,
-});
-sample({ clock: busy, target: [notificationsModel.showInfoEvent, callModel.$screenShareError] });
-
-const pickRequested = sample({
+const toggleRequested = sample({
   clock: callModel.toggleScreenShare,
   source: {
     callId: callModel.$callId,
     selfSharing: $selfSharing,
     peerSharing: $peerSharing,
     pending: $pending,
+    waiting: $waitingForPeer,
   },
-  filter: ({ selfSharing, peerSharing, pending }) => !selfSharing && !peerSharing && !pending,
-  fn: ({ callId }) => callId,
-});
-sample({ clock: pickRequested, filter: hasCallId, target: pickScreenFx });
-
-// The initial capability can arrive while the browser picker is open. Freeze the
-// selected mode from this point until stop, including across ICE and peer restarts.
-const picked = sample({
-  clock: pickScreenFx.doneData,
-  filter: (selection): selection is ScreenSelection => selection !== null,
 });
 sample({
-  clock: picked,
-  source: callModel.$peerMediaState,
-  fn: (peer, selection) => ({ selection, peer }),
+  clock: toggleRequested,
+  filter: ({ selfSharing, peerSharing, waiting }) => !selfSharing && peerSharing && !waiting,
+  fn: () => SCREEN_SHARE_BUSY_TEXT,
+  target: busy,
+});
+sample({ clock: busy, target: [notificationsModel.showInfoEvent, callModel.$screenShareError] });
+sample({
+  clock: toggleRequested,
+  filter: ({ selfSharing, peerSharing, pending, waiting }) =>
+    waiting || (!selfSharing && !peerSharing && !pending),
+  fn: ({ callId, waiting }) => ({ callId, waiting }),
+  target: screenSelectionModel.toggleRequested,
+});
+
+// Freeze the mode using the first real peer state, including across ICE and peer restarts.
+sample({
+  clock: screenSelectionModel.ready,
   target: startScreenShareFx,
 });
 
@@ -194,20 +194,15 @@ sample({
 });
 
 sample({
-  clock: [
-    currentCallModel
-      .forCurrentCall(pickScreenFx.fail, ({ params }) => params)
-      .filter({ fn: ({ error }) => !isPickerDismissed(error) }),
-    currentCallModel.forCurrentCall(
-      startScreenShareFx.fail,
-      ({ params }) => params.selection.callId
-    ),
-  ],
+  clock: currentCallModel.forCurrentCall(
+    startScreenShareFx.fail,
+    ({ params }) => params.selection.callId
+  ),
   fn: () => SCREEN_SHARE_FAILED_TEXT,
   target: [notificationsModel.showErrorEvent, callModel.$screenShareError],
 });
 sample({
-  clock: [pickScreenFx, callModel.callTerminated],
+  clock: callModel.callTerminated,
   fn: () => null,
   target: callModel.$screenShareError,
 });

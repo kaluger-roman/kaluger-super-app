@@ -39,7 +39,9 @@ const watchTracksFx = createEffect((stream: MediaStream): void => {
 const recoverTracksFx = createEffect(
   (request: TrackRecoveryRequest): Promise<TrackRecoveryResult> => {
     const recovered = scopeBind(trackRecovered, { safe: true });
-    return recoverTracks(request, (stream) => recovered({ callId: request.callId, stream }));
+    return recoverTracks(request, (stream, device) =>
+      recovered({ callId: request.callId, stream, device })
+    );
   }
 );
 
@@ -80,12 +82,22 @@ sample({
   filter: isRecoveryRequest,
   target: recoveryRequested,
 });
-sample({
+const currentTrackRecovered = sample({
   clock: currentCallModel.forCurrentCall(trackRecovered, ({ callId }) => callId),
   source: callModel.$localStream,
   filter: (stream, recovered) => stream === recovered.stream,
-  fn: (_, recovered) => recovered.stream,
+  fn: (_, recovered) => recovered,
+});
+sample({
+  clock: currentTrackRecovered,
+  fn: ({ stream }) => stream,
   target: callPresenceModel.localTracksChanged,
+});
+sample({
+  clock: currentTrackRecovered,
+  filter: ({ device }) => device === "camera",
+  fn: ({ callId }) => callId,
+  target: mediaControlsModel.negotiateRecoveredCameraFx,
 });
 sample({
   clock: sample({

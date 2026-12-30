@@ -135,7 +135,14 @@ export const $shareSide = combine(
     peer.screenSharing ? "peer" : screen || self.screenSharing ? "self" : null
 );
 const $mediaErrors = createStore<CallMediaErrors>({ mic: null, camera: null });
-export const $mediaError = $mediaErrors.map(toMediaErrorText);
+export const $mediaError = combine(
+  $mediaErrors,
+  mediaControlsModel.$cameraTransmissionError,
+  (errors, transmissionError) =>
+    [toMediaErrorText(transmissionError ? { ...errors, camera: null } : errors), transmissionError]
+      .filter(Boolean)
+      .join(". ") || null
+);
 export const $bannerText = combine(
   $mediaError,
   callBannerModel.$callBannerText,

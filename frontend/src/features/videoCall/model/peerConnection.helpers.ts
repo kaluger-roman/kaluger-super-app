@@ -36,12 +36,22 @@ const videoMids = (sdp: string | undefined): string[] =>
       return match ? [match[1]] : [];
     });
 
+const isLiveVideoTransceiver = (
+  pc: RTCPeerConnection,
+  slot: RTCRtpTransceiver | null
+): slot is RTCRtpTransceiver =>
+  slot !== null &&
+  slot.direction !== "stopped" &&
+  slot.currentDirection !== "stopped" &&
+  pc.getTransceivers().includes(slot);
+
 const findVideoSlot = (pc: RTCPeerConnection, index: number): RTCRtpTransceiver | null => {
   const slots = pc
     .getTransceivers()
     .filter(
       (slot) =>
         slot.direction !== "stopped" &&
+        slot.currentDirection !== "stopped" &&
         (slot.receiver.track?.kind === "video" || slot.sender.track?.kind === "video")
     );
   // Transceiver creation order can differ from SDP order after implicit rollback.
@@ -58,84 +68,183 @@ export const findVideoTransceiver = (pc: RTCPeerConnection): RTCRtpTransceiver |
 export const findScreenTransceiver = (pc: RTCPeerConnection): RTCRtpTransceiver | null =>
   findVideoSlot(pc, 1);
 
-// On glare, a polite side can have local reservations which were never associated
-// with the accepted offer. Retire those slots before making another offer, preserving
-// the current capture on the accepted sender rather than introducing a third m-line.
-export const adoptAnswerVideoSlots = async (session: CallSession): Promise<MediaStream | null> => {
-  const { pc, videoTransceiver: previousCamera, screenTransceiver: previousScreen } = session;
-  const camera = findVideoTransceiver(pc);
-  const screen = findScreenTransceiver(pc);
-  session.videoTransceiver = camera;
-  session.screenTransceiver = screen;
-  const activeScreen = session.screenSharingSeparate ? session.screenStream : null;
-  const previous = [previousCamera, previousScreen];
-  const negotiated = [camera, screen];
-  for (let index = 0; index < previous.length; index += 1) {
-    const slot = previous[index];
-    const adopted = negotiated[index];
-    if (!slot || slot === adopted || slot.mid !== null || slot.direction === "stopped") continue;
-    const track =
-      index === 0
-        ? session.screenSharingSeparate
-          ? session.cameraTrack
-          : (session.screenStream?.getVideoTracks()[0] ?? session.cameraTrack)
-        : activeScreen?.getVideoTracks()[0];
-    if (adopted && track) {
-      await adopted.sender.replaceTrack(track);
-      if (session.pc !== pc) return null;
-      if (index === 1 && session.screenStream !== activeScreen) {
-        await adopted.sender.replaceTrack(null);
-      } else {
-        adopted.direction = "sendrecv";
-      }
-    }
-    slot.stop();
-  }
-  return !screen ? activeScreen : null;
+export const currentVideoTransceiver = (
+  session: CallSession,
+  screen = false
+): RTCRtpTransceiver | null => {
+  const selected = screen ? session.screenTransceiver : session.videoTransceiver;
+  if (isLiveVideoTransceiver(session.pc, selected)) return selected;
+  const other = screen ? session.videoTransceiver : session.screenTransceiver;
+  const found = findVideoSlot(session.pc, screen ? 1 : 0);
+  return found !== other ? found : null;
+};
+
+const localVideoTrack = (session: CallSession, screen: boolean): MediaStreamTrack | null => {
+  const display = session.screenStream?.getVideoTracks()[0] ?? null;
+  if (screen) return session.screenSharingSeparate ? display : null;
+  return session.screenSharingSeparate ? session.cameraTrack : (display ?? session.cameraTrack);
 };
 
 // Without a video m-line in the first offer the answering side's camera could never be sent.
-export const ensureVideoTransceiver = (session: CallSession): void => {
-  session.videoTransceiver ??=
-    findVideoTransceiver(session.pc) ??
+export const ensureVideoTransceivers = (session: CallSession): void => {
+  session.videoTransceiver =
+    currentVideoTransceiver(session) ??
     session.pc.addTransceiver("video", { direction: "recvonly" });
-  session.screenTransceiver ??=
-    findScreenTransceiver(session.pc) ??
+  session.screenTransceiver =
+    currentVideoTransceiver(session, true) ??
     session.pc.addTransceiver("video", { direction: "recvonly" });
+};
+
+const syncVideoSlot = async (session: CallSession, screen: boolean): Promise<void> => {
+  const pc = session.pc;
+  const slot = screen ? session.screenTransceiver : session.videoTransceiver;
+  if (!isLiveVideoTransceiver(pc, slot)) return;
+  // Capture can stop or device recovery can replace the camera while replaceTrack awaits.
+  for (;;) {
+    const track = localVideoTrack(session, screen);
+    try {
+      if (slot.sender.track !== track) await slot.sender.replaceTrack(track);
+    } catch (error) {
+      const selected = screen ? session.screenTransceiver : session.videoTransceiver;
+      if (session.pc !== pc || selected !== slot || !isLiveVideoTransceiver(pc, slot)) return;
+      throw error;
+    }
+    const selected = screen ? session.screenTransceiver : session.videoTransceiver;
+    if (session.pc !== pc || selected !== slot || !isLiveVideoTransceiver(pc, slot)) return;
+    if (localVideoTrack(session, screen) !== track) continue;
+    if (track) slot.direction = "sendrecv";
+    return;
+  }
+};
+
+const retireUnassociatedSlots = (
+  session: CallSession,
+  slots: Array<RTCRtpTransceiver | null>
+): void => {
+  for (const slot of slots) {
+    if (
+      isLiveVideoTransceiver(session.pc, slot) &&
+      slot.mid === null &&
+      slot !== session.videoTransceiver &&
+      slot !== session.screenTransceiver
+    )
+      slot.stop();
+  }
+};
+
+// Keep the original reservations alive until the remote offer is committed by an answer.
+// Rollback removes transceivers created by setRemoteDescription (JSEP section 5.7).
+export const rememberAnswerVideoSlots = (session: CallSession): void => {
+  session.answerVideoSlots = {
+    camera: session.videoTransceiver,
+    screen: session.screenTransceiver,
+  };
+};
+
+export const adoptAnswerVideoSlots = async (session: CallSession): Promise<void> => {
+  const pc = session.pc;
+  session.videoTransceiver = findVideoTransceiver(pc);
+  session.screenTransceiver = findScreenTransceiver(pc);
+  await syncVideoSlot(session, false);
+  if (session.pc === pc) await syncVideoSlot(session, true);
+};
+
+export const commitAnswerVideoSlots = (session: CallSession): void => {
+  const previous = session.answerVideoSlots;
+  session.answerVideoSlots = null;
+  if (previous) retireUnassociatedSlots(session, [previous.camera, previous.screen]);
+};
+
+export const restoreAnswerVideoSlots = async (session: CallSession): Promise<void> => {
+  const previous = session.answerVideoSlots;
+  if (!previous) return;
+  const pc = session.pc;
+  const adopted = [session.videoTransceiver, session.screenTransceiver];
+  session.videoTransceiver = isLiveVideoTransceiver(pc, previous.camera) ? previous.camera : null;
+  session.screenTransceiver = isLiveVideoTransceiver(pc, previous.screen) ? previous.screen : null;
+  session.videoTransceiver = currentVideoTransceiver(session);
+  session.screenTransceiver = currentVideoTransceiver(session, true);
+  if (previous.screen || session.screenSharingSeparate) ensureVideoTransceivers(session);
+  else if (!session.videoTransceiver && (previous.camera || localVideoTrack(session, false)))
+    session.videoTransceiver = pc.addTransceiver("video", { direction: "recvonly" });
+  try {
+    await syncVideoSlot(session, false);
+    if (session.pc !== pc) return;
+    await syncVideoSlot(session, true);
+    if (session.pc === pc) retireUnassociatedSlots(session, adopted);
+  } finally {
+    if (session.pc === pc && session.answerVideoSlots === previous) session.answerVideoSlots = null;
+  }
 };
 
 export const isSendingVideo = (slot: RTCRtpTransceiver | null): boolean =>
   slot?.currentDirection === "sendrecv" || slot?.currentDirection === "sendonly";
 
+const requestsVideoDirection = (slot: RTCRtpTransceiver | null, track: MediaStreamTrack): boolean =>
+  slot?.sender.track === track &&
+  (slot.direction === "sendrecv" || slot.direction === "sendonly") &&
+  !isSendingVideo(slot);
+
 export const startingScreenForOffer = (session: CallSession): MediaStream | null => {
   const { screenStream, screenTransceiver: slot } = session;
   const screenTrack = screenStream?.getVideoTracks()[0];
-  return session.screenSharingSeparate &&
-    screenTrack &&
-    slot?.sender.track === screenTrack &&
-    (slot.direction === "sendrecv" || slot.direction === "sendonly") &&
-    !isSendingVideo(slot)
+  return session.screenSharingSeparate && screenTrack && requestsVideoDirection(slot, screenTrack)
     ? screenStream
     : null;
 };
 
+export const startingCameraForOffer = (session: CallSession): boolean =>
+  session.cameraTrack?.enabled === true &&
+  requestsVideoDirection(session.videoTransceiver, session.cameraTrack);
+
+export const cameraIsSending = (session: CallSession): boolean => {
+  const slot = currentVideoTransceiver(session);
+  return (
+    session.cameraTrack?.enabled === true &&
+    slot?.sender.track === session.cameraTrack &&
+    isSendingVideo(slot)
+  );
+};
+
+// Keep the acquired camera available for another user toggle when its direction was refused.
+export const disableUnnegotiatedCamera = (
+  session: CallSession,
+  startingCamera: boolean
+): boolean => {
+  const track = session.cameraTrack;
+  if (
+    !startingCamera ||
+    !track?.enabled ||
+    isSendingVideo(session.videoTransceiver) ||
+    (session.screenStream && !session.screenSharingSeparate)
+  )
+    return false;
+  track.enabled = false;
+  return true;
+};
+
 // A working ICE connection can outlive either participant's signaling socket.
-// Resend the exact pending screen offer once signaling resumes instead of generating
+// Resend the exact pending video negotiation once signaling resumes instead of generating
 // a second offer while the first one still owns the signaling state.
-export const screenOfferToResend = (
+export const pendingVideoOfferToResend = (
   session: CallSession,
   callId: string
 ): AddressedSignal | null => {
   const { pc, lastOffer } = session;
   const description = pc.localDescription;
-  const hasPendingScreen =
+  const pendingVideo =
     lastOffer?.startingScreen ||
-    (session.screenSharingSeparate && !isSendingVideo(session.screenTransceiver));
+    lastOffer?.startingCamera ||
+    [false, true].some((screen) => {
+      const track = localVideoTrack(session, screen);
+      const slot = screen ? session.screenTransceiver : session.videoTransceiver;
+      return !!track?.enabled && !isSendingVideo(slot);
+    });
   const transport = getCallTransport(session.role);
   if (
     !transport ||
     !lastOffer ||
-    !hasPendingScreen ||
+    !pendingVideo ||
     session.applyingAnswer ||
     session.rollingBackOffer ||
     pc.connectionState !== "connected" ||
@@ -162,28 +271,36 @@ export const sendVideoTrack = async (
   stream: MediaStream,
   separateScreen = false
 ): Promise<boolean> => {
-  if (separateScreen) ensureVideoTransceiver(session);
-  const transceiver = separateScreen
-    ? session.screenTransceiver
-    : (session.videoTransceiver ?? findVideoTransceiver(session.pc));
+  if (separateScreen) ensureVideoTransceivers(session);
+  const transceiver = currentVideoTransceiver(session, separateScreen);
   if (!transceiver) {
-    const sender = session.pc.addTrack(track, stream);
-    session.videoTransceiver =
-      session.pc.getTransceivers().find((candidate) => candidate.sender === sender) ?? null;
+    // A rejected m-line is recycled by the next offer. Do not reuse its stopped sender,
+    // or let addTrack pick the still-active screen reservation.
+    const replacement = session.pc.addTransceiver(track, {
+      direction: "sendrecv",
+      streams: [stream],
+    });
+    if (separateScreen) session.screenTransceiver = replacement;
+    else session.videoTransceiver = replacement;
     return true;
   }
   if (!separateScreen) session.videoTransceiver = transceiver;
+  else session.screenTransceiver = transceiver;
   const pc = session.pc;
   const selectedSlot = () =>
     separateScreen ? session.screenTransceiver : session.videoTransceiver;
   try {
     await transceiver.sender.replaceTrack(track);
   } catch (error) {
-    if (session.pc === pc && selectedSlot() === transceiver) throw error;
+    if (
+      session.pc === pc &&
+      selectedSlot() === transceiver &&
+      isLiveVideoTransceiver(pc, transceiver)
+    )
+      throw error;
   }
   if (session.pc !== pc) return false;
-  if (selectedSlot() !== transceiver) {
-    if (!selectedSlot()) throw new Error("The video m-line was not negotiated");
+  if (selectedSlot() !== transceiver || !isLiveVideoTransceiver(pc, transceiver)) {
     return sendVideoTrack(session, track, stream, separateScreen);
   }
   transceiver.direction = "sendrecv";

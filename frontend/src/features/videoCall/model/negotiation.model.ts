@@ -8,26 +8,11 @@ import * as callModel from "./call.model";
 import type { AddressedSignal, LocalMediaParams, LocalMediaReady, OfferParams } from "./call.types";
 import * as callTransportModel from "./callTransport.model";
 import * as currentCallModel from "./currentCall.model";
+import * as incomingOfferModel from "./incomingOffer.model";
+import { pendingVideoOfferToResend, restoreAnswerVideoSlots } from "./peerConnection.helpers";
 import * as peerConnectionModel from "./peerConnection.model";
 import { toMediaStateMessage } from "./transport.helpers";
 import { getSession } from "./webrtc.helpers";
-
-const offerReceivedFx = createEffect<OfferParams, void>(
-  async ({ callId, role, sdp, iceServers, offerId }) => {
-    const media = peerConnectionModel.addLocalMediaFx({ callId, role, iceServers, polite: true });
-    const session = getSession(callId);
-    const offer = Symbol();
-    if (session) session.answeringOffer = offer;
-    try {
-      await media;
-      if (session?.answeringOffer === offer) {
-        await peerConnectionModel.sendAnswerFx({ callId, sdp, offerId });
-      }
-    } finally {
-      if (session?.answeringOffer === offer) session.answeringOffer = null;
-    }
-  }
-);
 
 // A renegotiation that failed mid-call leaves the connection in a half-applied offer;
 // rolling back keeps the call going and preserves unrelated local changes already queued.
@@ -35,14 +20,26 @@ const recoverNegotiationFx = createEffect(async (callId: string): Promise<void> 
   const session = getSession(callId);
   if (!session) return;
   const { pc } = session;
-  if (pc.signalingState !== "stable") {
-    session.lastOffer = null;
-    await pc.setLocalDescription({ type: "rollback" });
+  const current = () => getSession(callId) === session && session.pc === pc;
+  session.rollingBackOffer = true;
+  try {
+    if (pc.signalingState !== "stable") {
+      session.lastOffer = null;
+      await pc.setLocalDescription({ type: "rollback" });
+    }
+    if (current()) await restoreAnswerVideoSlots(session);
+  } catch (error) {
+    if (current()) throw error;
+  } finally {
+    if (session.pc === pc) session.rollingBackOffer = false;
   }
-  if (session.pc === pc && session.offerPending) {
-    session.offerPending = false;
-    await peerConnectionModel.sendOfferFx(callId);
-  }
+  if (current()) await incomingOfferModel.continueNegotiationFx(callId);
+});
+
+export const resendPendingVideoOfferFx = createEffect((callId: string) => {
+  const session = getSession(callId);
+  const signal = session ? pendingVideoOfferToResend(session, callId) : null;
+  if (signal) callTransportModel.signalQueued(signal);
 });
 
 const acceptedCall = sample({
@@ -64,13 +61,13 @@ const offerToAnswer = sample({
 sample({
   clock: offerToAnswer,
   filter: (offer): offer is OfferParams => offer !== null,
-  target: offerReceivedFx,
+  target: incomingOfferModel.receiveOfferFx,
 });
 sample({ clock: callModel.answerReceived, target: peerConnectionModel.applyAnswerFx });
 sample({ clock: callModel.iceReceived, target: peerConnectionModel.applyIceFx });
 
 const peerNegotiationFailed = [
-  peerConnectionModel.sendAnswerFx.fail.map(({ params }) => params.callId),
+  incomingOfferModel.sendAnswerFx.fail.map(({ params }) => params.callId),
   peerConnectionModel.applyAnswerFx.fail.map(({ params }) => params.callId),
 ];
 
@@ -107,7 +104,7 @@ sample({
   target: notificationsModel.showErrorEvent,
 });
 sample({
-  clock: recoverNegotiationFx.fail,
+  clock: currentCallModel.forCurrentCall(recoverNegotiationFx.fail, ({ params }) => params),
   fn: () => CONNECTION_FAILED_TEXT,
   target: callModel.callFailed,
 });

@@ -9,7 +9,6 @@ import {
   WHEEL_ZOOM_SENSITIVITY,
 } from "./VideoTile.constants";
 import type {
-  ContinueCallParams,
   GesturePoint,
   TileBackgroundParams,
   TileContentKind,
@@ -82,14 +81,6 @@ export const resumePlayback = (
     failed(error);
   }
 };
-
-// One tap resumes both the peer's sound and video. An interrupted peer shows a placeholder, not
-// the video, so a blocked video alone asks for nothing there.
-export const isContinueCallShown = ({
-  videoBlocked,
-  soundBlocked,
-  interrupted,
-}: ContinueCallParams): boolean => soundBlocked || (videoBlocked && !interrupted);
 
 export const toCenterOffset = (point: GesturePoint, rect: ViewportRect): GesturePoint => ({
   x: point.x - (rect.left + rect.width / 2),

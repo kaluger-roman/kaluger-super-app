@@ -1,6 +1,6 @@
 import { ThemeProvider } from "@mui/material";
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { allSettled, createWatch, fork } from "effector";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { allSettled, createWatch, fork, scopeBind } from "effector";
 import type { EventCallable, Scope } from "effector";
 import { Provider as EffectorProvider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -19,6 +19,7 @@ import {
 import { createPictureInPictureWindow } from "../../../model/__tests__/fakePictureInPicture";
 import { createFakeTrack } from "../../../model/__tests__/fakeWebrtc";
 import { ZOOM_RESET } from "../../../model/callFullscreen.constants";
+import { CallPlaybackGroup } from "../../CallPlaybackGroup";
 import { CallVideo } from "../CallVideo";
 import { resumePlayback } from "../VideoTile.helpers";
 
@@ -50,29 +51,36 @@ const interruptedPeer = (soundBlocked = false) =>
     ],
   });
 
-const renderVideo = (
+const groupedVideo = (
   stream: MediaStream | null,
   {
     isPeer = false,
     hidden = false,
     scope = fork(),
-  }: { isPeer?: boolean; hidden?: boolean; scope?: Scope } = {}
-) =>
-  render(
-    <EffectorProvider value={scope}>
-      <ThemeProvider theme={theme}>
-        <CallVideo
-          stream={stream}
-          hidden={hidden}
-          fit="cover"
-          layout="overlay"
-          isPeer={isPeer}
-          isSelf={!isPeer}
-          ariaLabel="Видео звонка"
-        />
-      </ThemeProvider>
-    </EffectorProvider>
-  );
+    fit = "cover",
+  }: { isPeer?: boolean; hidden?: boolean; scope?: Scope; fit?: "cover" | "contain" } = {}
+) => (
+  <EffectorProvider value={scope}>
+    <ThemeProvider theme={theme}>
+      <CallPlaybackGroup onContinueAudio={scopeBind(peerAudioModel.continueCallClicked, { scope })}>
+        <div data-testid="call-video-tile">
+          <CallVideo
+            stream={stream}
+            hidden={hidden}
+            fit={fit}
+            layout="overlay"
+            isPeer={isPeer}
+            isSelf={!isPeer}
+            ariaLabel="Видео звонка"
+          />
+        </div>
+      </CallPlaybackGroup>
+    </ThemeProvider>
+  </EffectorProvider>
+);
+
+const renderVideo = (stream: MediaStream | null, options?: Parameters<typeof groupedVideo>[1]) =>
+  render(groupedVideo(stream, options));
 
 describe("resumePlayback", () => {
   it("should play a paused video that has a stream", () => {
@@ -118,6 +126,7 @@ describe("CallVideo playback (regression: iOS Safari pause button over a frozen 
 
     expect(media.play).toHaveBeenCalledTimes(1);
     await act(waitForPlayback);
+    expect(screen.queryByRole("button", { name: RESUME_LABEL })).not.toBeInTheDocument();
   });
 
   it("should resume when the browser pauses the video", async () => {
@@ -168,17 +177,19 @@ describe("CallVideo playback (regression: iOS Safari pause button over a frozen 
     media.blockNextPlay();
     render(
       <ThemeProvider theme={theme}>
-        <div onPointerDown={onPointerDown} onDoubleClick={onDoubleClick}>
-          <CallVideo
-            stream={fakeStream()}
-            hidden={false}
-            fit="cover"
-            layout="overlay"
-            isPeer={false}
-            isSelf
-            ariaLabel="Видео звонка"
-          />
-        </div>
+        <CallPlaybackGroup onContinueAudio={vi.fn()}>
+          <div onPointerDown={onPointerDown} onDoubleClick={onDoubleClick}>
+            <CallVideo
+              stream={fakeStream()}
+              hidden={false}
+              fit="cover"
+              layout="overlay"
+              isPeer={false}
+              isSelf
+              ariaLabel="Видео звонка"
+            />
+          </div>
+        </CallPlaybackGroup>
       </ThemeProvider>
     );
     await act(waitForPlayback);
@@ -237,21 +248,7 @@ describe("CallVideo source and orientation", () => {
     const scope = fork();
     const { container, rerender, unmount } = renderVideo(oldStream, { scope });
     const video = container.querySelector("video") as HTMLVideoElement;
-    rerender(
-      <EffectorProvider value={scope}>
-        <ThemeProvider theme={theme}>
-          <CallVideo
-            stream={nextStream}
-            hidden={false}
-            fit="cover"
-            layout="overlay"
-            isPeer={false}
-            isSelf
-            ariaLabel="Видео звонка"
-          />
-        </ThemeProvider>
-      </EffectorProvider>
-    );
+    rerender(groupedVideo(nextStream, { scope }));
     await act(async () => {
       rejectOld({ name: "NotAllowedError" });
       await waitForPlayback();
@@ -294,21 +291,7 @@ describe("CallVideo source and orientation", () => {
     const video = container.querySelector("video");
     expect(video).toHaveAttribute("data-mirrored", "true");
     const show = (stream: MediaStream, isPeer: boolean, fit: "cover" | "contain" = "cover") =>
-      rerender(
-        <EffectorProvider value={scope}>
-          <ThemeProvider theme={theme}>
-            <CallVideo
-              stream={stream}
-              hidden={false}
-              fit={fit}
-              layout="overlay"
-              isPeer={isPeer}
-              isSelf={!isPeer}
-              ariaLabel="Видео звонка"
-            />
-          </ThemeProvider>
-        </EffectorProvider>
-      );
+      rerender(groupedVideo(stream, { scope, isPeer, fit }));
     show(rear, false);
     await act(waitForPlayback);
     expect(video).toHaveAttribute("data-mirrored", "false");
@@ -383,11 +366,14 @@ describe("CallVideo with the peer's sound blocked", () => {
     expect(screen.queryByRole("button", { name: RESUME_LABEL })).not.toBeInTheDocument();
   });
 
-  it("should leave the own preview alone", async () => {
+  it("should leave the own preview without a second prompt when the peer sound is blocked", async () => {
     renderVideo(fakeStream(), { scope: blockedSound() });
     await act(waitForPlayback);
 
-    expect(screen.queryByRole("button", { name: RESUME_LABEL })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: RESUME_LABEL })).toHaveLength(1);
+    expect(
+      within(screen.getByTestId("call-video-tile")).queryByRole("button", { name: RESUME_LABEL })
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -518,6 +504,27 @@ describe("CallVideo zoom", () => {
     expect(video.style.getPropertyValue("--call-zoom-x")).toBe("40px");
     expect(video.style.getPropertyValue("--call-zoom-y")).toBe("-20px");
     expect(video).toHaveAttribute("data-zoomed", "true");
+  });
+
+  it("resets the zoom when the window rotates even if the display tile stays landscape", async () => {
+    stubProperty(window, "innerWidth", 600);
+    stubProperty(window, "innerHeight", 800);
+    stubSize([600, 556], [1920, 1080]);
+    const scope = createScope();
+    const { video } = await renderZoomable(scope);
+    await run(scope, callZoomModel.zoomInClicked);
+    expect(zoomOf(scope).scale).toBe(1.5);
+    expect(scope.getState(callZoomModel.$stageOrientation)).toBe("landscape");
+
+    stubProperty(window, "innerWidth", 800);
+    stubProperty(window, "innerHeight", 600);
+    stubSize([620, 600], [1920, 1080]);
+    act(() => resizeCallback?.());
+    fireEvent(window, new Event("resize"));
+
+    expect(scope.getState(callZoomModel.$stageOrientation)).toBe("landscape");
+    expect(zoomOf(scope)).toEqual(ZOOM_RESET);
+    expect(video).toHaveAttribute("data-zoomed", "false");
   });
 
   it("should drop the CSS variables once the video is no longer zoomable", async () => {

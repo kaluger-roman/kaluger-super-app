@@ -5,12 +5,13 @@ import * as callTransportModel from "./callTransport.model";
 import { acquireLocalMedia, getCameraTrack, mediaStateOf } from "./negotiation.helpers";
 import {
   addIceCandidateSafely,
-  adoptAnswerVideoSlots,
-  ensureVideoTransceiver,
+  cameraIsSending,
+  disableUnnegotiatedCamera,
+  ensureVideoTransceivers,
   findVideoTransceiver,
   isSendingVideo,
   markRemoteDescriptionSet,
-  screenOfferToResend,
+  startingCameraForOffer,
   startingScreenForOffer,
 } from "./peerConnection.helpers";
 import { attachPeerConnection, wirePeerConnection } from "./peerSession.helpers";
@@ -19,6 +20,8 @@ import { getCallTransport } from "./transport.helpers";
 import { getSession } from "./webrtc.helpers";
 
 export const screenNegotiationFailed = createEvent<MediaStream>();
+export const cameraNegotiationFailed = createEvent<{ callId: string; rejected: boolean }>();
+export const cameraNegotiationSucceeded = createEvent<string>();
 
 export const addLocalMediaFx = createEffect(
   async (params: LocalMediaParams): Promise<LocalMediaReady | null> => {
@@ -44,8 +47,6 @@ export const addLocalMediaFx = createEffect(
     session.cameraTrack = getCameraTrack(stream);
     stream.getTracks().forEach((track) => session.pc.addTrack(track, stream));
     session.videoTransceiver = findVideoTransceiver(session.pc);
-    // Only the side actually making the first offer reserves the video m-lines.
-    // A reloaded caller can be the answerer of the rebuilt connection.
     return {
       media: mediaStateOf(stream, cameraOn),
       localStream: stream,
@@ -65,6 +66,7 @@ export const sendOfferFx = createEffect(async (callId: string): Promise<void> =>
     session.answeringOffer ||
     session.applyingAnswer ||
     session.makingOffer ||
+    session.rollingBackOffer ||
     pc.signalingState !== "stable"
   ) {
     session.offerPending = true;
@@ -72,9 +74,13 @@ export const sendOfferFx = createEffect(async (callId: string): Promise<void> =>
   }
   session.makingOffer = true;
   const { iceRestartRequested, remoteDescriptionSet } = session;
-  // Only an offer requesting its installed display track can own rollback of that capture.
-  const startingScreen = startingScreenForOffer(session);
+  let startingScreen: MediaStream | null = null;
+  let startingCamera = false;
   try {
+    // Whichever operation actually makes this connection's first offer reserves both slots.
+    if (!pc.localDescription && !pc.remoteDescription) ensureVideoTransceivers(session);
+    startingScreen = startingScreenForOffer(session);
+    startingCamera = startingCameraForOffer(session);
     // Implicit setLocalDescription builds the offer in the current signaling state,
     // so a glaring remote offer can't slip in between createOffer and applying it.
     await pc.setLocalDescription();
@@ -88,6 +94,7 @@ export const sendOfferFx = createEffect(async (callId: string): Promise<void> =>
       transport: getCallTransport(session.role),
       restoresMedia: iceRestartRequested || !remoteDescriptionSet,
       startingScreen,
+      startingCamera,
     };
     callTransportModel.signalQueued({
       role: session.role,
@@ -96,6 +103,8 @@ export const sendOfferFx = createEffect(async (callId: string): Promise<void> =>
   } catch (error) {
     if (session.pc === pc) {
       if (startingScreen) screenNegotiationFailed(startingScreen);
+      if (disableUnnegotiatedCamera(session, startingCamera))
+        cameraNegotiationFailed({ callId, rejected: false });
       throw error;
     }
   } finally {
@@ -103,58 +112,6 @@ export const sendOfferFx = createEffect(async (callId: string): Promise<void> =>
     if (session.pc === pc) session.makingOffer = false;
   }
 });
-
-export const sendAnswerFx = createEffect(
-  async ({ callId, sdp, offerId }: SdpPayload): Promise<void> => {
-    const session = getSession(callId);
-    if (!session) return;
-
-    const { pc } = session;
-    const offerCollides = session.makingOffer || pc.signalingState !== "stable";
-    // Perfect negotiation: the impolite side ignores a colliding offer and its candidates.
-    session.ignoreOffer = offerCollides && !session.polite;
-    if (session.ignoreOffer) return;
-    // The local changes displaced by glare still need negotiation if the answer fails.
-    if (offerCollides) session.offerPending = true;
-
-    const answeringOffer = Symbol();
-    session.answeringOffer = answeringOffer;
-    session.lastOffer = null;
-    try {
-      // setRemoteDescription rolls back our pending offer implicitly; an explicit rollback
-      // throws while createOffer is still running and signalingState is "stable".
-      await pc.setRemoteDescription(sdp);
-      if (session.answeringOffer !== answeringOffer) return;
-      const rejectedScreen = await adoptAnswerVideoSlots(session);
-      if (session.answeringOffer !== answeringOffer) return;
-      if (rejectedScreen) screenNegotiationFailed(rejectedScreen);
-      await markRemoteDescriptionSet(session);
-      if (session.answeringOffer !== answeringOffer) return;
-      const answer = await pc.createAnswer();
-      if (session.answeringOffer !== answeringOffer) return;
-      await pc.setLocalDescription(answer);
-      if (session.answeringOffer !== answeringOffer) return;
-      callTransportModel.signalQueued({
-        role: session.role,
-        message: {
-          type: "webrtc_answer",
-          callId,
-          sdp: answer,
-          ...(offerId === undefined ? {} : { offerId }),
-        },
-      });
-    } catch (error) {
-      if (session.answeringOffer === answeringOffer) throw error;
-      return;
-    } finally {
-      if (session.answeringOffer === answeringOffer) session.answeringOffer = null;
-    }
-    if (session.offerPending) {
-      session.offerPending = false;
-      await sendOfferFx(callId);
-    }
-  }
-);
 
 export const applyAnswerFx = createEffect(
   async ({ callId, sdp, offerId }: SdpPayload): Promise<void> => {
@@ -168,6 +125,7 @@ export const applyAnswerFx = createEffect(
     }
     const { pc } = session;
     const startingScreen = session.lastOffer?.startingScreen;
+    const startingCamera = session.lastOffer?.startingCamera === true;
     session.applyingAnswer = true;
     try {
       await pc.setRemoteDescription(sdp);
@@ -178,9 +136,14 @@ export const applyAnswerFx = createEffect(
       if (startingScreen && !isSendingVideo(session.screenTransceiver)) {
         screenNegotiationFailed(startingScreen);
       }
+      if (disableUnnegotiatedCamera(session, startingCamera))
+        cameraNegotiationFailed({ callId, rejected: true });
+      else if (cameraIsSending(session)) cameraNegotiationSucceeded(callId);
     } catch (error) {
       if (session.pc === pc) {
         if (startingScreen) screenNegotiationFailed(startingScreen);
+        if (disableUnnegotiatedCamera(session, startingCamera))
+          cameraNegotiationFailed({ callId, rejected: false });
         throw error;
       }
       return;
@@ -193,12 +156,6 @@ export const applyAnswerFx = createEffect(
     }
   }
 );
-
-export const resendStartingScreenOfferFx = createEffect((callId: string) => {
-  const session = getSession(callId);
-  const signal = session ? screenOfferToResend(session, callId) : null;
-  if (signal) callTransportModel.signalQueued(signal);
-});
 
 export const applyIceFx = createEffect(async ({ callId, candidate }: IcePayload): Promise<void> => {
   const session = getSession(callId);
@@ -214,8 +171,5 @@ export const applyIceFx = createEffect(async ({ callId, candidate }: IcePayload)
 // callee that had no connection yet when the peer restarted its own.
 export const sendFirstOfferFx = createEffect(async (params: LocalMediaParams): Promise<void> => {
   await addLocalMediaFx(params);
-  const session = getSession(params.callId);
-  if (!session) return;
-  ensureVideoTransceiver(session);
   await sendOfferFx(params.callId);
 });

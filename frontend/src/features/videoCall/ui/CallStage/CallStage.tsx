@@ -69,7 +69,9 @@ export const CallStage: FC = () => {
                   : "remoteCompact"
                 : isFullscreen
                   ? "fullscreen"
-                  : "remote"
+                  : incoming
+                    ? "remoteScreen"
+                    : "remote"
             }
             stream={primaryStream}
             videoStatus={peerScreenStatus}
@@ -88,7 +90,11 @@ export const CallStage: FC = () => {
           </Styled.LocalScreen>
         )}
         {incoming && (
-          <Styled.PeerCamera data-testid="peer-camera">
+          <Styled.PeerCamera
+            $fullscreen={isFullscreen}
+            data-testid="peer-camera"
+            {...doubleTapHandlers}
+          >
             <VideoTile
               name={peerName}
               media={peerCamera.media}

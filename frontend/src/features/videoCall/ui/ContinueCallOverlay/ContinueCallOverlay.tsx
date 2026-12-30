@@ -1,7 +1,5 @@
 import type { FC } from "react";
 
-import { PlayArrow as PlayArrowIcon } from "@mui/icons-material";
-
 import { CONTINUE_CALL_LABEL } from "./ContinueCallOverlay.constants";
 import * as Styled from "./ContinueCallOverlay.styled";
 
@@ -14,16 +12,21 @@ type ContinueCallOverlayProps = {
 export const ContinueCallOverlay: FC<ContinueCallOverlayProps> = ({
   onContinue,
   compact = false,
-}) => (
-  <Styled.Overlay
-    $compact={compact}
-    onClick={onContinue}
-    onPointerDown={(event) => event.stopPropagation()}
-    onDoubleClick={(event) => event.stopPropagation()}
-  >
-    <Styled.Pill $compact={compact}>
-      <PlayArrowIcon />
-      {compact ? "Продолжить звонок" : CONTINUE_CALL_LABEL}
-    </Styled.Pill>
-  </Styled.Overlay>
-);
+}) => {
+  const label = compact ? "Продолжить звонок" : CONTINUE_CALL_LABEL;
+  return (
+    <Styled.Overlay
+      $compact={compact}
+      aria-label={label}
+      title={compact ? label : undefined}
+      onClick={onContinue}
+      onPointerDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+    >
+      <Styled.Pill $compact={compact}>
+        <Styled.Icon $compact={compact} />
+        <Styled.Label $compact={compact}>{label}</Styled.Label>
+      </Styled.Pill>
+    </Styled.Overlay>
+  );
+};

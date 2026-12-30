@@ -8,6 +8,7 @@ import {
 } from "./call.constants";
 import type { CallAddress, MediaPatch } from "./call.types";
 import { AUDIO_ONLY_CONSTRAINTS, CAMERA_ONLY_CONSTRAINTS } from "./negotiation.constants";
+import { currentVideoTransceiver } from "./peerConnection.helpers";
 import type {
   CallDevice,
   DeviceRequest,
@@ -70,6 +71,18 @@ const requestDevice = (device: CallDevice): Promise<DeviceRequest> =>
     (error: unknown) => ({ error })
   );
 
+const recoverySender = (
+  session: CallSession,
+  replaced: MediaStreamTrack,
+  fresh: MediaStreamTrack
+): RTCRtpSender | undefined => {
+  if (replaced.kind === "video") {
+    if (session.screenStream && !session.screenSharingSeparate) return undefined;
+    return currentVideoTransceiver(session)?.sender;
+  }
+  return session.pc.getSenders().find(({ track }) => track === replaced || track === fresh);
+};
+
 // False when the connection refused the track; the fresh track is stopped then. The replaced
 // track is stopped too: a muted one still holds the device.
 const putFreshTrack = async (
@@ -84,16 +97,16 @@ const putFreshTrack = async (
     while (getSession(callId) === session && session.localStream) {
       const pc = session.pc;
       fresh.enabled = replaced.enabled;
-      const sender = pc.getSenders().find((candidate) => candidate.track === replaced);
+      const sender = recoverySender(session, replaced, fresh);
       try {
         await sender?.replaceTrack(fresh);
       } catch {
-        if (session.pc === pc) break;
-        // A peer restart keeps the session but replaces its senders. Use the same acquired track.
+        if (session.pc === pc && recoverySender(session, replaced, fresh) === sender) break;
+        // A peer restart or glare can replace the selected sender. Use the same acquired track.
         continue;
       }
       if (getSession(callId) !== session || !session.localStream) break;
-      if (session.pc !== pc) continue;
+      if (session.pc !== pc || recoverySender(session, replaced, fresh) !== sender) continue;
       // A toggle during the swap flipped the old track, still the one in the stream.
       fresh.enabled = replaced.enabled;
       session.localStream.removeTrack(replaced);
@@ -119,7 +132,7 @@ const isDeviceUnavailable = (session: CallSession, device: CallDevice): boolean 
 // mic and camera toggles keep `enabled` on the stopped track too, even during the request.
 export const recoverTracks = async (
   { callId, toggled, skipped }: TrackRecoveryRequest,
-  onRecovered: (stream: MediaStream) => void
+  onRecovered: (stream: MediaStream, device: CallDevice) => void
 ): Promise<TrackRecoveryResult> => {
   const result: TrackRecoveryResult = { recovered: 0, busy: [], failed: [], attempted: [] };
   const session = getSession(callId);
@@ -143,7 +156,7 @@ export const recoverTracks = async (
     if (getSession(callId) !== session || !session.localStream) return result;
     if (recovered) {
       result.recovered += 1;
-      onRecovered(session.localStream);
+      onRecovered(session.localStream, device);
     } else if (toggled.includes(device) && track.enabled) {
       result.failed.push(device);
     }

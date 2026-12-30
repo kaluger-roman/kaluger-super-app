@@ -10,7 +10,6 @@ import type {
   CallPictureInPictureMediaObservation,
   CallPictureInPictureMediaRefresh,
 } from "./callPictureInPictureMedia.types";
-import { primaryVideoSuspended } from "./callPresence.helpers";
 import * as callPresenceModel from "./callPresence.model";
 import * as mediaControlsModel from "./mediaControls.model";
 import * as peerSessionModel from "./peerSession.model";
@@ -49,15 +48,16 @@ export const $peerVideoUnavailable = combine(
     media: callModel.$peerMediaState,
     phase: callModel.$callPhase,
     presence: callPresenceModel.$shownPeerPresence,
+    primarySuspended: callPresenceModel.$primaryVideoSuspended,
     observed: $peerObservation,
   },
-  ({ media, phase, presence, observed }) => {
+  ({ media, phase, presence, primarySuspended, observed }) => {
     const primary =
       media.screenSharing && media.screenSharingSeparate
         ? observed?.peerScreen
         : observed?.peerVideo;
     const selected = media.screenSharing || (media.cameraOn && media.cameraAvailable);
-    const reported = presence.presence === "on_screen" && primaryVideoSuspended(media, presence);
+    const reported = presence.presence === "on_screen" && primarySuspended;
     const trackUnavailable = Boolean(
       primary && (phase === "active" || primary.hasBeenActive) && !primary.active
     );
