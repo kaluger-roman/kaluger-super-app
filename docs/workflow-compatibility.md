@@ -13,7 +13,8 @@ Legacy `/project:frontend` и dotted `/speckit.*` также сопоставл�
 
 | Прежняя команда | Текущий навык / полный контракт | Проверяемые механики |
 | --- | --- | --- |
-| auto-feature | [procedure](../.agents/skills/auto-feature/references/procedure.md) | описание, пустой ввод, --new, --resume; spec/mockup approvals, state v1, mock→model, review5/QA3, CI |
+| auto-feature | [procedure](../.agents/skills/auto-feature/references/procedure.md) | описание, пустой ввод, --new, --resume; spec/mockup approvals, state v1, mock→model, review5/QA3, CI, локальное демо по User Stories по запросу |
+| feature-demo | [procedure](../.agents/skills/feature-demo/references/procedure.md) | Самостоятельная запись обзора, Terra High, Sound и MP4 |
 | auto-bug-fix | [procedure](../.agents/skills/auto-bug-fix/references/procedure.md) | issue/описание, --new/--resume, диагноз approval, regression, review3/QA3, исходный баг — blocker |
 | code-review-local | [procedure](../.agents/skills/code-review-local/references/procedure.md) | --worktree, --base-ref, --threshold, --iter, --feature, --silent; 8 reviewers, scoring уникальных находок, JSON v1 |
 | manual-qa | [procedure](../.agents/skills/manual-qa/references/procedure.md) | feature/URL, --host/--fix/--teardown/--context; полная JSON v1, autofix границы, rechecks/coverage |
@@ -23,7 +24,7 @@ Legacy `/project:frontend` и dotted `/speckit.*` также сопоставл�
 | e2e-check | [workflow](../.agents/skills/e2e-check/references/workflow.md) | base-ref, coverage/affected/dead tests, draft scaffolds и tags |
 | e2e-hunt | [workflow](../.agents/skills/e2e-hunt/references/workflow.md) | area, 8 workers, top25 journeys, coverage matrix и priority |
 | changelog | [workflow](../.agents/skills/changelog/references/workflow.md) | версия, ref/range, --worktree; история и группы, diff без изменения index |
-| news | [workflow](../.agents/skills/news/references/workflow.md) | дополнительные инструкции, русский JSON, фильтры, release date/version, duplicate guard |
+| news | [workflow](../.agents/skills/news/references/workflow.md) | дополнительные инструкции, русский JSON, фильтры, release date/version, duplicate guard, опциональное видеовложение |
 | score-issues | [workflow](../.agents/skills/score-issues/references/workflow.md) | номера, --all, unscored default; batches8, rubric0–100, JSON validation/retry, единый writer |
 | frontend | [skill](../.agents/skills/frontend/SKILL.md) | прежняя writer-роль, FSD/Effector/conventions |
 | backend | [skill](../.agents/skills/backend/SKILL.md) | прежняя writer-роль, слои/Prisma/auth/conventions |

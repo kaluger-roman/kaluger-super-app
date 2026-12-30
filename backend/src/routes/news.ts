@@ -1,9 +1,10 @@
 import { Router } from "express";
-import { getNews, hasUnreadNews, markNewsRead } from "../controllers/news";
+import { getNews, getNewsVideo, hasUnreadNews, markNewsRead } from "../controllers/news";
 import { authenticateToken } from "../middleware/auth";
 
 export const newsRouter = Router();
 
+newsRouter.get("/videos/:file", getNewsVideo);
 newsRouter.use(authenticateToken);
 
 newsRouter.get("/", getNews);

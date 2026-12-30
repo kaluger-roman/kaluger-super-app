@@ -23,6 +23,7 @@ export const getNews = async (req: AuthRequest, res: Response) => {
         title: item.title,
         content: item.content,
         version: item.version,
+        videoFile: item.videoFile,
         publishedAt: item.publishedAt.toISOString(),
         createdAt: item.createdAt.toISOString(),
       })),

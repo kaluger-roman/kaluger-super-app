@@ -57,6 +57,19 @@ describe("NewsCard", () => {
     expect(screen.getByText("Section Header")).toBeInTheDocument();
   });
 
+  it("should show an inline video player for a news attachment", () => {
+    renderWithTheme(<NewsCard news={createNewsItem({ videoFile: "lesson-demo.mp4" })} />);
+    const video = screen.getByLabelText("Видео: Test Title");
+    expect(video).toHaveAttribute("src", expect.stringContaining("/news/videos/lesson-demo.mp4"));
+    expect(video).toHaveAttribute("controls");
+    expect(video).not.toHaveAttribute("autoplay");
+  });
+
+  it("should omit the player for news without a video", () => {
+    renderWithTheme(<NewsCard news={createNewsItem({ videoFile: null })} />);
+    expect(screen.queryByLabelText("Видео: Test Title")).not.toBeInTheDocument();
+  });
+
   it("should skip empty lines", () => {
     const { container } = renderWithTheme(
       <NewsCard news={createNewsItem({ content: "Line 1\n\nLine 2" })} />

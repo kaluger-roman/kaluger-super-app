@@ -9,7 +9,7 @@ description: "Run the full Super App feature pipeline with resumable state, mand
 для текущей фазы. Они сохраняют все параметры и контракты прежнего auto-feature.
 Вход: описание/issue, `--new <описание>`, `--resume <slug>`, пустой вызов — выбор
 активного state или запрос описания. `--checkpoints` — совместимый no-op: согласования
-обязательны и без флага.
+обязательны и без флага. `--demo` — явный запрос видеоролика после финальных проверок.
 
 До написания спецификации [уточнить существенные развилки коротким опросом](../../../docs/codex-workflow.md#вопросы-до-спецификации).
 Каждую версию UI-макетов показывать как [интерактивный журнал](references/gallery.md).
@@ -21,7 +21,8 @@ description: "Run the full Super App feature pipeline with resumable state, mand
 Полная последовательность: worktree/state → spec → checkpoint → реальные React/MUI
 mockups в финальных местах + desktop/mobile screenshots → checkpoint → clarify/plan/tasks
 → implementation с Effector wiring → review (threshold 50, cap 5, ≥80% convergence)
-→ browser QA (cap 3, rechecks/coverage) → commit/push/CI (до 3 исправлений CI) и отчёт.
+→ browser QA (cap 3, rechecks/coverage) → commit/push/CI (до 3 исправлений CI)
+→ отчёт; [видеодемонстрация](references/demo.md) — только по явному запросу.
 Подробные worker prompts, JSON-контракты, попытки fixes и resume — в процедуре.
 
 Явный вызов включает отдельную task branch/worktree при старте из основного checkout,

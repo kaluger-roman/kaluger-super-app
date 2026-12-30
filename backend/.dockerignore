@@ -6,3 +6,5 @@ dist
 npm-debug.log*
 .git
 coverage
+
+news-videos

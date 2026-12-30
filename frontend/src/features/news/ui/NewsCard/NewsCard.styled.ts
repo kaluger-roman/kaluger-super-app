@@ -44,3 +44,12 @@ export const ListItem = styled(Typography)(({ theme }) => ({
     fontWeight: 700,
   },
 })) as typeof Typography;
+
+export const Video = styled("video")(({ theme }) => ({
+  display: "block",
+  width: "100%",
+  maxHeight: 480,
+  backgroundColor: "#151d2b",
+  borderRadius: theme.shape.borderRadius,
+  marginTop: theme.spacing(2),
+}));

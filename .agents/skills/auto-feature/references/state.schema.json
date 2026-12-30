@@ -354,6 +354,45 @@
         "string"
       ]
     },
+    "demo": {
+      "description": "Opt-in feature demo, recorded on the final local QA build. Legacy states can omit it.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": ["pending", "in_progress", "completed", "failed", "skipped"]
+        },
+        "requested": { "type": "boolean" },
+        "scenario_path": { "type": "string" },
+        "scenario_hash": { "type": "string" },
+        "scenario_model": { "type": "string" },
+        "scenario_effort": { "type": "string" },
+        "review_path": { "type": "string" },
+        "sound_plan_path": { "type": "string" },
+        "revision": { "type": "string" },
+        "source_hash": { "type": "string" },
+        "result_path": { "type": "string" },
+        "video_path": { "type": "string" },
+        "player_path": { "type": "string" },
+        "duration_ms": { "type": "integer", "minimum": 1 },
+        "narration": { "enum": ["voice", "captions-only"] },
+        "narration_source": { "type": "string" },
+        "reason": { "type": "string" }
+      },
+      "required": ["status"],
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "completed" } } },
+          "then": {
+            "required": ["scenario_path", "scenario_hash", "revision", "source_hash", "result_path", "video_path", "player_path", "duration_ms", "narration"]
+          }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["failed", "skipped"] } } },
+          "then": { "required": ["reason"] }
+        }
+      ],
+      "additionalProperties": true
+    },
     "legacy_import": {
       "type": "object",
       "properties": {

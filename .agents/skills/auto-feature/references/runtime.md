@@ -33,6 +33,9 @@
 - Feature state: `.codex/workflow/auto-feature/<slug>/state.json`.
   Bug state: `.codex/workflow/auto-bug-fix/<slug>/state.json`.
   Эти каталоги локальные и ignored; runtime state не включать в коммит.
+  При явном запросе Demo в финальной feature-фазе здесь же сохраняются `demo/scenario.mjs`, каталоги
+  записей и необязательное поле `state.demo`. [Процедура](demo.md) описывает
+  переиспользование актуального готового видео при resume.
 - Перед стартом/пустым вызовом искать state и в этих каталогах, и в legacy
   `.claude/auto-feature/*/state.json`, `.claude/auto-bug-fix/*/state.json` текущего
   checkout и обнаруженного worktree задачи. Legacy — источник истории для импорта,
@@ -183,6 +186,8 @@ Resume явно заданного slug не требует повторного
 `awaiting_approval` — показать тот же ожидающий checkpoint. Skip не может объявить
 упавшие обязательные проверки успешными или снять блокер исходного бага. Все фазы
 completed → повторить финальный отчёт, ничего не запускать заново автоматически.
+Новый явный запрос `--demo` или просьба записать ролик после готовности фичи
+разрешает отдельный запуск [Demo](demo.md).
 
 ## Browser adapter
 

@@ -30,6 +30,7 @@ yarn-error.log*
 /backend/backups
 /backend/backups-test
 /backend/backups-e2e
+/backend/news-videos/
 
 # SWC plugin cache
 /backend/.swc

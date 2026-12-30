@@ -10,6 +10,7 @@
 ## 2026-12-29
 
 ### Added
+- Show a requested feature demo as an inline video in a news entry, hosted on the app site in a persistent media directory.
 - Record several separate receipts for a lesson, propose its remaining payment amount, retain each receipt's own date and tax treatment, and track expected outstanding amounts in lesson and financial reports (#250).
 
 ### Fixed
@@ -20,6 +21,13 @@
 - Combine type and cross-file review into one of eight independent reviewer roles, deduplicate findings before independent scoring, and set reasoning effort by reviewer, scorer, QA and test-only assignment.
 - Use fresh reviewer contexts, indexed local review snapshots, verified report assembly, and per-phase Codex usage reports across automated workflows.
 - Reuse successful identical static checks during iteration and streamline isolated QA setup and browser capability checks.
+
+### Infrastructure
+- Record a local guided feature demo after final QA and CI, with readable Playwright actions, a Russian voiceover, visible captions, and a chapter-based offline player.
+- Allow reviewed, prepared voice tracks in feature demos and use a smooth click indicator without added focus outlines.
+- Use Terra High for feature demo scripts and their preflight review, reuse the saved Sound voice, and prepare synchronized narration tracks locally.
+- Make feature demos opt-in and expose the same workflow as a standalone feature-demo command for general product overviews.
+- Allow more time for Russian narration to articulate each phrase while preserving existing Sound recordings and resume plans.
 
 ## 2026-12-28
 

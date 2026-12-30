@@ -53,7 +53,8 @@ $speckit-plan 039-call-fullscreen
 | `/qa-roam` | [qa-roam](../.agents/skills/qa-roam/SKILL.md) | Исследование приложения глазами пользователя, доказательства и отчёт |
 | `/e2e-check` | [e2e-check](../.agents/skills/e2e-check/SKILL.md) | Покрытие изменений Playwright-тестами, пробелы и опциональные draft-тесты |
 | `/e2e-hunt` | [e2e-hunt](../.agents/skills/e2e-hunt/SKILL.md) | Инвентаризация пользовательских сценариев и приоритет пробелов E2E |
-| `/auto-feature` | [auto-feature](../.agents/skills/auto-feature/SKILL.md) | Спецификация → макеты при необходимости → план → реализация → review/QA → changelog |
+| `/auto-feature` | [auto-feature](../.agents/skills/auto-feature/SKILL.md) | Спецификация → макеты при необходимости → план → реализация → review/QA → changelog/Git/CI; видеодемонстрация по запросу |
+| `/feature-demo` | [feature-demo](../.agents/skills/feature-demo/SKILL.md) | Самостоятельный обзор приложения, Terra High, Sound, субтитры и MP4 |
 | `/auto-bug-fix` | [auto-bug-fix](../.agents/skills/auto-bug-fix/SKILL.md) | Диагностика → регрессия и исправление → review/QA → changelog |
 | `/speckit.specify` | [speckit-specify](../.agents/skills/speckit-specify/SKILL.md) | Спецификация и checklist требований |
 | `/speckit.clarify` | [speckit-clarify](../.agents/skills/speckit-clarify/SKILL.md) | Значимые вопросы и внесение ответов в спецификацию |
