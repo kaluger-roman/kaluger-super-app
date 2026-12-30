@@ -63,24 +63,31 @@ export const StatusDot = styled(Box)({
 });
 
 export const Tiles = styled(Box)<{ $shareSide: CallPipShareSide }>(({ $shareSide }) => {
-  const tracks =
-    $shareSide === "peer"
-      ? "minmax(0, 2fr) minmax(0, 1fr)"
-      : $shareSide === "self"
-        ? "minmax(0, 1fr) minmax(0, 2fr)"
-        : "repeat(2, minmax(0, 1fr))";
+  const incoming = $shareSide === "peer";
+  const pair = "repeat(2, minmax(0, 1fr))";
   return {
     display: "grid",
+    position: "relative",
     minHeight: 0,
     minWidth: 0,
     flex: 1,
     gap: 6,
-    gridTemplateColumns: tracks,
-    gridTemplateRows: "minmax(0, 1fr)",
-    [PIP_SHORT_WINDOW_QUERY]: { gridColumn: 1, gridRow: 2, gap: 3 },
+    gridTemplateColumns: incoming ? "minmax(0, 2fr) minmax(0, 1fr)" : pair,
+    gridTemplateRows: incoming ? pair : "minmax(0, 1fr)",
+    '& [data-sharing="true"]': { gridRow: "1 / -1" },
     "@container call-pip (max-aspect-ratio: 1 / 1)": {
-      gridTemplateColumns: "minmax(0, 1fr)",
-      gridTemplateRows: tracks,
+      gridTemplateColumns: incoming ? pair : "minmax(0, 1fr)",
+      gridTemplateRows: incoming ? "minmax(0, 2fr) minmax(0, 1fr)" : pair,
+      '& [data-sharing="true"]': { gridColumn: "1 / -1", gridRow: "1" },
+    },
+    [PIP_SHORT_WINDOW_QUERY]: {
+      gridColumn: 1,
+      gridRow: 2,
+      gap: 3,
+      ...(incoming && {
+        gridTemplateColumns: "minmax(0, 2fr) repeat(2, minmax(0, 1fr))",
+        gridTemplateRows: "minmax(0, 1fr)",
+      }),
     },
   };
 });

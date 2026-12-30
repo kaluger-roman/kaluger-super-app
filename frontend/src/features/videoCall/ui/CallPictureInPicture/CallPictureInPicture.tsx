@@ -6,16 +6,19 @@ import { callPictureInPictureMediaModel, callPictureInPictureLifecycleModel } fr
 import type { PictureInPictureTicket } from "../../model";
 import { CallPictureInPictureControls } from "../CallPictureInPictureControls";
 import { CallPictureInPictureTile } from "../CallPictureInPictureTile";
+import { CallPlaybackGroup } from "../CallPlaybackGroup";
 import * as Styled from "./CallPictureInPicture.styled";
 
 type CallPictureInPictureProps = { ticket: PictureInPictureTicket };
 
 export const CallPictureInPicture: FC<CallPictureInPictureProps> = ({ ticket }) => {
-  const peer = useUnit(callPictureInPictureMediaModel.$peerTile);
-  const self = useUnit(callPictureInPictureMediaModel.$selfTile);
+  const peer = useUnit(callPictureInPictureMediaModel.$peerCameraTile);
+  const display = useUnit(callPictureInPictureMediaModel.$peerTile);
+  const self = useUnit(callPictureInPictureMediaModel.$selfCameraTile);
   const shareSide = useUnit(callPictureInPictureMediaModel.$shareSide);
   const callBanner = useUnit(callPictureInPictureMediaModel.$bannerText);
   const pipError = useUnit(callPictureInPictureLifecycleModel.$errorText);
+  const actionRequested = useUnit(callPictureInPictureLifecycleModel.actionRequested);
   const statusText = [callBanner, pipError].filter(Boolean).join(" ");
 
   return (
@@ -33,8 +36,14 @@ export const CallPictureInPicture: FC<CallPictureInPictureProps> = ({ ticket }) 
         data-testid="pip-tiles"
         data-share-side={shareSide ?? "none"}
       >
-        <CallPictureInPictureTile participant={peer} ticket={ticket} />
-        <CallPictureInPictureTile participant={self} ticket={ticket} />
+        <CallPlaybackGroup
+          compact
+          onContinueAudio={() => actionRequested({ ticket, action: "continue" })}
+        >
+          {shareSide === "peer" && <CallPictureInPictureTile participant={display} />}
+          <CallPictureInPictureTile participant={peer} />
+          <CallPictureInPictureTile participant={self} />
+        </CallPlaybackGroup>
       </Styled.Tiles>
       <CallPictureInPictureControls ticket={ticket} />
     </Styled.Root>

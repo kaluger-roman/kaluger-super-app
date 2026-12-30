@@ -10,7 +10,9 @@ export const $peerInterruption = combine(
   callModel.$callRole,
   callPresenceModel.$shownPeerPresence,
   callMediaObservationModel.$peerVideoUnavailable,
-  getPeerInterruption
+  callPresenceModel.$primaryVideoSuspended,
+  (role, presence, unavailable, primarySuspended) =>
+    getPeerInterruption(role, { ...presence, videoSuspended: primarySuspended }, unavailable)
 );
 export const $isPeerInterrupted = combine(
   $peerInterruption,

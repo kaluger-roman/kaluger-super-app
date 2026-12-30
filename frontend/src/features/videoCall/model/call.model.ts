@@ -33,11 +33,14 @@ export const $incomingCall = createStore<IncomingCall | null>(null);
 export const $outgoingCallPeer = createStore<CallPeer | null>(null);
 export const $selfMediaState = createStore<CallMediaState>(DEFAULT_SELF_MEDIA_STATE);
 export const $peerMediaState = createStore<CallMediaState>(DEFAULT_PEER_MEDIA_STATE);
+export const $peerMediaReceived = createStore(false);
 export const $callDurationSeconds = createStore(0);
 export const $iceServers = createStore<IceServerPayload[]>([]);
 export const $localStream = createStore<MediaStream | null>(null);
 export const $screenStream = createStore<MediaStream | null>(null);
+export const $remoteScreenStream = createStore<MediaStream | null>(null);
 export const $remoteStream = createStore<MediaStream | null>(null);
+export const $screenShareError = createStore<string | null>(null);
 export const $screenShareSupported = createStore(false);
 export const $callsUnavailableText = createStore<string | null>(null);
 export const $isConnecting = $callPhase.map((phase) => phase === "connecting");
@@ -134,6 +137,11 @@ sample({
   fn: () => DEFAULT_PEER_MEDIA_STATE,
   target: $peerMediaState,
 });
+sample({
+  clock: [callStarted, incomingCallReceived, callRestored, callTerminated],
+  fn: () => false,
+  target: $peerMediaReceived,
+});
 
 sample({ clock: callRestored, fn: toRestoredPhase, target: $callPhase });
 sample({ clock: callRestored, fn: ({ snapshot }) => snapshot.callId, target: $callId });
@@ -148,6 +156,7 @@ sample({ clock: callConnected, fn: (): CallPhase => "active", target: $callPhase
 
 sample({ clock: selfMediaStateChanged, target: $selfMediaState });
 sample({ clock: peerMediaStateChanged, target: $peerMediaState });
+sample({ clock: peerMediaStateChanged, fn: () => true, target: $peerMediaReceived });
 sample({ clock: screenShareSupportChecked, target: $screenShareSupported });
 sample({ clock: callsUnavailableChanged, target: $callsUnavailableText });
 sample({ clock: localMediaAttached, fn: ({ localStream }) => localStream, target: $localStream });
@@ -166,7 +175,7 @@ sample({ clock: callTerminated, fn: () => null, target: $inviteId });
 sample({
   clock: callTerminated,
   fn: () => null,
-  target: [$callId, $callRole, $localStream, $screenStream, $remoteStream],
+  target: [$callId, $callRole, $localStream, $screenStream, $remoteStream, $remoteScreenStream],
 });
 sample({ clock: callTerminated, fn: (): IceServerPayload[] => [], target: $iceServers });
 

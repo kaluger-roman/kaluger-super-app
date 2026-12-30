@@ -35,7 +35,7 @@ export const VideoTile: FC<VideoTileProps> = ({
   const peerAudioNotice = useUnit(peerViewModel.$peerAudioNotice);
   const audioNotice = config.isPeer ? peerAudioNotice : null;
   // A mic the system suspended gets its own amber notice instead of the red "turned off" badge.
-  const micBadge = !media.micOn && !audioNotice && (
+  const micBadge = config.showAudioStatus && !media.micOn && !audioNotice && (
     <Styled.StatusBadge $size={config.badgeSize} aria-label="Микрофон выключен">
       <MicOffIcon />
     </Styled.StatusBadge>
@@ -64,7 +64,7 @@ export const VideoTile: FC<VideoTileProps> = ({
       {!config.bare && (
         <Styled.TopRow>
           {media.screenSharing && <ScreenShareLabel />}
-          {config.isPeer && <PeerAudioNotice />}
+          {config.isPeer && config.showAudioStatus && <PeerAudioNotice />}
           {hasTopEnd && (
             <Styled.TopEnd>
               {!config.badgeInNameRow && micBadge}

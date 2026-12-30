@@ -39,6 +39,8 @@ type FakeTransceiver = {
   receiver: { track: { kind: string } };
   direction: RTCRtpTransceiverDirection;
   currentDirection: RTCRtpTransceiverDirection | null;
+  mid: string | null;
+  stop: Mock<() => void>;
 };
 
 type FakePeerConnection = {
@@ -46,15 +48,20 @@ type FakePeerConnection = {
   iceConnectionState: RTCIceConnectionState;
   signalingState: RTCSignalingState;
   localDescription: RTCSessionDescriptionInit | null;
+  remoteDescription: RTCSessionDescriptionInit | null;
   onicecandidate:
     ((event: { candidate: { toJSON: () => RTCIceCandidateInit } | null }) => void) | null;
-  ontrack: ((event: { track: FakeTrack; streams: FakeStream[] }) => void) | null;
+  ontrack:
+    | ((event: { track: FakeTrack; streams: FakeStream[]; transceiver?: FakeTransceiver }) => void)
+    | null;
   onconnectionstatechange: (() => void) | null;
   oniceconnectionstatechange: (() => void) | null;
   restartIce: Mock<() => void>;
   setConfiguration: Mock<(config: RTCConfiguration) => void>;
   addTrack: Mock<(track: MediaStreamTrack) => FakeSender>;
-  addTransceiver: Mock<(kind: string, init?: RTCRtpTransceiverInit) => FakeTransceiver>;
+  addTransceiver: Mock<
+    (kind: string | MediaStreamTrack, init?: RTCRtpTransceiverInit) => FakeTransceiver
+  >;
   getTransceivers: Mock<() => FakeTransceiver[]>;
   getSenders: Mock<() => FakeSender[]>;
   close: Mock<() => void>;
@@ -150,6 +157,23 @@ const makeSender = (track: MediaStreamTrack | null): FakeSender => {
 const createFakePeerConnection = (): FakePeerConnection => {
   const senders: FakeSender[] = [];
   const transceivers: FakeTransceiver[] = [];
+  const createTransceiver = (
+    sender: FakeSender,
+    kind: string,
+    direction: RTCRtpTransceiverDirection
+  ): FakeTransceiver => {
+    const slot: FakeTransceiver = {
+      sender,
+      receiver: { track: { kind } },
+      direction,
+      currentDirection: null,
+      mid: null,
+      stop: vi.fn(() => {
+        slot.direction = "stopped";
+      }),
+    };
+    return slot;
+  };
   const settleDirections = () => {
     transceivers.forEach((transceiver) => {
       transceiver.currentDirection = transceiver.direction;
@@ -160,6 +184,7 @@ const createFakePeerConnection = (): FakePeerConnection => {
     iceConnectionState: "new",
     signalingState: "stable",
     localDescription: null,
+    remoteDescription: null,
     onicecandidate: null,
     ontrack: null,
     onconnectionstatechange: null,
@@ -169,21 +194,15 @@ const createFakePeerConnection = (): FakePeerConnection => {
     addTrack: vi.fn((track: MediaStreamTrack) => {
       const sender = makeSender(track);
       senders.push(sender);
-      transceivers.push({
-        sender,
-        receiver: { track: { kind: track.kind } },
-        direction: "sendrecv",
-        currentDirection: null,
-      });
+      transceivers.push(createTransceiver(sender, track.kind, "sendrecv"));
       return sender;
     }),
-    addTransceiver: vi.fn((kind: string, init?: RTCRtpTransceiverInit) => {
-      const transceiver: FakeTransceiver = {
-        sender: makeSender(null),
-        receiver: { track: { kind } },
-        direction: init?.direction ?? "sendrecv",
-        currentDirection: null,
-      };
+    addTransceiver: vi.fn((kind: string | MediaStreamTrack, init?: RTCRtpTransceiverInit) => {
+      const transceiver = createTransceiver(
+        makeSender(typeof kind === "string" ? null : kind),
+        typeof kind === "string" ? kind : kind.kind,
+        init?.direction ?? "sendrecv"
+      );
       senders.push(transceiver.sender);
       transceivers.push(transceiver);
       return transceiver;
@@ -207,6 +226,7 @@ const createFakePeerConnection = (): FakePeerConnection => {
       if (desc?.type === "answer" && pc.signalingState !== "have-local-offer") {
         throw new DOMException(`Called in wrong state: ${pc.signalingState}`, "InvalidStateError");
       }
+      pc.remoteDescription = desc ?? null;
       pc.signalingState = desc?.type === "offer" ? "have-remote-offer" : "stable";
       if (desc?.type === "answer") settleDirections();
     }),

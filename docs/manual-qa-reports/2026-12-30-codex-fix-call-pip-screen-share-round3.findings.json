@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-call-pip-screen-share",
+  "feature_id": "045-call-pip-controls",
+  "spec_path": "specs/045-call-pip-controls/spec.md",
+  "base_url": "http://localhost:52307",
+  "run_at": "2026-12-30T18:25:59.622068+00:00",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-30-codex-fix-call-pip-screen-share-round3.md",
+  "readiness": "yellow",
+  "coverage": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "warned": 0,
+    "scenarios": [
+      {
+        "id": "BUG.teacher-current",
+        "title": "Учитель показывает из PiP",
+        "priority": "P1",
+        "status": "pass"
+      },
+      {
+        "id": "BUG.student-current",
+        "title": "Ученик показывает из PiP",
+        "priority": "P1",
+        "status": "pass"
+      },
+      {
+        "id": "CONTINUE.min-focus",
+        "title": "Продолжение видео в минимальном PiP",
+        "priority": "P1",
+        "status": "pass"
+      }
+    ],
+    "untested": [
+      {
+        "id": "physical-media",
+        "title": "Физические камера и микрофон",
+        "priority": "P1",
+        "reason": "Синтетические источники и fake audio; слышимость реального голоса не проверялась."
+      },
+      {
+        "id": "mobile-os",
+        "title": "Физические мобильные ОС",
+        "priority": "P1",
+        "reason": "Нет физических устройств."
+      },
+      {
+        "id": "other-045",
+        "title": "Остальные сценарии спецификации и edge cases",
+        "priority": "P1",
+        "reason": "Покрытие предыдущих кругов на более ранних снимках; в этом круге не повторялись."
+      },
+      {
+        "id": "chooser-cancel",
+        "title": "Ручной выбор и отмена системного диалога",
+        "priority": "P2",
+        "reason": "Автоматический выбор безопасной вкладки."
+      },
+      {
+        "id": "stale-offer",
+        "title": "Повтор устаревшего offerId",
+        "priority": "P1",
+        "reason": "В этом браузерном круге специально не воспроизводился."
+      }
+    ]
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": [],
+  "revision": "67d08c6ebb5a6b4bb4e987c656145652a5c7012f",
+  "source_snapshot_sha256": "acc97e93505089600240c09b95aaad77583fa0667862a9ab60d69074f6fce9d8",
+  "screenshots_directory": "docs/manual-qa-reports/2026-12-30-codex-fix-call-pip-screen-share-round3/screenshots/",
+  "thread_id": "01a2c827-984b-7410-bdd3-0ebc1ca74a39"
+}

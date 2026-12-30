@@ -13,11 +13,13 @@ const currentAction = sample({
     owner: pipModel.$owner,
     openWindow: pipLifecycleModel.$openWindow,
     mediaReady: callModel.$localMediaReady,
+    screenSupported: callModel.$screenShareSupported,
     media: callModel.$selfMediaState,
   },
-  filter: ({ owner, openWindow, mediaReady }, { ticket, action }) =>
+  filter: ({ owner, openWindow, mediaReady, screenSupported }, { ticket, action }) =>
     owner === ticket.owner &&
     openWindow?.ticket === ticket &&
+    (action !== "screen" || (screenSupported && openWindow.handle.mode === "document")) &&
     (mediaReady || action === "hangUp" || action === "continue"),
   fn: ({ media }, request) => resolvePictureInPictureAction(request, media),
 });
@@ -50,4 +52,11 @@ sample({
   filter: (action) => action === "continue",
   fn: () => undefined,
   target: peerAudioModel.continueCallClicked,
+});
+
+sample({
+  clock: currentAction,
+  filter: (action) => action === "screen",
+  fn: () => undefined,
+  target: callModel.toggleScreenShare,
 });

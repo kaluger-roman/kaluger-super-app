@@ -1,4 +1,4 @@
-import { Box, ButtonBase, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 
 import { styled } from "@shared";
 
@@ -182,22 +182,4 @@ export const CompactAudioStatusText = styled("span")({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-});
-
-export const ContinueButton = styled(ButtonBase)({
-  position: "absolute",
-  inset: 0,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 3,
-  padding: 4,
-  background: "rgba(0,0,0,0.75)",
-  color: "#fff",
-  fontSize: 11,
-  lineHeight: 1.15,
-  textAlign: "center",
-  "& svg": { flexShrink: 0, fontSize: 14 },
-  "&:focus-visible": { outline: "2px solid currentColor", outlineOffset: -2 },
-  [PIP_SHORT_WINDOW_QUERY]: { fontSize: 9, padding: 1, gap: 1, "& svg": { fontSize: 11 } },
 });

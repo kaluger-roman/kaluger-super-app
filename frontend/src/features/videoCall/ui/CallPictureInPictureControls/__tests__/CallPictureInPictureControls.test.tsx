@@ -42,6 +42,33 @@ afterEach(() => {
 });
 
 describe("CallPictureInPictureControls", () => {
+  it("gates screen capture on support, ready media and the current document window", async () => {
+    const scope = pipCallScope("connecting");
+    const ticket = await openPipWindow(scope, opener.window);
+    const share = vi.fn();
+    const stop = createWatch({ unit: callModel.toggleScreenShare, scope, fn: share });
+    renderPipComponent(scope, <CallPictureInPictureControls ticket={ticket} />);
+    const button = () => screen.getByRole("button", { name: "Демонстрация экрана" });
+    expect(screen.queryByRole("button", { name: "Демонстрация экрана" })).not.toBeInTheDocument();
+    await act(async () => {
+      await allSettled(callModel.screenShareSupportChecked, { scope, params: true });
+    });
+    expect(screen.getAllByRole("button")).toHaveLength(5);
+    expect(button()).toBeDisabled();
+    await act(async () => {
+      await attachPipMedia(scope);
+    });
+    await userEvent.click(button());
+    expect(share).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Вернуться к звонку" }));
+    await userEvent.click(button());
+    expect(share).toHaveBeenCalledTimes(1);
+    stop();
+    await act(async () => {
+      await endPipCall(scope);
+    });
+  });
+
   it("provides four accessible buttons, allowing return and hangup before local media is ready", async () => {
     const scope = pipCallScope("connecting");
     const ticket = await openPipWindow(scope, opener.window);

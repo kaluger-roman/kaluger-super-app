@@ -42,6 +42,17 @@ export const receive = (message: CallSignalingOutbound, role: CallRole = "tutor"
   dispatchCallSignal(message, role);
 };
 
+export const receiveLegacyPeerMedia = (callId: string): void => {
+  receive({
+    type: "call_media_state",
+    callId,
+    micOn: true,
+    cameraOn: true,
+    cameraAvailable: true,
+    screenSharing: false,
+  });
+};
+
 export const ringCurrentInvite = (callId: string): void => {
   const inviteId = readStore(callModel.$inviteId);
   if (!inviteId) throw new Error("No invite is waiting for call_ringing");

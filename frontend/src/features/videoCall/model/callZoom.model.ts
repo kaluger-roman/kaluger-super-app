@@ -4,7 +4,12 @@ import type { CallZoom } from "../videoCall.types";
 import * as callModel from "./call.model";
 import { ZOOM_MAX_SCALE, ZOOM_MIN_SCALE, ZOOM_RESET } from "./callFullscreen.constants";
 import * as callFullscreenModel from "./callFullscreen.model";
-import type { PanPayload, StageGeometry, ZoomAtPayload } from "./callFullscreen.types";
+import type {
+  PanPayload,
+  StageGeometry,
+  StageOrientation,
+  ZoomAtPayload,
+} from "./callFullscreen.types";
 import {
   clampZoom,
   getNextZoomStep,
@@ -20,6 +25,7 @@ import * as peerViewModel from "./peerView.model";
 export const $zoom = createStore<CallZoom>(ZOOM_RESET);
 export const $stageGeometry = createStore<StageGeometry | null>(null);
 export const $stageOrientation = $stageGeometry.map(getStageOrientation);
+const $windowOrientation = createStore<StageOrientation | null>(null);
 // Only the shown screen: an interrupted peer's tile shows the placeholder instead.
 export const $isZoomAvailable = combine(
   callFullscreenModel.$isFullscreen,
@@ -37,8 +43,11 @@ export const zoomReset = createEvent();
 export const zoomedAt = createEvent<ZoomAtPayload>();
 export const panned = createEvent<PanPayload>();
 export const stageGeometryChanged = createEvent<StageGeometry | null>();
+export const windowOrientationChanged = createEvent<StageOrientation>();
 
 sample({ clock: stageGeometryChanged, target: $stageGeometry });
+sample({ clock: windowOrientationChanged, target: $windowOrientation });
+sample({ clock: callModel.callTerminated, fn: () => null, target: $windowOrientation });
 
 sample({
   clock: zoomInClicked,
@@ -84,7 +93,13 @@ const zoomUnavailable = sample({
 
 // A turned phone shows the picture at another size: the old offsets would point elsewhere.
 sample({
-  clock: [zoomReset, zoomUnavailable, $stageOrientation.updates, callModel.callTerminated],
+  clock: [
+    zoomReset,
+    zoomUnavailable,
+    $stageOrientation.updates,
+    $windowOrientation.updates,
+    callModel.callTerminated,
+  ],
   fn: () => ZOOM_RESET,
   target: $zoom,
 });

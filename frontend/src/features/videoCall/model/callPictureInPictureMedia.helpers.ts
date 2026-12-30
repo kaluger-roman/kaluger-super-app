@@ -34,14 +34,19 @@ const sameMediaSources = (
   previous.local === next.local &&
   previous.localTile === next.localTile &&
   previous.screen === next.screen &&
-  previous.remote === next.remote;
+  previous.remote === next.remote &&
+  previous.remoteScreen === next.remoteScreen;
 
 const getStreams = (sources: CallPictureInPictureMediaSources): MediaStream[] =>
   Array.from(
     new Set(
-      [sources.local, sources.localTile, sources.screen, sources.remote].filter(
-        (stream): stream is MediaStream => stream !== null
-      )
+      [
+        sources.local,
+        sources.localTile,
+        sources.screen,
+        sources.remote,
+        sources.remoteScreen,
+      ].filter((stream): stream is MediaStream => stream !== null)
     )
   );
 
@@ -102,7 +107,7 @@ export const readObservation = (
   const streams = getStreams(sources);
   const tracks = getTracks(streams);
   const knownTracks = currentCall?.tracks ?? [];
-  const localCamera = readTrack(
+  const localCamera = readVideo(
     selectTrack(sources.local?.getVideoTracks() ?? [], currentCall?.localCamera, knownTracks),
     currentCall?.localCamera
   );
@@ -110,13 +115,24 @@ export const readObservation = (
     selectTrack(sources.local?.getAudioTracks() ?? [], currentCall?.localAudio, knownTracks),
     currentCall?.localAudio
   );
-  const localVideo = readVideo(
-    selectTrack(sources.localTile?.getVideoTracks() ?? [], currentCall?.localVideo, knownTracks),
-    currentCall?.localVideo
-  );
+  const localVideo =
+    sources.localTile === sources.local
+      ? localCamera
+      : readVideo(
+          selectTrack(
+            sources.localTile?.getVideoTracks() ?? [],
+            currentCall?.localVideo,
+            knownTracks
+          ),
+          currentCall?.localVideo
+        );
   const peerVideo = readVideo(
     selectTrack(sources.remote?.getVideoTracks() ?? [], currentCall?.peerVideo, knownTracks),
     currentCall?.peerVideo
+  );
+  const peerScreen = readVideo(
+    selectTrack(sources.remoteScreen?.getVideoTracks() ?? [], currentCall?.peerScreen, knownTracks),
+    currentCall?.peerScreen
   );
   const peerAudio = readTrack(
     selectTrack(sources.remote?.getAudioTracks() ?? [], currentCall?.peerAudio, knownTracks),
@@ -129,6 +145,7 @@ export const readObservation = (
         localAudio.track,
         localVideo.track,
         peerVideo.track,
+        peerScreen.track,
         peerAudio.track,
       ].filter((track): track is MediaStreamTrack => track !== null)
     )
@@ -153,6 +170,7 @@ export const readObservation = (
     localAudio,
     localVideo,
     peerVideo,
+    peerScreen,
     peerAudio,
   };
 };

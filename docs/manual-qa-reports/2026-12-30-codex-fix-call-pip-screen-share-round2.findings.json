@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-call-pip-screen-share",
+  "feature_id": "fix-call-pip-screen-share",
+  "spec_path": "specs/045-call-pip-controls/spec.md",
+  "base_url": "http://localhost:56266",
+  "run_at": "2026-12-30T13:07:59.158473+00:00",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-30-codex-fix-call-pip-screen-share-round2.md",
+  "readiness": "yellow",
+  "coverage": {
+    "total": 2,
+    "passed": 1,
+    "failed": 0,
+    "warned": 1,
+    "scenarios": [
+      {
+        "id": "BUG.1-real-teacher",
+        "title": "Захват учителем из Document PiP",
+        "priority": "P1",
+        "status": "pass",
+        "finding_ids": []
+      },
+      {
+        "id": "F6",
+        "title": "Слой продолжения воспроизведения в fullscreen",
+        "priority": "P1",
+        "status": "warn",
+        "finding_ids": []
+      }
+    ],
+    "untested": [
+      {
+        "id": "F6-banner",
+        "title": "Баннер поверх слоя продолжения",
+        "priority": "P1",
+        "reason": "Баннер не вызван в этом круге."
+      },
+      {
+        "id": "physical-devices",
+        "title": "Физические камера, микрофон и мобильные устройства",
+        "priority": "P2",
+        "reason": "Использованы синтетические камеры и fake-устройства Chrome."
+      }
+    ]
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": [],
+  "revision": "ab92cd4c17c5451c5755db3a7553ecdb258d39ac с незакоммиченными изменениями",
+  "setup_artifacts": [
+    "/private/tmp/pip-qa-263-round2.cjs",
+    "/private/tmp/pip-qa-263-round2.log",
+    "/private/tmp/pip-qa-263-round2-f6.cjs",
+    "/private/tmp/pip-qa-263-round2-f6b.log"
+  ],
+  "preflight_path": "/private/tmp/pip-qa-263-round2.log"
+}

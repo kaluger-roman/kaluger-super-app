@@ -57,16 +57,37 @@ const toMediaSignal = (
   data: Record<string, unknown>,
   callId: string
 ): CallSignalingOutbound | null => {
-  const { micOn, cameraOn, screenSharing, cameraAvailable } = data;
+  const {
+    micOn,
+    cameraOn,
+    screenSharing,
+    screenSharingSeparate,
+    cameraAvailable,
+    cameraSuspended,
+    screenSuspended,
+  } = data;
   if (
     typeof micOn !== "boolean" ||
     typeof cameraOn !== "boolean" ||
     typeof screenSharing !== "boolean" ||
+    (screenSharingSeparate !== undefined && typeof screenSharingSeparate !== "boolean") ||
+    (cameraSuspended !== undefined && typeof cameraSuspended !== "boolean") ||
+    (screenSuspended !== undefined && typeof screenSuspended !== "boolean") ||
     typeof cameraAvailable !== "boolean"
   ) {
     return null;
   }
-  return { type: "call_media_state", callId, micOn, cameraOn, screenSharing, cameraAvailable };
+  return {
+    type: "call_media_state",
+    callId,
+    micOn,
+    cameraOn,
+    screenSharing,
+    cameraAvailable,
+    ...(screenSharingSeparate === undefined ? {} : { screenSharingSeparate }),
+    ...(cameraSuspended !== undefined && { cameraSuspended }),
+    ...(screenSuspended !== undefined && { screenSuspended }),
+  };
 };
 
 const toCallState = (data: Record<string, unknown>): CallSignalingOutbound | null => {

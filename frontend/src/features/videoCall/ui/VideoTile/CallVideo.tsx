@@ -3,7 +3,6 @@ import { useRef } from "react";
 
 import { useUnit } from "effector-react";
 
-import { isContinueCallShown } from "./VideoTile.helpers";
 import {
   useCallVideoPlayback,
   usePeerVideoRegistration,
@@ -16,11 +15,12 @@ import type { VideoFit, VideoLayout } from "./VideoTile.types";
 import {
   callFullscreenModel,
   callPictureInPictureLifecycleModel,
+  callPictureInPictureMediaModel,
   callZoomModel,
-  peerAudioModel,
   peerViewModel,
 } from "../../model";
 import { shouldMirrorCamera } from "../../videoCall.helpers";
+import { useCallPlaybackParticipant } from "../CallPlaybackGroup";
 import { ContinueCallOverlay } from "../ContinueCallOverlay";
 
 type CallVideoProps = {
@@ -29,22 +29,30 @@ type CallVideoProps = {
   fit: VideoFit;
   layout: VideoLayout;
   isPeer: boolean;
+  isSelf: boolean;
+  ariaLabel: string;
+  videoInterrupted?: boolean;
 };
 
-export const CallVideo: FC<CallVideoProps> = ({ stream, hidden, fit, layout, isPeer }) => {
+export const CallVideo: FC<CallVideoProps> = ({
+  stream,
+  hidden,
+  fit,
+  layout,
+  isPeer,
+  isSelf,
+  ariaLabel,
+  videoInterrupted = false,
+}) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const { isBlocked, resume } = useCallVideoPlayback(videoRef, stream);
-  const isPeerAudioBlocked = useUnit(peerAudioModel.$peerAudioBlocked);
   const isPeerInterrupted = useUnit(peerViewModel.$isPeerInterrupted);
-  const { continueCallClicked } = useUnit({
-    continueCallClicked: peerAudioModel.continueCallClicked,
-  });
-  const showContinue = isContinueCallShown({
-    videoBlocked: (!hidden || isPeer) && isBlocked,
-    soundBlocked: isPeer && isPeerAudioBlocked,
-    interrupted: isPeer && isPeerInterrupted,
-  });
-  const zoomable = useUnit(callZoomModel.$isZoomAvailable);
+  const continueCall = useCallPlaybackParticipant(
+    resume,
+    (!hidden || isPeer) && isBlocked && !videoInterrupted && !(isPeer && isPeerInterrupted)
+  );
+  const zoomAvailable = useUnit(callZoomModel.$isZoomAvailable);
+  const zoomable = zoomAvailable && fit === "contain";
   const isZoomed = useUnit(callZoomModel.$isZoomed);
   const isCursorHidden = useUnit(callFullscreenModel.$isCursorHidden);
   const grabbable = zoomable && isZoomed && !isCursorHidden;
@@ -52,10 +60,12 @@ export const CallVideo: FC<CallVideoProps> = ({ stream, hidden, fit, layout, isP
   useZoomGestures(videoRef, zoomable);
   useStageGeometry(videoRef, zoomable);
   const capability = useUnit(callPictureInPictureLifecycleModel.$capability);
-  const nativePictureInPicture = isPeer && !hidden && capability !== "document";
+  const nativeTile = useUnit(callPictureInPictureMediaModel.$nativePeerTile);
+  const nativePictureInPicture =
+    isPeer && (!hidden || !!(stream && stream === nativeTile.stream)) && capability !== "document";
   usePeerVideoRegistration(videoRef, isPeer);
   const mirrored = shouldMirrorCamera(
-    !isPeer,
+    isSelf,
     fit === "contain",
     stream?.getVideoTracks()[0] ?? null
   );
@@ -65,6 +75,7 @@ export const CallVideo: FC<CallVideoProps> = ({ stream, hidden, fit, layout, isP
     <>
       <Styled.VideoElement
         ref={videoRef}
+        aria-label={ariaLabel}
         autoPlay
         playsInline
         muted
@@ -82,14 +93,7 @@ export const CallVideo: FC<CallVideoProps> = ({ stream, hidden, fit, layout, isP
         $grabbable={grabbable}
         $mirrored={mirrored}
       />
-      {showContinue && (
-        <ContinueCallOverlay
-          onContinue={() => {
-            resume();
-            continueCallClicked();
-          }}
-        />
-      )}
+      {continueCall && <ContinueCallOverlay onContinue={continueCall} />}
     </>
   );
 };

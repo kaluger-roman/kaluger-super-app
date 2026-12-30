@@ -1,17 +1,20 @@
-import { createEffect, sample } from "effector";
+import { createEffect, createStore, sample, scopeBind } from "effector";
 
 import { notificationsModel } from "@shared";
 
 import type { CallMediaState } from "../videoCall.types";
-import { CAMERA_FAILED_TEXT } from "./call.constants";
+import { CAMERA_FAILED_TEXT, CAMERA_TRANSMISSION_FAILED_TEXT } from "./call.constants";
 import * as callModel from "./call.model";
 import type { MediaPatch, MediaToggleContext } from "./call.types";
 import * as currentCallModel from "./currentCall.model";
+import { negotiateCamera } from "./mediaControls.helpers";
 import { CAMERA_ONLY_CONSTRAINTS } from "./negotiation.constants";
 import { getCameraTrack } from "./negotiation.helpers";
-import { sendVideoTrack } from "./peerConnection.helpers";
+import { cameraIsSending, currentVideoTransceiver } from "./peerConnection.helpers";
 import * as peerConnectionModel from "./peerConnection.model";
 import { getSession, getUserMediaSafe } from "./webrtc.helpers";
+
+export const $cameraTransmissionError = createStore<string | null>(null);
 
 // Each toggle returns the media fields it changed, or null when nothing changed. The patch is
 // applied to the state current at the end, so a toggle that finished meanwhile is kept.
@@ -30,12 +33,23 @@ const toggleCameraFx = createEffect(
     if (!callId) return null;
     const session = getSession(callId);
     if (!session) return null;
+    const negotiate = scopeBind(peerConnectionModel.sendOfferFx, { safe: true });
+    const failed = scopeBind(peerConnectionModel.cameraNegotiationFailed, { safe: true });
 
     const existingTrack = session.cameraTrack;
     if (existingTrack) {
       const cameraOn = !media.cameraOn;
       existingTrack.enabled = cameraOn;
-      return { cameraOn };
+      if (cameraOn && session.localStream) {
+        try {
+          await negotiateCamera(callId, session, existingTrack, session.localStream, negotiate);
+        } catch (error) {
+          if (existingTrack.enabled) failed({ callId, rejected: false });
+          existingTrack.enabled = false;
+          throw error;
+        }
+      }
+      return { cameraOn: existingTrack.enabled };
     }
 
     const videoStream = await getUserMediaSafe(CAMERA_ONLY_CONSTRAINTS);
@@ -47,22 +61,39 @@ const toggleCameraFx = createEffect(
     }
     session.localStream?.addTrack(videoTrack);
     session.cameraTrack = videoTrack;
-    // While the screen is shared the camera waits; stopping the share swaps it back in.
-    if (!session.screenStream) {
-      try {
-        const needsOffer = await sendVideoTrack(session, videoTrack, videoStream);
-        if (needsOffer) await peerConnectionModel.sendOfferFx(callId);
-      } catch (error) {
-        videoTrack.stop();
-        session.localStream?.removeTrack(videoTrack);
-        session.cameraTrack = null;
-        await session.videoTransceiver?.sender.replaceTrack(null);
-        throw error;
-      }
+    try {
+      await negotiateCamera(callId, session, videoTrack, videoStream, negotiate);
+    } catch (error) {
+      if (videoTrack.enabled) failed({ callId, rejected: false });
+      videoTrack.stop();
+      session.localStream?.removeTrack(videoTrack);
+      session.cameraTrack = null;
+      const slot = currentVideoTransceiver(session);
+      if (slot?.sender.track === videoTrack) await slot.sender.replaceTrack(null);
+      throw error;
     }
-    return { cameraOn: true, cameraAvailable: true };
+    return { cameraOn: videoTrack.enabled, cameraAvailable: true };
   }
 );
+
+export const negotiateRecoveredCameraFx = createEffect(async (callId: string): Promise<void> => {
+  const session = getSession(callId);
+  const track = session?.cameraTrack;
+  if (!session?.localStream || !track) return;
+  const negotiate = scopeBind(peerConnectionModel.sendOfferFx, { safe: true });
+  const failed = scopeBind(peerConnectionModel.cameraNegotiationFailed, { safe: true });
+  const succeeded = scopeBind(peerConnectionModel.cameraNegotiationSucceeded, { safe: true });
+  try {
+    await negotiateCamera(callId, session, track, session.localStream, negotiate);
+    if (getSession(callId) === session && cameraIsSending(session)) succeeded(callId);
+  } catch (error) {
+    if (getSession(callId) === session && session.cameraTrack === track && track.enabled) {
+      track.enabled = false;
+      failed({ callId, rejected: false });
+    }
+    throw error;
+  }
+});
 
 sample({
   clock: callModel.toggleMic,
@@ -101,6 +132,49 @@ sample({
 // A permission prompt answered after the call ended belongs to no call: stay silent.
 export const cameraToggleFailed = sample({
   clock: currentCallModel.forCurrentCall(toggleCameraFx.fail, ({ params }) => params.callId),
-  fn: () => CAMERA_FAILED_TEXT,
+  source: $cameraTransmissionError,
+  fn: (transmissionError) => transmissionError ?? CAMERA_FAILED_TEXT,
 });
 sample({ clock: cameraToggleFailed, target: notificationsModel.showErrorEvent });
+
+const currentCameraNegotiationFailed = currentCallModel.forCurrentCall(
+  peerConnectionModel.cameraNegotiationFailed,
+  ({ callId }) => callId
+);
+sample({
+  clock: currentCameraNegotiationFailed,
+  fn: () => CAMERA_TRANSMISSION_FAILED_TEXT,
+  target: $cameraTransmissionError,
+});
+sample({
+  clock: [
+    toggleCameraFx,
+    callModel.callTerminated,
+    callModel.callRestored,
+    callModel.$callAddress.updates,
+    currentCallModel.forCurrentCall(
+      peerConnectionModel.cameraNegotiationSucceeded,
+      (callId) => callId
+    ),
+  ],
+  fn: () => null,
+  target: $cameraTransmissionError,
+});
+sample({
+  clock: currentCameraNegotiationFailed,
+  source: callModel.$selfMediaState,
+  filter: ({ cameraOn }) => cameraOn,
+  fn: (media): CallMediaState => ({ ...media, cameraOn: false }),
+  target: callModel.selfMediaStateChanged,
+});
+sample({
+  clock: currentCameraNegotiationFailed,
+  filter: ({ rejected }) => rejected,
+  fn: () => CAMERA_TRANSMISSION_FAILED_TEXT,
+  target: notificationsModel.showErrorEvent,
+});
+sample({
+  clock: currentCallModel.forCurrentCall(negotiateRecoveredCameraFx.fail, ({ params }) => params),
+  fn: () => CAMERA_TRANSMISSION_FAILED_TEXT,
+  target: notificationsModel.showErrorEvent,
+});

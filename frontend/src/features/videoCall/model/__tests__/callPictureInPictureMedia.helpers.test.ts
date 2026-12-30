@@ -30,6 +30,7 @@ describe("features/videoCall/model PiP media observation", () => {
       phase: "active",
       local: null,
       localTile: null,
+      remoteScreen: null,
       screen: null,
       remote: asStream(remote),
     };

@@ -1,12 +1,16 @@
 // @vitest-isolate: the permission retry exercises unscoped WebRTC sessions.
 import { ThemeProvider } from "@mui/material";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { allSettled } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notificationsModel, theme } from "@shared";
 
-import { stubMediaPlayback } from "../../../__tests__/fakeMediaPlayback";
+import {
+  stubIndependentMediaPlayback,
+  stubMediaPlayback,
+} from "../../../__tests__/fakeMediaPlayback";
 import {
   attachPipMedia,
   createDomMediaStream,
@@ -20,10 +24,12 @@ import {
   callModel,
   callPictureInPictureLifecycleModel,
   callPictureInPictureModel,
+  peerAudioModel,
 } from "../../../model";
 import {
   connectCallerSession,
   installTransport,
+  receive,
   resetCallFlow,
   settleMicrotasks,
 } from "../../../model/__tests__/callFlow";
@@ -34,6 +40,7 @@ import {
 import {
   createFakeAdapter,
   createFakeStream,
+  createFakeTrack,
   setTrackMutedBySystem,
 } from "../../../model/__tests__/fakeWebrtc";
 import { readStore } from "../../../model/__tests__/storeProbe";
@@ -64,6 +71,35 @@ afterEach(() => {
 });
 
 describe("CallPictureInPicture", () => {
+  it("offers one continuation for the blocked incoming camera and display", async () => {
+    const scope = pipCallScope();
+    await attachPipMedia(scope);
+    await allSettled(callModel.peerMediaStateChanged, {
+      scope,
+      params: { ...DEFAULT_PEER_MEDIA_STATE, screenSharing: true, screenSharingSeparate: true },
+    });
+    const display = createDomMediaStream();
+    display.addTrack(createFakeTrack("video") as unknown as MediaStreamTrack);
+    await allSettled(callModel.$remoteScreenStream, { scope, params: display });
+    const playback = stubIndependentMediaPlayback();
+    const ticket = await openPipWindow(scope, opener.window);
+    renderPipComponent(scope, <CallPictureInPicture ticket={ticket} />);
+    const resume = await screen.findByRole("button", { name: "Продолжить звонок" });
+    expect(screen.getAllByRole("button", { name: "Продолжить звонок" })).toHaveLength(1);
+    const camera = screen.getByLabelText("Видео: Мария Петрова") as HTMLVideoElement;
+    const shared = screen.getByLabelText("Демонстрация экрана: Мария Петрова") as HTMLVideoElement;
+    expect(camera.paused).toBe(true);
+    expect(shared.paused).toBe(true);
+    await act(async () => await allSettled(peerAudioModel.peerAudioBlocked, { scope }));
+    playback.allow();
+    expect(resume).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Продолжить звонок" }));
+    expect(camera.paused).toBe(false);
+    expect(shared.paused).toBe(false);
+    expect(screen.queryByRole("button", { name: "Продолжить звонок" })).not.toBeInTheDocument();
+    await act(async () => await endPipCall(scope));
+  });
+
   it("keeps both named tiles through connecting, camera changes and detected interruption", async () => {
     const scope = pipCallScope("connecting");
     const ticket = await openPipWindow(scope, opener.window);
@@ -131,7 +167,67 @@ describe("CallPictureInPicture", () => {
     });
   }, 15_000);
 
-  it("gives either screen share the active large tile and restores the camera choice when sharing ends", async () => {
+  it("starts capture synchronously in the call, shows failure in PiP and can retry and stop", async () => {
+    const stream = createFakeStream(["video"]);
+    const waiting = createFakeStream(["video"]);
+    const picker = vi.fn(async () => stream);
+    picker.mockRejectedValueOnce(new DOMException("busy", "NotReadableError"));
+    picker.mockResolvedValueOnce(waiting);
+    const adapter = createFakeAdapter({ getDisplayMedia: picker });
+    setWebRtcAdapter({ ...adapter, createMediaStream: createDomMediaStream });
+    await connectCallerSession("share-from-pip");
+    const owner = { callId: "share-from-pip", opener: opener.window };
+    callPictureInPictureModel.hostMounted(owner);
+    callPictureInPictureLifecycleModel.openRequested(owner);
+    await settleMicrotasks();
+    const ticket = readStore(callPictureInPictureLifecycleModel.$openWindow)?.ticket;
+    if (!ticket) throw new Error("Expected an open window");
+    render(
+      <ThemeProvider theme={theme}>
+        <CallPictureInPicture ticket={ticket} />
+      </ThemeProvider>
+    );
+    const start = screen.getByRole("button", { name: "Демонстрация экрана" });
+    fireEvent.click(start);
+    expect(picker).toHaveBeenCalledTimes(1);
+    await act(settleMicrotasks);
+    expect(screen.getByText("Не удалось начать демонстрацию экрана")).toBeVisible();
+    fireEvent.click(start);
+    await act(settleMicrotasks);
+    expect(screen.queryByText("Не удалось начать демонстрацию экрана")).not.toBeInTheDocument();
+    expect(readStore(callModel.$screenStream)).toBeNull();
+    const cancel = screen.getByRole("button", { name: "Отменить демонстрацию экрана" });
+    expect(cancel).toBeEnabled();
+    fireEvent.click(cancel);
+    await act(settleMicrotasks);
+    expect(waiting.getVideoTracks()[0].stop).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Демонстрация экрана" }));
+    await act(settleMicrotasks);
+    await act(async () => {
+      receive({
+        type: "call_media_state",
+        callId: "share-from-pip",
+        micOn: true,
+        cameraOn: true,
+        cameraAvailable: true,
+        screenSharing: false,
+        screenSharingSeparate: false,
+      });
+      await settleMicrotasks();
+    });
+    expect(readStore(callModel.$screenStream)).toBe(stream);
+    expect(screen.getByLabelText("Видео: Вы")).toHaveAttribute("data-mirrored", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Остановить демонстрацию экрана" }));
+    await act(settleMicrotasks);
+    expect(stream.getVideoTracks()[0].stop).toHaveBeenCalled();
+    expect(readStore(callModel.$screenStream)).toBeNull();
+    await act(async () => {
+      callModel.hangUp();
+      await settleMicrotasks();
+    });
+  });
+
+  it("keeps both camera choices, omits the own display and shows a legacy peer display separately", async () => {
     const scope = pipCallScope();
     const { remote } = await attachPipMedia(scope);
     const ticket = await openPipWindow(scope, opener.window);
@@ -151,9 +247,9 @@ describe("CallPictureInPicture", () => {
       });
     });
     expect(tiles).toHaveAttribute("data-share-side", "self");
-    const selfVideo = within(self).getByLabelText("Демонстрация экрана: Вы") as HTMLVideoElement;
-    expect((selfVideo.srcObject as MediaStream).getVideoTracks()).toEqual(display.getVideoTracks());
-    expect(selfVideo).toHaveAttribute("data-mirrored", "false");
+    expect(within(self).getByText("Камера выключена")).toBeVisible();
+    expect(screen.queryByLabelText("Демонстрация экрана: Вы")).not.toBeInTheDocument();
+    expect(within(peer).getByLabelText("Видео: Мария Петрова")).toBeVisible();
     await act(async () => {
       await allSettled(callModel.screenStreamChanged, { scope, params: null });
       await allSettled(callModel.selfMediaStateChanged, {
@@ -167,14 +263,13 @@ describe("CallPictureInPicture", () => {
     });
     expect(tiles).toHaveAttribute("data-share-side", "peer");
     expect(within(self).getByText("Камера выключена")).toBeVisible();
-    const peerVideo = within(peer).getByLabelText("Демонстрация экрана: Мария Петрова");
+    expect(within(peer).getByText("Камера недоступна")).toBeVisible();
+    const peerVideo = screen.getByLabelText("Демонстрация экрана: Мария Петрова");
     expect(peerVideo).toHaveAttribute("data-mirrored", "false");
     await act(async () => {
       setTrackMutedBySystem(remote.getVideoTracks()[0], true);
     });
-    expect(
-      within(peer).queryByLabelText("Демонстрация экрана: Мария Петрова")
-    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Демонстрация экрана: Мария Петрова")).not.toBeInTheDocument();
     await act(async () => {
       setTrackMutedBySystem(remote.getVideoTracks()[0], false);
       await allSettled(callModel.peerMediaStateChanged, {

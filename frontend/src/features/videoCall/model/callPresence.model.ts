@@ -6,12 +6,14 @@ import { CALL_ROLES, DEFAULT_PEER_PRESENCE, NO_TRACK_MUTES } from "./callPresenc
 import {
   getBackgroundMediaCapability,
   isSameTrackMutes,
+  primaryVideoSuspended,
   readInitialVisibility,
   readLocalTrackMutes,
   reportPresence,
   toSelfPresence,
   toShownPeerPresence,
   watchLocalTrackMutes,
+  withVideoSuspensions,
 } from "./callPresence.helpers";
 import type { LocalPresenceStreams, LocalTrackMutes, PresenceReport } from "./callPresence.types";
 import type { CallRole } from "./signaling.types";
@@ -19,6 +21,11 @@ import type { CallRole } from "./signaling.types";
 export const $isVisible = createStore(readInitialVisibility());
 export const $backgroundCapability = createStore(getBackgroundMediaCapability());
 export const $localTrackMutes = createStore<LocalTrackMutes>(NO_TRACK_MUTES);
+const $primaryTrackMutes = combine(
+  $localTrackMutes.map(({ micMuted }) => micMuted),
+  $localTrackMutes.map(({ cameraMuted }) => cameraMuted),
+  (micMuted, cameraMuted) => ({ micMuted, cameraMuted })
+);
 export const $selfPresence = combine(
   { visible: $isVisible, capability: $backgroundCapability, mutes: $localTrackMutes },
   toSelfPresence
@@ -31,6 +38,19 @@ export const $shownPeerPresence = combine(
   $mediaConnectionLost,
   callModel.$callPhase,
   toShownPeerPresence
+);
+// On entering or leaving a separate display, the last primary presence can still describe
+// the previous source. The next actual report belongs to the current source, even if its flag
+// has not changed. Legacy single-track clients retain their original presence semantics.
+const $peerSeparateDisplay = callModel.$peerMediaState.map(
+  (media) => media.screenSharing && media.screenSharingSeparate === true
+);
+const $hasCurrentPrimaryReport = createStore(true);
+export const $primaryVideoSuspended = combine(
+  callModel.$peerMediaState,
+  $shownPeerPresence,
+  $hasCurrentPrimaryReport,
+  primaryVideoSuspended
 );
 
 export const visibilityChanged = createEvent<boolean>();
@@ -82,19 +102,60 @@ sample({
 });
 
 sample({
-  clock: [$isVisible.updates, $localTrackMutes.updates],
+  clock: [$isVisible.updates, $primaryTrackMutes.updates],
   source: $selfPresence,
-  fn: (self): PresenceReport => ({ ...self, roles: CALL_ROLES }),
+  fn: ({ presence, audioSuspended, videoSuspended }): PresenceReport => ({
+    presence,
+    audioSuspended,
+    videoSuspended,
+    roles: CALL_ROLES,
+  }),
   target: reportPresenceFx,
 });
 sample({
   clock: transportReady,
   source: $selfPresence,
-  fn: (self, role): PresenceReport => ({ ...self, roles: [role] }),
+  fn: ({ presence, audioSuspended, videoSuspended }, role): PresenceReport => ({
+    presence,
+    audioSuspended,
+    videoSuspended,
+    roles: [role],
+  }),
   target: reportPresenceFx,
 });
 
+sample({
+  clock: $selfPresence.updates,
+  source: {
+    media: callModel.$selfMediaState,
+    ready: callModel.$localMediaReady,
+    address: callModel.$callAddress,
+    screen: callModel.$screenStream,
+  },
+  filter: ({ media, ready, address, screen }, presence) =>
+    ready &&
+    !!address &&
+    media.screenSharing === Boolean(screen) &&
+    screen?.getVideoTracks()[0]?.readyState !== "ended" &&
+    (media.cameraSuspended !== presence.cameraSuspended ||
+      media.screenSuspended !== presence.screenSuspended),
+  fn: ({ media }, presence) => withVideoSuspensions(media, presence),
+  target: callModel.selfMediaStateChanged,
+});
+
 sample({ clock: peerPresenceReceived, target: $peerPresence });
+sample({ clock: $peerSeparateDisplay.updates, fn: () => false, target: $hasCurrentPrimaryReport });
+sample({ clock: peerPresenceReceived, fn: () => true, target: $hasCurrentPrimaryReport });
+sample({
+  clock: [
+    callModel.callStarted,
+    callModel.incomingCallReceived,
+    callModel.callRestored,
+    callModel.callTerminated,
+  ],
+  fn: () => true,
+  target: $hasCurrentPrimaryReport,
+});
 sample({
   clock: [callModel.callStarted, callModel.incomingCallReceived, callModel.callTerminated],
   fn: () => DEFAULT_PEER_PRESENCE,

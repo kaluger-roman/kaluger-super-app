@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CallPhase } from "../call.types";
 import type { WebKitPresentationMode } from "../callPictureInPicture.types";
+import { NATIVE_SOURCE_SWITCH_TIMEOUT_MS } from "../callPictureInPictureState.constants";
 import type { PictureInPictureOwner } from "../callPictureInPictureState.types";
 import { LOCAL_GRACE_TIMEOUT_MS } from "../callResume.constants";
 import {
@@ -434,6 +435,89 @@ const nativeCall = async () => {
 };
 
 describe("native Picture-in-Picture lifecycle", () => {
+  it("keeps an open native window on the registered stage while switching to the incoming display and back", async () => {
+    const { scope, owner, video, native, currentTrack } = await nativeCall();
+    await open(scope, owner);
+    const original = native.current;
+    vi.useFakeTimers();
+    const screen = createFakeStream(["video"]);
+    const state = {
+      micOn: true,
+      cameraOn: true,
+      cameraAvailable: true,
+      screenSharing: true,
+      screenSharingSeparate: true,
+    };
+    await allSettled(callModel.peerMediaStateChanged, { scope, params: state });
+    expect(native.current).toBe(original);
+    const toScreen = allSettled(callModel.$remoteScreenStream, {
+      scope,
+      params: screen as unknown as MediaStream,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    const display = scope.getState(callPictureInPictureMediaModel.$nativePeerTile);
+    expect(display.videoTrack).toBe(screen.getVideoTracks()[0]);
+    Object.defineProperty(video, "readyState", { value: 0 });
+    video.dispatchEvent(new Event("emptied"));
+    expect(native.current).toBe(original);
+    video.srcObject = display.stream;
+    Object.defineProperty(video, "readyState", { value: 1 });
+    video.dispatchEvent(new Event("loadedmetadata"));
+    expect(native.current).toBe(original);
+    expect(native.exit).not.toHaveBeenCalled();
+    Object.defineProperty(video, "readyState", { value: 3 });
+    video.dispatchEvent(new Event("playing"));
+    expect(native.current).toBe(original);
+    const toCamera = allSettled(callModel.peerMediaStateChanged, {
+      scope,
+      params: { ...state, screenSharing: false, screenSharingSeparate: false },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    const camera = scope.getState(callPictureInPictureMediaModel.$nativePeerTile);
+    expect(camera.videoTrack).toBe(currentTrack);
+    video.srcObject = camera.stream;
+    video.dispatchEvent(new Event("playing"));
+    expect(native.current).toBe(original);
+    await vi.advanceTimersByTimeAsync(NATIVE_SOURCE_SWITCH_TIMEOUT_MS);
+    await Promise.all([toScreen, toCamera]);
+    vi.useRealTimers();
+    expect(native.exit).not.toHaveBeenCalled();
+    setTrackMutedBySystem(currentTrack, true);
+    await settleMicrotasks();
+    expect(native.exit).toHaveBeenCalledTimes(1);
+    await end(scope);
+  });
+
+  it("closes native PiP if the selected new source never becomes playable", async () => {
+    const { scope, owner, native } = await nativeCall();
+    await open(scope, owner);
+    vi.useFakeTimers();
+    await allSettled(callModel.peerMediaStateChanged, {
+      scope,
+      params: {
+        micOn: true,
+        cameraOn: true,
+        cameraAvailable: true,
+        screenSharing: true,
+        screenSharingSeparate: true,
+      },
+    });
+    const selecting = allSettled(callModel.$remoteScreenStream, {
+      scope,
+      params: createFakeStream(["video"]) as unknown as MediaStream,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(native.exit).not.toHaveBeenCalled();
+    // The camera is still attached to the element; no frame from the new stream arrived.
+    await vi.advanceTimersByTimeAsync(NATIVE_SOURCE_SWITCH_TIMEOUT_MS);
+    await selecting;
+    vi.useRealTimers();
+    expect(native.exit).toHaveBeenCalledTimes(1);
+    expect(scope.getState(pipLifecycleModel.$status)).toBe("closed");
+    expect(scope.getState(callModel.$callPhase)).toBe("active");
+    await end(scope);
+  });
+
   it("uses the registered peer video, closes on interruption and removes automatic registration on replacement", async () => {
     const { scope, owner, video, registration, native, currentTrack } = await nativeCall();
     const { request, exit } = native;

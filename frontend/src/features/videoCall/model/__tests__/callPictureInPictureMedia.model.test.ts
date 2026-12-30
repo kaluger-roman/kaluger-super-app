@@ -24,6 +24,7 @@ import * as pipModel from "../callPictureInPicture.model";
 import * as pipLifecycleModel from "../callPictureInPictureLifecycle.model";
 import * as pipMediaModel from "../callPictureInPictureMedia.model";
 import * as callPresenceModel from "../callPresence.model";
+import * as callStageModel from "../callStage.model";
 import "../index";
 import * as peerSessionModel from "../peerSession.model";
 import * as peerViewModel from "../peerView.model";
@@ -88,6 +89,20 @@ afterEach(() => {
 });
 
 describe("features/videoCall/model PiP media projection", () => {
+  it("selects the same incoming display in both views during simultaneous sharing", async () => {
+    const scope = callScope();
+    const media = { ...DEFAULT_SELF_MEDIA_STATE, screenSharing: true, screenSharingSeparate: true };
+    await allSettled(callModel.selfMediaStateChanged, { scope, params: media });
+    await allSettled(callModel.peerMediaStateChanged, { scope, params: media });
+    expect(scope.getState(pipMediaModel.$shareSide)).toBe("peer");
+    expect(scope.getState(callStageModel.$presentation)).toMatchObject({
+      incoming: true,
+      outgoing: false,
+      compactPip: true,
+    });
+    await terminate(scope);
+  });
+
   it("shows connecting tiles and picks up late tracks added programmatically to the same stream", async () => {
     const scope = callScope();
     const local = createFakeStream();
@@ -233,6 +248,136 @@ describe("features/videoCall/model PiP media projection", () => {
     expect(fresh.stop).not.toHaveBeenCalled();
     unwatch();
     await terminate(otherScope);
+  });
+
+  it.each(["tutor", "student"] as const)(
+    "preserves the role-specific background status when only the separate camera is paused: %s",
+    async (role) => {
+      const scope = callScope(role);
+      const remote = createFakeStream();
+      const display = createFakeStream(["video"]);
+      await attachStreams(scope, createFakeStream(), remote);
+      await allSettled(callModel.$remoteScreenStream, { scope, params: asStream(display) });
+      await allSettled(callModel.peerMediaStateChanged, {
+        scope,
+        params: { ...DEFAULT_SELF_MEDIA_STATE, screenSharing: true, screenSharingSeparate: true },
+      });
+      await allSettled(callPresenceModel.peerPresenceReceived, {
+        scope,
+        params: { presence: "background", videoSuspended: false, audioSuspended: false },
+      });
+      setTrackMutedBySystem(remote.getVideoTracks()[0], true);
+      expect(scope.getState(pipMediaModel.$peerCameraTile)).toMatchObject({
+        stream: null,
+        videoStatus: role === "tutor" ? STUDENT_MINIMIZED_TEXT : RECONNECTING_TEXT,
+      });
+      expect(scope.getState(pipMediaModel.$peerTile).videoTrack).toBe(display.getVideoTracks()[0]);
+      setTrackMutedBySystem(remote.getVideoTracks()[0], false);
+      setTrackMutedBySystem(display.getVideoTracks()[0], true);
+      expect(scope.getState(pipMediaModel.$peerCameraTile).videoTrack).toBe(
+        remote.getVideoTracks()[0]
+      );
+      expect(scope.getState(pipMediaModel.$peerCameraTile).stream).not.toBeNull();
+      await terminate(scope, role);
+    }
+  );
+
+  it("uses independently reported source suspension even while the receiver's tracks remain live", async () => {
+    const scope = callScope();
+    const remote = createFakeStream();
+    const display = createFakeStream(["video"]);
+    await attachStreams(scope, createFakeStream(), remote);
+    await allSettled(callModel.$remoteScreenStream, { scope, params: asStream(display) });
+    await allSettled(callModel.peerMediaStateChanged, {
+      scope,
+      params: { ...DEFAULT_SELF_MEDIA_STATE, cameraSuspended: true },
+    });
+    await allSettled(callPresenceModel.peerPresenceReceived, {
+      scope,
+      params: { presence: "on_screen", audioSuspended: false, videoSuspended: true },
+    });
+    expect(scope.getState(pipMediaModel.$peerCameraTile).stream).toBeNull();
+    await allSettled(callModel.peerMediaStateChanged, {
+      scope,
+      params: {
+        ...DEFAULT_SELF_MEDIA_STATE,
+        screenSharing: true,
+        screenSharingSeparate: true,
+        cameraSuspended: true,
+        screenSuspended: false,
+      },
+    });
+    // Legacy presence still describes the suspended camera, but the display is live.
+    expect(scope.getState(pipMediaModel.$peerCameraTile).stream).toBeNull();
+    expect(scope.getState(pipMediaModel.$peerTile).videoTrack).toBe(display.getVideoTracks()[0]);
+    await allSettled(callModel.peerMediaStateChanged, {
+      scope,
+      params: {
+        ...DEFAULT_SELF_MEDIA_STATE,
+        screenSharing: true,
+        screenSharingSeparate: true,
+        cameraSuspended: false,
+        screenSuspended: true,
+      },
+    });
+    expect(scope.getState(pipMediaModel.$peerCameraTile).stream).not.toBeNull();
+    expect(scope.getState(pipMediaModel.$peerTile).stream).toBeNull();
+    await allSettled(callModel.peerMediaStateChanged, {
+      scope,
+      params: { ...DEFAULT_SELF_MEDIA_STATE, screenSharingSeparate: false, cameraSuspended: false },
+    });
+    // The corresponding presence with videoSuspended:false has not yet arrived.
+    expect(scope.getState(pipMediaModel.$peerTile).stream?.getVideoTracks()).toEqual(
+      remote.getVideoTracks()
+    );
+    expect(scope.getState(pipMediaModel.$nativePeerTile).stream).not.toBeNull();
+    await terminate(scope);
+  });
+
+  it("uses a fresh primary presence report when separate display suspension is omitted", async () => {
+    const scope = callScope();
+    const remote = createFakeStream();
+    const display = createFakeStream(["video"]);
+    await attachStreams(scope, createFakeStream(), remote);
+    await allSettled(callModel.$remoteScreenStream, { scope, params: asStream(display) });
+    const suspended = {
+      presence: "on_screen" as const,
+      audioSuspended: false,
+      videoSuspended: true,
+    };
+    await allSettled(callPresenceModel.peerPresenceReceived, { scope, params: suspended });
+    await allSettled(callModel.peerMediaStateChanged, {
+      scope,
+      params: { ...DEFAULT_SELF_MEDIA_STATE, screenSharing: true, screenSharingSeparate: true },
+    });
+    // The previous primary source was the camera; its report does not apply to the new display.
+    expect(scope.getState(pipMediaModel.$peerTile).stream?.getVideoTracks()).toEqual(
+      display.getVideoTracks()
+    );
+    await allSettled(callPresenceModel.peerPresenceReceived, { scope, params: suspended });
+    // The same flag is now a fresh report about the display even though the receiver still has live tracks.
+    expect(scope.getState(pipMediaModel.$peerTile).stream).toBeNull();
+    expect(scope.getState(pipMediaModel.$peerCameraTile).stream?.getVideoTracks()).toEqual(
+      remote.getVideoTracks()
+    );
+    await allSettled(callPresenceModel.peerPresenceReceived, {
+      scope,
+      params: { ...suspended, videoSuspended: false },
+    });
+    expect(scope.getState(pipMediaModel.$peerTile).stream?.getVideoTracks()).toEqual(
+      display.getVideoTracks()
+    );
+    await allSettled(callPresenceModel.peerPresenceReceived, { scope, params: suspended });
+    await allSettled(callModel.peerMediaStateChanged, {
+      scope,
+      params: { ...DEFAULT_SELF_MEDIA_STATE, screenSharingSeparate: false },
+    });
+    expect(scope.getState(pipMediaModel.$peerTile).stream?.getVideoTracks()).toEqual(
+      remote.getVideoTracks()
+    );
+    await allSettled(callPresenceModel.peerPresenceReceived, { scope, params: suspended });
+    expect(scope.getState(pipMediaModel.$peerTile).stream).toBeNull();
+    await terminate(scope);
   });
 
   it.each(["tutor", "student"] as const)(

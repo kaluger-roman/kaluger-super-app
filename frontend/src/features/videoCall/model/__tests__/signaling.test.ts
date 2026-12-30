@@ -215,6 +215,31 @@ describe("features/videoCall/model parseCallSignal — 039 messages", () => {
     });
   });
 
+  it("accepts optional source suspension only as call-scoped media state", () => {
+    const legacy = {
+      type: "call_media_state",
+      callId: "c-1",
+      micOn: true,
+      cameraOn: true,
+      cameraAvailable: true,
+      screenSharing: true,
+    };
+    const flags = { cameraSuspended: true, screenSuspended: false };
+    const media = { ...legacy, screenSharingSeparate: true, ...flags };
+    expect(parseCallSignal(legacy)).toEqual(legacy);
+    expect(parseCallSignal(media)).toEqual(media);
+    expect(parseCallSignal({ ...media, cameraSuspended: "true" })).toBeNull();
+    expect(parseCallSignal({ ...media, screenSuspended: 1 })).toBeNull();
+    const presence = { type: "call_peer_presence", callId: "c-1", ...SNAPSHOT.peerPresence };
+    expect(parseCallSignal({ ...presence, ...flags })).toEqual(presence);
+    expect(
+      parseCallSignal({
+        type: "call_state",
+        call: { ...SNAPSHOT, peerPresence: { ...SNAPSHOT.peerPresence, ...flags } },
+      })
+    ).toEqual({ type: "call_state", call: SNAPSHOT });
+  });
+
   it("should drop call_peer_presence with an unknown presence or non-boolean flags", () => {
     const valid = {
       type: "call_peer_presence",

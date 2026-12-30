@@ -43,10 +43,19 @@ export const TileContent: FC<TileContentProps> = ({ name, media, stream, config,
           fit={getVideoFit(kind)}
           layout={getVideoLayout(kind, config, shortStage)}
           isPeer={config.isPeer}
+          isSelf={config.selfAvatar}
+          videoInterrupted={Boolean(videoStatus)}
+          ariaLabel={kind === "screen" ? `Демонстрация экрана: ${name}` : `Видео: ${name}`}
         />
       )}
       {!showVideo && (
-        <Styled.PlaceholderColumn>
+        <Styled.PlaceholderColumn
+          aria-label={
+            !interrupted && !videoStatus && !config.showCameraLabel
+              ? getCameraLabel(media)
+              : undefined
+          }
+        >
           <CallAvatar name={name} size={config.avatarSize} isSelf={config.selfAvatar} />
           {interrupted && <InterruptionLabel />}
           {videoStatus && (

@@ -23,6 +23,7 @@ import {
   connectCallerSession,
   installTransport,
   receive,
+  receiveLegacyPeerMedia,
   resetCallFlow,
   ringCurrentInvite,
   settleMicrotasks,
@@ -318,9 +319,12 @@ describe("features/videoCall/model media recovery", () => {
 
     expect(getSession("early")?.polite).toBe(true);
     expect(getSession("early")?.localStream).not.toBeNull();
-    expect(adapter.peerConnections[0].addTransceiver).toHaveBeenCalledWith("video", {
-      direction: "recvonly",
-    });
+    const slots = adapter.peerConnections[0]
+      .getTransceivers()
+      .filter((transceiver) => transceiver.receiver.track.kind === "video");
+    expect(slots.map((slot) => slot.direction)).toEqual(["recvonly", "recvonly"]);
+    expect(getSession("early")?.videoTransceiver).toBe(slots[0]);
+    expect(getSession("early")?.screenTransceiver).toBe(slots[1]);
     expect(offersOf(sent)).toHaveLength(1);
     expect(readStore(callModel.$callPhase)).toBe("connecting");
   });
@@ -1286,6 +1290,7 @@ describe("features/videoCall/model track recovery (FR-007)", () => {
     it("should keep the shared screen on the connection and send the fresh camera after the share", async () => {
       const { session, pc } = await activeWith(async () => createFakeStream(["audio"]));
       const camera = session?.cameraTrack as unknown as FakeTrack;
+      receiveLegacyPeerMedia("tracks");
       callModel.toggleScreenShare();
       await settleMicrotasks();
       const screen = session?.screenStream?.getVideoTracks()[0];

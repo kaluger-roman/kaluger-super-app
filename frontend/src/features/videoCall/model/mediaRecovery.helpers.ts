@@ -80,6 +80,15 @@ export const restartIce = async ({
   return true;
 };
 
+export const onPeerReturned = (callId: string): IceRestartParams => {
+  const session = getSession(callId);
+  // The server may have received this offer while the peer had no socket to receive it.
+  if (session?.lastOffer && session.pc.connectionState !== "connected") {
+    session.lastOffer.transport = undefined;
+  }
+  return { callId, force: false };
+};
+
 export const updateIceConfig = ({ callId, iceServers }: IceConfigUpdate): void => {
   const session = getSession(callId);
   if (!session || iceServers.length === 0) return;

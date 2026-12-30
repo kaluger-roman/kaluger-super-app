@@ -10,6 +10,8 @@ export type BackgroundMediaCapability = {
 export type PresenceFlags = {
   audioSuspended: boolean;
   videoSuspended: boolean;
+  cameraSuspended?: boolean;
+  screenSuspended?: boolean;
 };
 
 export type SelfPresence = PresenceFlags & {
@@ -20,6 +22,8 @@ export type SelfPresence = PresenceFlags & {
 export type LocalTrackMutes = {
   micMuted: boolean;
   cameraMuted: boolean;
+  cameraTrackMuted?: boolean;
+  screenTrackMuted?: boolean;
 };
 export type LocalPresenceStreams = { local: MediaStream | null; screen: MediaStream | null };
 
@@ -29,6 +33,9 @@ export type SelfPresenceSource = {
   mutes: LocalTrackMutes;
 };
 
-export type PresenceReport = SelfPresence & {
+export type PresenceReport = Pick<
+  SelfPresence,
+  "presence" | "audioSuspended" | "videoSuspended"
+> & {
   roles: readonly CallRole[];
 };

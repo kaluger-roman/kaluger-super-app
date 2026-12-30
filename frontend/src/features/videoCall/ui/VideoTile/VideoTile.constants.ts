@@ -1,11 +1,12 @@
 import type { TileVariant, TileVariantConfig } from "./VideoTile.types";
 
-export const TILE_VARIANTS: Record<TileVariant, TileVariantConfig> = {
+const BASE_VARIANTS = {
   remote: {
     avatarSize: 96,
     selfAvatar: false,
     isPeer: true,
     showCameraLabel: true,
+    showAudioStatus: true,
     frameScreen: true,
     minHeight: 180,
     inset: 12,
@@ -21,6 +22,7 @@ export const TILE_VARIANTS: Record<TileVariant, TileVariantConfig> = {
     selfAvatar: false,
     isPeer: true,
     showCameraLabel: true,
+    showAudioStatus: true,
     frameScreen: false,
     minHeight: 0,
     inset: 0,
@@ -36,6 +38,7 @@ export const TILE_VARIANTS: Record<TileVariant, TileVariantConfig> = {
     selfAvatar: true,
     isPeer: false,
     showCameraLabel: true,
+    showAudioStatus: true,
     frameScreen: false,
     minHeight: 0,
     inset: 10,
@@ -51,6 +54,7 @@ export const TILE_VARIANTS: Record<TileVariant, TileVariantConfig> = {
     selfAvatar: true,
     isPeer: false,
     showCameraLabel: false,
+    showAudioStatus: true,
     frameScreen: false,
     minHeight: 0,
     inset: 6,
@@ -61,6 +65,43 @@ export const TILE_VARIANTS: Record<TileVariant, TileVariantConfig> = {
     pillPaddingX: 6,
     bare: false,
     fullscreenToggle: false,
+  },
+};
+
+export const TILE_VARIANTS: Record<TileVariant, TileVariantConfig> = {
+  ...BASE_VARIANTS,
+  remoteScreen: { ...BASE_VARIANTS.remote, minHeight: 0 },
+  remoteCompact: {
+    ...BASE_VARIANTS.selfCompact,
+    isPeer: true,
+    selfAvatar: false,
+    showCameraLabel: true,
+  },
+  remoteCompactFullscreen: {
+    ...BASE_VARIANTS.selfCompact,
+    isPeer: true,
+    selfAvatar: false,
+    showCameraLabel: true,
+    showAudioStatus: false,
+  },
+  peerCamera: {
+    ...BASE_VARIANTS.selfCompact,
+    selfAvatar: false,
+    showCameraLabel: true,
+    showAudioStatus: false,
+  },
+  localScreen: {
+    ...BASE_VARIANTS.remote,
+    isPeer: false,
+    selfAvatar: true,
+    minHeight: 0,
+    showAudioStatus: false,
+  },
+  localScreenFullscreen: {
+    ...BASE_VARIANTS.fullscreen,
+    isPeer: false,
+    selfAvatar: true,
+    showAudioStatus: false,
   },
 };
 

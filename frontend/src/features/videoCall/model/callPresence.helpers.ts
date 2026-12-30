@@ -1,6 +1,6 @@
 import { isAndroid, isIos } from "@shared";
 
-import type { PeerPresenceState, PresenceState } from "../videoCall.types";
+import type { CallMediaState, PeerPresenceState, PresenceState } from "../videoCall.types";
 import type { CallPhase } from "./call.types";
 import { LOST_PEER_PRESENCE, TRACK_MUTE_EVENTS } from "./callPresence.constants";
 import type {
@@ -31,10 +31,16 @@ export const getBackgroundMediaCapability = (): BackgroundMediaCapability => {
 export const toPresenceFlags = (
   visible: boolean,
   capability: BackgroundMediaCapability,
-  { micMuted, cameraMuted }: LocalTrackMutes
+  { micMuted, cameraMuted, cameraTrackMuted, screenTrackMuted }: LocalTrackMutes
 ): PresenceFlags => ({
   audioSuspended: micMuted || (!visible && !capability.audio),
   videoSuspended: cameraMuted || (!visible && !capability.video),
+  ...(cameraTrackMuted !== undefined && {
+    cameraSuspended: cameraTrackMuted || (!visible && !capability.video),
+  }),
+  ...(screenTrackMuted !== undefined && {
+    screenSuspended: screenTrackMuted || (!visible && !capability.video),
+  }),
 });
 
 export const toSelfPresence = ({
@@ -47,7 +53,10 @@ export const toSelfPresence = ({
 });
 
 export const isSameTrackMutes = (a: LocalTrackMutes, b: LocalTrackMutes): boolean =>
-  a.micMuted === b.micMuted && a.cameraMuted === b.cameraMuted;
+  a.micMuted === b.micMuted &&
+  a.cameraMuted === b.cameraMuted &&
+  a.cameraTrackMuted === b.cameraTrackMuted &&
+  a.screenTrackMuted === b.screenTrackMuted;
 
 const isTrackInterrupted = (track: MediaStreamTrack | undefined): boolean =>
   Boolean(track?.muted || track?.readyState === "ended");
@@ -55,10 +64,42 @@ const isTrackInterrupted = (track: MediaStreamTrack | undefined): boolean =>
 export const readLocalTrackMutes = (
   stream: MediaStream | null,
   screen: MediaStream | null = null
-): LocalTrackMutes => ({
-  micMuted: isTrackInterrupted(stream?.getAudioTracks()[0]),
-  cameraMuted: isTrackInterrupted((screen ?? stream)?.getVideoTracks()[0]),
-});
+): LocalTrackMutes => {
+  const camera = stream?.getVideoTracks()[0];
+  const display = screen?.getVideoTracks()[0];
+  return {
+    micMuted: isTrackInterrupted(stream?.getAudioTracks()[0]),
+    // videoSuspended preserves the original primary-video contract for older clients.
+    cameraMuted: isTrackInterrupted(display ?? camera),
+    ...(camera && { cameraTrackMuted: isTrackInterrupted(camera) }),
+    ...(display && { screenTrackMuted: isTrackInterrupted(display) }),
+  };
+};
+
+// Independent flags prevent the old primary video status from hiding the other
+// source when screen sharing starts or ends before the next presence arrives.
+export const primaryVideoSuspended = (
+  media: CallMediaState,
+  presence: PeerPresenceState,
+  hasCurrentPrimaryReport: boolean
+): boolean =>
+  media.screenSharing
+    ? (media.screenSuspended ?? (hasCurrentPrimaryReport && presence.videoSuspended))
+    : (media.cameraSuspended ?? (hasCurrentPrimaryReport && presence.videoSuspended));
+
+// The derived track status is part of the current call's media state, never a
+// participant-wide presence fact shared with another role or a ringing caller.
+export const withVideoSuspensions = (
+  media: CallMediaState,
+  presence: SelfPresence
+): CallMediaState => {
+  const next = { ...media };
+  if (presence.cameraSuspended === undefined) delete next.cameraSuspended;
+  else next.cameraSuspended = presence.cameraSuspended;
+  if (presence.screenSuspended === undefined) delete next.screenSuspended;
+  else next.screenSuspended = presence.screenSuspended;
+  return next;
+};
 
 const watchedTracks = new WeakSet<MediaStreamTrack>();
 

@@ -18,7 +18,6 @@ import {
   getVideoLayout,
   getVideoLayoutRect,
   getWheelZoomFactor,
-  isContinueCallShown,
   readGesture,
   toCenterOffset,
 } from "../VideoTile.helpers";
@@ -192,20 +191,5 @@ describe("VideoTile helpers", () => {
 
     Object.defineProperty(video, "offsetParent", { value: null });
     expect(getVideoLayoutRect(video)).toBeNull();
-  });
-});
-
-describe("isContinueCallShown", () => {
-  const params = { videoBlocked: false, soundBlocked: false, interrupted: false };
-
-  it("should ask for a tap when the video or the sound is blocked", () => {
-    expect(isContinueCallShown(params)).toBe(false);
-    expect(isContinueCallShown({ ...params, videoBlocked: true })).toBe(true);
-    expect(isContinueCallShown({ ...params, soundBlocked: true })).toBe(true);
-  });
-
-  it("should not ask over an interrupted peer unless the sound is blocked", () => {
-    expect(isContinueCallShown({ ...params, videoBlocked: true, interrupted: true })).toBe(false);
-    expect(isContinueCallShown({ ...params, soundBlocked: true, interrupted: true })).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { createEffect, createEvent, sample } from "effector";
+import { combine, createEffect, createEvent, sample, scopeBind } from "effector";
 
 import { notificationsModel } from "@shared";
 
@@ -8,129 +8,208 @@ import {
   SCREEN_SHARE_FAILED_TEXT,
   SCREEN_SHARE_STOP_FAILED_TEXT,
 } from "./call.constants";
-import { isPickerDismissed } from "./call.helpers";
+import { hasCallId } from "./call.helpers";
 import * as callModel from "./call.model";
+import { readLocalTrackMutes, toSelfPresence, withVideoSuspensions } from "./callPresence.helpers";
+import * as callPresenceModel from "./callPresence.model";
 import * as currentCallModel from "./currentCall.model";
-import { findVideoTransceiver, sendVideoTrack } from "./peerConnection.helpers";
 import * as peerConnectionModel from "./peerConnection.model";
-import { getDisplayMediaSafe, getSession } from "./webrtc.helpers";
+import * as screenSelectionModel from "./screenSelection.model";
+import { attachScreen, releaseScreen, stoppedScreenMedia } from "./screenShare.helpers";
+import { getSession } from "./webrtc.helpers";
+import type { ScreenSelection } from "./webrtc.types";
 
 const $peerSharing = callModel.$peerMediaState.map((media) => media.screenSharing);
 const $selfSharing = callModel.$selfMediaState.map((media) => media.screenSharing);
+const screenShareEnded = createEvent<MediaStream>();
+const busy = createEvent<string>();
 
-const screenShareEnded = createEvent();
-
-// Resolves with the shared stream, or null when the share did not start.
 const startScreenShareFx = createEffect(
-  async (callId: string | null): Promise<MediaStream | null> => {
-    if (!callId) return null;
-    const session = getSession(callId);
-    if (!session?.localStream) return null;
-
-    const screenStream = await getDisplayMediaSafe();
-    const screenTrack = screenStream.getVideoTracks()[0];
-    if (!screenTrack || getSession(callId) !== session || session.screenStream) {
-      screenStream.getTracks().forEach((track) => track.stop());
+  async ({ selection, peer }: { selection: ScreenSelection; peer: CallMediaState }) => {
+    const { callId, stream, session } = selection;
+    if (
+      getSession(callId) !== session ||
+      session.screenStream ||
+      selection.track.readyState === "ended"
+    ) {
+      stream.getTracks().forEach((item) => item.stop());
       return null;
     }
-
-    session.screenStream = screenStream;
-    screenTrack.addEventListener("ended", () => screenShareEnded());
-    try {
-      const needsOffer = await sendVideoTrack(session, screenTrack, screenStream);
-      if (needsOffer) await peerConnectionModel.sendOfferFx(callId);
-    } catch (error) {
-      screenStream.getTracks().forEach((track) => track.stop());
-      session.screenStream = null;
-      await session.videoTransceiver?.sender.replaceTrack(session.cameraTrack);
-      throw error;
+    if (peer.screenSharing) {
+      stream.getTracks().forEach((item) => item.stop());
+      scopeBind(busy, { safe: true })(SCREEN_SHARE_BUSY_TEXT);
+      return null;
     }
-    return screenStream;
+    return attachScreen(
+      selection,
+      peer.screenSharingSeparate !== undefined,
+      scopeBind(screenShareEnded, { safe: true }),
+      scopeBind(peerConnectionModel.sendOfferFx, { safe: true })
+    );
   }
 );
 
-const stopScreenShareFx = createEffect(async (callId: string | null): Promise<boolean> => {
-  if (!callId) return false;
+const stopScreenShareFx = createEffect(async (callId: string) => {
   const session = getSession(callId);
-  if (!session) return false;
-
-  session.screenStream?.getTracks().forEach((track) => track.stop());
-  session.screenStream = null;
-
-  const transceiver = session.videoTransceiver ?? findVideoTransceiver(session.pc);
-  if (transceiver) await transceiver.sender.replaceTrack(session.cameraTrack);
-  return true;
+  if (session?.screenStream) await releaseScreen(session);
 });
 
-sample({
-  clock: callModel.toggleScreenShare,
-  source: { selfSharing: $selfSharing, peerSharing: $peerSharing },
-  filter: ({ selfSharing, peerSharing }) => !selfSharing && peerSharing,
-  fn: () => SCREEN_SHARE_BUSY_TEXT,
-  target: notificationsModel.showInfoEvent,
-});
+export const $waitingForPeer = screenSelectionModel.$waitingSelection.map(Boolean);
+export const $pending = combine(
+  screenSelectionModel.pickScreenFx.pending,
+  startScreenShareFx.pending,
+  stopScreenShareFx.pending,
+  $waitingForPeer,
+  (picking, starting, stopping, waiting) => picking || starting || stopping || waiting
+);
 
-sample({
+const toggleRequested = sample({
   clock: callModel.toggleScreenShare,
   source: {
     callId: callModel.$callId,
     selfSharing: $selfSharing,
     peerSharing: $peerSharing,
-    pending: startScreenShareFx.pending,
+    pending: $pending,
+    waiting: $waitingForPeer,
   },
-  filter: ({ selfSharing, peerSharing, pending }) => !selfSharing && !peerSharing && !pending,
-  fn: ({ callId }) => callId,
+});
+sample({
+  clock: toggleRequested,
+  filter: ({ selfSharing, peerSharing, waiting }) => !selfSharing && peerSharing && !waiting,
+  fn: () => SCREEN_SHARE_BUSY_TEXT,
+  target: busy,
+});
+sample({ clock: busy, target: [notificationsModel.showInfoEvent, callModel.$screenShareError] });
+sample({
+  clock: toggleRequested,
+  filter: ({ selfSharing, peerSharing, pending, waiting }) =>
+    waiting || (!selfSharing && !peerSharing && !pending),
+  fn: ({ callId, waiting }) => ({ callId, waiting }),
+  target: screenSelectionModel.toggleRequested,
+});
+
+// Freeze the mode using the first real peer state, including across ICE and peer restarts.
+sample({
+  clock: screenSelectionModel.ready,
   target: startScreenShareFx,
 });
 
-sample({
-  clock: [callModel.toggleScreenShare, screenShareEnded],
-  source: { callId: callModel.$callId, selfSharing: $selfSharing },
-  filter: ({ selfSharing }) => selfSharing,
-  fn: ({ callId }) => callId,
-  target: stopScreenShareFx,
+const rejectedScreen = sample({
+  clock: peerConnectionModel.screenNegotiationFailed,
+  source: callModel.$screenStream,
+  filter: (current, failed) => current === failed,
+  fn: (_, failed) => failed,
 });
+sample({
+  clock: rejectedScreen,
+  fn: () => SCREEN_SHARE_FAILED_TEXT,
+  target: callModel.$screenShareError,
+});
+// Both pickers can finish before either media state arrives. The original caller
+// wins a simultaneous upgraded start; yield to an older client which cannot arbitrate.
+const simultaneousShare = sample({
+  clock: [callModel.$selfMediaState.updates, callModel.$peerMediaState.updates],
+  source: {
+    selfSharing: $selfSharing,
+    peer: callModel.$peerMediaState,
+    incoming: callModel.$incomingCall,
+    stopping: stopScreenShareFx.pending,
+  },
+  filter: ({ selfSharing, peer, incoming, stopping }) =>
+    selfSharing &&
+    peer.screenSharing &&
+    !stopping &&
+    (incoming !== null || peer.screenSharingSeparate === undefined),
+});
+sample({ clock: simultaneousShare, fn: () => SCREEN_SHARE_BUSY_TEXT, target: busy });
+const currentEnded = sample({
+  clock: [screenShareEnded, rejectedScreen],
+  source: callModel.$screenStream,
+  filter: (current, ended) => current === ended,
+});
+const stopRequested = sample({
+  clock: [callModel.toggleScreenShare, currentEnded, simultaneousShare],
+  source: {
+    callId: callModel.$callId,
+    selfSharing: $selfSharing,
+    stopping: stopScreenShareFx.pending,
+  },
+  filter: ({ selfSharing, stopping }) => selfSharing && !stopping,
+  fn: ({ callId }) => callId,
+});
+sample({ clock: stopRequested, filter: hasCallId, target: stopScreenShareFx });
 
-// A share that finished after its call ended belongs to no call: its tracks are already stopped.
 const currentCallShare = sample({
-  clock: currentCallModel.forCurrentCall(startScreenShareFx.done, ({ params }) => params),
+  clock: currentCallModel.forCurrentCall(
+    startScreenShareFx.done,
+    ({ params }) => params.selection.callId
+  ),
   fn: ({ result }) => result,
 });
 const sharingStarted = sample({
   clock: currentCallShare,
-  filter: (stream): stream is MediaStream => stream !== null,
+  filter: (result): result is NonNullable<typeof result> => result !== null,
 });
 
-// A failed stop has already ended the screen tracks, so sharing is over either way.
-const sharingStopped = sample({
-  clock: [stopScreenShareFx.doneData, stopScreenShareFx.fail.map(() => true)],
-  filter: Boolean,
-});
+const sharingStopped = currentCallModel.forCurrentCall(
+  stopScreenShareFx.finally,
+  ({ params }) => params
+);
 
-sample({ clock: sharingStarted, target: callModel.screenStreamChanged });
+sample({
+  clock: sharingStarted,
+  fn: ({ stream }) => stream,
+  target: callModel.screenStreamChanged,
+});
 sample({ clock: sharingStopped, fn: () => null, target: callModel.screenStreamChanged });
 sample({
   clock: sharingStarted,
-  source: callModel.$selfMediaState,
-  fn: (media): CallMediaState => ({ ...media, screenSharing: true }),
+  source: {
+    media: callModel.$selfMediaState,
+    local: callModel.$localStream,
+    visible: callPresenceModel.$isVisible,
+    capability: callPresenceModel.$backgroundCapability,
+  },
+  fn: ({ media, local, visible, capability }, { stream, separate }): CallMediaState => ({
+    ...withVideoSuspensions(
+      media,
+      toSelfPresence({ visible, capability, mutes: readLocalTrackMutes(local, stream) })
+    ),
+    screenSharing: true,
+    screenSharingSeparate: separate,
+  }),
   target: callModel.selfMediaStateChanged,
 });
 sample({
   clock: sharingStopped,
   source: callModel.$selfMediaState,
-  fn: (media): CallMediaState => ({ ...media, screenSharing: false }),
+  fn: stoppedScreenMedia,
   target: callModel.selfMediaStateChanged,
 });
 
 sample({
-  clock: stopScreenShareFx.fail,
+  clock: currentCallModel.forCurrentCall(stopScreenShareFx.fail, ({ params }) => params),
   fn: () => SCREEN_SHARE_STOP_FAILED_TEXT,
-  target: notificationsModel.showErrorEvent,
+  target: [notificationsModel.showErrorEvent, callModel.$screenShareError],
 });
 
 sample({
-  clock: startScreenShareFx.failData,
-  filter: (error) => !isPickerDismissed(error),
+  clock: currentCallModel.forCurrentCall(
+    startScreenShareFx.fail,
+    ({ params }) => params.selection.callId
+  ),
   fn: () => SCREEN_SHARE_FAILED_TEXT,
-  target: notificationsModel.showErrorEvent,
+  target: [notificationsModel.showErrorEvent, callModel.$screenShareError],
+});
+sample({
+  clock: callModel.callTerminated,
+  fn: () => null,
+  target: callModel.$screenShareError,
+});
+sample({
+  clock: $peerSharing,
+  source: callModel.$screenShareError,
+  filter: (error, sharing) => !sharing && error === SCREEN_SHARE_BUSY_TEXT,
+  fn: () => null,
+  target: callModel.$screenShareError,
 });

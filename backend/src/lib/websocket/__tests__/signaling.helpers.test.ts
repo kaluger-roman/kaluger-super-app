@@ -94,6 +94,46 @@ describe("parseCallSignal", () => {
     ).toBeNull();
   });
 
+  it("preserves the optional separate-screen flag and accepts legacy media states", () => {
+    const legacy = {
+      type: "call_media_state",
+      callId: "c-1",
+      micOn: true,
+      cameraOn: true,
+      screenSharing: true,
+      cameraAvailable: true,
+    };
+    expect(parseCallSignal(legacy)).toStrictEqual(legacy);
+    for (const screenSharingSeparate of [true, false]) {
+      const message = { ...legacy, screenSharingSeparate };
+      expect(parseCallSignal(message)).toStrictEqual(message);
+    }
+    expect(parseCallSignal({ ...legacy, screenSharingSeparate: "yes" })).toBeNull();
+  });
+
+  it("validates independent call-scoped suspension and drops it from participant presence", () => {
+    const media = {
+      type: "call_media_state",
+      callId: "c-1",
+      micOn: true,
+      cameraOn: true,
+      screenSharing: true,
+      screenSharingSeparate: true,
+      cameraAvailable: true,
+    };
+    const flags = { cameraSuspended: true, screenSuspended: false };
+    expect(parseCallSignal({ ...media, ...flags })).toStrictEqual({ ...media, ...flags });
+    expect(parseCallSignal({ ...media, cameraSuspended: "yes" })).toBeNull();
+    expect(parseCallSignal({ ...media, screenSuspended: 1 })).toBeNull();
+    const presence = {
+      type: "presence_update",
+      presence: "on_screen",
+      audioSuspended: false,
+      videoSuspended: false,
+    };
+    expect(parseCallSignal({ ...presence, ...flags })).toStrictEqual(presence);
+  });
+
   it("should reject call_media_state with non-boolean flags", () => {
     expect(
       parseCallSignal({

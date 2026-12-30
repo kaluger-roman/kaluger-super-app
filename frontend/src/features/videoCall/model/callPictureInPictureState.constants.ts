@@ -34,6 +34,8 @@ export const OPEN_FAILED_TEXT =
 export const CLOSE_FAILED_TEXT = "Не удалось закрыть «Картинку в картинке». Попробуйте ещё раз.";
 export const NATIVE_UNREADY_TEXT = "Видео собеседника пока недоступно для «Картинки в картинке».";
 export const NATIVE_HAVE_CURRENT_DATA = 2;
+// Allow a new stream to produce frames, then retire a system window without playable video.
+export const NATIVE_SOURCE_SWITCH_TIMEOUT_MS = 3000;
 export const PIP_MEDIA_DEVICES = ["mic", "camera"] as const;
 export const NATIVE_VIDEO_EVENTS = [
   "loadedmetadata",

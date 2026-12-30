@@ -315,6 +315,34 @@ describe("processCallSignal", () => {
     expect(media[0].message).toMatchObject({ cameraOn: false, cameraAvailable: false });
   });
 
+  it("relays independent suspension only between participants of the accepted call", async () => {
+    const callId = await inviteAndGetCallId();
+    const media = {
+      type: "call_media_state" as const,
+      callId,
+      micOn: true,
+      cameraOn: true,
+      screenSharing: true,
+      cameraAvailable: true,
+      screenSharingSeparate: true,
+      cameraSuspended: true,
+      screenSuspended: false,
+    };
+    await signal("tutor", tutorId, media);
+    expect(messagesOfType("call_media_state")).toHaveLength(0);
+    await signal("student", studentUserId, { type: "call_accept", callId });
+    callWebSocket.clearSent();
+    await signal("tutor", otherTutorId, media);
+    expect(messagesOfType("call_media_state")).toHaveLength(0);
+    await signal("tutor", tutorId, media);
+    const cameraResumed = { ...media, cameraSuspended: false };
+    await signal("tutor", tutorId, cameraResumed);
+    const relayed = messagesOfType("call_media_state");
+    expect(relayed).toHaveLength(2);
+    expect(relayed[0]).toMatchObject({ id: studentUserId, message: media });
+    expect(relayed[1]).toMatchObject({ id: studentUserId, message: cameraResumed });
+  });
+
   it("should answer call_error to a sender that is not part of an existing call", async () => {
     const callId = await inviteAndAccept();
 

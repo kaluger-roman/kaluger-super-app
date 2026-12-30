@@ -2,6 +2,7 @@ import type { LocalMediaParams } from "./call.types";
 import * as callTransportModel from "./callTransport.model";
 import { resetTransportSample } from "./callTransportStats.helpers";
 import { buildRtcConfiguration } from "./iceConfig.helpers";
+import { findScreenTransceiver } from "./peerConnection.helpers";
 import * as peerStateModel from "./peerState.model";
 import type { CallRole } from "./signaling.types";
 import {
@@ -17,13 +18,20 @@ export const wirePeerConnection =
   (
     callId: string,
     role: CallRole,
-    onRemoteTrack: (track: MediaStreamTrack) => void
+    onRemoteTrack: (track: MediaStreamTrack) => void,
+    onScreen: (stream: MediaStream) => void
   ): PeerConnectionWiring =>
   (pc, remoteStream) => {
     pc.ontrack = (event) => {
       // A track replaced into a stream-less transceiver arrives with empty event.streams.
-      if (remoteStream.getTrackById(event.track.id)) return;
-      remoteStream.addTrack(event.track);
+      const session = getSession(callId);
+      if (session?.pc !== pc) return;
+      const isScreen =
+        event.track.kind === "video" && event.transceiver === findScreenTransceiver(pc);
+      const stream = isScreen ? session.remoteScreenStream : remoteStream;
+      if (stream.getTrackById(event.track.id)) return;
+      stream.addTrack(event.track);
+      if (isScreen) onScreen(stream);
       onRemoteTrack(event.track);
     };
     pc.onicecandidate = (event) => {
@@ -66,11 +74,18 @@ export const attachPeerConnection = (
     cameraTrack: null,
     videoTransceiver: null,
     screenStream: null,
+    remoteScreenStream: createMediaStreamSafe(),
+    screenSharingSeparate: false,
+    screenTransceiver: null,
     remoteDescriptionSet: false,
     pendingIce: [],
     polite,
     makingOffer: false,
     answeringOffer: null,
+    queuedIncomingOffer: null,
+    lastAnswer: null,
+    retiredIncomingOfferIds: new Set<string>(),
+    answerVideoSlots: null,
     applyingAnswer: false,
     offerPending: false,
     iceRestartRequested: false,
