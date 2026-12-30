@@ -47,7 +47,7 @@
 1. **Поднять изолированный QA-стек checkout** (кроме `--host`/URL override):
 
    ```bash
-   bash scripts/qa-stack.sh up
+   bash scripts/qa-stack.sh prepare
    ```
 
    Печатает JSON `{"url":"http://localhost:<port>",...}` — распарсить `url` как **base URL** всего роуминга. Стек изолирован (своя свежая БД, эфемерный порт), поэтому несколько `$qa-roam` и `$manual-qa` на разных ветках идут параллельно. Первая сборка 2–4 мин. Если вернулся `{"error":...}` или Docker не запущен — сказать `Запусти Docker Desktop и перезапусти $qa-roam` и не идти дальше. Детали — `docs/qa-docker.md`. При `--host` base URL = `webUrl` из `bash scripts/dev-stack.sh ports` текущего checkout.
@@ -57,6 +57,10 @@
    описана в runtime adapter; старые MCP names не вызывать без discovery. Если нет
    доступного способа управления браузером, сообщить ограничение и завершить; не
    давать команды установки Claude и не подменять UI-проверку чтением исходников.
+   Для сценариев, зависящих от браузерных API и оборудования, проверить выбранный
+   контекст с `scripts/qa-browser-preflight.mjs` по правилам
+   [manual QA](../../manual-qa/references/procedure.md#этап-2-подготовка-окружения).
+   Сохранять результат пробы и общую подготовку на время этого прогона.
 
 3. **Тестовый пользователь.** БД стека пустая. Проверить/создать `qa-roam@test.local` (пароль `QaRoam!2026`) — либо регистрацией **по UI** (это сам по себе первый journey, попутно покрывается), либо через `bash scripts/qa-stack.sh exec-backend '...'`. Быстрый просмотр: `bash scripts/qa-stack.sh psql "select email from users limit 5;"`. Все дальнейшие действия — под этим пользователем. (Админ-доступ к стеку, если нужен: `admin@qa.local` / `QaAdmin!2026`.)
 

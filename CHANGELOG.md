@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-30
+
+### Changed
+- Assign Codex models and reasoning effort by workflow role, including Astra for research, planning and complex implementation, Terra for mockups and browser QA, and Sol for diagnosis, review, scoring and test-only work.
+- Record dispatched models, per-model and effort token usage, long-context requests, compactions and observable account-level weekly usage alongside automated workflow outcomes.
+
+## 2026-12-29
+
+### Changed
+- Combine type and cross-file review into one of eight independent reviewer roles, deduplicate findings before independent scoring, and set reasoning effort by reviewer, scorer, QA and test-only assignment.
+- Use fresh reviewer contexts, indexed local review snapshots, verified report assembly, and per-phase Codex usage reports across automated workflows.
+- Reuse successful identical static checks during iteration and streamline isolated QA setup and browser capability checks.
+
 ## 2026-12-28
 
 ### Added

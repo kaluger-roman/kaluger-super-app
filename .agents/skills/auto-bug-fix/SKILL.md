@@ -1,6 +1,6 @@
 ---
 name: auto-bug-fix
-description: "Run the full Super App bug-fix pipeline with diagnosis approval, red/green regression, resumable state, nine-role review, browser QA and draft PR delivery."
+description: "Run the full Super App bug-fix pipeline with diagnosis approval, red/green regression, resumable state, eight-role review, browser QA and draft PR delivery."
 ---
 
 # Полный pipeline исправления бага
@@ -25,10 +25,15 @@ screenshot. Нет speckit/mockup pipeline.
 State `.codex/workflow/auto-bug-fix/<slug>/state.json` — [контракт v1](references/state.schema.json),
 включая diagnosis, iterations, verification, approvals и историю; legacy импортировать
 по runtime без удаления оригинала. Отдельные diagnosis/implementation/QA workers,
-девять review roles и независимые scorers; фиксы review/QA делает Main. Настроенная
-модель Codex, анализ/код/review/scoring — max effort.
+восемь review roles и независимые scorers после дедупликации; фиксы review/QA
+делает Main. Модель и reasoning effort явно задаются по [карте ролей](../../../docs/subagents.md).
+Диагностика Sol Max, реализация по сложности, scorer Sol High, browser QA Terra High.
 
 Явный вызов включает task worktree/branch, стартовый draft PR и финальные commit/push.
 Назначенный Codex worktree не вкладывать в новый. Local-only и scope пользователя
 приоритетнее. News, ready, merge и deploy требуют отдельной команды. Для посторонних
 находок действуют [правила публикации issues](../../../docs/codex-workflow.md#поиск-проблем-и-issues).
+
+Каждый worker запускается с `fork_turns: "none"`; новый круг ревью — новые
+reviewers по полному снимку. Общие `review-context`/`review-report` и локальная
+телеметрия `usage.json` выполняются по runtime-процедуре.

@@ -28,7 +28,7 @@ JSON-схема state: [state.schema.json](state.schema.json).
 Фаза 4: $speckit-implement — подключает Effector по TODO, бэк, миграции, тесты (без stop)
   ↓
 Фаза 5: code-review loop (cap=5, threshold=50, convergence detector)
-        Main диспетчеризует 9 reviewer jobs + scoring → JSON → Main фиксит
+        Main диспетчеризует 8 reviewer jobs → дедупликация → scoring → JSON → Main фиксит
   ↓
 Фаза 6: manual-QA loop (cap=3; выход раньше, если ничего не найдено или новых сценариев нет)
         browser-QA worker Codex прогоняет $manual-qa (без --fix) → findings.json → Main разбирает и фиксит сам
@@ -37,7 +37,7 @@ JSON-схема state: [state.schema.json](state.schema.json).
         ✋ stop: пользователь решает что делать дальше (фиксить остаток, $news, PR ready)
 ```
 
-Все sub-agents — **модель Codex по умолчанию + max reasoning effort**, явно прописано в промптах; исключение — браузерный прогон Фазы 6 на модели Codex по умолчанию. Все правки в фазах 5 и 6 — **в основном потоке**, не в sub-agent (контекст уже прогрет, фиксы мелкие). Git: стартовый draft PR в Фазе 1 (`scripts/start-task-pr.mjs`), между фазами коммитов нет, в Фазе 7 — commit + push готовой работы в ветку задачи без вопроса (авторизация явного вызова полного pipeline; см. runtime-протокол). `$news`, `gh pr ready`, merge и деплой — только по команде пользователя.
+Все sub-agents получают явно заданные модель и reasoning effort по [карте ролей](../../../../docs/subagents.md). Main — Sol Max, спецификация и план — Astra High, макеты и browser QA — Terra High; реализация выбирается по сложности. Все правки в фазах 5 и 6 — **в основном потоке**, не в sub-agent (контекст уже прогрет, фиксы мелкие). Git: стартовый draft PR в Фазе 1 (`scripts/start-task-pr.mjs`), между фазами коммитов нет, в Фазе 7 — commit + push готовой работы в ветку задачи без вопроса (авторизация явного вызова полного pipeline; см. runtime-протокол). `$news`, `gh pr ready`, merge и деплой — только по команде пользователя.
 
 ---
 
@@ -134,12 +134,11 @@ JSON-схема state: [state.schema.json](state.schema.json).
 
 ## Сквозные принципы оркестрации
 
-1. **Max effort везде** (кроме браузерного прогона Фазы 6). В **каждом** промпте worker явно писать:
-   > Operate at **maximum reasoning effort**. Use deep, careful thinking at every step. Quality matters more than speed.
-2. **Модель workers наследуется из настроек Codex**. Анализ/код/review/scoring — maximum supported reasoning effort. Browser QA — та же настроенная модель; отдельного выбора более дешёвой модели нет.
-3. **Sub-agent промпты самодостаточны.** Включают: цель, ссылки на AGENTS.md и конвенции, текущее состояние (релевантный кусок state.json), ожидаемый формат ответа (JSON или короткий текст).
+1. **Модель и reasoning effort по роли.** Использовать значения из [карты ролей](../../../../docs/subagents.md), явно указывать их в параметрах запуска и промпте worker. Для отдельных заданий только с тестами — Sol High. Ревью выполняют workers Sol с effort по роли.
+2. **Стандартная скорость.** Оценка приоритета GitHub issues через `$score-issues` выполняется с Sol Medium.
+3. **Sub-agent промпты самодостаточны.** Явный `fork_turns: "none"`, цель, разрешённые пути, ссылки на AGENTS.md, конвенции, согласованные spec/plan и актуальные входные артефакты, ожидаемый формат ответа.
 4. **Возврат от sub-agent — структурированный.** Каждая фаза описывает свой контракт. Текстовые отчёты — короткие, чтобы не съедать контекст Main.
-5. **Main делает запись в state.json.** Sub-agent создаёт артефакты, Main фиксирует их в state.
+5. **Main делает запись в state.json.** Sub-agent создаёт артефакты. Main регистрирует фазы/worker ID в `usage_tracking` и сохраняет измерение по [runtime-протоколу](runtime.md#учёт-расхода-токенов).
 6. **Git только в начале и в конце.** Изоляция и создание `codex/` ветки — по runtime-протоколу, затем `$speckit-specify` создаёт spec с отдельным `feature_slug`. Сразу после создания ветки — стартовый draft PR (Фаза 1, `node scripts/start-task-pr.mjs`): пустой коммит + push + `gh pr create --draft` делает скрипт. Фазы 1–6 не коммитят. Фаза 7 — commit + push в ветку задачи без вопроса и ожидание CI.
 7. **При ошибке любой фазы** — записать `phases[i].status = "blocked"`, в `notes` положить причину, прервать pipeline, вывести пользователю сообщение и ждать решений.
 
@@ -204,14 +203,15 @@ JSON-схема state: [state.schema.json](state.schema.json).
 **Запустить sub-agent через `collaboration.spawn_agent`:**
 
 - роль worker: самостоятельный исполнитель назначенной фазы
-- модель Codex из текущих настроек; maximum supported reasoning effort
-- `description: "Run speckit.specify and report"`
+- `model: "gpt-6.3-astra"`, `reasoning_effort: "high"`
+- `fork_turns: "none"`
+- `task_name: "specification"` (уникальное имя для текущей попытки)
 - Промпт:
 
 ```
 You are a sub-agent in an auto-feature pipeline. Your single task: invoke $speckit-specify with the provided feature description, let it create the feature branch and spec.md, then return a structured summary.
 
-Operate at MAXIMUM reasoning effort. Read the speckit.specify command file carefully (.agents/skills/speckit-specify/SKILL.md) so you follow it exactly — including its branch/spec creation script and Codex worktree rules.
+Operate at high reasoning effort. Read the speckit.specify command file carefully (.agents/skills/speckit-specify/SKILL.md) so you follow it exactly — including its branch/spec creation script and Codex worktree rules.
 
 Feature description (verbatim, from the user):
 """
@@ -274,12 +274,13 @@ Do NOT invent. If something failed, return:
 **Запустить sub-agent через `collaboration.spawn_agent`:**
 
 - роль worker: самостоятельный исполнитель назначенной фазы
-- модель Codex из текущих настроек; maximum supported reasoning effort
-- `description: "Build mockup components and capture screenshots"`
+- `model: "gpt-6.1-terra"`, `reasoning_effort: "high"`
+- `fork_turns: "none"`
+- `task_name: "mockups"` (уникальное имя для текущей попытки)
 - Промпт:
 
 ```
-You are a sub-agent. Goal: build mockup React components for the feature described in spec.md and capture screenshots via доступный браузерный инструмент. Operate at MAXIMUM reasoning effort.
+You are a sub-agent. Goal: build mockup React components for the feature described in spec.md and capture screenshots via доступный браузерный инструмент. Operate at high reasoning effort.
 
 Inputs:
 - Spec: specs/<slug>/spec.md
@@ -379,12 +380,13 @@ If something failed (npm start crashed, Playwright unavailable, etc.):
 
 **Запустить sub-agent:**
 
-- модель Codex из текущих настроек; maximum supported reasoning effort
-- `description: "Run speckit clarify+plan+tasks"`
+- `model: "gpt-6.3-astra"`, `reasoning_effort: "high"`
+- `fork_turns: "none"`
+- `task_name: "plan"` (уникальное имя для текущей попытки)
 - Промпт:
 
 ```
-You are a sub-agent. Operate at MAXIMUM reasoning effort. Sequentially invoke three skills, in this order:
+You are a sub-agent. Operate at high reasoning effort. Sequentially invoke three skills, in this order:
 
 1. $speckit-clarify — if spec.md still has any unresolved [NEEDS CLARIFICATION] markers OR if the spec contains ambiguities flagged by your own re-read. Resolve the exact feature via SPECIFY_FEATURE. Use the approved spec and best informed defaults only for ordinary implementation choices. Return newly discovered material product questions to Main for the same short survey before deciding them. This phase has no extra checkpoint. Do not treat a missing answer as authorization to expand scope or perform an external action.
 2. $speckit-plan — use the exact SPECIFY_FEATURE; it reads spec.md.
@@ -417,12 +419,13 @@ On failure: { "error": "...", "skill_failed": "clarify|plan|tasks" }.
 
 **Запустить sub-agent:**
 
-- модель Codex из текущих настроек; maximum supported reasoning effort
-- `description: "Run speckit.implement with Effector wiring"`
+- явно выбрать `model` и `reasoning_effort` по сложности из [карты ролей](../../../../docs/subagents.md#карта-моделей-и-effort): Astra High для сложной реализации, Astra Medium для ограниченной по плану, Sol Medium для простой изолированной правки. Отдельное задание только с тестами — Sol High.
+- `fork_turns: "none"`
+- `task_name: "implementation"` (уникальное имя для текущей попытки)
 - Промпт:
 
 ```
-You are a sub-agent driving full feature implementation. Operate at MAXIMUM reasoning effort.
+You are a sub-agent driving full feature implementation. Use the assigned model and reasoning effort for this implementation's scope.
 
 Context:
 - Spec: specs/<slug>/spec.md
@@ -528,11 +531,12 @@ while iter <= 5:
 
 Main читает `.agents/skills/code-review-local/SKILL.md` и выполняет её orchestration
 с аргументами `--base-ref <base-ref> --silent --threshold 50 --iter <N> --feature <slug> --worktree <path>`:
-отдельные девять reviewer jobs, затем независимый scorer для каждого кандидата.
-Очередь ограничена реальными слотами Codex; все используют настроенную модель и max
-reasoning effort. Это сохраняет независимость девяти углов, не занимая слот wrapper,
-который лишь ждёт. Результат фазы: `{ "json_path": "<path>/docs/code-reviews/<slug>/iter-<N>.json" }`.
-Main читает JSON, проверяет схему и статусы всех reviewers/scorers; провал покрытия
+отдельные восемь reviewer jobs, затем дедупликация по первопричине и независимый
+scorer Sol High для каждой уникальной находки. Очередь ограничена реальными слотами
+Codex; все используют явно заданную модель Sol и effort по роли. Main напрямую
+диспетчеризует восемь независимых направлений и scorers. Результат фазы:
+`{ "json_path": "<path>/docs/code-reviews/<slug>/iter-<N>.json" }`.
+Один новый `review-context prepare` на круг, отдельные новые workers с `fork_turns: "none"`. `review-report` валидирует ответы и собирает итог. Main читает JSON, проверяет схему и статусы всех reviewers/scorers; провал покрытия
 не считать чистым ревью, даже если `findings` пуст. Роль `claude-md` в JSON v1 — legacy
 имя для проверки нынешнего AGENTS.md/конвенций, а не ссылка на отсутствующий файл.
 
@@ -543,17 +547,28 @@ Main читает JSON, проверяет схему и статусы всех
 для clean/convergence/cap, сохранить `convergence_detected`, exit reason и все
 неисправленные/failed findings. При resume продолжать номера, не затирать iter JSON.
 
-**Main применяет фиксы (в основном потоке, НЕ в sub-agent):**
+**Main применяет фиксы в основном потоке:**
 
-Для каждого finding из JSON (отсортированных по score DESC):
+Разделить подтверждённые находки по связанной логике и затронутым тестам.
+Последовательно, по score DESC, проверить доказательство и выполнить минимальные
+исправления одной связанной группы, сохранив отдельный обратимый patch/снимок
+каждой попытки и результат по каждому finding.
 
-1. Read целевого файла (file + строки вокруг line_start/line_end).
-2. Перечитать `docs/conventions/<frontend|backend>.md` (релевантные).
-3. Если категория `bug` или `claude-md` или `security` — **обязательно** добавить regression-тест (frontend → vitest, backend → jest), кроме случая когда баг чисто-визуальный без логики.
-4. Edit правка по `fix_hint`. Минимальная — без попутного рефакторинга.
-5. Прогнать релевантные тесты + lint (для frontend) / tsc (для backend) для затронутого файла.
-6. Если тест/линт упал после фикса — попробовать вторично доработать. Если снова не получилось — **откатить только правку этой попытки** по сохранённому patch/снимку, сохранив прежние изменения, записать в state.review_iterations[iter].failed_fixes этот finding, продолжить.
-7. После всех фиксов итерации — обновить state.json.
+1. Прочитать целевой код, применимые конвенции и согласованные требования.
+2. Добавить или восстановить регрессионный тест для bug/convention/security,
+   если сценарий ещё не покрыт. Для чистого визуального изменения — доказательство в QA.
+3. После небольшой группы выполнить объединённый набор затронутых тестов, затем
+   статические проверки стабильного снимка кода:
+   `npm run check -- --static-only --reuse-static --base <base-ref>`.
+   Скрипт переиспользует только успешные tsc/eslint при идентичном снимке,
+   зависимостях, параметрах и окружении. Изменившиеся inputs и неизвестная
+   идентичность запускают проверку заново. Тесты прогоняются реально.
+4. Если проверка упала, изолировать причину до отдельного исправления и проверить
+   соответствующие случаи. Допускается вторая попытка. При повторном сбое
+   откатить только неудачную попытку, сохранив другие правки, и записать finding
+   в `failed_fixes` с результатом.
+5. Обновить state после группы, сохранить результаты каждой проверки. Перед
+   следующим snapshot применённые исправления должны иметь подтверждённые проверки.
 
 **После цикла (либо success, либо convergence, либо cap=5):**
 
@@ -566,9 +581,9 @@ Main читает JSON, проверяет схему и статусы всех
 
 ### Фаза 6. Manual QA loop (до 3 кругов)
 
-**Цель:** прогнать фичу в браузере кругами. Прогон в браузере делает отдельный QA-worker с моделью Codex из текущих настроек через `$manual-qa` **без** `--fix`: он только тестирует и пишет отчёт. Находки разбирает и чинит Main, как фиксы ревью в Фазе 5. Следующий круг перепроверяет исправленное и берёт ещё не пройденные сценарии.
+**Цель:** прогнать фичу в браузере кругами. Прогон делает отдельный QA-worker Terra High через `$manual-qa` **без** `--fix`: он только тестирует и пишет отчёт. Находки разбирает и чинит Main, как фиксы ревью в Фазе 5. Следующий круг перепроверяет исправленное и берёт ещё не пройденные сценарии.
 
-> **БЕЗ КОММИТОВ**, как в Фазе 5. `bash scripts/qa-stack.sh up` пересобирает образы из рабочего дерева (`up --build`), поэтому каждый круг видит фиксы прошлого; БД стека между кругами сохраняется.
+> **БЕЗ КОММИТОВ**, как в Фазе 5. `bash scripts/qa-stack.sh prepare` пересобирает образы из рабочего дерева (`up --build`), поэтому каждый круг видит фиксы прошлого; БД стека между кругами сохраняется.
 
 **Логика цикла (в Main):**
 
@@ -579,12 +594,13 @@ recheck = []     # находки, исправленные Main в прошло
 known = []       # находки, которые Main не чинит: open (нужно решение / не вышло) и rejected (не подтвердились)
 while iter <= 3:
   1. Main пишет .codex/workflow/auto-feature/<slug>/qa-context-<iter>.json:
-     { iteration: iter, recheck, covered_scenarios: covered, known_open_findings: known }
+     { iteration: iter, recheck, covered_scenarios: covered, known_open_findings: known,
+       setup_artifacts, preflight_path }  # если есть от предыдущего круга
   2. Sub-agent (browser-QA worker) → $manual-qa --context <path> → краткий JSON с путём к findings.json
   3. Main: Read findings.json; merge covered with coverage.scenarios (pass|fail|warn), unique by id and title
   4. recheck_results со статусом still_reproduces → вторая попытка фикса; снова не вышло → в known (open)
   5. Main разбирает новые findings (см. ниже) → fixed | open | rejected
-  6. Записать state.qa_iterations[iter], state.qa_covered_scenarios = covered
+  6. Записать state.qa_iterations[iter], state.qa_covered_scenarios = covered, пути setup_artifacts/preflight_path
   7. Выход:
      - новых findings нет и ни одна перепроверка не still_reproduces → BREAK (clean)
      - coverage.untested пуст и в этом круге ничего не исправлено → BREAK (exhausted:
@@ -615,20 +631,22 @@ reported/fixing продолжает разбор записанного отч�
 
 **Sub-agent для прогона:**
 
-- модель Codex из текущих настроек для browser QA
-- `description: "Run manual-qa iter N"`
-- Промпт (без строки про max effort: шаги механические, на высоком effort они только дороже):
+- `model: "gpt-6.1-terra"`, `reasoning_effort: "high"`
+- `fork_turns: "none"`
+- `task_name: "qa_iter_<N>"` (уникальное имя для текущей попытки)
+- Промпт:
 
 ```
-Single task: invoke the $manual-qa skill with arguments `--context <path to qa-context-N.json>` and let it do the full run.
+Operate at high reasoning effort. Single task: invoke the $manual-qa skill with arguments `--context <path to qa-context-N.json>` and let it do the full run.
 Do NOT pass --fix and do NOT edit any source code: you test and report, the orchestrator fixes.
 
 Pre-checks:
 - Ensure Docker is running (`docker info`). $manual-qa boots its own isolated per-branch QA stack
-  (`bash scripts/qa-stack.sh up`) — do NOT start dev servers on :3000/:3001 for it.
+  (`bash scripts/qa-stack.sh prepare`) — do NOT start dev servers on :3000/:3001 for it.
   If Docker is down — abort and report (the user must start Docker Desktop).
 
 Be precise in findings: exact steps, expected vs actual, a screenshot, the file/line if you can see it.
+Use prior setup artifacts when applicable and record the selected browser/device capabilities before dependent scenarios. Return paths to reusable local setup and preflight evidence in the summary.
 Do not report what you could not observe yourself.
 
 After $manual-qa completes, leave the QA stack up (default behaviour).
@@ -638,6 +656,8 @@ Return JSON ONLY:
 {
   "report_md_path": "docs/manual-qa-reports/<date>-<report-slug>[-N].md",
   "findings_json_path": "docs/manual-qa-reports/<date>-<report-slug>[-N].findings.json",
+  "setup_artifacts": ["<local ignored path>"],
+  "preflight_path": "<local ignored path, if captured>",
   "readiness": "green|yellow|red",
   "scenarios_run": N,
   "untested": N,
@@ -656,7 +676,7 @@ On failure: { "error": "...", "details": "..." }
 
 **После цикла:** `remaining_qa_findings` = все `open` и `rejected`; `remaining_qa_untested` сохраняет `coverage.untested` последнего круга (не смешивать несовместимые записи в одном массиве). Итоговый отчёт включает оба. Также сохранить `qa_pending_recheck` для fixes последнего cap-круга, не проверенных браузером. `cap` — warning в отчёте Фазы 7, pipeline продолжается.
 
-> **Почему прогон browser-QA worker, а фиксы в Main:** прогон — это navigate/click/snapshot по чек-листу, сильная модель там почти ничего не добавляет, а стоит в разы дороже и медленнее. Разбор и починка требуют понимания причины и соседних сценариев — это делает Main, у которого контекст фичи уже прогрет.
+> **Browser-QA worker и Main:** Terra High проверяет сценарии в браузере и записывает доказательства. Main разбирает причины и исправляет код с учётом уже накопленного контекста фичи.
 
 ---
 
@@ -675,7 +695,8 @@ Main делает:
    Для сбоев из-за изменений ветки допускается до трёх циклов исправления после
    первого запуска. При исчерпании лимита сохранить `blocked` и фрагмент лога.
 4. Записать в state.json `commit` (hash) и `ci` (итог чеков).
-5. Сформировать **компактный отчёт** в чат:
+5. Закрыть фактический интервал и сохранить `usage.json` через `python3 scripts/workflow-usage.py --state <state.json>` по runtime-протоколу. Включить путь и информацию о полноте.
+6. Сформировать **компактный отчёт** в чат:
 
 ```markdown
 # Auto-feature — <slug>
@@ -721,7 +742,7 @@ Main делает:
 ✋ Жду твоего следующего хода.
 ```
 
-6. Обновить статусы этапов в карте прогресса. Если обязательная проверка блокирует поставку, отметить этап CI как `blocked` и записать причину.
+7. Обновить статусы этапов в карте прогресса. Если обязательная проверка блокирует поставку, отметить этап CI как `blocked` и записать причину.
 7. **НЕ удалять** state.json — он остаётся для возможного resume / истории.
 
 ---

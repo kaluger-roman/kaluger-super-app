@@ -19,6 +19,7 @@ Postgres rather than mocked Prisma. Run affected checks with `npm run check` and
 report migrations/tests performed, contract changes and unresolved risks.
 
 Task setup and completion follow `AGENTS.md` and `docs/codex-workflow.md`; when
-executing as a worker, the orchestrator owns publication. If delegated, inherit the
-configured Codex model with maximum supported reasoning and keep the assigned file
-boundaries from `docs/subagents.md`.
+executing as a worker, the orchestrator owns publication. If delegated, set `model`
+and `reasoning_effort` for the implementation's complexity using `docs/subagents.md`
+with `fork_turns: "none"`. For a test-only assignment use `test-backend` with Sol High. Keep the assigned file boundaries
+from `docs/subagents.md`.

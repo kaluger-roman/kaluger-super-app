@@ -79,9 +79,14 @@ $speckit-plan 039-call-fullscreen
 - Старые `/name`, `/project:name` и `/speckit.name` в тексте запроса трактуются как
   соответствующие `$name` / `$speckit-name`. Это совместимость инструкций, а не
   регистрация чужих slash-команд в интерфейсе Codex.
-- Модель наследуется из Codex; analysis/coding/review используют max supported
-  reasoning. Девять reviewer-ролей + independent scoring, hunt-работники, пачки
-  issues, этапы auto-* и research выполняются сабагентами в пределах слотов.
+- Модель, reasoning effort и `fork_turns: "none"` для workers явно задаются по [карте ролей](subagents.md).
+  Восемь reviewer-ролей + independent scoring после дедупликации, hunt-работники,
+  пачки issues, этапы auto-* и research выполняются сабагентами в пределах слотов.
+- Для общих ревью используются `scripts/review-context.mjs` и
+  `scripts/review-report.mjs`. Каждый круг получает свежие workers и полный
+  актуальный снимок исходников, спецификаций, тестов и других релевантных
+  артефактов. `auto-feature` и `auto-bug-fix` сохраняют локальную статистику
+  токенов по фазам и ролям через `scripts/workflow-usage.py`.
 - `--checkpoints` — совместимый явный флаг; согласование spec/mockups/диагноза
   восстановлено **по умолчанию**, как в прежнем процессе.
 - `--resume` опирается на полный JSON state в ignored `.codex/workflow/`;

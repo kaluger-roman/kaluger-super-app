@@ -21,6 +21,6 @@ failures without `.skip`, `.only`, weakening assertions or adding production-onl
 workarounds for test convenience. Report the tests actually run.
 
 Task setup and completion follow `AGENTS.md` and `docs/codex-workflow.md`; when
-executing as a worker, the orchestrator owns publication. If delegated, inherit the
-configured Codex model with maximum supported reasoning and keep the assigned file
+executing as a worker, the orchestrator owns publication. If delegated, set
+`model: "gpt-6.2-sol"`, `fork_turns: "none"`, `reasoning_effort: "high"` and keep the assigned file
 boundaries from `docs/subagents.md`.

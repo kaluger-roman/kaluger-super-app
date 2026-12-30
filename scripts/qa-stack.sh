@@ -8,6 +8,7 @@
 #
 # Commands:
 #   up             Build + start the stack for the current branch; wait until ready; print JSON.
+#   prepare [--seed] Build/start; optionally seed the disposable demo set; return combined JSON.
 #   port           Print {project,url} for the current branch's stack.
 #   status         `docker compose ps` for the current branch's stack.
 #   exec-backend C Run shell command C inside the backend container (data prep, Prisma).
@@ -114,6 +115,23 @@ cmd_up() {
     "$proj" "$(current_branch)" "$port" "$QA_ADMIN_EMAIL" "$QA_ADMIN_PASSWORD" "$ef"
 }
 
+cmd_prepare() {
+  local stack seed
+  if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--seed" ]; }; then
+    echo "Usage: qa-stack.sh prepare [--seed]" >&2
+    return 2
+  fi
+  stack="$(set -e; cmd_up)"
+  if [ "$#" -eq 0 ]; then
+    printf '%s\n' "$stack"
+    return
+  fi
+  # Opt in only for a fresh/explicitly reset demo fixture set. A resumed QA
+  # round can reuse its own data by calling prepare without --seed.
+  seed="$(set -e; cmd_exec_backend 'npm run --silent db:seed')"
+  node -e 'console.log(JSON.stringify({...JSON.parse(process.argv[1]), seed: JSON.parse(process.argv[2])}))' "$stack" "$seed"
+}
+
 cmd_port() {
   local proj port
   proj="$(project_name)"
@@ -163,6 +181,7 @@ usage() {
 
 case "${1:-help}" in
   up) cmd_up ;;
+  prepare) shift; cmd_prepare "$@" ;;
   port) cmd_port ;;
   status) cmd_status ;;
   exec-backend) shift; cmd_exec_backend "$*" ;;

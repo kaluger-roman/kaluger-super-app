@@ -53,11 +53,13 @@
       "properties": {
         "raw_findings": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "description": "Number of original reviewer findings, before grouping by root cause."
         },
         "after_dedup": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "description": "Number of unique root-cause groups; for dedup-first reports, also the number of scorer status entries."
         },
         "after_score_filter": {
           "type": "integer",
@@ -135,6 +137,11 @@
           },
           "fix_hint": {
             "type": "string"
+          },
+          "related_findings": {
+            "type": "array",
+            "description": "Original additional reviewer findings grouped under the same root cause. In dedup-first reports these retain source IDs and authors and have no individual scores.",
+            "items": { "type": "object" }
           },
           "score": {
             "type": "integer",
@@ -223,6 +230,11 @@
           "fix_hint": {
             "type": "string"
           },
+          "related_findings": {
+            "type": "array",
+            "description": "Original additional reviewer findings sharing this root cause, including for below-threshold or unverified groups.",
+            "items": { "type": "object" }
+          },
           "score": {
             "anyOf": [
               {
@@ -278,6 +290,10 @@
         "complete": {
           "type": "boolean"
         },
+        "scoring_order": {
+          "const": "dedup-first",
+          "description": "Set for new reports. Findings are grouped by root cause before scoring; omitted in legacy v1 reports."
+        },
         "test_changes": {
           "type": "array",
           "description": "Review of existing checks, independent of the findings threshold. Empty when none changed.",
@@ -294,6 +310,19 @@
             "required": ["target", "before", "after", "basis", "regression", "verdict"]
           }
         },
+        "test_scope": {
+          "type": "array",
+          "description": "Mechanical scope inventory of affected existing tests and configuration for new automated reports.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string", "pattern": "\\S" },
+              "status": { "enum": ["assessed", "no-existing-check-changed", "unverified"] },
+              "note": { "type": "string", "pattern": "\\S" }
+            },
+            "required": ["path", "status", "note"]
+          }
+        },
         "reviewers": {
           "type": "array",
           "items": {
@@ -302,6 +331,8 @@
               "role": {
                 "type": "string"
               },
+              "model": { "type": "string" },
+              "effort": { "type": "string" },
               "status": {
                 "enum": [
                   "completed",
@@ -330,12 +361,15 @@
         },
         "scorers": {
           "type": "array",
+          "description": "One independent scorer result per unique root-cause group in dedup-first reports. Legacy v1 reports may contain one per original candidate.",
           "items": {
             "type": "object",
             "properties": {
               "finding_id": {
                 "type": "string"
               },
+              "model": { "type": "string" },
+              "effort": { "type": "string" },
               "status": {
                 "enum": [
                   "completed",
@@ -375,6 +409,9 @@
         "properties": {
           "test_changes": {
             "not": { "contains": { "properties": { "verdict": { "const": "unverified" } } } }
+          },
+          "test_scope": {
+            "not": { "contains": { "properties": { "status": { "const": "unverified" } } } }
           }
         }
       },

@@ -44,7 +44,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - For each dependency → best practices task
    - For each integration → patterns task
 
-2. **Generate and dispatch research agents** independently under `docs/subagents.md`, in parallel waves, using the inherited Codex model and maximum supported reasoning effort; omit invented research when all questions are already answered:
+2. **Generate and dispatch research agents** independently under `docs/subagents.md`, in parallel waves, with `model: "gpt-6.3-astra"`, `fork_turns: "none"` and `reasoning_effort: "high"`; pass links to the original specifications and research inputs; omit invented research when all questions are already answered:
 
    ```text
    For each unknown in Technical Context:

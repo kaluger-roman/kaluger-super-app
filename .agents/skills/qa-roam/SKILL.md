@@ -7,7 +7,11 @@ description: "Explore Super App with seeded random browser journeys, real Codex 
 
 Выполнить [полную процедуру](references/procedure.md). Вход: route path, URL override,
 `--budget <N%>`, `--host`, `--teardown`. По умолчанию — локальный QA Docker stack;
-тестовые данные и seed только внутри disposable окружения.
+тестовые данные и seed только внутри disposable окружения. Для самостоятельного
+браузерного прогона предпочтителен Terra High.
+При делегировании browser QA задавать `model: "gpt-6.1-terra"`,
+`fork_turns: "none"` и `reasoning_effort: "high"`. Использовать `qa-stack.sh prepare`
+и выполнить preflight реально выбранного браузерного контекста при необходимости.
 
 Сохранять seed и выбирать 2–3 актуальных routes плюс минимум один случайный modifier.
 Сценарии строить из наблюдаемого UI; modifiers: mobile/tablet/desktop, long/emoji/XSS
