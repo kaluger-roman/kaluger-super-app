@@ -1,0 +1,1 @@
+export { NewsText } from "./NewsText";

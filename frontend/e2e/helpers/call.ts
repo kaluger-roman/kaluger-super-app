@@ -188,10 +188,14 @@ export const isWebPushConfigured = async (): Promise<boolean> => {
   return configured;
 };
 
-export const seedTutorSinkSubscription = async (userId: string, key: string): Promise<void> => {
+export const seedTutorSinkSubscription = async (
+  userId: string,
+  key: string,
+  newsProtocol?: 1
+): Promise<void> => {
   await apiRequest("/api/__test__/push-subscriptions", {
     method: "POST",
-    body: { endpoint: `${API_URL}/api/__test__/push-sink/${key}`, userId },
+    body: { endpoint: `${API_URL}/api/__test__/push-sink/${key}`, userId, newsProtocol },
     expectStatus: 201,
   });
 };

@@ -1,28 +1,10 @@
-import type { FC } from "react";
+import { useParams } from "react-router-dom";
 
-import { Typography } from "@mui/material";
-import { useGate } from "effector-react";
-
-import { newsModel } from "@entities";
 import { NewsList } from "@features/news";
 
-import * as Styled from "./NewsPage.styled";
+import { NewsArticle } from "./NewsArticle";
 
-export const NewsPage: FC = () => {
-  useGate(newsModel.NewsPageGate);
-
-  return (
-    <Styled.StyledContainer maxWidth="md">
-      <Styled.HeaderBox>
-        <Styled.StyledTitle variant="h3" component="h1" gutterBottom>
-          📰 Новости
-        </Styled.StyledTitle>
-        <Typography variant="h6" color="text.secondary">
-          Обновления приложения
-        </Typography>
-      </Styled.HeaderBox>
-
-      <NewsList />
-    </Styled.StyledContainer>
-  );
+export const NewsPage = () => {
+  const { id } = useParams();
+  return id ? <NewsArticle key={id} id={id} /> : <NewsList />;
 };

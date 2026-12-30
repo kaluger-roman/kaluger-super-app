@@ -1,159 +1,135 @@
 import { allSettled, fork } from "effector";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 
-import type { NewsItem, NewsListResponse } from "@shared";
-import { newsApi } from "@shared";
+import type { NewsListResponse } from "@shared";
+import { browserSessionModel, newsApi } from "@shared";
 
 import * as newsModel from "../news.model";
+import * as newsReadModel from "../newsRead.model";
 
-vi.mock("@shared", async () => {
-  const actual = await vi.importActual("@shared");
-  return {
-    ...actual,
-    newsApi: {
-      getAll: vi.fn(),
-      hasUnread: vi.fn(),
-      markRead: vi.fn(),
+vi.mock("@shared", async () => ({
+  ...(await vi.importActual("@shared")),
+  newsApi: { getAll: vi.fn(), hasUnread: vi.fn(), markRead: vi.fn() },
+}));
+
+const response = (page: number, unreadCount = 1): NewsListResponse => ({
+  news: [
+    {
+      id: String(page),
+      title: "Заголовок",
+      content: "Текст",
+      summary: "Анонс",
+      unread: unreadCount > 0,
+      version: null,
+      publishedAt: "2024-06-15",
+      createdAt: "2024-06-15",
     },
-  };
-});
-
-const mockedGetAll = vi.mocked(newsApi.getAll);
-const mockedHasUnread = vi.mocked(newsApi.hasUnread);
-const mockedMarkRead = vi.mocked(newsApi.markRead);
-
-const createNewsItem = (overrides: Partial<NewsItem> = {}): NewsItem => ({
-  id: "1",
-  title: "Test News",
-  content: "Test content",
-  version: "1.0.0",
-  publishedAt: "2024-06-15T12:00:00.000Z",
-  createdAt: "2024-06-15T12:00:00.000Z",
-  ...overrides,
-});
-
-const createResponse = (
-  news: NewsItem[],
-  pagination: Partial<NewsListResponse["pagination"]> = {}
-): NewsListResponse => ({
-  news,
-  pagination: {
-    page: 1,
-    limit: 20,
-    total: news.length,
-    totalPages: 1,
-    ...pagination,
-  },
+  ],
+  pagination: { page, limit: 12, total: 27, totalPages: 3 },
+  unreadCount,
 });
 
 describe("news.model", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
-  it("should trigger loadNewsFx with page 1 on loadNews", async () => {
-    const item = createNewsItem();
-    const response = createResponse([item]);
-    mockedGetAll.mockResolvedValue(response);
-
+  it("requests twelve, preserves unread status on entry and replaces each page in both directions", async () => {
     const scope = fork();
-    await allSettled(newsModel.loadNews, { scope });
-
-    expect(mockedGetAll).toHaveBeenCalledWith(1);
-    expect(scope.getState(newsModel.$news)).toEqual([item]);
+    for (const page of [1, 2, 1]) {
+      vi.mocked(newsApi.getAll).mockResolvedValueOnce(response(page));
+      await allSettled(newsModel.NewsPageGate.open, { scope, params: { page: String(page) } });
+      expect(newsApi.getAll).toHaveBeenLastCalledWith(String(page), 12);
+      expect(scope.getState(newsModel.$feed)).toEqual(response(page));
+    }
+    expect(scope.getState(newsReadModel.$hasUnread)).toBe(true);
+    expect(newsApi.markRead).not.toHaveBeenCalled();
   });
 
-  it("should replace $news on page 1", async () => {
-    const oldItem = createNewsItem({ id: "old" });
-    const newItem = createNewsItem({ id: "new" });
-    const response = createResponse([newItem], { page: 1 });
-    mockedGetAll.mockResolvedValue(response);
+  it.each(["success", "failure"])(
+    "ignores stale %s after navigating to another page",
+    async (outcome) => {
+      let finish!: () => void;
+      vi.mocked(newsApi.getAll)
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve, reject) => {
+              finish = () =>
+                outcome === "success" ? resolve(response(1)) : reject(new Error("network"));
+            })
+        )
+        .mockResolvedValueOnce(response(2));
+      const scope = fork();
+      const first = allSettled(newsModel.NewsPageGate.open, { scope, params: { page: "1" } });
+      expect(scope.getState(newsModel.$isNewsLoading)).toBe(true);
+      const second = allSettled(newsModel.NewsPageGate.open, { scope, params: { page: "2" } });
+      await vi.waitFor(() => expect(scope.getState(newsModel.$feed)).toEqual(response(2)));
+      expect(scope.getState(newsModel.$isNewsLoading)).toBe(false);
+      finish();
+      await Promise.all([first, second]);
+      expect(scope.getState(newsModel.$feed)).toEqual(response(2));
+      expect(scope.getState(newsModel.$loadFailed)).toBe(false);
+    }
+  );
 
-    const scope = fork({
-      values: [[newsModel.$news, [oldItem]]],
-    });
-
-    await allSettled(newsModel.loadNews, { scope });
-
-    expect(scope.getState(newsModel.$news)).toEqual([newItem]);
+  it("drops pending results and unread state when the session ends", async () => {
+    const scope = fork();
+    vi.mocked(newsApi.getAll).mockResolvedValue(response(2));
+    vi.mocked(newsApi.hasUnread).mockResolvedValue({ hasUnread: true });
+    await Promise.all([
+      allSettled(newsModel.NewsPageGate.open, { scope, params: { page: "2" } }),
+      allSettled(newsReadModel.checkUnread, { scope }),
+      allSettled(browserSessionModel.sessionEnded, { scope, params: "tutor" }),
+    ]);
+    expect(scope.getState(newsModel.$feed)).toBeNull();
+    expect(scope.getState(newsReadModel.$hasUnread)).toBe(false);
   });
 
-  it("should append to $news on page > 1", async () => {
-    const existingItem = createNewsItem({ id: "1" });
-    const newItem = createNewsItem({ id: "2" });
-    const response = createResponse([newItem], { page: 2, totalPages: 3 });
-    mockedGetAll.mockResolvedValue(response);
+  it("keeps the badge on write failure, retries explicitly and reloads the actual read status", async () => {
+    const scope = fork();
+    vi.mocked(newsApi.hasUnread)
+      .mockResolvedValueOnce({ hasUnread: true })
+      .mockResolvedValueOnce({ hasUnread: false });
+    vi.mocked(newsApi.markRead)
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce(undefined);
+    await allSettled(newsReadModel.checkUnread, { scope });
+    await allSettled(newsReadModel.markAllRead, { scope });
+    expect(scope.getState(newsReadModel.$hasUnread)).toBe(true);
+    expect(scope.getState(newsReadModel.$readError)).toBe("all");
+    await allSettled(newsReadModel.markAllRead, { scope });
+    expect(scope.getState(newsReadModel.$readError)).toBeNull();
+    expect(scope.getState(newsReadModel.$hasUnread)).toBe(false);
+  });
 
+  it("refreshes the unread badge when an earlier article is saved after a later one", async () => {
+    let finishFirst!: () => void;
+    const save = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishFirst = resolve;
+          })
+      )
+      .mockResolvedValueOnce(undefined);
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce({ hasUnread: true })
+      .mockResolvedValueOnce({ hasUnread: false });
     const scope = fork({
-      values: [
-        [newsModel.$news, [existingItem]],
-        [newsModel.$pagination, { page: 1, limit: 20, total: 2, totalPages: 3 }],
+      handlers: [
+        [newsReadModel.saveReadFx, save],
+        [newsReadModel.checkUnreadFx, check],
       ],
     });
-
-    await allSettled(newsModel.loadMoreNews, { scope });
-
-    expect(mockedGetAll).toHaveBeenCalledWith(2);
-    expect(scope.getState(newsModel.$news)).toEqual([existingItem, newItem]);
-  });
-
-  it("should not load more on last page", async () => {
-    const scope = fork({
-      values: [
-        [newsModel.$news, [createNewsItem()]],
-        [newsModel.$pagination, { page: 2, limit: 20, total: 2, totalPages: 2 }],
-      ],
-    });
-
-    await allSettled(newsModel.loadMoreNews, { scope });
-
-    expect(mockedGetAll).not.toHaveBeenCalled();
-  });
-
-  it("should not load more when pagination is null", async () => {
-    const scope = fork({
-      values: [[newsModel.$pagination, null]],
-    });
-
-    await allSettled(newsModel.loadMoreNews, { scope });
-
-    expect(mockedGetAll).not.toHaveBeenCalled();
-  });
-
-  it("should update $hasUnread on checkUnread", async () => {
-    mockedHasUnread.mockResolvedValue({ hasUnread: true });
-
-    const scope = fork();
-    await allSettled(newsModel.checkUnread, { scope });
-
-    expect(scope.getState(newsModel.$hasUnread)).toBe(true);
-  });
-
-  it("should set $hasUnread to false on markRead", async () => {
-    mockedMarkRead.mockResolvedValue(undefined);
-
-    const scope = fork({
-      values: [[newsModel.$hasUnread, true]],
-    });
-
-    await allSettled(newsModel.markRead, { scope });
-
-    expect(scope.getState(newsModel.$hasUnread)).toBe(false);
-  });
-
-  it("should trigger loadNews and markRead on NewsPageGate.open", async () => {
-    const item = createNewsItem();
-    const response = createResponse([item]);
-    mockedGetAll.mockResolvedValue(response);
-    mockedMarkRead.mockResolvedValue(undefined);
-
-    const scope = fork();
-    await allSettled(newsModel.NewsPageGate.open, {
-      scope,
-      params: undefined as unknown as void,
-    });
-
-    expect(mockedGetAll).toHaveBeenCalledWith(1);
-    expect(mockedMarkRead).toHaveBeenCalled();
+    const first = allSettled(newsReadModel.markArticleRead, { scope, params: "first" });
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    const second = allSettled(newsReadModel.markArticleRead, { scope, params: "second" });
+    await vi.waitFor(() => expect(scope.getState(newsReadModel.$hasUnread)).toBe(true));
+    finishFirst();
+    await Promise.all([first, second]);
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(scope.getState(newsReadModel.$hasUnread)).toBe(false);
   });
 });

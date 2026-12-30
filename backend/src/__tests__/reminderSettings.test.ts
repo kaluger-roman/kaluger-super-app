@@ -1,5 +1,9 @@
 import request from "supertest";
 import { faker } from "@faker-js/faker";
+import {
+  cancelAllPendingReminders,
+  recalculateRemindersForUser,
+} from "../services/reminderScheduler";
 import { app } from "../index";
 import { prisma } from "../lib/prisma";
 import { generateToken } from "../utils/auth";
@@ -28,6 +32,7 @@ describe("reminder settings integration tests", () => {
   });
 
   beforeEach(async () => {
+    jest.clearAllMocks();
     await prisma.reminderSettings.deleteMany({ where: { userId } });
   });
 
@@ -49,6 +54,7 @@ describe("reminder settings integration tests", () => {
         intervals: [],
         muteWhenInLesson: false,
         callNotificationsEnabled: true,
+        newsNotificationsEnabled: false,
       });
 
       // Verify record was created in DB
@@ -78,6 +84,7 @@ describe("reminder settings integration tests", () => {
         intervals: [5, 30],
         muteWhenInLesson: true,
         callNotificationsEnabled: true,
+        newsNotificationsEnabled: false,
       });
     });
 
@@ -88,7 +95,6 @@ describe("reminder settings integration tests", () => {
     it("should not 500 when two parallel first-requests race for lazy-create", async () => {
       // Regression for bug-hunt 2026-05-09 #3: findUnique+create raced on
       // P2002 unique constraint and surfaced as 500 to one of the requests.
-      // The fix uses upsert, which is race-safe.
       const responses = await Promise.all([
         request(app).get("/api/reminder-settings").set("Authorization", `Bearer ${authToken}`),
         request(app).get("/api/reminder-settings").set("Authorization", `Bearer ${authToken}`),
@@ -102,6 +108,7 @@ describe("reminder settings integration tests", () => {
           intervals: [],
           muteWhenInLesson: false,
           callNotificationsEnabled: true,
+          newsNotificationsEnabled: false,
         });
       }
 
@@ -113,6 +120,125 @@ describe("reminder settings integration tests", () => {
   });
 
   describe("PUT /api/reminder-settings", () => {
+    const update = (patch: Record<string, unknown>) =>
+      request(app)
+        .put("/api/reminder-settings")
+        .set("Authorization", `Bearer ${authToken}`)
+        .send(patch);
+
+    it("creates a single row across parallel reads and partial writes", async () => {
+      await Promise.all([
+        request(app)
+          .get("/api/reminder-settings")
+          .set("Authorization", `Bearer ${authToken}`)
+          .expect(200),
+        update({ newsNotificationsEnabled: true }).expect(200),
+        update({ callNotificationsEnabled: false }).expect(200),
+        update({ enabled: true, intervals: [5, 15] }).expect(200),
+      ]);
+      const rows = await prisma.reminderSettings.findMany({ where: { userId } });
+      expect(rows).toEqual([
+        expect.objectContaining({
+          enabled: true,
+          intervals: [5, 15],
+          callNotificationsEnabled: false,
+          newsNotificationsEnabled: true,
+        }),
+      ]);
+    });
+
+    it.each([{ intervals: [] }, { intervals: [5, 15] }])(
+      "changes only news, preserving even legacy reminder intervals %j",
+      async ({ intervals }) => {
+        await prisma.reminderSettings.create({
+          data: {
+            userId,
+            enabled: true,
+            intervals,
+            muteWhenInLesson: true,
+            callNotificationsEnabled: false,
+          },
+        });
+        const response = await update({
+          newsNotificationsEnabled: true,
+          newsConsentVersion: 100,
+        }).expect(200);
+        const expected = {
+          enabled: true,
+          intervals,
+          muteWhenInLesson: true,
+          callNotificationsEnabled: false,
+          newsNotificationsEnabled: true,
+        };
+        expect(response.body).toEqual(expected);
+        const loaded = await request(app)
+          .get("/api/reminder-settings")
+          .set("Authorization", `Bearer ${authToken}`)
+          .expect(200);
+        expect(loaded.body).toEqual(expected);
+        expect(recalculateRemindersForUser).not.toHaveBeenCalled();
+        expect(cancelAllPendingReminders).not.toHaveBeenCalled();
+        expect(
+          await prisma.reminderSettings.findUniqueOrThrow({ where: { userId } })
+        ).toMatchObject({ newsConsentVersion: 0 });
+      }
+    );
+
+    it("preserves nullable intervals from the original SQL schema on news-only updates", async () => {
+      await prisma.reminderSettings.create({ data: { userId, enabled: true } });
+      await prisma.$executeRaw`UPDATE "reminder_settings" SET "intervals" = NULL WHERE "userId" = ${userId}`;
+      const response = await update({ newsNotificationsEnabled: true }).expect(200);
+      expect(response.body).toMatchObject({ intervals: [], newsNotificationsEnabled: true });
+      const [row] = await prisma.$queryRaw<
+        { intervals: number[] | null }[]
+      >`SELECT "intervals" FROM "reminder_settings" WHERE "userId" = ${userId}`;
+      expect(row.intervals).toBeNull();
+      expect(recalculateRemindersForUser).not.toHaveBeenCalled();
+    });
+
+    it("restores the original default reminder interval when editing an enabled legacy reminder option", async () => {
+      await prisma.reminderSettings.create({ data: { userId, enabled: true, intervals: [] } });
+      const response = await update({ muteWhenInLesson: true }).expect(200);
+      expect(response.body).toMatchObject({
+        enabled: true,
+        intervals: [30],
+        muteWhenInLesson: true,
+      });
+      expect(recalculateRemindersForUser).toHaveBeenCalledTimes(1);
+    });
+
+    it("increments consent once per actual revocation and preserves the version across other changes", async () => {
+      await update({ newsNotificationsEnabled: true }).expect(200);
+      await Promise.all([
+        update({ newsNotificationsEnabled: false }).expect(200),
+        update({ newsNotificationsEnabled: false }).expect(200),
+      ]);
+      await update({ newsNotificationsEnabled: true }).expect(200);
+      const enabled = await update({ enabled: true }).expect(200);
+      expect(enabled.body).toMatchObject({ newsNotificationsEnabled: true, intervals: [30] });
+      expect(recalculateRemindersForUser).toHaveBeenCalledTimes(1);
+      expect(await prisma.reminderSettings.findUniqueOrThrow({ where: { userId } })).toMatchObject({
+        newsConsentVersion: 1,
+      });
+      await update({ newsNotificationsEnabled: false, enabled: false }).expect(200);
+      expect(cancelAllPendingReminders).toHaveBeenCalledTimes(1);
+      expect(await prisma.reminderSettings.findUniqueOrThrow({ where: { userId } })).toMatchObject({
+        newsConsentVersion: 2,
+      });
+    });
+
+    it.each([
+      { newsNotificationsEnabled: null },
+      { newsNotificationsEnabled: "false" },
+      { newsNotificationsEnabled: 1 },
+      { enabled: 0 },
+      { muteWhenInLesson: [] },
+    ])("rejects malformed booleans %j", async (patch) => {
+      const res = await update(patch).expect(400);
+      expect(res.body.error).toMatch(/Некорректное значение/);
+      expect(await prisma.reminderSettings.count({ where: { userId } })).toBe(0);
+    });
+
     it("should update settings with valid data", async () => {
       await prisma.reminderSettings.create({
         data: {
@@ -138,6 +264,7 @@ describe("reminder settings integration tests", () => {
         intervals: [5, 15, 30],
         muteWhenInLesson: true,
         callNotificationsEnabled: true,
+        newsNotificationsEnabled: false,
       });
     });
 
@@ -249,6 +376,7 @@ describe("reminder settings integration tests", () => {
         intervals: [5, 30],
         muteWhenInLesson: false,
         callNotificationsEnabled: false,
+        newsNotificationsEnabled: false,
       });
       const stored = await prisma.reminderSettings.findUniqueOrThrow({ where: { userId } });
       expect(stored.callNotificationsEnabled).toBe(false);

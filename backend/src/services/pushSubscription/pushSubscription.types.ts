@@ -7,4 +7,7 @@ export type PushSubscriptionOwner = {
 };
 
 export type BindPushSubscriptionResult =
-  { outcome: "created" | "updated"; subscription: PushSubscription } | { outcome: "forbidden" };
+  | { outcome: "created" | "updated"; subscription: PushSubscription }
+  | { outcome: "forbidden" }
+  | { outcome: "conflict" }
+  | { outcome: "ambiguous" };

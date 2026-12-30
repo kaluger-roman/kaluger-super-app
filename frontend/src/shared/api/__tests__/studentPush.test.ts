@@ -28,7 +28,10 @@ describe("studentPushApi", () => {
     vi.mocked(studentApi.post).mockResolvedValue({ data: info });
 
     await expect(studentPushApi.subscribe(request)).resolves.toEqual(info);
-    expect(studentApi.post).toHaveBeenCalledWith("/student-push/subscribe", request);
+    expect(studentApi.post).toHaveBeenCalledWith("/student-push/subscribe", {
+      ...request,
+      bindingEpoch: expect.any(Number),
+    });
   });
 
   it("should delete the device subscription by endpoint", async () => {
@@ -37,7 +40,7 @@ describe("studentPushApi", () => {
     await studentPushApi.unsubscribe("https://push.example.com/1");
 
     expect(studentApi.delete).toHaveBeenCalledWith("/student-push/unsubscribe", {
-      data: { endpoint: "https://push.example.com/1" },
+      data: { endpoint: "https://push.example.com/1", bindingEpoch: expect.any(Number) },
     });
   });
 

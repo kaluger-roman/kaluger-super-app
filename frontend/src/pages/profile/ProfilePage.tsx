@@ -1,7 +1,12 @@
 import { useGate, useUnit } from "effector-react";
 
 import { userModel } from "@entities";
-import { CallNotificationSettings, ReminderSettings, TaxRatePeriodsModal } from "@features";
+import {
+  CallNotificationSettings,
+  ReminderSettings,
+  TaxRatePeriodsModal,
+  NewsNotificationSettings,
+} from "@features";
 
 import { FinancesSection, PersonalDataSection, ProfileTabs, SecuritySection } from "./components";
 import { profileModel } from "./models";
@@ -30,6 +35,7 @@ export const ProfilePage = () => {
         <Styled.SettingsStack>
           <ReminderSettings />
           <CallNotificationSettings />
+          <NewsNotificationSettings />
         </Styled.SettingsStack>
       )}
 

@@ -119,15 +119,37 @@ describe("bindPushSubscription", () => {
       bindPushSubscription(student(), dto(endpoint)),
     ]);
 
-    expect([tutorResult.outcome, studentResult.outcome].sort()).toEqual(["created", "updated"]);
     const stored = await prisma.pushSubscription.findUniqueOrThrow({ where: { endpoint } });
-    expect(tutorResult).toHaveProperty("subscription.id", stored.id);
-    expect(studentResult).toHaveProperty("subscription.id", stored.id);
-    expect(stored).toMatchObject(
-      tutorResult.outcome === "updated"
-        ? { userId: tutorId, studentUserId: null }
-        : { userId: null, studentUserId }
+    expect(await prisma.pushSubscription.count({ where: { endpoint } })).toBe(1);
+    const outcomes = [tutorResult.outcome, studentResult.outcome].sort();
+    expect(outcomes).toEqual(
+      outcomes.includes("conflict") ? ["conflict", "created"] : ["created", "updated"]
     );
+    if ("subscription" in tutorResult)
+      expect(tutorResult.subscription).toMatchObject({
+        id: stored.id,
+        userId: tutorId,
+        studentUserId: null,
+      });
+    if ("subscription" in studentResult)
+      expect(studentResult.subscription).toMatchObject({
+        id: stored.id,
+        userId: null,
+        studentUserId,
+      });
+    const tutorWon =
+      tutorResult.outcome === "updated" ||
+      (tutorResult.outcome === "created" && studentResult.outcome === "conflict");
+    expect(stored).toMatchObject(
+      tutorWon ? { userId: tutorId, studentUserId: null } : { userId: null, studentUserId }
+    );
+    // The active holder can always prove possession again with a fresh request.
+    const active = await bindPushSubscription(student(), dto(endpoint));
+    expect(active).toMatchObject({
+      outcome: "updated",
+      subscription: { id: stored.id, userId: null, studentUserId },
+    });
+    expect(await prisma.pushSubscription.count({ where: { endpoint } })).toBe(1);
   });
 
   describe("devices per owner cap", () => {

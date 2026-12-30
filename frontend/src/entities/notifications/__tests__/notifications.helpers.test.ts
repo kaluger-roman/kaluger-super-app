@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { notificationsApi } from "@shared";
+
 import { DEFAULT_REMINDER_SETTINGS } from "../notifications.constants";
 import {
+  confirmNewsDevice,
   isWebPushSupported,
   readTutorTokenOwner,
   removeDevice,
@@ -115,6 +118,81 @@ describe("toSubscribeRequest", () => {
       subscription: { endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } },
     });
   });
+
+  it("reports compatibility from the active worker, not a pending update", () => {
+    const registration = (url: string) =>
+      ({
+        active: { scriptURL: url },
+        waiting: { scriptURL: "https://app.example/push-sw.js?news=1" },
+      }) as unknown as ServiceWorkerRegistration;
+    expect(
+      toSubscribeRequest(fakeSubscription(), registration("https://app.example/push-sw.js"))
+    ).toMatchObject({ newsProtocol: 0 });
+    expect(
+      toSubscribeRequest(fakeSubscription(), registration("https://app.example/push-sw.js?news=1"))
+    ).toMatchObject({ newsProtocol: 1 });
+  });
+});
+
+describe("confirmNewsDevice", () => {
+  it("confirms the device when the browser and server use equivalent endpoint spellings", async () => {
+    const alternate = ENDPOINT.replace("https://push.example.com", "https://PUSH.EXAMPLE.COM:443");
+    const { registration } = fakeRegistration(fakeSubscription(alternate));
+    const compatible = {
+      ...registration,
+      active: { scriptURL: "https://app.example/push-sw.js?news=1" },
+    } as unknown as ServiceWorkerRegistration;
+    const list = vi.spyOn(notificationsApi, "getSubscriptions").mockResolvedValue({
+      subscriptions: [
+        { id: "device", endpoint: ENDPOINT, deviceName: null, createdAt: "", newsProtocol: 1 },
+      ],
+    });
+    try {
+      await expect(confirmNewsDevice(compatible)).resolves.toEqual({ ready: true, bound: true });
+    } finally {
+      list.mockRestore();
+    }
+  });
+
+  it("confirms only the active news worker and the exact device protocol returned by the server", async () => {
+    const { registration } = fakeRegistration(fakeSubscription());
+    const compatible = {
+      ...registration,
+      active: { scriptURL: "https://app.example/push-sw.js?news=1" },
+    } as unknown as ServiceWorkerRegistration;
+    const list = vi
+      .spyOn(notificationsApi, "getSubscriptions")
+      .mockResolvedValueOnce({
+        subscriptions: [
+          {
+            id: "device",
+            endpoint: ENDPOINT,
+            deviceName: null,
+            createdAt: "2026-01-01",
+            newsProtocol: 0,
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        subscriptions: [
+          {
+            id: "device",
+            endpoint: ENDPOINT,
+            deviceName: null,
+            createdAt: "2026-01-01",
+            newsProtocol: 1,
+          },
+        ],
+      });
+    try {
+      await expect(confirmNewsDevice(registration)).resolves.toEqual({ ready: false, bound: null });
+      expect(list).not.toHaveBeenCalled();
+      await expect(confirmNewsDevice(compatible)).resolves.toEqual({ ready: false, bound: true });
+      await expect(confirmNewsDevice(compatible)).resolves.toEqual({ ready: true, bound: true });
+    } finally {
+      list.mockRestore();
+    }
+  });
 });
 
 describe("subscribeDevice", () => {
@@ -131,6 +209,60 @@ describe("subscribeDevice", () => {
     expect(send).toHaveBeenCalledWith({
       subscription: { endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } },
     });
+  });
+
+  it("retries a competing binding only while the browser session remains current", async () => {
+    stubPermission("granted");
+    const { registration } = fakeRegistration(fakeSubscription());
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } })
+      .mockResolvedValueOnce(undefined);
+    await expect(subscribeDevice({ registration, vapidKey: VAPID_KEY }, send)).resolves.toBe(
+      "granted"
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[0]).toEqual(send.mock.calls[1]);
+  });
+
+  it("renews an actual browser subscription after an ambiguous legacy endpoint", async () => {
+    stubPermission("granted");
+    const local = fakeSubscription();
+    const { registration, pushManager } = fakeRegistration(local);
+    pushManager.getSubscription.mockResolvedValueOnce(local).mockResolvedValueOnce(null);
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 409, data: { code: "ENDPOINT_AMBIGUOUS" } },
+      })
+      .mockResolvedValueOnce(undefined);
+    await expect(subscribeDevice({ registration, vapidKey: VAPID_KEY }, send)).resolves.toBe(
+      "granted"
+    );
+    expect(local.unsubscribe).toHaveBeenCalledOnce();
+    expect(pushManager.subscribe).toHaveBeenCalledOnce();
+    expect(send.mock.calls.map(([request]) => request.subscription.endpoint)).toEqual([
+      local.endpoint,
+      "https://push.example.com/created",
+    ]);
+  });
+
+  it("does not retry a 409 received after the active browser session has changed", async () => {
+    stubPermission("granted");
+    localStorage.setItem("appSession", JSON.stringify({ role: "tutor", token: "one", id: "old" }));
+    const { registration } = fakeRegistration(fakeSubscription());
+    const send = vi.fn(async () => {
+      localStorage.setItem(
+        "appSession",
+        JSON.stringify({ role: "student", token: "two", id: "new" })
+      );
+      throw Object.assign(new Error("conflict"), { isAxiosError: true, response: { status: 409 } });
+    });
+    await expect(subscribeDevice({ registration, vapidKey: VAPID_KEY }, send)).rejects.toThrow(
+      "Сессия изменена"
+    );
+    expect(send).toHaveBeenCalledOnce();
   });
 
   it("should replace a browser subscription created with the previous server key", async () => {
@@ -245,6 +377,7 @@ describe("removeDevice", () => {
 
     await removeDevice(registration, unsubscribe);
 
+    expect(unsubscribe).toHaveBeenCalledWith(ENDPOINT, { p256dh: "p", auth: "a" });
     expect(order).toEqual([`server ${ENDPOINT}`, "browser"]);
   });
 
@@ -327,5 +460,79 @@ describe("toVapidKey", () => {
 
   it("should give no key for an empty one", () => {
     expect(toVapidKey({ vapidPublicKey: "", configured: true })).toBeNull();
+  });
+});
+
+describe("news subscription", () => {
+  it.each(["default", "denied", "granted"] as const)(
+    "restores only already granted permission (%s)",
+    (permission) => {
+      const settings = {
+        ...DEFAULT_REMINDER_SETTINGS,
+        newsNotificationsEnabled: true,
+        callNotificationsEnabled: false,
+      };
+      expect(shouldAutoSubscribe(autoSubscribeState({ settings, permission }))).toBe(
+        permission === "granted"
+      );
+    }
+  );
+
+  it("does not ask again when the device has already allowed push", async () => {
+    const requestPermission = vi.fn();
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission });
+    const { registration } = fakeRegistration(null);
+    const send = vi.fn();
+    await subscribeDevice({ registration, vapidKey: VAPID_KEY }, send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(requestPermission).not.toHaveBeenCalled();
+  });
+
+  it("reports failed local removal if the browser still holds the subscription", async () => {
+    const { registration } = fakeRegistration(
+      fakeSubscription(ENDPOINT, vi.fn().mockResolvedValue(false))
+    );
+    await expect(removeDevice(registration, vi.fn())).rejects.toThrow();
+  });
+});
+
+describe("subscription changes on a shared browser", () => {
+  it("does not send an endpoint after another account replaces the session during lookup", async () => {
+    localStorage.setItem(
+      "appSession",
+      JSON.stringify({ role: "tutor", token: "token", id: "first" })
+    );
+    const { registration, pushManager } = fakeRegistration(null);
+    const send = vi.fn();
+    const previous = fakeSubscription();
+    pushManager.getSubscription.mockImplementation(async () => {
+      localStorage.setItem(
+        "appSession",
+        JSON.stringify({ role: "student", token: "next", id: "second" })
+      );
+      return previous;
+    });
+    await expect(syncDevice({ registration, vapidKey: VAPID_KEY }, send)).rejects.toThrow(
+      "Сессия изменена"
+    );
+    expect(send).not.toHaveBeenCalled();
+    expect(previous.unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it("does not remove a browser subscription transferred during the server call", async () => {
+    localStorage.setItem(
+      "appSession",
+      JSON.stringify({ role: "tutor", token: "token", id: "first" })
+    );
+    const previous = fakeSubscription();
+    const { registration } = fakeRegistration(previous);
+    const leave = async () => {
+      localStorage.setItem(
+        "appSession",
+        JSON.stringify({ role: "tutor", token: "next", id: "second" })
+      );
+    };
+    await expect(removeDevice(registration, leave)).rejects.toThrow("Сессия изменена");
+    expect(previous.unsubscribe).not.toHaveBeenCalled();
   });
 });

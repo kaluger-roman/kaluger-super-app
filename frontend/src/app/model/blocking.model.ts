@@ -4,7 +4,12 @@ import { debounce } from "patronum";
 
 import { callHistoryModel, lessonCallsModel } from "@entities/callRecord";
 import { lessonModel } from "@entities/lesson";
-import { notificationsModel } from "@entities/notifications";
+import { articleModel, newsModel, newsReadModel } from "@entities/news";
+import {
+  newsDeviceModel,
+  notificationSettingsModel,
+  notificationsModel,
+} from "@entities/notifications";
 import { studentModel } from "@entities/student";
 import { studentUserModel } from "@entities/studentUser";
 import { taxRatePeriodModel } from "@entities/taxRatePeriod";
@@ -53,6 +58,11 @@ export const RouteChunkGate = createGate();
 export const $isBlocking = combine(
   {
     routeChunkLoading: RouteChunkGate.status,
+    loadNews: newsModel.$isNewsLoading,
+    loadNewsArticle: articleModel.$isArticleLoading,
+    saveNewsRead: newsReadModel.$saving,
+    checkNewsRead: newsReadModel.checkUnreadManualFx.pending,
+    reloadNotificationSettings: notificationSettingsModel.manualLoadSettingsFx.pending,
     loadCompletedLessons: lessonModel.loadCompletedLessonsFx.pending,
     loadCancelledLessons: lessonModel.loadCancelledLessonsFx.pending,
     loadAllLessons: lessonModel.loadAllLessonsFx.pending,
@@ -90,6 +100,7 @@ export const $isBlocking = combine(
     subscribePush: notificationsModel.subscribePushFx.pending,
     unsubscribePush: notificationsModel.unsubscribePushFx.pending,
     updateSettings: notificationsModel.updateSettingsFx.pending,
+    checkNewsDevice: newsDeviceModel.checkNewsDeviceManualFx.pending,
     changePassword: changePasswordModel.changePasswordFx.pending,
     changeEmail: changeEmailModel.changeEmailFx.pending,
     verifyEmailChange: changeEmailModel.verifyEmailChangeFx.pending,

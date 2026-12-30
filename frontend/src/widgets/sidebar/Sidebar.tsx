@@ -13,7 +13,7 @@ import {
 import { useUnit } from "effector-react";
 import { useNavigate, useLocation } from "react-router-dom";
 
-import { newsModel, userModel } from "@entities";
+import { newsReadModel, userModel } from "@entities";
 import { logoutConfirmationModel } from "@features";
 
 import { NAVIGATION_ITEMS } from "./Sidebar.constants";
@@ -29,7 +29,9 @@ export const Sidebar: FC<SidebarProps> = ({ drawerWidth, open, onClose }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const user = useUnit(userModel.$user);
-  const hasUnreadNews = useUnit(newsModel.$hasUnread);
+  const hasUnreadNews = useUnit(newsReadModel.$hasUnread);
+  const unreadCheckFailed = useUnit(newsReadModel.$checkFailed);
+  const checkUnread = useUnit(newsReadModel.checkUnread);
 
   const handleNavigate = (path: string) => {
     navigate(path);
@@ -69,7 +71,13 @@ export const Sidebar: FC<SidebarProps> = ({ drawerWidth, open, onClose }) => {
           {NAVIGATION_ITEMS.map((item) => (
             <ListItem key={item.path} disablePadding>
               <ListItemButton
-                selected={location.pathname === item.path}
+                aria-label={
+                  item.path === "/news" && hasUnreadNews ? "Новости, есть непрочитанные" : undefined
+                }
+                selected={
+                  location.pathname === item.path ||
+                  (item.path === "/news" && location.pathname.startsWith("/news/"))
+                }
                 onClick={() => handleNavigate(item.path)}
               >
                 <ListItemIcon>
@@ -85,6 +93,13 @@ export const Sidebar: FC<SidebarProps> = ({ drawerWidth, open, onClose }) => {
               </ListItemButton>
             </ListItem>
           ))}
+          {unreadCheckFailed && (
+            <ListItem disablePadding>
+              <ListItemButton onClick={checkUnread}>
+                <ListItemText primary="Повторить проверку новых статей" />
+              </ListItemButton>
+            </ListItem>
+          )}
         </List>
       </Styled.ContentBox>
 

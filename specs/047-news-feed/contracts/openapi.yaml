@@ -1,0 +1,254 @@
+openapi: 3.0.3
+info:
+  title: Новости репетитора
+  version: 1.0.0
+servers:
+  - url: /api
+security:
+  - tutor: []
+paths:
+  /news:
+    get:
+      operationId: listNews
+      description: Порядок publishedAt DESC, id DESC. Запрос не меняет отметки чтения.
+      parameters:
+        - in: query
+          name: page
+          description: Только положительное десятичное целое. Некорректное значение даёт 1, слишком большое — последнюю доступную страницу. При пустом списке page=1, totalPages=0.
+          schema: {type: string, default: '1'}
+        - in: query
+          name: limit
+          description: Лента всегда запрашивает 12. Сохранена поддержка явного прежнего лимита с ограничением 1…100.
+          schema: {type: integer, default: 12, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: Актуальная страница и общее число непрочитанных для репетитора
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [news, pagination, unreadCount]
+                properties:
+                  news:
+                    type: array
+                    items: {$ref: '#/components/schemas/NewsItem'}
+                  pagination:
+                    type: object
+                    required: [page, limit, total, totalPages]
+                    properties:
+                      page: {type: integer, minimum: 1}
+                      limit: {type: integer, minimum: 1, maximum: 100}
+                      total: {type: integer, minimum: 0}
+                      totalPages: {type: integer, minimum: 0}
+                  unreadCount: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Error'}
+  /news/has-unread:
+    get:
+      operationId: hasUnreadNews
+      responses:
+        '200':
+          description: Индикатор меню
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hasUnread]
+                properties:
+                  hasUnread: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Error'}
+  /news/mark-read:
+    post:
+      operationId: markAllNewsRead
+      description: Только по явному действию. Запрос прежней SPA без флага при открытии списка ничего не отмечает.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [all]
+              properties:
+                all: {type: boolean, enum: [true]}
+      responses:
+        '200': {$ref: '#/components/responses/Read'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Error'}
+  /news/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getNewsArticle
+      description: Не меняет прочтение при загрузке, предзагрузке или ошибке.
+      responses:
+        '200':
+          description: Статья с исходным текстом и иллюстрациями в редакционном порядке
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/NewsItem'}
+                  - type: object
+                    required: [illustrations]
+                    properties:
+                      illustrations:
+                        type: array
+                        items:
+                          allOf:
+                            - {$ref: '#/components/schemas/Image'}
+                            - type: object
+                              required: [caption]
+                              properties:
+                                caption: {type: string, minLength: 1}
+                                afterBlock: {type: integer, minimum: 1, nullable: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+  /news/{id}/read:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: markArticleRead
+      description: Идемпотентно после успешного открытия текущей статьи.
+      responses:
+        '200': {$ref: '#/components/responses/Read'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+  /news/images/{file}:
+    parameters:
+      - {$ref: '#/components/parameters/File'}
+    get:
+      operationId: getNewsImage
+      security: []
+      responses:
+        '200':
+          description: Только проверенная обложка или иллюстрация опубликованной статьи
+          content:
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/png: {schema: {type: string, format: binary}}
+            image/webp: {schema: {type: string, format: binary}}
+        '404': {$ref: '#/components/responses/Error'}
+  /news/videos/{file}:
+    parameters:
+      - {$ref: '#/components/parameters/File'}
+    get:
+      operationId: getNewsVideo
+      security: []
+      parameters:
+        - in: header
+          name: Range
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Video'}
+        '206':
+          description: Диапазон байтов опубликованного MP4
+          headers:
+            Content-Range: {schema: {type: string}}
+          content:
+            video/mp4: {schema: {type: string, format: binary}}
+        '404': {$ref: '#/components/responses/Error'}
+        '416': {description: Недопустимый диапазон}
+  /reminder-settings:
+    get:
+      operationId: getReminderSettings
+      responses:
+        '200': {$ref: '#/components/responses/Settings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateReminderSettings
+      description: Изменяются только указанные настройки. Обновление одной категории новостей не пересчитывает напоминания.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsPatch'}
+      responses:
+        '200': {$ref: '#/components/responses/Settings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    tutor: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: {type: string, minLength: 1}
+    File:
+      in: path
+      name: file
+      required: true
+      description: Проверенное имя без пути, расширение соответствует типу маршрута.
+      schema: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,119}\.(jpg|jpeg|png|webp|mp4)$'}
+  schemas:
+    Image:
+      type: object
+      required: [file, alt]
+      properties:
+        file: {type: string}
+        alt: {type: string, minLength: 1}
+    NewsItem:
+      type: object
+      required: [id, title, content, summary, publishedAt, createdAt, version, unread]
+      properties:
+        id: {type: string}
+        title: {type: string, maxLength: 200}
+        content: {type: string, description: Сохранённое поле прежнего API. В ленте показывать только summary.}
+        summary: {type: string, maxLength: 220}
+        publishedAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+        version: {type: string, nullable: true}
+        unread: {type: boolean}
+        cover: {$ref: '#/components/schemas/Image'}
+        videoFile: {type: string, nullable: true}
+    SettingsPatch:
+      type: object
+      properties:
+        enabled: {type: boolean}
+        intervals:
+          type: array
+          uniqueItems: true
+          items: {type: integer, enum: [5, 10, 15, 30, 60]}
+        muteWhenInLesson: {type: boolean}
+        callNotificationsEnabled: {type: boolean}
+        newsNotificationsEnabled: {type: boolean, default: false}
+  responses:
+    Read:
+      description: Состояние сохранено, клиент актуализирует индикатор
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message: {type: string}
+    Settings:
+      description: Настройки текущего аккаунта
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/SettingsPatch'}
+              - type: object
+                required: [enabled, intervals, muteWhenInLesson, callNotificationsEnabled, newsNotificationsEnabled]
+    Video:
+      description: Только связанный с опубликованной статьёй MP4
+      content:
+        video/mp4: {schema: {type: string, format: binary}}
+    Unauthorized:
+      description: Требуется действующий токен репетитора
+    Error:
+      description: Пояснение на русском
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: {type: string}

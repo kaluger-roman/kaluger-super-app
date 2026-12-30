@@ -2,6 +2,11 @@
 
 ## 2026-12-30
 
+### Added
+- Browse tutor news 12 posts at a time, open illustrated articles with zoomable images and videos by direct link, and track unread updates across devices.
+- Let tutors choose news alerts independently of calls and lesson reminders, recover a shared device subscription after account or worker changes, and retry failed device checks.
+- Preview release drafts and media locally, bind the owner's push decision to the exact content, and report delivery outcomes with bounded retries on first publication while preserving archived announcements.
+
 ### Changed
 - Route planning research through the main orchestrator to Astra High workers and document separate QA startup, recheck and demo reset procedures.
 - Assign Codex models and reasoning effort by workflow role, including Astra for research, planning and complex implementation, Terra for mockups and browser QA, and Sol for diagnosis, review, scoring and test-only work.

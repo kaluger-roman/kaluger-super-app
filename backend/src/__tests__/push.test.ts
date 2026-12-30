@@ -2,9 +2,17 @@ import request from "supertest";
 import { faker } from "@faker-js/faker";
 import { app } from "../index";
 import { prisma } from "../lib/prisma";
+import { PUSH_BINDING_EPOCH_WINDOW_MS } from "../lib/pushBindingEpoch";
 import { MAX_PUSH_SUBSCRIPTIONS_PER_OWNER } from "../services";
 import { generateToken } from "../utils/auth";
-import { uniqueEmail, useVapidEnv } from "./helpers";
+import {
+  acquireGlobalTestLock,
+  deletePushEpochsForTest,
+  GLOBAL_TEST_LOCK,
+  GLOBAL_TEST_LOCK_TIMEOUT_MS,
+  uniqueEmail,
+  useVapidEnv,
+} from "./helpers";
 
 describe("push subscription integration tests", () => {
   let authToken: string;
@@ -402,6 +410,143 @@ describe("push subscription integration tests", () => {
         .expect(400);
 
       expect(res.body.error).toBe("Некорректные данные подписки");
+    });
+  });
+
+  describe("news-compatible devices", () => {
+    let unlock: () => Promise<void>;
+    const endpoints = new Set<string>();
+    beforeAll(async () => {
+      unlock = await acquireGlobalTestLock(GLOBAL_TEST_LOCK.NEWS);
+    }, GLOBAL_TEST_LOCK_TIMEOUT_MS);
+    afterEach(async () => {
+      await deletePushEpochsForTest(endpoints);
+      endpoints.clear();
+    });
+    afterAll(async () => unlock?.());
+
+    it("keeps a device for an active category and permits logout from both old and new SPA versions", async () => {
+      const endpoint =
+        "https://fcm.googleapis.com/fcm/send/news-guard-" + faker.string.alphanumeric(20);
+      endpoints.add(endpoint);
+      await prisma.pushSubscription.create({
+        data: {
+          endpoint,
+          p256dh: "key",
+          auth: "auth",
+          userId,
+          newsProtocol: 1,
+          bindingEpoch: new Date(),
+        },
+      });
+      await prisma.reminderSettings.create({
+        data: {
+          userId,
+          enabled: false,
+          callNotificationsEnabled: true,
+          newsNotificationsEnabled: false,
+        },
+      });
+      const remove = (reason?: string) =>
+        request(app)
+          .delete("/api/push/unsubscribe")
+          .set("Authorization", `Bearer ${authToken}`)
+          .send({ endpoint, reason });
+      try {
+        expect((await remove("inactive").expect(200)).body).toMatchObject({ removed: false });
+        await prisma.reminderSettings.update({
+          where: { userId },
+          data: { callNotificationsEnabled: false, newsNotificationsEnabled: true },
+        });
+        expect((await remove("inactive").expect(200)).body).toMatchObject({ removed: false });
+        expect(await prisma.pushSubscription.count({ where: { endpoint } })).toBe(1);
+        // An old SPA may be logging out after another tab proved the new worker.
+        // The server association must disappear even if native unsubscribe fails.
+        await remove().expect(200);
+        expect(await prisma.pushSubscription.count({ where: { endpoint } })).toBe(0);
+        expect(
+          await prisma.reminderSettings.findUniqueOrThrow({ where: { userId } })
+        ).toMatchObject({
+          newsNotificationsEnabled: true,
+        });
+        await prisma.pushSubscription.create({
+          data: {
+            endpoint,
+            p256dh: "key",
+            auth: "auth",
+            userId,
+            newsProtocol: 1,
+            bindingEpoch: new Date(),
+          },
+        });
+        await prisma.reminderSettings.update({
+          where: { userId },
+          data: { newsNotificationsEnabled: false },
+        });
+        expect((await remove("inactive").expect(200)).body).toMatchObject({ removed: true });
+        expect(await prisma.pushSubscription.count({ where: { endpoint } })).toBe(0);
+        await prisma.pushSubscription.create({
+          data: { endpoint, p256dh: "key", auth: "auth", userId },
+        });
+        await prisma.reminderSettings.update({
+          where: { userId },
+          data: { newsNotificationsEnabled: true },
+        });
+        // The previous SPA's unmarked logout remains available to a legacy worker.
+        await remove().expect(200);
+        expect(await prisma.pushSubscription.count({ where: { endpoint } })).toBe(0);
+        await prisma.pushSubscription.create({
+          data: { endpoint, p256dh: "key", auth: "auth", userId },
+        });
+        await remove("logout").expect(200);
+        expect(await prisma.pushSubscription.count({ where: { endpoint } })).toBe(0);
+      } finally {
+        await prisma.reminderSettings.deleteMany({ where: { userId } });
+      }
+    });
+
+    it("updates support only from the active worker protocol and retains it on a legacy refresh", async () => {
+      const endpoint =
+        "https://fcm.googleapis.com/fcm/send/news-protocol-" + faker.string.alphanumeric(20);
+      endpoints.add(endpoint);
+      let epoch = Date.now();
+      const subscribe = (newsProtocol?: number, bindingEpoch?: number) =>
+        request(app)
+          .post("/api/push/subscribe")
+          .set("Authorization", `Bearer ${authToken}`)
+          .send({
+            subscription: { endpoint, keys: { p256dh: "key", auth: "auth" } },
+            newsProtocol,
+            bindingEpoch,
+          });
+      const protocol = async () =>
+        (await prisma.pushSubscription.findUniqueOrThrow({ where: { endpoint } })).newsProtocol;
+      await subscribe().expect(201);
+      expect(await protocol()).toBe(0);
+      await subscribe(1, ++epoch).expect(200);
+      expect(await protocol()).toBe(1);
+      await subscribe().expect(200);
+      expect(await protocol()).toBe(1);
+      await subscribe(0, ++epoch).expect(200);
+      expect(await protocol()).toBe(1);
+      await request(app)
+        .post("/api/push/subscribe")
+        .set("Authorization", `Bearer ${authToken}`)
+        .send({
+          subscription: { endpoint, keys: { p256dh: "new-key", auth: "new-auth" } },
+          newsProtocol: 0,
+          bindingEpoch: ++epoch,
+        })
+        .expect(200);
+      expect(await protocol()).toBe(0);
+      const earlier = ++epoch;
+      const later = ++epoch;
+      await subscribe(1, later).expect(200);
+      await subscribe(0, earlier).expect(200);
+      expect(await protocol()).toBe(1);
+      await subscribe(2, ++epoch).expect(400);
+      await subscribe(1, Date.now() - PUSH_BINDING_EPOCH_WINDOW_MS - 60_000).expect(400);
+      await subscribe(1, Date.now() + PUSH_BINDING_EPOCH_WINDOW_MS + 60_000).expect(400);
     });
   });
 

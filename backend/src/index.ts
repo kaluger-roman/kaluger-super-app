@@ -7,10 +7,12 @@ import { createServer } from "http";
 import { prisma } from "./lib/prisma";
 import { WebSocketManager } from "./lib/websocket";
 import { setWebSocketManager } from "./lib/wsManager";
+import { processNewsDeliveries } from "./services/newsDelivery";
 import { processRecurringLessons } from "./services/recurringLessons";
 import { updateLessonStatuses } from "./services/lessonStatusUpdater";
 import {
   processScheduledReminders,
+  prunePushEndpointEpochs,
   reconcileReceivedAmounts,
   runBackupJobWithAlerts,
   runScheduledAlertChecks,
@@ -161,6 +163,29 @@ if (shouldStartServer) {
       .catch((error) => console.error("Error reconciling received amounts:", error));
 
     const CRON_TIMEZONE = "Europe/Moscow";
+    cron.schedule(
+      "* * * * *",
+      async () => {
+        try {
+          await processNewsDeliveries();
+        } catch {
+          console.error("Не удалось обработать очередь новостей");
+        }
+      },
+      { timezone: CRON_TIMEZONE, noOverlap: true }
+    );
+
+    cron.schedule(
+      "17 * * * *",
+      async () => {
+        try {
+          await prunePushEndpointEpochs();
+        } catch {
+          console.error("Не удалось очистить устаревшие поколения push-подписок");
+        }
+      },
+      { timezone: CRON_TIMEZONE, noOverlap: true }
+    );
 
     cron.schedule(
       "0 2 * * *",
@@ -227,6 +252,7 @@ if (shouldStartServer) {
     console.log("- Recurring lessons: Daily at 2 AM MSK");
     console.log("- Lesson status updates: Every minute");
     console.log("- Reminder processing: Every minute");
+    console.log("- Push endpoint generation cleanup: Every hour");
     console.log("- Database backup: Checked every hour");
     console.log("- Admin alert checks: Every 15 minutes");
   });

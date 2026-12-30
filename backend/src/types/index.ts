@@ -61,7 +61,18 @@ export type {
   IncomeHistoryDto,
   IncomeHistoryQuery,
 } from "./incomeHistory";
-export type { NewsItemResponse, NewsPaginationResponse } from "./news";
+export type {
+  NewsItemResponse,
+  NewsPaginationResponse,
+  NewsImageData,
+  NewsIllustration,
+  NewsDraft,
+  NewsDecision,
+  NewsApproval,
+  NewsMaterial,
+  NewsPackage,
+  NewsArticleResponse,
+} from "./news";
 export type {
   PushSubscriptionDto,
   PushUnsubscribeDto,
@@ -72,6 +83,7 @@ export type {
   WebPushDevice,
   WebPushOptions,
   WebPushOutcome,
+  WebPushResult,
   WebPushUrgency,
 } from "./push";
 export type {

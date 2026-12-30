@@ -1,103 +1,89 @@
-import { isAxiosError } from "axios";
-import { createEffect, createStore, sample } from "effector";
+import { combine, createEffect, createStore, sample } from "effector";
 
 import { userModel } from "@entities/user";
-import { getTutorToken, notificationsApi } from "@shared";
-import type { SubscribeRequest } from "@shared";
 
-import { DEFAULT_REMINDER_SETTINGS } from "./notifications.constants";
 import {
-  readTutorTokenOwner,
+  autoSubscribeTutorDevice,
   shouldAutoSubscribe,
-  shouldSyncSubscription,
-  subscribeTutorDevice,
+  shouldCheckCancelledRestoration,
 } from "./notifications.helpers";
 import * as notificationsModel from "./notifications.model";
-import type { AutoSubscribePushParams, SubscribePushParams } from "./notifications.types";
+import type { AutoSubscribePushParams } from "./notifications.types";
+import * as notificationSettingsModel from "./notificationSettings.model";
 
 export const $autoSubscribeAttempted = createStore(false);
-// The defaults in $reminderSettings are not this tutor's choice.
-const $areSettingsLoaded = createStore(false);
-const $isSubscriptionSynced = createStore(false);
-const $autoSubscribeController = createStore<AbortController | null>(null);
-
-// Keep this independent of the blocking effect used by the settings switches.
-export const autoSubscribePushFx = createEffect(
-  async ({ controller, ...params }: AutoSubscribePushParams) => {
-    const token = getTutorToken();
-    const owner = readTutorTokenOwner(token);
-    const ensureActive = () => {
-      const currentToken = getTutorToken();
-      if (
-        currentToken !== token &&
-        (owner === null || readTutorTokenOwner(currentToken) !== owner)
-      ) {
-        controller.abort();
-      }
-      controller.signal.throwIfAborted();
-      return currentToken;
-    };
-    const sendSubscription = async (subscription: SubscribeRequest) => {
-      const requestToken = ensureActive();
-      try {
-        return await notificationsApi.subscribe(subscription, {
-          signal: controller.signal,
-          token: requestToken,
-        });
-      } catch (error) {
-        const renewedToken = ensureActive();
-        if (
-          !isAxiosError(error) ||
-          error.response?.status !== 401 ||
-          renewedToken === requestToken
-        ) {
-          throw error;
-        }
-        return notificationsApi.subscribe(subscription, {
-          signal: controller.signal,
-          token: renewedToken,
-        });
-      }
-    };
-    try {
-      await subscribeTutorDevice(params, sendSubscription, ensureActive);
-    } finally {
-      ensureActive();
-    }
-  }
+const $hasSubscription = combine(
+  notificationsModel.$isPushSubscribed,
+  notificationsModel.$hasLocalSubscription,
+  (confirmed, local) => confirmed || local
 );
+const $checkingConnected = createStore(false).reset(
+  notificationsModel.sessionEnded,
+  notificationsModel.pushSubscriptionSucceeded
+);
+const $autoSubscribeController = createStore<AbortController | null>(null);
+// Keep this independent of the blocking effect used by the settings switches.
+export const autoSubscribePushFx = createEffect(autoSubscribeTutorDevice);
 
 const cancelAutoSubscribeFx = createEffect((controller: AbortController) => controller.abort());
 
-const tutorSessionEnded = [userModel.logoutUser, userModel.tutorSessionCleared];
-
 sample({
-  clock: notificationsModel.loadSettingsFx.done,
-  fn: () => true,
-  target: $areSettingsLoaded,
+  clock: notificationsModel.checkPushSubscriptionFx,
+  source: notificationsModel.$isPushSubscribed,
+  target: $checkingConnected,
+});
+sample({
+  clock: notificationsModel.checkPushSubscriptionFx.doneData,
+  source: $checkingConnected,
+  filter: (wasConnected, exists) => wasConnected && !exists,
+  fn: () => false,
+  target: notificationsModel.$isPushSubscribed,
 });
 
-const subscriptionPrerequisitesChanged = [
-  notificationsModel.loadSettingsFx.doneData,
-  notificationsModel.loadVapidKeyFx.doneData,
-  notificationsModel.checkPushSubscriptionFx.doneData,
-];
-
-sample({
-  clock: subscriptionPrerequisitesChanged,
+export const categoryDeviceRecheck = sample({
+  clock: notificationSettingsModel.categoryEnabled,
   source: {
-    attempted: $autoSubscribeAttempted,
-    pushSupported: notificationsModel.$isPushSupported,
-    isTutorSession: userModel.$isAuthenticated,
-    settingsLoaded: $areSettingsLoaded,
-    settings: notificationsModel.$reminderSettings,
+    registration: notificationsModel.$serviceWorkerRegistration,
     subscribed: notificationsModel.$isPushSubscribed,
     permission: notificationsModel.$pushPermission,
-    vapidKey: notificationsModel.$vapidKey,
-    reg: notificationsModel.$serviceWorkerRegistration,
+    supported: notificationsModel.$isPushSupported,
+    tutor: userModel.$isAuthenticated,
   },
+  filter: ({ registration, subscribed, permission, supported, tutor }) =>
+    registration !== null && subscribed && permission === "granted" && supported && tutor,
+  fn: ({ registration }) => registration,
+}).filter({
+  fn: (registration): registration is ServiceWorkerRegistration => registration !== null,
+});
+
+$autoSubscribeAttempted.reset(notificationsModel.pushSubscriptionRemoved, categoryDeviceRecheck);
+sample({ clock: categoryDeviceRecheck, target: notificationsModel.checkPushSubscriptionFx });
+
+export const subscriptionPrerequisitesChanged = [
+  notificationsModel.settingsLoaded,
+  notificationsModel.loadVapidKeyFx.doneData,
+  notificationsModel.checkPushSubscriptionFx.doneData,
+  notificationsModel.readPushPermissionFx.doneData.filter({
+    fn: (permission) => permission === "granted",
+  }),
+];
+
+export const subscriptionState = {
+  pushSupported: notificationsModel.$isPushSupported,
+  isTutorSession: userModel.$isAuthenticated,
+  settingsLoaded: notificationsModel.$areSettingsLoaded,
+  settings: notificationsModel.$reminderSettings,
+  subscribed: $hasSubscription,
+  permission: notificationsModel.$pushPermission,
+  vapidKey: notificationsModel.$vapidKey,
+  reg: notificationsModel.$serviceWorkerRegistration,
+};
+sample({
+  clock: subscriptionPrerequisitesChanged,
+  source: { ...subscriptionState, attempted: $autoSubscribeAttempted },
   filter: shouldAutoSubscribe,
-  fn: ({ vapidKey, reg }): AutoSubscribePushParams => ({
+  fn: ({ vapidKey, reg, settings }): AutoSubscribePushParams => ({
+    mayPrompt: settings.enabled,
     vapidKey,
     registration: reg,
     controller: new AbortController(),
@@ -123,7 +109,9 @@ sample({
 
 const autoSubscribeCancelled = sample({
   clock: [
-    ...tutorSessionEnded,
+    notificationsModel.sessionEnded,
+    notificationsModel.$hasActiveCategory.updates.filter({ fn: (enabled) => !enabled }),
+    notificationsModel.subscribePushFx,
     notificationsModel.automaticPushSubscriptionCancelled,
     notificationsModel.unsubscribePushFx,
   ],
@@ -155,55 +143,27 @@ sample({
   target: notificationsModel.pushSubscriptionFailed,
 });
 
+// Native PushManager.subscribe cannot be aborted; inspect the device again after a cancelled
+// restoration so the last-disabled-category cleanup can remove a late-created subscription.
 sample({
-  clock: subscriptionPrerequisitesChanged,
+  clock: [autoSubscribePushFx.finally, notificationsModel.syncSubscriptionFx.finally],
   source: {
-    synced: $isSubscriptionSynced,
-    pushSupported: notificationsModel.$isPushSupported,
-    isTutorSession: userModel.$isAuthenticated,
-    settingsLoaded: $areSettingsLoaded,
-    settings: notificationsModel.$reminderSettings,
-    subscribed: notificationsModel.$isPushSubscribed,
-    permission: notificationsModel.$pushPermission,
-    vapidKey: notificationsModel.$vapidKey,
-    reg: notificationsModel.$serviceWorkerRegistration,
+    registration: notificationsModel.$serviceWorkerRegistration,
+    active: notificationsModel.$hasActiveCategory,
+    tutor: userModel.$isAuthenticated,
+    manual: notificationsModel.subscribePushFx.pending,
   },
-  filter: shouldSyncSubscription,
-  fn: ({ vapidKey, reg }): SubscribePushParams => ({ vapidKey, registration: reg }),
-  target: notificationsModel.syncSubscriptionFx,
+  filter: shouldCheckCancelledRestoration,
+  fn: (_, { params }) => params.registration,
+  target: notificationsModel.checkPushSubscriptionFx,
 });
 
 sample({
-  clock: [notificationsModel.syncSubscriptionFx, notificationsModel.pushSubscriptionSucceeded],
-  fn: () => true,
-  target: $isSubscriptionSynced,
-});
-
-sample({
-  clock: notificationsModel.syncSubscriptionFx.doneData,
-  target: notificationsModel.$isPushSubscribed,
-});
-
-// Not bound to this tutor for sure: the switch offers to subscribe again.
-sample({
-  clock: notificationsModel.syncSubscriptionFx.fail,
-  fn: () => false,
-  target: notificationsModel.$isPushSubscribed,
-});
-
-sample({
-  clock: tutorSessionEnded,
+  clock: notificationsModel.sessionEnded,
   fn: () => false,
   target: [
     $autoSubscribeAttempted,
-    $areSettingsLoaded,
-    $isSubscriptionSynced,
     notificationsModel.$isPushSubscribed,
+    notificationsModel.$hasLocalSubscription,
   ],
-});
-
-sample({
-  clock: tutorSessionEnded,
-  fn: () => DEFAULT_REMINDER_SETTINGS,
-  target: notificationsModel.$reminderSettings,
 });

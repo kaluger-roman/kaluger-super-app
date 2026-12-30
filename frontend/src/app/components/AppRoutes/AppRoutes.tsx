@@ -92,7 +92,7 @@ export const AppRoutes: FC<AppRoutesProps> = ({ isLoggedIn }) => {
           element={<ProtectedRoute element={<ReportsPage />} isLoggedIn={isLoggedIn} />}
         />
         <Route
-          path="/news"
+          path="/news/:id?"
           element={<ProtectedRoute element={<NewsPage />} isLoggedIn={isLoggedIn} />}
         />
         <Route

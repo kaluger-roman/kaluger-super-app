@@ -9,6 +9,7 @@ import type {
   ReminderSettingsResponse,
   UpdateReminderSettingsRequest,
 } from "./notifications.types";
+import { nextPushBindingEpoch } from "./pushBinding.helpers";
 
 export const notificationsApi = {
   getVapidKey: async (): Promise<VapidKeyResponse> => {
@@ -22,7 +23,7 @@ export const notificationsApi = {
   ): Promise<PushSubscriptionInfo> => {
     const response = await api.post<PushSubscriptionInfo>(
       "/push/subscribe",
-      data,
+      { ...data, bindingEpoch: nextPushBindingEpoch() },
       background
         ? {
             signal: background.signal,
@@ -44,8 +45,15 @@ export const notificationsApi = {
     return response.data;
   },
 
-  unsubscribe: async (endpoint: string): Promise<void> => {
-    await api.delete("/push/unsubscribe", { data: { endpoint } });
+  unsubscribe: async (
+    endpoint: string,
+    reason: "inactive" | "permission" | "logout" = "logout",
+    keys?: SubscribeRequest["subscription"]["keys"]
+  ): Promise<false | void> => {
+    const response = await api.delete<{ removed?: boolean }>("/push/unsubscribe", {
+      data: { endpoint, reason, bindingEpoch: nextPushBindingEpoch(), ...(keys && { keys }) },
+    });
+    if (response.data?.removed === false) return false;
   },
 
   getSubscriptions: async (): Promise<{ subscriptions: PushSubscriptionInfo[] }> => {

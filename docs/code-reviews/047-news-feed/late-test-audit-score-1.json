@@ -1,0 +1,6 @@
+{
+  "finding_id": "late-1",
+  "snapshot_sha256": "5895a8807a02a46b5d247827bc9f994f0ee727b0e2b7e9c8a0c4c779272dfdc4",
+  "score": 100,
+  "verification_note": "Статически подтверждено: removeTutorSubscription.ts:53–56 сохраняет credential epoch при отсутствии подписки, pushSubscription.ts:141 сохраняет endpoint epoch при обоих успешных bind, recordEndpointEpoch выполняет INSERT/UPDATE. У модели PushEndpointEpoch нет связи с владельцем/подпиской; afterEach/afterAll pushSubscriptionOwner.test.ts:34–44 удаляют только подписки и владельцев, глобальный setup не удаляет epochs. При выполнении положительных assertions остаются три записи. Это гарантированное нарушение правила Clean up after tests. Отдельно retention test вызывает глобальный deleteMany по cutoff без ограничения на свои identity, что нарушает parallel-safe правило; фактическое удаление чужих строк зависит от их наличия. Тесты не запускались."
+}

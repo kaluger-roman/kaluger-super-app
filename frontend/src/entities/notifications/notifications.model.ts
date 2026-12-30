@@ -1,9 +1,11 @@
+import { isAxiosError } from "axios";
 import { attach, combine, createStore, createEvent, createEffect, sample } from "effector";
 
 import { notificationsApi, showNotification } from "@shared";
 
 import { DEFAULT_REMINDER_SETTINGS } from "./notifications.constants";
 import {
+  hasActiveCategory,
   hasPushSubscriptionApis,
   isWebPushSupported,
   readPushPermission,
@@ -25,17 +27,27 @@ export const $isPushPermissionDenied = $pushPermission.map((permission) => permi
 export const $hasPushSubscriptionApis = createStore(hasPushSubscriptionApis());
 export const $isPushSupported = createStore(isWebPushSupported());
 export const $isPushSubscribed = createStore(false);
+export const $hasLocalSubscription = createStore(false);
+export const $areSettingsLoaded = createStore(false);
+export const $settingsLoadFailed = createStore(false);
+export const $unsubscribeFailed = createStore(false);
 export const $reminderSettings = createStore<ReminderSettings>(DEFAULT_REMINDER_SETTINGS);
+export const $hasActiveCategory = $reminderSettings.map(hasActiveCategory);
+export const $newsNotificationsEnabled = $reminderSettings.map(
+  ({ newsNotificationsEnabled }) => newsNotificationsEnabled
+);
 export const $callNotificationsEnabled = $reminderSettings.map(
   ({ callNotificationsEnabled }) => callNotificationsEnabled
 );
 export const $serviceWorkerRegistration = createStore<ServiceWorkerRegistration | null>(null);
-export const $canSubscribePush = combine(
+export const $subscribeParams = combine(
   $isPushSupported,
   $vapidKey,
   $serviceWorkerRegistration,
-  (supported, key, reg) => supported && key !== null && reg !== null
+  (supported, vapidKey, registration): SubscribePushParams | null =>
+    supported && vapidKey !== null && registration !== null ? { vapidKey, registration } : null
 );
+export const $canSubscribePush = $subscribeParams.map((params) => params !== null);
 // Whether calls reach this device (FR-021). A device that cannot hold a subscription shows the
 // account setting, which still decides the delivery to the tutor's other devices.
 export const $isCallNotificationsOn = combine(
@@ -46,14 +58,25 @@ export const $isCallNotificationsOn = combine(
 );
 
 // Events
+export const sessionEnded = createEvent();
 export const loadSettings = createEvent();
+export const reloadSettings = createEvent();
+export const settingsLoaded = createEvent<ReminderSettings>();
+export const settingsSaved = createEvent<ReminderSettings>();
+export const newsEnabled = createEvent();
+export const newsNotificationsToggled = createEvent();
+export const connectDevice = createEvent();
+export const retryUnsubscribe = createEvent();
 export const settingsUpdated = createEvent<Partial<ReminderSettings>>();
 export const serviceWorkerRegistered = createEvent<ServiceWorkerRegistration | null>();
+export const serviceWorkerActivated = createEvent();
 export const remindersToggled = createEvent();
 export const intervalToggled = createEvent<number>();
 export const muteToggled = createEvent();
 export const callNotificationsToggled = createEvent();
 export const pushSubscriptionSucceeded = createEvent();
+export const pushSubscriptionRemoved = createEvent();
+export const pushBindingMissing = createEvent();
 export const pushSubscriptionFailed = createEvent();
 export const automaticPushSubscriptionCancelled = createEvent();
 
@@ -72,7 +95,16 @@ export const readPushPermissionFx = createEffect(readPushPermission);
 const readPushPermissionAfterFailureFx = attach({ effect: readPushPermissionFx });
 
 export const unsubscribePushFx = createEffect((registration: ServiceWorkerRegistration) =>
-  removeDevice(registration, notificationsApi.unsubscribe)
+  removeDevice(
+    registration,
+    (endpoint, keys) =>
+      notificationsApi.unsubscribe(
+        endpoint,
+        readPushPermission() === "granted" ? "inactive" : "permission",
+        keys
+      ),
+    (error) => isAxiosError(error) && error.response?.status === 404
+  )
 );
 
 export const syncSubscriptionFx = createEffect((params: SubscribePushParams): Promise<boolean> =>
@@ -95,14 +127,36 @@ export const checkPushSubscriptionFx = createEffect(
 );
 
 export const $isSettingsLoading = loadSettingsFx.pending;
+export const $isChanging = combine(
+  subscribePushFx.pending,
+  unsubscribePushFx.pending,
+  updateSettingsFx.pending,
+  (subscribing, unsubscribing, saving) => subscribing || unsubscribing || saving
+);
+export const $activeSubscribe = createStore<SubscribePushParams | null>(null).reset(
+  sessionEnded,
+  automaticPushSubscriptionCancelled
+);
+sample({ clock: subscribePushFx, target: $activeSubscribe });
 
-// Samples
+sample({
+  clock: [settingsLoaded, settingsSaved],
+  target: $reminderSettings,
+});
+sample({
+  clock: [settingsLoaded, settingsSaved],
+  fn: () => true,
+  target: $areSettingsLoaded,
+});
+$settingsLoadFailed.reset(sessionEnded, loadSettings, settingsLoaded, settingsSaved);
+$reminderSettings.reset(sessionEnded);
+$areSettingsLoaded.reset(sessionEnded);
+
 sample({
   clock: serviceWorkerRegistered,
   target: $serviceWorkerRegistration,
 });
 
-// Check real push subscription state when SW is registered
 sample({
   clock: sample({
     clock: serviceWorkerRegistered,
@@ -113,8 +167,15 @@ sample({
 });
 
 sample({
+  clock: serviceWorkerActivated,
+  source: $serviceWorkerRegistration,
+  filter: (reg): reg is ServiceWorkerRegistration => reg !== null,
+  target: checkPushSubscriptionFx,
+});
+
+sample({
   clock: checkPushSubscriptionFx.doneData,
-  target: $isPushSubscribed,
+  target: $hasLocalSubscription,
 });
 
 sample({
@@ -124,19 +185,24 @@ sample({
 
 sample({
   clock: subscribePushFx.done,
+  source: $activeSubscribe,
+  filter: (current, { params }) => current === params,
   target: pushSubscriptionSucceeded,
 });
 
 sample({
   clock: subscribePushFx.fail,
+  source: $activeSubscribe,
+  filter: (current, { params }) => current === params,
   target: pushSubscriptionFailed,
 });
 
 sample({
   clock: pushSubscriptionSucceeded,
   fn: () => true,
-  target: $isPushSubscribed,
+  target: [$isPushSubscribed, $hasLocalSubscription],
 });
+sample({ clock: pushBindingMissing, fn: () => false, target: $isPushSubscribed });
 
 sample({
   clock: pushSubscriptionSucceeded,
@@ -152,39 +218,6 @@ sample({
 sample({
   clock: readPushPermissionFx.doneData,
   target: $pushPermission,
-});
-
-sample({
-  clock: unsubscribePushFx.done,
-  fn: () => false,
-  target: $isPushSubscribed,
-});
-
-sample({
-  clock: loadSettings,
-  target: loadSettingsFx,
-});
-
-sample({
-  clock: loadSettingsFx.doneData,
-  target: $reminderSettings,
-});
-
-sample({
-  clock: settingsUpdated,
-  target: updateSettingsFx,
-});
-
-sample({
-  clock: updateSettingsFx.doneData,
-  target: $reminderSettings,
-});
-
-// Toast feedback on settings update
-sample({
-  clock: updateSettingsFx.doneData,
-  fn: () => ({ message: "Настройки обновлены", type: "success" as const }),
-  target: showNotification,
 });
 
 sample({

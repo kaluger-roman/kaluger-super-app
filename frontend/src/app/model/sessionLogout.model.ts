@@ -1,12 +1,17 @@
 import { createEvent, sample } from "effector";
 
-import { studentUserModel, userModel } from "@entities";
+import { notificationsModel, studentUserModel, userModel } from "@entities";
 import { sessionCleanupModel } from "@features/logoutConfirmation";
 import { callEntryModel, callModel } from "@features/videoCall";
 
 // The session's socket closes next, and a closed socket only pauses a call (039): the call ends
 // over it now instead of waiting for the grace period (spec, Edge Cases).
 const callEndDue = createEvent();
+
+sample({
+  clock: [userModel.logoutUser, userModel.tutorSessionCleared],
+  target: notificationsModel.sessionEnded,
+});
 
 // A delayed logout must only end a call on the session's socket.
 sample({

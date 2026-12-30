@@ -1,72 +1,77 @@
-import * as fs from "fs";
-import * as path from "path";
-import { isNewsVideoFile } from "../utils/newsVideo";
+import { NewsInputError, isNewsVideoFile } from "../utils";
+import { reportNewsError } from "./newsCommand";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parseArgs } from "node:util";
+import {
+  backendRoot,
+  editorialFile,
+  prepareMaterial,
+  readJson,
+  requiredText,
+  validateVersion,
+} from "../services/newsEditorial";
+import { inspectNewsMedia } from "../services/newsMedia";
 
-const NEWS_DIR = path.resolve(__dirname, "../../prisma/news");
-
-type NewsEntry = {
-  title: string;
-  content: string;
-  version: string;
-  publishedAt: string;
-  videoFile?: string;
+export const generateNews = async (args: string[]) => {
+  const root = backendRoot;
+  const { values } = parseArgs({
+    args,
+    options: {
+      input: { type: "string" },
+      update: { type: "boolean" },
+      version: { type: "string" },
+      title: { type: "string" },
+      summary: { type: "string" },
+      content: { type: "string" },
+      video: { type: "string" },
+    },
+  });
+  if (
+    values.input !== undefined &&
+    Object.keys(values).some((key) => key !== "input" && key !== "update")
+  )
+    throw new NewsInputError("Передайте только --input с путём к JSON");
+  if (values.update && values.input === undefined)
+    throw new NewsInputError("Для исправления передайте --input");
+  const input =
+    values.input !== undefined
+      ? (await prepareMaterial(readJson(values.input))).draft
+      : {
+          version: validateVersion(values.version),
+          title: requiredText(values.title, "title", 200),
+          content: requiredText(values.content, "content"),
+          summary:
+            values.summary === undefined ? undefined : requiredText(values.summary, "summary", 220),
+          videoFile: values.video,
+        };
+  if (values.video !== undefined) {
+    if (!isNewsVideoFile(values.video)) throw new NewsInputError("Недопустимое имя MP4");
+    await inspectNewsMedia(values.video);
+  }
+  const { version } = input;
+  const articleId = "articleId" in input ? input.articleId : undefined;
+  if (Boolean(values.update) !== Boolean(articleId))
+    throw new NewsInputError("Для исправления укажите --update и исходный articleId в JSON");
+  const path = editorialFile(root, "drafts", version);
+  const archive = resolve(root, "prisma/news");
+  const duplicate =
+    existsSync(archive) &&
+    readdirSync(archive)
+      .filter((name) => name.endsWith(".json"))
+      .some(
+        (name) =>
+          name === version + ".json" ||
+          JSON.parse(readFileSync(resolve(archive, name), "utf8")).version === version
+      );
+  if ((!values.update && duplicate) || existsSync(path))
+    throw new NewsInputError("Новость этой версии уже существует");
+  mkdirSync(resolve(root, ".news-drafts/drafts"), { recursive: true });
+  writeFileSync(path, JSON.stringify(input, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+  return path;
 };
 
-const parseArgs = (): NewsEntry | null => {
-  const args = process.argv.slice(2);
-  let title = "";
-  let content = "";
-  let version = "";
-  let videoFile: string | undefined;
-
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--title" && args[i + 1]) {
-      title = args[++i];
-    } else if (args[i] === "--content" && args[i + 1]) {
-      content = args[++i];
-    } else if (args[i] === "--version" && args[i + 1]) {
-      version = args[++i];
-    } else if (args[i] === "--video") {
-      videoFile = args[++i] ?? "";
-    }
-  }
-
-  if (!title || !content || !version || (videoFile !== undefined && !isNewsVideoFile(videoFile))) {
-    return null;
-  }
-
-  return {
-    title,
-    content,
-    version,
-    publishedAt: new Date().toISOString(),
-    ...(videoFile ? { videoFile } : {}),
-  };
-};
-
-const main = () => {
-  const params = parseArgs();
-
-  if (!params) {
-    console.error(
-      'Использование: npm run news:generate -- --title "Заголовок" --content "Текст" --version "2026-02-22" [--video "feature-demo.mp4"]'
-    );
-    process.exit(1);
-  }
-
-  if (!fs.existsSync(NEWS_DIR)) {
-    fs.mkdirSync(NEWS_DIR, { recursive: true });
-  }
-
-  const filePath = path.join(NEWS_DIR, `${params.version}.json`);
-
-  if (fs.existsSync(filePath)) {
-    console.log(`Новость для версии "${params.version}" уже существует: ${filePath}`);
-    return;
-  }
-
-  fs.writeFileSync(filePath, JSON.stringify(params, null, 2) + "\n");
-  console.log(`Новость сохранена: ${filePath}`);
-};
-
-main();
+if (require.main === module)
+  generateNews(process.argv.slice(2))
+    .then((path) => console.log("Черновик сохранён", path))
+    .catch(reportNewsError);

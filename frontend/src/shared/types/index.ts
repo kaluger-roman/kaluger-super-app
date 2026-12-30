@@ -64,7 +64,14 @@ export type {
   UpdatePaymentReceiptDto,
   VoidPaymentReceiptDto,
 } from "./paymentReceipt";
-export type { NewsItem, NewsPagination, NewsListResponse } from "./news";
+export type {
+  NewsItem,
+  NewsPagination,
+  NewsListResponse,
+  NewsArticleData,
+  NewsImage,
+  NewsIllustration,
+} from "./news";
 export type {
   StudentSession,
   StudentRegisterByInviteRequest,

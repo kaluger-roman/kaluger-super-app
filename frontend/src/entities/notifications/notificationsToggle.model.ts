@@ -1,18 +1,25 @@
-import { attach, sample, combine } from "effector";
+import { attach, sample, createStore } from "effector";
 
+import { userModel } from "@entities/user";
 import { showNotification } from "@shared";
 
-import { toggleInterval } from "./notifications.helpers";
+import {
+  hasSubscribeParams,
+  shouldCleanupSubscription,
+  toggleInterval,
+} from "./notifications.helpers";
 import * as notificationsModel from "./notifications.model";
-import type { ReminderSettings } from "./notifications.types";
+import type { ReminderSettings, SubscribePushParams } from "./notifications.types";
 
-const $needsSubscribeOnEnable = combine(
-  notificationsModel.$isPushSubscribed,
-  notificationsModel.$canSubscribePush,
-  (subscribed, canSub) => !subscribed && canSub
+const $permissionObserved = createStore(false).reset(notificationsModel.sessionEnded);
+const $activeRemoval = createStore<ServiceWorkerRegistration | null>(null).reset(
+  notificationsModel.sessionEnded,
+  notificationsModel.automaticPushSubscriptionCancelled,
+  notificationsModel.pushSubscriptionSucceeded
 );
 
 const subscribeForRemindersFx = attach({ effect: notificationsModel.subscribePushFx });
+const refreshPermissionForKeptFx = attach({ effect: notificationsModel.readPushPermissionFx });
 
 // Interval toggle → compute new intervals and update
 sample({
@@ -30,23 +37,27 @@ sample({
   target: notificationsModel.settingsUpdated,
 });
 
-// Enabling + needs subscribe → subscribe first
-sample({
+const enableRequested = sample({
   clock: notificationsModel.remindersToggled,
   source: {
     settings: notificationsModel.$reminderSettings,
-    needsSub: $needsSubscribeOnEnable,
-    vapidKey: notificationsModel.$vapidKey,
-    reg: notificationsModel.$serviceWorkerRegistration,
+    subscribed: notificationsModel.$isPushSubscribed,
   },
-  filter: ({ settings, needsSub }) => !settings.enabled && needsSub,
-  fn: ({ vapidKey, reg }) => ({ vapidKey: vapidKey!, registration: reg! }),
+  filter: ({ settings, subscribed }) => !settings.enabled && !subscribed,
+});
+sample({
+  clock: enableRequested,
+  source: notificationsModel.$subscribeParams,
+  filter: hasSubscribeParams,
+  fn: (params): SubscribePushParams => ({ ...params }),
   target: subscribeForRemindersFx,
 });
 
 // Subscribe succeeded via manual toggle → enable on server
 sample({
   clock: subscribeForRemindersFx.done,
+  source: notificationsModel.$activeSubscribe,
+  filter: (current, { params }) => current === params,
   fn: () => ({ enabled: true }) as Partial<ReminderSettings>,
   target: notificationsModel.settingsUpdated,
 });
@@ -64,50 +75,115 @@ sample({
   target: notificationsModel.settingsUpdated,
 });
 
-// Disabling the last of reminders and calls + subscribed → unsubscribe first (FR-021)
 sample({
   clock: notificationsModel.remindersToggled,
-  source: {
-    settings: notificationsModel.$reminderSettings,
-    subscribed: notificationsModel.$isPushSubscribed,
-    reg: notificationsModel.$serviceWorkerRegistration,
-  },
-  filter: ({ settings, subscribed, reg }) =>
-    settings.enabled && !settings.callNotificationsEnabled && subscribed && reg !== null,
-  fn: ({ reg }) => reg!,
-  target: notificationsModel.unsubscribePushFx,
-});
-
-// Unsubscribe succeeded → disable on server (only when browser actually
-// unsubscribed; otherwise sever and client would desync — server thinks
-// disabled, browser keeps active subscription). The device is unsubscribed
-// only when both reminders and calls end up off.
-sample({
-  clock: notificationsModel.unsubscribePushFx.done,
-  fn: (): Partial<ReminderSettings> => ({ enabled: false, callNotificationsEnabled: false }),
+  source: notificationsModel.$reminderSettings,
+  filter: ({ enabled }) => enabled,
+  fn: (): Partial<ReminderSettings> => ({ enabled: false }),
   target: notificationsModel.settingsUpdated,
 });
 
-// Unsubscribe failed → notify user; keep server state unchanged so the
-// next attempt can complete the disable cleanly.
 sample({
-  clock: notificationsModel.unsubscribePushFx.fail,
+  clock: [
+    notificationsModel.readPushPermissionFx.doneData,
+    notificationsModel.pushSubscriptionSucceeded,
+  ],
+  fn: () => true,
+  target: $permissionObserved,
+});
+
+const cleanupRequested = sample({
+  clock: [
+    notificationsModel.settingsSaved,
+    notificationsModel.settingsLoaded,
+    notificationsModel.checkPushSubscriptionFx.doneData,
+    notificationsModel.readPushPermissionFx.doneData,
+  ],
+  source: {
+    loaded: notificationsModel.$areSettingsLoaded,
+    active: notificationsModel.$hasActiveCategory,
+    subscribed: notificationsModel.$isPushSubscribed,
+    local: notificationsModel.$hasLocalSubscription,
+    permission: notificationsModel.$pushPermission,
+    permissionObserved: $permissionObserved,
+    failed: notificationsModel.$unsubscribeFailed,
+    removing: notificationsModel.unsubscribePushFx.pending,
+  },
+  filter: shouldCleanupSubscription,
+});
+sample({
+  clock: cleanupRequested,
+  source: notificationsModel.$serviceWorkerRegistration,
+  filter: (registration): registration is ServiceWorkerRegistration => registration !== null,
+  target: notificationsModel.unsubscribePushFx,
+});
+
+sample({ clock: notificationsModel.unsubscribePushFx, target: $activeRemoval });
+const removed = sample({
+  clock: notificationsModel.unsubscribePushFx.finally,
+  source: $activeRemoval,
+  filter: (current, { params }) => current === params,
+  fn: (_, response) =>
+    response.status === "fail"
+      ? ("failed" as const)
+      : response.result === false
+        ? ("kept" as const)
+        : ("removed" as const),
+});
+
+sample({
+  clock: removed,
+  filter: (outcome) => outcome !== "kept",
+  fn: () => false,
+  target: notificationsModel.$isPushSubscribed,
+});
+sample({
+  clock: removed,
+  filter: (outcome) => outcome === "removed",
+  fn: () => false,
+  target: notificationsModel.$hasLocalSubscription,
+});
+sample({
+  clock: removed,
+  filter: (outcome) => outcome === "removed",
+  fn: () => undefined,
+  target: notificationsModel.pushSubscriptionRemoved,
+});
+// Another tab may have enabled a category while this device was being removed.
+sample({
+  clock: removed,
+  source: { tutor: userModel.$isAuthenticated, permission: notificationsModel.$pushPermission },
+  filter: ({ tutor, permission }, outcome) =>
+    outcome === "removed" && tutor && permission === "granted",
+  fn: () => undefined,
+  target: notificationsModel.loadSettings,
+});
+sample({
+  clock: removed,
+  filter: (outcome) => outcome === "kept",
+  fn: () => undefined,
+  target: refreshPermissionForKeptFx,
+});
+sample({
+  clock: refreshPermissionForKeptFx.done,
+  fn: () => undefined,
+  target: notificationsModel.loadSettings,
+});
+sample({
+  clock: removed,
+  fn: (outcome) => outcome === "failed",
+  target: notificationsModel.$unsubscribeFailed,
+});
+notificationsModel.$unsubscribeFailed.reset(
+  notificationsModel.sessionEnded,
+  notificationsModel.pushSubscriptionSucceeded
+);
+sample({
+  clock: removed,
+  filter: (outcome) => outcome === "failed",
   fn: () => ({
     message: "Не удалось отписаться от уведомлений",
     type: "error" as const,
   }),
   target: showNotification,
-});
-
-// Disabling + not subscribed, or calls still keep the device → disable directly
-sample({
-  clock: notificationsModel.remindersToggled,
-  source: {
-    settings: notificationsModel.$reminderSettings,
-    subscribed: notificationsModel.$isPushSubscribed,
-  },
-  filter: ({ settings, subscribed }) =>
-    settings.enabled && (!subscribed || settings.callNotificationsEnabled),
-  fn: () => ({ enabled: false }) as Partial<ReminderSettings>,
-  target: notificationsModel.settingsUpdated,
 });

@@ -1,6 +1,8 @@
 import express from "express";
 import request from "supertest";
 import { authRouter } from "../../routes/auth";
+import type { StudentRequest } from "../../types";
+import type { AuthRequest } from "../auth";
 import { passwordResetRateLimiter } from "../rateLimit";
 
 describe("rate limit middleware (regression: brute-force protection)", () => {
@@ -54,6 +56,35 @@ describe("rate limit middleware (regression: brute-force protection)", () => {
     const blocked = await request(app).post("/test");
     expect(blocked.status).toBe(429);
     expect(blocked.body.error).toBe("Слишком много попыток. Попробуйте позже");
+  });
+
+  it("limits device mutations for one authenticated owner without penalizing other accounts on the same connection", async () => {
+    process.env.NODE_ENV = "production";
+    jest.resetModules();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { pushBindingRateLimiter } = require("../rateLimit");
+    const app = express();
+    app.post(
+      "/test/:role/:id",
+      (req: AuthRequest & StudentRequest, _res, next) => {
+        const id = String(req.params.id);
+        if (req.params.role === "tutor") req.user = { userId: id, email: "tutor@example.com" };
+        else
+          req.studentUser = {
+            studentUserId: id,
+            email: "student@example.com",
+            tokenVersion: 0,
+            isStudent: true,
+          };
+        next();
+      },
+      pushBindingRateLimiter,
+      (_req, res) => res.sendStatus(200)
+    );
+    for (let i = 0; i < 120; i++) await request(app).post("/test/tutor/one").expect(200);
+    await request(app).post("/test/tutor/one").expect(429);
+    await request(app).post("/test/tutor/two").expect(200);
+    await request(app).post("/test/student/one").expect(200);
   });
 
   it("limiters should skip rate limiting in test environment", async () => {

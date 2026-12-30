@@ -1,0 +1,147 @@
+{
+  "snapshot_sha256": "5895a8807a02a46b5d247827bc9f994f0ee727b0e2b7e9c8a0c4c779272dfdc4",
+  "complete": true,
+  "note": "Независимый статический аудит всех 10 test-файлов, идентичность которых изменилась между снимком итерации 5 afedabd2 и текущим 5895a880; исходное содержимое каждого восстановлено из fix-attempts/review-5-{binding,ui,transport-test}/files. Проверены смежные неизменённые проверки, owning source, требования и review-5-fix-test-ledger.md. Самостоятельно тесты и сборки не запускались по условию аудита; указанное в леджере execution evidence отдельно от статической оценки. Существующие проверки frontend notifications.helpers.test.ts не менялись (identity SHA совпадает). Дополнительно подтверждён дефект тестовой очистки PushEndpointEpoch; валидность изменённых assertions оценивается независимо от hygiene finding.",
+  "findings": [
+    {
+      "title": "Тесты поколений подписок оставляют записи pushEndpointEpoch без очистки",
+      "category": "convention",
+      "file": "backend/src/__tests__/pushSubscriptionOwner.test.ts",
+      "line_start": 305,
+      "line_end": 336,
+      "snippet": "await removeStudentSubscription(studentUserId, { endpoint, keys, bindingEpoch: epoch + 2 })\n...\nawait bindPushSubscription(tutor, { ...dto, subscription: { endpoint: unrelated, keys } })",
+      "rationale": "Новый тест с DELETE до первого POST записывает fence хеша endpoint и ключей (removeTutorSubscription.ts:53–56), затем успешные bind на обоих endpoint пишут ещё два обычных хеша (pushSubscription.ts:141). afterEach (34–38) стирает только pushSubscription своих владельцев; PushEndpointEpoch не имеет FK на подписку/владельца (schema.prisma:395–402). Поэтому после успешного прогона остаются три записи. Аналогично модифицированные endpoint alias (104–149), протокольная проверка в push.test.ts:501–542 и ветка legacy DELETE совместимой привязки (422–499) оставляют endpoint epochs. Retention-проверка 338–367 свои три fixture-ID очищает, но вызывает unscoped prune в общей БД и может удалить чужие просроченные строки. Это нарушает docs/conventions/backend-testing.md:8,20. Повторные запуски на одной test DB накапливают данные; требование очистки не зависит от того, что ID уникальны и автоматический ttl позже их удалит.",
+      "fix_hint": "Отслеживать точные хеши собственных временных endpoint и для отсутствующей подписки credential identity (включая запись до первого POST), удалять только их в finally/afterEach. Применить такое же scoped cleanup к другим тестам, выполняющим generation bind/DELETE, включая push.test.ts. Retention-тест исполнять в отдельной schema или изолированной тестовой БД, чтобы глобальная очистка не могла менять чужие записи. Оставить прежние assertions результатов API и fencing."
+    }
+  ],
+  "test_changes": [
+    {
+      "target": "backend/src/__tests__/push.test.ts · news-compatible devices, блокировка NEWS и переход между тестами",
+      "before": "Группа создаёт совместимую подписку и временно включает согласие без общей блокировки с публикацией; очистка пользовательских подписок перед тестом и настроек finally.",
+      "after": "Группа захватывает NEWS в beforeAll и освобождает в afterAll, используя тот же lock, что publishNews/newsDelivery/news API. Прежняя ограниченная владельцем очистка сохранена; настройки первой проверки удаляются в finally. Следующий тест создаёт совместимое устройство без настройки новостей и не становится адресатом.",
+      "basis": "Итерация 5 f1, backend-testing.md (изоляция), FR-014, SC-006. Остальные suites с реально подходящим адресатом (newsDelivery и publishNews) держат NEWS, migration публикует в отдельной schema.",
+      "regression": "Точный состав снимка публикации защищён от параллельного включения чужой тестовой подписки. Старые запросы и их утверждения выполняются как прежде, блокировка не фильтрует результат и не удаляет чужие строки.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/push.test.ts:422–499 · DELETE старой SPA, современный inactive, явный logout",
+      "before": "На активной новостной категории ожидал 409 для старого DELETE без reason после подтверждения worker; inactive сохранял строку; после выключения последней категории inactive удалял; legacy worker и явный logout удаляли.",
+      "after": "Inactive при звонках, затем при новостях по-прежнему возвращает removed:false и строка существует. Без reason на современной привязке теперь 200, строка исчезает, независимо от browser unsubscribe. Значение согласия аккаунта true проверяется отдельно. Строка создаётся заново для прежнего сценария последней категории, затем повторены удаления legacy worker без reason и с reason=logout. Вызовы могут оставлять независимые endpoint epochs; см. finding о cleanup.",
+      "basis": "Итерация 5 f11; действующее требование 039-video-call-background/spec.md FR-024, прежний сервер e1e9005843:backend/src/controllers/push/unsubscribe.ts удаляет собственную подписку, прежняя SPA sessionCleanup.helpers.ts обрабатывает два результата Promise.allSettled. У старого запроса отсутствует способ различить выключение категории и logout. 047 FR-021 и план сохраняют актуальную трёхкатегорийную модель; data-model.md:33 фиксирует переход и semantics reason. В контроллере и сервисе явный inactive остаётся атомарно защищён. Решение возвращает прежний гарантированный logout, сохраняет выбор категории аккаунта для последующего переподключения.",
+      "regression": "При прежнем 409 станут красными ожидания 200/отсутствия строки на совместимой привязке; случай ошибочного снятия активной категории, снятия согласия при logout, невозможности снятия последней категории, старого worker и явного logout по-прежнему проверяется. Приоритет FR-024 распространяется на обе версии SPA, у старой кэшированной вкладки временное снятие устройства при выключении двух прежних категорий явно зафиксировано в модели.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/push.test.ts:501–542 · протокол, поколение",
+      "before": "Проверяет 0 по умолчанию, подтверждение 1, legacy refresh, отсутствие downgrade при том же ключе, сброс при смене ключей, старый запрос и невалидный протокол 2.",
+      "after": "Все прежние проверки без изменения. Добавлены два POST с generation старше и новее окна (вне cutoff на 60 секунд), ожидается 400. Вызовы могут оставлять независимые endpoint epochs; см. finding о cleanup.",
+      "basis": "Итерация 5 f7, data-model.md:31 (восьмидневное окно); валидатор и bind проверяют поколение независимо. Константа окна используется самим тестом для проверки rejection за границей.",
+      "regression": "Будут обнаружены прежний downgrade/некорректный protocol, принятие POST с устаревшим либо чрезмерно будущим generation. Длительность восемь суток зафиксирована в константе исходника и контракте; тест проверяет выход за заданное окно.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/pushSubscriptionOwner.test.ts:104–149 · эквивалентные legacy URL обоих ролей",
+      "before": "Legacy endpoint с заглавным хостом и портом 443, tutor POST canonical обновляет исходную строку, student POST alias меняет владельца, проверяются единая строка и удаление.",
+      "after": "В исходный legacy endpoint дописали ?#; прежний заглавный хост/443 и проверки результата сохранены. Отдельная матрица простых вариантов в webPushEndpoint.test.ts. Вызовы могут оставлять независимые endpoint epochs; см. finding о cleanup.",
+      "basis": "Итерация 5 f5, data-model.md:31, единая identity при поиске, сохранении, отправке и удалении.",
+      "regression": "Нераспознанный разделитель, хост или default port приведёт к отсутствию обновления/дублирующей строке/неверному удалению. Простой вариант без suffix проверяется отдельным новым unit-тестом.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/pushSubscriptionOwner.test.ts:305–336 · DELETE до первого POST",
+      "before": "Уже проверялись живая запись, гонки CAS, неавторизованные ключи, stale cleanup и late POST после удаления/смены владельца. Сценарий отсутствующей строки отсутствовал.",
+      "after": "Новый тест вызывает removeStudentSubscription с ключами и generation +2 до регистрации, требует conflict на последующем tutor bind с исходным generation и отсутствие строки. Смена auth ключа допускает создание, DELETE другого endpoint без ключей также не блокирует регистрацию. Новые epoch-записи не очищаются; см. finding.",
+      "basis": "Итерация 5 f4; data-model.md:31; removeEndpoint фиксирует credential identity при отсутствии доказанной строки, bind проверяет её.",
+      "regression": "Без key-scoped fence устаревшая подписка неожиданно создастся; чрезмерно широкая блокировка endpoint или разрешение DELETE без доказательства блокировать новую регистрацию приведёт к падению позитивных проверок. Предыдущие живые сценарии сохранены.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/pushSubscriptionOwner.test.ts:338–367 · retention generation fences",
+      "before": "Не было проверки очистки поколений; старые активные сценарии выполнялись.",
+      "after": "Добавлены три записи с комбинациями old/old, recent/old, old/recent; вызывается реальный prunePushEndpointEpochs(now); по точным ID должны остаться две записи со свежим хотя бы одним временем. Свои записи очищаются в finally. Исходные fixtures cleanup ограничены ID, но prune глобален; см. finding о hygiene.",
+      "basis": "Итерация 5 f7, data-model.md:31; фильтр prunePushEndpointEpochs требует одновременного истечения обоих сроков.",
+      "regression": "Отсутствие очистки либо удаление по одному условию/OR нарушит точный состав результата. Прежние тесты live-row, CAS и stale ownership неизменны.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/lib/__tests__/webPushEndpoint.test.ts:41–53 · канонизация URL",
+      "before": "Прежние проверки допустимых URL и публичного сетевого DNS/IPv4/IPv6 оставались без точной матрицы пустых разделителей.",
+      "after": "Появились 4 эквивалентных варианта suffix (пусто, #, ?, ?#), проверка сохранения непустого query при пустом #, отказ для непустого hash. Прежние проверки адресов и DNS не изменены.",
+      "basis": "Итерация 5 f5; data-model.md:31; нормализованный транспортный target должен совпадать c identity.",
+      "regression": "Дублирующая identity для пустых suffix, утрата реального query либо принятие непустого fragment уронят новые ожидания, прежние запреты сетевых адресов сохраняются. Смежный frontend confirmNewsDevice тест на эквивалентный host/port не менялся, browser helper теперь также убирает пустые разделители.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/middleware/__tests__/rateLimit.test.ts:61–88 · ограничение mutations по владельцу",
+      "before": "Проверялись auth/admin/password-reset rate limits, test env skip и wiring маршрута сброса паролей; этот файл совпадал с базой.",
+      "after": "Добавляется отдельный Express route с authenticated tutor/student request fields и production limiter. 120 запросов owner one проходят, следующий 429; второй tutor и student с таким же ID и соединением продолжают работать. Старые тесты без изменения. В actual routes оба POST/DELETE репетитора и ученика используют этот middleware после authenticate.",
+      "basis": "Итерация 5 f7, data-model.md:31 (120/15 минут на аккаунт). Middleware использует существующий 15-минутный baseConfig.",
+      "regression": "Слишком раннее/позднее ограничение, лимит по IP вместо аккаунта или смешение ролей приведёт к падению теста. Проверка middleware является реальной HTTP-интеграцией с тестовым auth injector; подключение к четырём реальным endpoints подтверждено чтением кода.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/newsMigration.test.ts:84–123 · архив и migration retention",
+      "before": "Четыре legacy push, архив, read-status, настройки, protocol/version/epoch, отсутствие кампаний и single_owner ограничение.",
+      "after": "Добавляется применение migration 20261230140000_push_epoch_retention перед неизменным блоком прежних assert. Запись старой схемы создаётся в отдельной schema, cleanup DROP только её.",
+      "basis": "Миграция 20261230140000, data-model.md:31–33; требования миграционной совместимости FR-020 и FR-014.",
+      "regression": "Новая миграция не может удалить/переписать историческую статью, прочтение, настройки и имеющиеся устройства незаметно. Ошибочная миграция либо сломает выполнение, либо исходные точные сравнения.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/__tests__/newsMigration.test.ts:125–166 · настоящая нулевая аудитория",
+      "before": "Миграционный тест проверял четыре legacy протокола 0 и отсутствие созданных кампаний; publishNews.test.ts проверял только остаток глобальной аудитории после удаления своего последнего endpoint.",
+      "after": "После положительных проверок миграции DATABASE_URL временно переведён в private PostgreSQL schema, jest.isolateModulesAsync создаёт независимый Prisma singleton (globalThis.__prisma задаётся только в development). Подготовка и согласование материала, вызван настоящий publishNews с digest, publicationStatus проверяет audience:0 и pushSkipReason:null, в реальной schema 0 newsDelivery для статьи и 1 newsCampaign. Закрытие клиента и восстановление URL в finally. Старые ожидания сохранены.",
+      "basis": "Итерация 5 f1, quickstart SC-007 (нет адресатов), FR-014 и 047 data-model.md «Рассылка» — согласованная кампания без получателей сохраняется.",
+      "regression": "Лишняя доставка хотя бы на один из четырёх legacy endpoint либо отсутствие кампании/публикации/неверная причина пропуска приводят к падению. Независимый source клиент на приватной schema исключает случайный успех от глобальной тестовой аудитории.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/scripts/__tests__/publishNews.test.ts:147–207 · exact snapshot audience и повтор релиза",
+      "before": "Expected audience получался запросом после вставки двух eligible, opt-out tutor, student и legacy worker. Сохранялись проверки дубликатов, редакции, восстановления, точного состава и отправок.",
+      "after": "baseline получен до seeding, затем ожидаемый набор строится только добавлением двух новых конкретных ID, отдельно проверяются собственные доставки ровно на эти ID. Global NEWS lock и scoped cleanup остаются; в push.test.ts добавлен тот же lock активных fixtures. Проверки публикации один раз/коррекции, позднего устройства, восстановления, payload, TTL, status и нулевых отправок остальным сохранены.",
+      "basis": "Итерация 5 f1, FR-014, SC-006, data-model.md snapshot, правила совместного доступа тестов.",
+      "regression": "Будет выявлено включение opt-out, student, legacy или позднего устройства, потеря одного из новых ID, повторная отправка и смена ID/даты статьи. В отличие от расчёта ожидаемой аудитории после seeding, новый способ отдельно задаёт положительные/отрицательные fixtures.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/scripts/__tests__/publishNews.test.ts:244–278 · SKIP/NO_DECISION/STALE и отсутствие собственных устройств",
+      "before": "После проверок трёх причин отсутствия кампании и deliveries удалял свою подписку, сверялся с глобальным оставшимся списком под именем test-empty.",
+      "after": "Те же проверки и утверждения о remaining, изменено только имя версии test-no-owned-devices. Реальный сценарий абсолютного нуля добавлен в newsMigration.test.ts:125–166.",
+      "basis": "FR-012, FR-014, SC-005/007; итерация 5 f1, data-model.md.",
+      "regression": "Неожиданная публикация кампании после stale/missing/negative approval, late approval, отправка удалённому собственному endpoint или ошибка состава remaining всё ещё обнаруживаются; дополнительно абсолютный ноль доказан в изолированной схеме.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/lib/__tests__/newsPushTransport.test.ts:41–116 · реальный signed/encrypted transport",
+      "before": "Успех sendBoundedNewsPush с переданными headers:{} и body=encrypted проверял только успешное завершение и передачу body, позитивный sendNewsPush отсутствовал. Неверные ключи, bounded response и 429 проверялись.",
+      "after": "Старый тест сохраняет точную проверку body и успех, уточнено имя (supplied body). Новый тест генерирует действительные ECDH/auth и VAPID keys, не подменяет webpush.generateRequestDetails, подменяет лишь https.request/response. Проверяет URL, POST, VAPID Authorization format, TTL=42, Urgency=low, aes128gcm, Content-Type, ровно один end с Buffer и шифрованное тело отличное от plaintext и длиннее его. Остальные тесты нетронуты.",
+      "basis": "Итерация 5 f13, FR-014/017 и plan доставка; исходник sendNewsPush → sendBoundedNewsPush использует настоящий generateRequestDetails.",
+      "regression": "Удалённая передача заголовков, неверный метод/адрес, незашифрованное/пустое тело, отсутствие передачи body, повторный запрос уронят новые проверки. Старые invalid preparation, размер ответа, статус и Retry-After сохранены.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/entities/notifications/__tests__/newsDevice.model.test.ts:16–71 · retry совместимого worker с protocol 0",
+      "before": "Проверялись readiness только после подтверждения endpoint и игнорирование late confirmation после смены сессии. Не было protocol-0 с активной категорией и повторной перепривязкой.",
+      "after": "Новый Effector fork содержит активную сессию, настройку, совместимый worker и local subscription. Проверки GET возвращают три раза bound:true/ready:false, затем ready:true; sync effect имитирует успех. Первый ручной check даёт 1 sync/2 GET/readiness false, второй — 2 sync/4 GET/readiness true. Старые сценарии неизменны.",
+      "basis": "Итерация 5 f9, FR-021, data-model.md:33; фактическая связка refreshNewsBinding → checkPushSubscriptionFx → syncSubscriptionFx → checkNewsDeviceFx.",
+      "regression": "При отсутствии свежей регистрации, бесконечной автоматической попытке или отсутствии повторного GET не совпадут counts/readiness. Повторное ручное действие сбрасывает предел ремонта. Проверка orchestration использует mocked effects, прежние helper/model tests о действительном worker, запросах и stale account сохранены.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/notificationSettings/ui/NewsNotificationSettings/__tests__/NewsNotificationSettings.test.tsx:17–97 · повтор GET настроек",
+      "before": "Каждый renderSettings стартовал с загруженными настройками, прежние сценарии доступности, категории, ручного подключения и cleanup.",
+      "after": "Опциональное loadFailed=false сохраняет прежний default, для отдельного теста делает areSettingsLoaded=false/settingsLoadFailed=true. Проверяет видимость сообщения, реальный click «Повторить загрузку», ожидание видимой кнопки подключения, включённый toggle и исчезновение ошибки. Настройки возвращаются через loadSettingsFx handler. Остальные проверки без изменения.",
+      "basis": "Итерация 5 f2, FR-021, quickstart SC-008; успешное settingsLoaded снимает ошибку загрузки в notifications.model.ts.",
+      "regression": "Если после успешного ручного reload прежняя ошибка сохранится, кнопка не появится и toggle/сообщение не совпадут. Ошибочный запрос разрешения при включении выбора, потеря активной категории и ручного cleanup прежними сценариями всё ещё проверяются.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/pages/news/__tests__/NewsArticle.test.tsx:101–154 · исправление вложений открытой статьи",
+      "before": "Проверялись безопасный текст, размещение и доступность изображений, клавиатура и zoom, нативный video без autoplay, ошибки вложений, читаемость полного текста и ручной повтор.",
+      "after": "Новый сценарий для того же id: искусственные error event у обложки, inline изображения и видео, реально наблюдаются три alert. Второй loadArticleFx возвращает заменённые filename. Вызывается refreshArticle без переключения маршрута; три новые src содержат точные filenames и alert отсутствуют. Все прежние проверки текста, неизменённых медиа и ручного повтора остаются в соседних тестах.",
+      "basis": "Итерация 5 f3, FR-006/007/018, plan обновление видимой статьи, SC-002. Состояние компонентов медиа теперь привязано к filename ключам в NewsArticle/NewsContent/NewsBlock.",
+      "regression": "Сохранение failed state старого файла у любого из трёх типов не позволит найти соответствующий src или оставит alert. Прежние ограничения native player, расположения/доступности, ошибка с ручным повтором, безопасный текст и read lifecycle сохраняют защиту.",
+      "verdict": "justified"
+    }
+  ]
+}

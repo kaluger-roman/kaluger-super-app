@@ -87,6 +87,7 @@ describe("notifications.model", () => {
         intervals: [5, 30],
         muteWhenInLesson: false,
         callNotificationsEnabled: true,
+        newsNotificationsEnabled: false,
       };
       mockedGetSettings.mockResolvedValue(settings);
 
@@ -103,6 +104,7 @@ describe("notifications.model", () => {
         intervals: [10, 30],
         muteWhenInLesson: true,
         callNotificationsEnabled: true,
+        newsNotificationsEnabled: false,
       };
       mockedUpdateSettings.mockResolvedValue(updatedSettings);
 
@@ -115,6 +117,7 @@ describe("notifications.model", () => {
               intervals: [],
               muteWhenInLesson: false,
               callNotificationsEnabled: true,
+              newsNotificationsEnabled: false,
             },
           ],
         ],
@@ -166,6 +169,7 @@ describe("notifications.model", () => {
         intervals: [30],
         muteWhenInLesson: false,
         callNotificationsEnabled: false,
+        newsNotificationsEnabled: false,
       });
       mockedGetVapidKey.mockResolvedValue({ vapidPublicKey: "BOk", configured: true });
 
@@ -318,6 +322,7 @@ describe("notifications.model", () => {
         intervals: [30],
         muteWhenInLesson: false,
         callNotificationsEnabled: true,
+        newsNotificationsEnabled: false,
       };
       const messages: Array<{ message: string; type: string }> = [];
 
@@ -417,6 +422,10 @@ describe("notifications.model", () => {
     );
 
     it("should not enable reminders on a later subscription after a failed unsubscribe", async () => {
+      mockedUpdateSettings.mockResolvedValue({
+        ...DEFAULT_REMINDER_SETTINGS,
+        callNotificationsEnabled: false,
+      });
       const scope = fork({
         values: [
           [
@@ -426,6 +435,7 @@ describe("notifications.model", () => {
               intervals: [],
               muteWhenInLesson: false,
               callNotificationsEnabled: false,
+              newsNotificationsEnabled: false,
             },
           ],
           [notificationsModel.$isPushSubscribed, true],
@@ -450,7 +460,8 @@ describe("notifications.model", () => {
         params: { vapidKey: "k", registration: {} as ServiceWorkerRegistration },
       });
 
-      expect(vi.mocked(notificationsApi.updateSettings)).not.toHaveBeenCalled();
+      expect(mockedUpdateSettings).toHaveBeenCalledExactlyOnceWith({ enabled: false });
+      expect(scope.getState(notificationsModel.$reminderSettings).enabled).toBe(false);
     });
 
     it("should auto-subscribe only once per session even if settings reload while it waits", async () => {
@@ -477,6 +488,7 @@ describe("notifications.model", () => {
         intervals: [],
         muteWhenInLesson: false,
         callNotificationsEnabled: true,
+        newsNotificationsEnabled: false,
       });
 
       const firstLoad = allSettled(notificationsModel.loadSettings, { scope });
@@ -487,6 +499,7 @@ describe("notifications.model", () => {
         intervals: [5],
         muteWhenInLesson: false,
         callNotificationsEnabled: true,
+        newsNotificationsEnabled: false,
       });
       const reload = allSettled(notificationsModel.loadSettings, { scope });
       await vi.waitFor(() => {
@@ -533,12 +546,13 @@ describe("notifications.model", () => {
         intervals: [],
         muteWhenInLesson: false,
         callNotificationsEnabled: false,
+        newsNotificationsEnabled: false,
       });
 
       const previousSession = allSettled(notificationsModel.loadSettings, { scope });
       await vi.waitFor(() => expect(getSubscription).toHaveBeenCalledOnce());
 
-      const signOut = allSettled(userModel.tutorSessionCleared, { scope });
+      const signOut = allSettled(notificationsModel.sessionEnded, { scope });
       const signIn = allSettled(userModel.$user, { scope, params: { ...TUTOR, id: "tutor-2" } });
       const currentSession = allSettled(notificationsModel.loadSettings, { scope });
       await vi.waitFor(() => expect(notificationsApi.subscribe).toHaveBeenCalledOnce());
@@ -627,13 +641,13 @@ describe("notifications.model", () => {
       }
     );
 
-    it("should reset $autoSubscribeAttempted on logoutUser", async () => {
+    it("should reset $autoSubscribeAttempted when the tutor session ends", async () => {
       const scope = fork({
         values: [[$autoSubscribeAttempted, true]],
         handlers: [[userModel.redirectToLoginFx, () => undefined]],
       });
 
-      await allSettled(userModel.logoutUser, { scope });
+      await allSettled(notificationsModel.sessionEnded, { scope });
 
       expect(scope.getState($autoSubscribeAttempted)).toBe(false);
     });
@@ -660,6 +674,7 @@ describe("notifications.model", () => {
         intervals: [],
         muteWhenInLesson: false,
         callNotificationsEnabled: true,
+        newsNotificationsEnabled: false,
       });
 
       await allSettled(notificationsModel.loadSettings, { scope });
@@ -669,14 +684,7 @@ describe("notifications.model", () => {
       expect(scope.getState($autoSubscribeAttempted)).toBe(true);
     });
 
-    it("should not disable settings on server when unsubscribePushFx fails (regression: .finally → .done)", async () => {
-      // Regression for bug-hunt 2026-05-09 #7: subscribing settingsUpdated to
-      // unsubscribePushFx.finally pushed enabled=false to the server even when
-      // the browser-side unsubscribe failed, leaving the device subscribed
-      // while the server thought reminders were off.
-      // Note: do NOT override updateSettingsFx in fork handlers — that would
-      // bypass the real handler (which is what calls notificationsApi.updateSettings)
-      // and the assertion below would pass even if the bug were reintroduced.
+    it("should never change account settings on a failed device-only unsubscribe", async () => {
       const messages: Array<{ message: string; type: string }> = [];
       const scope = fork({
         handlers: [

@@ -1,5 +1,6 @@
 import type { Prisma, PushChannel, PushSubscription } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
+import { normalizePushEndpoint } from "../../lib/webPushEndpoint";
 import { MAX_PUSH_SUBSCRIPTIONS_PER_OWNER } from "../pushSubscription";
 import type {
   CallClosedOptions,
@@ -56,9 +57,13 @@ const deliverToAll = async (
   exceptEndpoint?: string
 ): Promise<DeliveryOutcome[]> => {
   const devices = await findDevices(recipient);
+  const excluded = exceptEndpoint ? normalizePushEndpoint(exceptEndpoint) : null;
   return Promise.all(
     devices
-      .filter(({ endpoint }) => endpoint !== exceptEndpoint)
+      .filter(
+        ({ endpoint }) =>
+          endpoint !== exceptEndpoint && (!excluded || normalizePushEndpoint(endpoint) !== excluded)
+      )
       .map((device) => CHANNELS[device.channel].deliver(device, message))
   );
 };

@@ -12,6 +12,7 @@ export const signedInBackgroundHandlers = [
       intervals: [],
       muteWhenInLesson: false,
       callNotificationsEnabled: true,
+      newsNotificationsEnabled: false,
     })
   ),
   http.get("*/api/news/has-unread", () => HttpResponse.json({ hasUnread: false })),

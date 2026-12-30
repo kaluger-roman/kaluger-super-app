@@ -92,13 +92,15 @@ code comments, Russian for UI and error messages, and the existing language for 
 <!-- SPECIFY:GENERATED:START -->
 ## Spec Kit feature context
 
-Project: 045-call-pip-controls. Last updated: 2026-12-27.
-Source: `specs/045-call-pip-controls/plan.md` (`045-call-pip-controls`). This generated planning context supplements
+Project: 047-news-feed. Last updated: 2026-12-30.
+Source: `specs/047-news-feed/plan.md` (`047-news-feed`). This generated planning context supplements
 human instructions outside this block; it does not change their authority.
 
 ### Active Technologies
 
 - TypeScript 4.9, Node.js 20.19.5 + React 19, Effector 23, Material UI 7, Emotion 11, существующий WebRTC и браузерные Document Picture-in-Picture, Video Picture-in-Picture и Media Session API (045-call-pip-controls)
+- TypeScript 4.9 (SPA), TypeScript 5.9 (API), Node.js 20.19.5 + React 19, React Router 7, Effector 23, Material UI 7, Express 4, Prisma 6, node-cron 4, web-push 3 (047-news-feed)
+- PostgreSQL и постоянный каталог вложений NEWS_VIDEO_DIR (047-news-feed)
 
 ### Project Structure
 
@@ -122,5 +124,6 @@ Follow AGENTS.md and the applicable docs/conventions/ file; feature plans do not
 
 ### Recent Changes
 
+- 047-news-feed: Added TypeScript 4.9 (SPA), TypeScript 5.9 (API), Node.js 20.19.5 + React 19, React Router 7, Effector 23, Material UI 7, Express 4, Prisma 6, node-cron 4, web-push 3; PostgreSQL и постоянный каталог вложений NEWS_VIDEO_DIR
 - 045-call-pip-controls: Added TypeScript 4.9, Node.js 20.19.5 + React 19, Effector 23, Material UI 7, Emotion 11, существующий WebRTC и браузерные Document Picture-in-Picture, Video Picture-in-Picture и Media Session API
 <!-- SPECIFY:GENERATED:END -->

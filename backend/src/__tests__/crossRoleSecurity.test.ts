@@ -53,6 +53,19 @@ describe("Cross-role security regression (SC-004, FR-017a, FR-018)", () => {
   });
 
   describe("Student JWT must NOT access tutor endpoints", () => {
+    it.each([
+      "/api/news",
+      "/api/news/has-unread",
+      "/api/news/n-example",
+      "/api/news/mark-read",
+      "/api/news/n-example/read",
+    ])("refuses news access with a student token: %s", async (path) => {
+      const action =
+        path.endsWith("read") && !path.endsWith("unread")
+          ? request(app).post(path).send({ all: true })
+          : request(app).get(path);
+      await action.set("Authorization", "Bearer " + studentToken).expect(401);
+    });
     const tutorEndpoints = [
       ["GET", "/api/auth/profile"],
       ["GET", "/api/students"],

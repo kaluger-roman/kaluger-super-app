@@ -145,7 +145,10 @@ describe("features/callNotifications/model/callNotifications.model", () => {
       await openCabinet(scope);
 
       expect(requests.subscribed).toEqual([
-        { subscription: { endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } } },
+        {
+          subscription: { endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } },
+          bindingEpoch: expect.any(Number),
+        },
       ]);
       expect(scope.getState(callNotificationsModel.$status)).toBe("on");
     });
@@ -173,7 +176,9 @@ describe("features/callNotifications/model/callNotifications.model", () => {
 
       expect(requestPermission).not.toHaveBeenCalled();
       expect(oldSubscription.unsubscribe).toHaveBeenCalledOnce();
-      expect(requests.subscribed).toEqual([{ subscription: created.toJSON() }]);
+      expect(requests.subscribed).toEqual([
+        { subscription: created.toJSON(), bindingEpoch: expect.any(Number) },
+      ]);
       expect(scope.getState(callNotificationsModel.$status)).toBe("on");
     });
 
@@ -194,7 +199,10 @@ describe("features/callNotifications/model/callNotifications.model", () => {
       await openCabinet(scope);
 
       expect(requests.subscribed).toEqual([
-        { subscription: { endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } } },
+        {
+          subscription: { endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } },
+          bindingEpoch: expect.any(Number),
+        },
       ]);
       expect(pushManager.subscribe).not.toHaveBeenCalled();
       expect(scope.getState(callNotificationsModel.$status)).toBe("on");
@@ -265,6 +273,7 @@ describe("features/callNotifications/model/callNotifications.model", () => {
             endpoint: "https://push.example.com/created",
             keys: { p256dh: "p", auth: "a" },
           },
+          bindingEpoch: expect.any(Number),
         },
       ]);
       expect(scope.getState(callNotificationsModel.$status)).toBe("on");
@@ -340,7 +349,9 @@ describe("features/callNotifications/model/callNotifications.model", () => {
 
       await allSettled(callNotificationsModel.toggled, { scope });
 
-      expect(requests.unsubscribed).toEqual([{ endpoint: ENDPOINT }]);
+      expect(requests.unsubscribed).toEqual([
+        { endpoint: ENDPOINT, bindingEpoch: expect.any(Number), keys: { p256dh: "p", auth: "a" } },
+      ]);
       expect(subscription.unsubscribe).toHaveBeenCalledTimes(1);
       expect(scope.getState(callNotificationsModel.$status)).toBe("off");
     });

@@ -1,4 +1,5 @@
 import * as browserSessionModel from "./browserSession.model";
+import { newsAuthPath } from "./newsNavigation.helpers";
 import { isPublicAuthPage } from "./session.constants";
 import type { BrowserSession, SessionRole } from "./session.types";
 import { readTabSessionId, rememberTabSessionId } from "./tabSessionStorage.helpers";
@@ -29,7 +30,9 @@ const expireSession = async (
   const shouldRedirect = cleared ? !expectedId || expectedId === cleared.id : !readBrowserSession();
   if (shouldRedirect && !isPublicAuthPage(window.location.pathname)) {
     if (cleared) rememberTabSessionId(null);
-    window.location.replace("/login");
+    window.location.replace(
+      newsAuthPath("/login", role === "tutor" ? window.location.pathname : null)
+    );
   }
   return cleared;
 };

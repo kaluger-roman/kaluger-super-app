@@ -23,8 +23,13 @@
     "test:unit": "jest --testPathPattern=unit",
     "test:integration": "jest --testPathPattern=integration",
     "test:e2e": "jest --testPathPattern=e2e",
-    "news:generate": "npx tsx src/scripts/generateNews.ts",
-    "news:sync": "npx tsx src/scripts/syncNews.ts",
+    "news:generate": "ts-node src/scripts/generateNews.ts",
+    "news:preview": "ts-node src/scripts/previewNews.ts",
+    "news:approve": "ts-node src/scripts/approveNews.ts",
+    "news:sync": "ts-node src/scripts/syncNews.ts",
+    "news:publish": "ts-node src/scripts/publishNews.ts",
+    "news:attach-video": "ts-node src/scripts/attachNewsVideo.ts",
+    "news:status": "ts-node src/scripts/newsStatus.ts",
     "admin:hash-password": "npx tsx src/scripts/hashAdminPassword.ts"
   },
   "keywords": [

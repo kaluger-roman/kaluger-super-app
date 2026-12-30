@@ -1,1 +1,1 @@
-export { NewsCard, NewsList } from "./ui";
+export { NewsList } from "./ui";

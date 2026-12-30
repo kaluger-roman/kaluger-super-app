@@ -18,3 +18,4 @@ export {
   readRequestBrowserSession,
 } from "./requestSession.helpers";
 export type { BrowserSession, SessionRole, SignIn } from "./session.types";
+export { isNewsArticlePath, newsAuthPath, newsReturnPath } from "./newsNavigation.helpers";

@@ -12,3 +12,5 @@ export { waitFor } from "./waitFor";
 export { installWebPushDelivery } from "./webPushDelivery";
 export type { PushDelivery } from "./webPushDelivery";
 export { useVapidEnv } from "./vapidEnv";
+
+export { deletePushEpochsForTest } from "./pushEpochCleanup";
