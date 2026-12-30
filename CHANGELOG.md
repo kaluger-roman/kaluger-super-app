@@ -3,6 +3,7 @@
 ## 2026-12-30
 
 ### Changed
+- Route planning research through the main orchestrator to Astra High workers and document separate QA startup, recheck and demo reset procedures.
 - Assign Codex models and reasoning effort by workflow role, including Astra for research, planning and complex implementation, Terra for mockups and browser QA, and Sol for diagnosis, review, scoring and test-only work.
 - Record dispatched models, per-model and effort token usage, long-context requests, compactions and observable account-level weekly usage alongside automated workflow outcomes.
 

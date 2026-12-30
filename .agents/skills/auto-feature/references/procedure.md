@@ -392,7 +392,11 @@ You are a sub-agent. Operate at high reasoning effort. Sequentially invoke three
 2. $speckit-plan — use the exact SPECIFY_FEATURE; it reads spec.md.
 3. $speckit-tasks — use the exact SPECIFY_FEATURE; it reads spec.md + plan.md.
 
-After each skill, briefly verify the corresponding artifact was created (Read the file's first ~30 lines).
+If $speckit-plan returns research_required, forward its JSON to Main and end this turn.
+On follow-up, resume Phase 0 of $speckit-plan at consolidation with the supplied answers,
+then finish the plan and run $speckit-tasks. Do not dispatch researchers yourself.
+
+After each completed skill, briefly verify the corresponding artifact was created (Read the file's first ~30 lines).
 
 Return JSON ONLY:
 
@@ -409,7 +413,14 @@ Return JSON ONLY:
 On failure: { "error": "...", "skill_failed": "clarify|plan|tasks" }.
 ```
 
-**Main:** записать артефакты в state.json. Без user checkpoint. При error — остановить и сообщить.
+**Main:** при `research_required` сохранить вопросы и ID планировщика в состоянии
+фазы. Запустить исследования по [процедуре планирования](../../speckit-plan/references/workflow.md#phase-0-outline--research)
+на Astra High, зарегистрировать каждого исследователя в `usage_tracking` с ролью
+`research` в фазе планирования. Сверить ответы по ID вопросов, сохранить результаты
+и источники в каталоге состояния. Передать их планировщику через followup.
+При возобновлении с новым планировщиком передать пути к сохранённым материалам
+и продолжить с открытых вопросов. Закрыть фазу после проверки плана и задач.
+Записать артефакты в state.json. Без дополнительного checkpoint. При error — остановить и сообщить.
 
 ---
 
