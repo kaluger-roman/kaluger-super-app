@@ -1,6 +1,6 @@
 ---
 name: auto-feature
-description: "Run the full Super App feature pipeline with resumable state, mandatory spec/mockup approval, implementation, nine-role review, browser QA and draft PR delivery."
+description: "Run the full Super App feature pipeline with resumable state, mandatory spec/mockup approval, implementation, eight-role review, browser QA and draft PR delivery."
 ---
 
 # Полный pipeline фичи
@@ -31,5 +31,10 @@ News, ready, merge, deploy — только отдельная команда п
 
 Main ведёт `.codex/workflow/auto-feature/<slug>/state.json` по
 [схеме v1](references/state.schema.json), импортирует legacy state без потери истории,
-диспетчеризует отдельные workers и сам чинит review/QA findings. Модель наследуется
-из Codex; анализ, код, девять reviewer roles и независимые scorers — max effort.
+диспетчеризует отдельные workers и сам чинит review/QA findings. Явно задавать
+модель и reasoning effort по [карте ролей](../../../docs/subagents.md).
+Восемь reviewer-ролей Sol, дедупликация до scoring, scorer Sol High, mockups и browser QA Terra High.
+
+Каждый worker запускается с `fork_turns: "none"`; новый круг ревью — новые
+reviewers по полному снимку. Общие `review-context`/`review-report` и локальная
+телеметрия `usage.json` выполняются по runtime-процедуре.

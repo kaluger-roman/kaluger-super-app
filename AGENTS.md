@@ -38,6 +38,8 @@ code comments, Russian for UI and error messages, and the existing language for 
   code, use `npm run check` while iterating and `npm run check -- --full` before the
   final commit. This runs the full suites of the affected packages. For focused tests
   use `npm --prefix frontend test -- <path>` or `bash scripts/dev-stack.sh test-backend`.
+  During related review fixes, run the affected tests together and use
+  `npm run check -- --static-only --reuse-static` for successful identical static checks.
 - Check changed tooling with `npm run test:scripts` and landing changes with that
   package's lint, tests and build. Run affected [Playwright scenarios](frontend/e2e/README.md)
   via `scripts/dev-stack.sh e2e` with `run-backend-e2e`. For [manual QA](docs/qa-docker.md)
@@ -54,8 +56,13 @@ code comments, Russian for UI and error messages, and the existing language for 
   procedure, state and resume rules. Keep generated technology context in its managed block.
 - `auto-feature` pauses for approval after the spec and applicable mockups.
   `auto-bug-fix` pauses after diagnosis. An approval applies while its artifact is current.
-  Use the configured Codex model and maximum supported reasoning effort for analysis,
-  coding and review. Follow the [role map](docs/subagents.md) for delegation, nine-role review and scoring.
+  Use the explicit Codex model and reasoning effort assigned to each role in the
+  [role map](docs/subagents.md). Code review has eight independent roles and a High-effort
+  scorer per unique finding after deduplication.
+  Explicitly set `fork_turns: "none"` for each worker and use fresh reviewers every
+  round. Pass paths to the shared review snapshot and approved requirements.
+  Use the review-context/report scripts and record per-phase usage as described
+  in the [role map](docs/subagents.md).
   Check the diff for correctness, access control, regressions, migrations, tests and conventions.
 - For [changes to existing tests](docs/codex-workflow.md#изменения-существующих-тестов),
   verify the old and new expectations against an independent requirement or contract.

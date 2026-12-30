@@ -18,6 +18,7 @@ or multiple roles if affected. Report checks and any browser scenarios not verif
 Do not deploy or convert landing components to FSD/Effector.
 
 Task setup and completion follow `AGENTS.md` and `docs/codex-workflow.md`; when
-executing as a worker, the orchestrator owns publication. If delegated, inherit the
-configured Codex model with maximum supported reasoning and keep the assigned file
-boundaries from `docs/subagents.md`.
+executing as a worker, the orchestrator owns publication. If delegated, set `model`
+and `reasoning_effort` for the implementation's complexity using `docs/subagents.md`
+with `fork_turns: "none"`. For a test-only assignment use `test-frontend` with Sol High. Keep the assigned file boundaries
+from `docs/subagents.md`.

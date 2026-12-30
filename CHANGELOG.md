@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-30
+
+### Changed
+- Route planning research through the main orchestrator to Astra High workers and document separate QA startup, recheck and demo reset procedures.
+- Assign Codex models and reasoning effort by workflow role, including Astra for research, planning and complex implementation, Terra for mockups and browser QA, and Sol for diagnosis, review, scoring and test-only work.
+- Record dispatched models, per-model and effort token usage, long-context requests, compactions and observable account-level weekly usage alongside automated workflow outcomes.
+
 ## 2026-12-29
 
 ### Added
@@ -8,6 +15,11 @@
 ### Fixed
 - Include underpaid lessons in the unpaid filter based on the received amount after refunds, explain the filter, and show payment discrepancies directly on mobile lesson cards.
 - Keep payment amounts and lesson versions consistent when candidate data arrives late, require a new confirmation after an edited payment changes, and preserve the payment-share indicator in income history after deleting a lesson.
+
+### Changed
+- Combine type and cross-file review into one of eight independent reviewer roles, deduplicate findings before independent scoring, and set reasoning effort by reviewer, scorer, QA and test-only assignment.
+- Use fresh reviewer contexts, indexed local review snapshots, verified report assembly, and per-phase Codex usage reports across automated workflows.
+- Reuse successful identical static checks during iteration and streamline isolated QA setup and browser capability checks.
 
 ## 2026-12-28
 

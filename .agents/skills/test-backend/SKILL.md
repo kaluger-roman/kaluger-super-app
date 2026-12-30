@@ -22,6 +22,6 @@ that distinguishes the broken and corrected behavior. Verify affected lint/types
 then report scope/results. Do not bypass test failures or weaken authorization checks.
 
 Task setup and completion follow `AGENTS.md` and `docs/codex-workflow.md`; when
-executing as a worker, the orchestrator owns publication. If delegated, inherit the
-configured Codex model with maximum supported reasoning and keep the assigned file
+executing as a worker, the orchestrator owns publication. If delegated, set
+`model: "gpt-6.2-sol"`, `fork_turns: "none"`, `reasoning_effort: "high"` and keep the assigned file
 boundaries from `docs/subagents.md`.

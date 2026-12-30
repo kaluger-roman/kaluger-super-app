@@ -8,3 +8,4 @@ description: "Inventory Super App user journeys against existing Playwright test
 `[auth|students|lessons|profile|reports|admin|dashboard|news]` — no argument covers all eight areas; top 25 journeys.
 
 Read and follow the [complete procedure](references/workflow.md).
+Set `model: "gpt-6.2-sol"`, `fork_turns: "none"` and `reasoning_effort: "high"` for coverage workers.
