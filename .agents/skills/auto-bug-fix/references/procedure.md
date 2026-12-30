@@ -24,7 +24,7 @@
 Фаза 2: fix + обязательный регрессионный тест (tests + lint + tsc + $changelog)
   ↓
 Фаза 3: code-review loop (cap=3, threshold=50, convergence detector)
-        Main диспетчеризует 9 reviewer jobs + scoring → JSON → Main фиксит
+        Main диспетчеризует 8 reviewer jobs → дедупликация → scoring → JSON → Main фиксит
   ↓
 Фаза 4: верификация + manual-QA loop (cap=3; выход раньше, если ничего не найдено или новых сценариев нет)
         тесты области в Main; browser-QA worker Codex повторяет шаги воспроизведения и смежные сценарии через $manual-qa → Main разбирает и фиксит
@@ -35,7 +35,7 @@
 
 Отличия от `$auto-feature` (осознанно выкинуто): нет speckit-pipeline (specify/clarify/plan/tasks/implement), нет фазы mockups, один checkpoint вместо двух, cap review-loop 3 вместо 5. Баг — это не фича: вместо спеки — диагноз, вместо макетов — воспроизведение.
 
-Все sub-agents — **модель Codex по умолчанию + max reasoning effort**, явно прописано в промптах; исключение — браузерный прогон Фазы 4 на модели Codex по умолчанию. Все правки в фазах 3 и 4 — **в основном потоке**, не в sub-agent. Git: стартовый draft PR в Фазе 0 (`scripts/start-task-pr.mjs`), между фазами коммитов нет, в Фазе 5 — commit + push готовой работы в ветку задачи без вопроса (авторизация явного вызова полного pipeline; см. runtime-протокол). `$news`, `gh pr ready`, merge и деплой — только по команде пользователя.
+Все sub-agents получают явно заданные модель и reasoning effort по [карте ролей](../../../../docs/subagents.md). Main и диагностика — Sol Max, реализация по сложности, browser QA — Terra High, отдельные задания только с тестами — Sol High. Все правки в фазах 3 и 4 — **в основном потоке**, не в sub-agent. Git: стартовый draft PR в Фазе 0 (`scripts/start-task-pr.mjs`), между фазами коммитов нет, в Фазе 5 — commit + push готовой работы в ветку задачи без вопроса (авторизация явного вызова полного pipeline; см. runtime-протокол). `$news`, `gh pr ready`, merge и деплой — только по команде пользователя.
 
 ---
 
@@ -131,12 +131,11 @@
 
 ## Сквозные принципы оркестрации
 
-1. **Max effort везде** (кроме браузерного прогона Фазы 4). В **каждом** промпте worker явно писать:
-   > Operate at **maximum reasoning effort**. Use deep, careful thinking at every step. Quality matters more than speed.
-2. **Sub-agents всегда модель Codex из текущих настроек; maximum supported reasoning effort**, кроме браузерного прогона Фазы 4 (модели Codex по умолчанию).
-3. **Sub-agent промпты самодостаточны.** Включают: цель, ссылки на AGENTS.md и конвенции, релевантный кусок state.json, ожидаемый формат ответа (JSON).
+1. **Модель и reasoning effort по роли.** Использовать значения из [карты ролей](../../../../docs/subagents.md), явно указывать их в параметрах запуска и промпте worker. Диагностика — Sol Max, реализация по сложности, ревьюеры Sol с effort по роли.
+2. **Стандартная скорость.** Оценка приоритета GitHub issues через `$score-issues` выполняется с Sol Medium.
+3. **Sub-agent промпты самодостаточны.** Явный `fork_turns: "none"`, цель, ссылки на AGENTS.md, конвенции, согласованное ожидаемое поведение и актуальные входные артефакты, ожидаемый JSON.
 4. **Возврат от sub-agent — структурированный JSON.** Текстовые отчёты — короткие.
-5. **Main делает запись в state.json.** Sub-agent создаёт артефакты, Main фиксирует их в state.
+5. **Main делает запись в state.json.** Sub-agent создаёт артефакты. Main регистрирует фазы/worker ID в `usage_tracking` и сохраняет измерение по [runtime-протоколу](../../auto-feature/references/runtime.md#учёт-расхода-токенов).
 6. **Git только в начале и в конце.** Worktree создаётся/переиспользуется по runtime-протоколу. Фаза 0 — стартовый draft PR (`node scripts/start-task-pr.mjs`): пустой коммит + push + `gh pr create --draft` делает скрипт. Фазы 1–4 не коммитят. Фаза 5 — commit + push в ветку задачи без вопроса и ожидание CI.
 7. **При ошибке любой фазы** — записать `phases[i].status = "blocked"`, в `notes` причину, прервать pipeline, сообщить пользователю и ждать решений.
 8. **Регрессионный тест обязателен** (правило проекта): фикс без теста, покрывающего именно сценарий бага, не считается завершённым. Исключение — чисто визуальный баг без логики; тогда обязателен скриншот «после» из QA-круга Фазы 4 (QA-цикл для такого бага не пропускается) и явная пометка в отчёте.
@@ -171,8 +170,9 @@
 **Запустить sub-agent через `collaboration.spawn_agent`:**
 
 - роль worker: самостоятельный исполнитель назначенной фазы
-- модель Codex из текущих настроек; maximum supported reasoning effort
-- `description: "Reproduce bug and find root cause"`
+- `model: "gpt-6.2-sol"`, `reasoning_effort: "max"`
+- `fork_turns: "none"`
+- `task_name: "diagnosis"` (уникальное имя для текущей попытки)
 - Промпт:
 
 ```
@@ -251,12 +251,13 @@ On failure: { "error": "<one-sentence>", "details": "..." }
 
 **Запустить sub-agent:**
 
-- модель Codex из текущих настроек; maximum supported reasoning effort
-- `description: "Apply fix with regression test"`
+- явно выбрать `model` и `reasoning_effort` по сложности из [карты ролей](../../../../docs/subagents.md#карта-моделей-и-effort): Astra High для сложного исправления, Astra Medium для ограниченного по согласованному диагнозу, Sol Medium для простой изолированной правки. Отдельное задание только с тестами — Sol High.
+- `fork_turns: "none"`
+- `task_name: "implementation"` (уникальное имя для текущей попытки)
 - Промпт:
 
 ```
-You are a sub-agent applying an approved bug fix. Operate at MAXIMUM reasoning effort.
+You are a sub-agent applying an approved bug fix. Use the assigned model and reasoning effort for this fix's scope.
 
 Approved diagnosis (from orchestrator state):
 <diagnosis JSON целиком>
@@ -276,7 +277,10 @@ Steps:
 
 2. **Apply the minimal fix** per fix_plan. No drive-by refactoring, no unrelated cleanup.
 
-3. **Go green:** rerun the regression test + existing tests around the touched area. Fix until green.
+3. **Go green:** rerun the regression test and existing tests around the touched area.
+   Diagnose failures before editing tests. Follow docs/codex-workflow.md § «Изменения существующих тестов».
+   In test_changes list each existing check changed, its original expectation and observed failure (if any),
+   the new expectation, supporting requirement or contract and remaining regression coverage. Use [] if none.
 
 4. **Lint & types:**
    - `npm --prefix frontend run lint` (if frontend touched)
@@ -290,6 +294,7 @@ Return JSON ONLY:
   "fix_applied": true,
   "files_modified": [...], "files_created": [...], "migrations_added": [...],
   "regression_test": { "path": "...", "red_confirmed": true, "green_confirmed": true, "skipped_visual_only": false },
+  "test_changes": [],
   "test_results": { "backend": "passed|failed|n/a", "frontend": "passed|failed|n/a" },
   "lint_clean": true, "tsc_clean": true,
   "warnings": []
@@ -302,14 +307,19 @@ On failure: { "error": "...", "step_failed": "test-red|fix|test-green|lint|tsc|c
 
 1. Если `error` или тесты `failed` — записать blocked, остановить, сообщить с хвостом ошибки.
 2. Если `red_confirmed: false` (тест сразу зелёный) — warning в state: тест может не ловить баг; отметить для финального отчёта.
-3. Записать артефакты, перейти к Фазе 3.
+3. Сохранить артефакты и `test_changes` исполнителя в текущей фазе state.json.
+   Перейти к Фазе 3.
 
 ---
 
 ### Фаза 3. Code-review loop
 
 Перед циклом определите [базу ревью](../../../../docs/codex-workflow.md#база-ревью).
-Передавайте `<base-ref>` в каждый раунд. Main исправляет подтверждённые находки.
+Передайте на ревью сценарий воспроизведения, согласованное описание ожидаемого
+поведения и сведения о падениях тестов. Сопоставьте объяснения исполнителя с независимым
+`coverage.test_changes` по всему diff. Пропуски и `unverified` означают неполное
+покрытие. Подтверждённую подгонку исправляйте восстановлением проверки и устранением
+причины сбоя. Передавайте `<base-ref>` в каждый раунд. Main исправляет подтверждённые находки.
 Лимит — три итерации.
 
 > **БЕЗ КОММИТОВ между итерациями.** Review всегда включает committed diff и текущее
@@ -325,7 +335,8 @@ while iter <= 3:
   1. Main dispatch → $code-review-local --base-ref <base-ref> --silent --threshold 50 --iter <iter> --feature <slug>
      → возвращает путь к JSON
   2. Main: Read JSON
-  3. Если findings.length === 0 и review coverage complete → BREAK (success); иначе записать incomplete coverage warning, не считать clean
+  3. Если findings.length === 0, покрытие полное и все изменения тестов обоснованы → BREAK (success)
+     При неполном покрытии записать warning. Не считать его чистым результатом.
   4. Compute signatures = sorted list of "<category>:<file>:<line_start>:<title-first-30-chars>"
   5. Если signatures == prev_signatures (или ≥80% совпадает) → BREAK (convergence),
      записать `convergence_detected: true`
@@ -336,8 +347,9 @@ while iter <= 3:
 
 **Диспетчеризация review:** Main напрямую выполняет orchestration
 `.agents/skills/code-review-local/SKILL.md` с `--base-ref <base-ref> --silent --threshold 50 --iter <N>
---feature <slug> --worktree <path>`: девять независимых reviewers и отдельные scorers,
-волнами до лимита слотов, настроенная модель/max effort. Wrapper, который только ждёт,
+--feature <slug> --worktree <path>`: восемь независимых reviewers с effort по роли,
+дедупликация по первопричине и scorer Sol High для каждой уникальной находки,
+волнами до лимита слотов, явно заданная модель Sol. Каждый круг создаёт новый `review-context` snapshot, новые workers с `fork_turns: "none"` и итог через `review-report`. Wrapper, который только ждёт,
 не создавать. Получить `{ "json_path": "<path>/docs/code-reviews/<slug>/iter-<N>.json" }`
 и проверить coverage; failed reviewers/scorers не являются clean результатом.
 
@@ -347,17 +359,28 @@ overlap = intersection / current.length для непустых наборов.
 Записывать итерацию также при clean/convergence/cap; resume продолжает номера,
 не перезаписывает прежние JSON. `claude-md` — legacy v1 ключ проверки AGENTS.md.
 
-**Main применяет фиксы (в основном потоке):**
+**Main применяет фиксы в основном потоке:**
 
-Для каждого finding (по score DESC):
+Разделить подтверждённые находки по связанной логике и затронутым тестам.
+Последовательно, по score DESC, проверить доказательство и выполнить минимальные
+исправления одной связанной группы, сохранив отдельный обратимый patch/снимок
+каждой попытки и результат по каждому finding.
 
-1. Read целевого файла вокруг line_start/line_end.
-2. Перечитать релевантный `docs/conventions/<frontend|backend>.md`.
-3. Если категория `bug` / `claude-md` / `security` — добавить тест, если сценарий ещё не покрыт регрессионным тестом Фазы 2.
-4. Edit по `fix_hint` — минимально, без попутного рефакторинга.
-5. Прогнать релевантные тесты + lint/tsc для затронутого файла.
-6. Упало после фикса — вторая попытка; снова упало — откатить только правку этой попытки по сохранённому patch/снимку, записать в `failed_fixes`, продолжить.
-7. После всех фиксов итерации — обновить state.json.
+1. Прочитать целевой код, применимые конвенции и согласованные требования.
+2. Добавить или восстановить регрессионный тест для bug/convention/security,
+   если сценарий ещё не покрыт. Для чистого визуального изменения — доказательство в QA.
+3. После небольшой группы выполнить объединённый набор затронутых тестов, затем
+   статические проверки стабильного снимка кода:
+   `npm run check -- --static-only --reuse-static --base <base-ref>`.
+   Скрипт переиспользует только успешные tsc/eslint при идентичном снимке,
+   зависимостях, параметрах и окружении. Изменившиеся inputs и неизвестная
+   идентичность запускают проверку заново. Тесты прогоняются реально.
+4. Если проверка упала, изолировать причину до отдельного исправления и проверить
+   соответствующие случаи. Допускается вторая попытка. При повторном сбое
+   откатить только неудачную попытку, сохранив другие правки, и записать finding
+   в `failed_fixes` с результатом.
+5. Обновить state после группы, сохранить результаты каждой проверки. Перед
+   следующим snapshot применённые исправления должны иметь подтверждённые проверки.
 
 **После цикла:** записать `phases.review`. Convergence или cap=3 — warning в отчёте Фазы 5, pipeline продолжается.
 
@@ -367,11 +390,11 @@ overlap = intersection / current.length для непустых наборов.
 
 **Цель:** подтвердить, что баг действительно починен, и что рядом ничего не сломалось. Это не полный прогон фичи: в фокусе шаги воспроизведения бага и смежные сценарии затронутого места.
 
-**Шаг 1. Тесты (Main сам):** регрессионный тест + полный набор тестов затронутой области (не только регрессионный). Упало — чинить до зелёного; не выходит — blocked.
+**Шаг 1. Тесты (Main сам):** регрессионный тест + полный набор тестов затронутой области (не только регрессионный). При сбое проверить причину по [правилам изменения тестов](../../../../docs/codex-workflow.md#изменения-существующих-тестов). Не удалось исправить — blocked.
 
 **Шаг 2. Нужен ли браузер.** Если фикс не виден пользователю (правка не меняет UI, API-ответы, тексты; обычно `repro_kind` `test`/`code-trace` во внутренней логике) — QA-цикл пропустить: `qa_exit_reason: "skipped"`, причину в `verification.qa_skipped_reason`, перейти к Фазе 5.
 
-**Шаг 3. QA-цикл** — ровно как Фаза 6 `$auto-feature` (прочитать её в `.agents/skills/auto-feature/references/procedure.md`): тот же отдельный QA-worker с настроенной моделью Codex с `$manual-qa --context <path>` без `--fix`, тот же разбор находок в Main, те же условия выхода (`clean` — ничего не найдено; `exhausted` — новых сценариев нет и перепроверять нечего; `cap` — 3 круга). Отличия:
+**Шаг 3. QA-цикл** — ровно как Фаза 6 `$auto-feature` (прочитать её в `.agents/skills/auto-feature/references/procedure.md`): тот же отдельный QA-worker с `model: "gpt-6.1-terra"` и `reasoning_effort: "high"` с `$manual-qa --context <path>` без `--fix`, тот же разбор находок в Main, те же условия выхода (`clean` — ничего не найдено; `exhausted` — новых сценариев нет и перепроверять нечего; `cap` — 3 круга). Отличия:
 
 - Контекст кладётся в `.codex/workflow/auto-bug-fix/<slug>/qa-context-<iter>.json`.
 - В контексте 1-го круга `must_check` = шаги воспроизведения из диагноза (`repro_steps`, `expected` — поведение без бага, `title` с префиксом «Повтор бага:») + 1–2 смежных сценария того же экрана. Спеки у бага нет: остальной план `$manual-qa` строит по diff ветки.
@@ -386,14 +409,17 @@ overlap = intersection / current.length для непустых наборов.
 
 **Цель:** закоммитить и запушить проверенный фикс в ветку задачи (не спрашивая), дождаться CI, дать сводку.
 
-1. Прочитать актуальный state.json.
+1. Прочитать актуальный state.json. Перед каждым коммитом, включая исправления CI,
+   сверить итоговые изменения тестов с отчётом и [перепроверить поздние правки](../../../../docs/codex-workflow.md#изменения-существующих-тестов).
+   В итогах сообщить причины изменений и оставшиеся пробелы, в том числе при достижении лимита раундов.
 2. **Commit + push** (внутри worktree): `git add` только файлы фикса, тесты, CHANGELOG.md, `docs/code-reviews/<slug>/` и md-отчёты manual-qa (с `.findings.json`); НЕ добавлять `.codex/workflow/auto-bug-fix/` и скриншоты. Один коммит в стиле `fix(<область>): <суть>` (тело — причина и что изменено). Pre-commit хук упал — исправить причину и закоммитить снова, `--no-verify` не использовать. Затем `git push origin <branch>`.
 Перед финальным commit выполнить все затронутые checks: для frontend/backend кода `npm run check -- --full`; для scripts/tooling — `npm run test:scripts`, для landing — lint/test/build в landing, для изменённых E2E — соответствующий Playwright scope. Не называть их пройденными без результата. Обновить changelog по конечному diff (включая review/QA fixes).
 3. [Дождаться CI и разобрать падения](../../../../docs/codex-workflow.md#сбои-ci).
    Для сбоев из-за изменений ветки допускается до трёх циклов исправления после
    первого запуска. При исчерпании лимита сохранить `blocked` и фрагмент лога.
 4. Записать в state.json `commit` (hash) и `ci` (итог чеков).
-5. Сформировать компактный отчёт:
+5. Закрыть фактический интервал и сохранить `usage.json` через `python3 scripts/workflow-usage.py --state <state.json>` по runtime-протоколу. Включить путь и информацию о полноте.
+6. Сформировать компактный отчёт:
 
 ```markdown
 # Auto-bug-fix — <slug>
@@ -426,7 +452,7 @@ overlap = intersection / current.length для непустых наборов.
 ✋ Жду твоего следующего хода.
 ```
 
-6. Обновить статусы этапов в карте прогресса. Если обязательная проверка блокирует поставку, отметить этап CI как `blocked` и записать причину.
+7. Обновить статусы этапов в карте прогресса. Если обязательная проверка блокирует поставку, отметить этап CI как `blocked` и записать причину.
 7. **НЕ удалять** state.json.
 
 ---

@@ -17,3 +17,11 @@
 с `state.worktree_path` и slug, сохранив прежний каталог фичи. Main фиксирует
 `state.demo.requested: true`, результат и причину сбоя. Озвучка и запись не меняют
 результат QA/CI. Готовый ролик, при его актуальности, переиспользуется.
+
+До запуска или возобновления Demo закрыть предыдущий открытый интервал Main, зарегистрировать текущий Main в main_threads и добавить в usage_tracking.phase_windows новый интервал
+с phase: demo и фактическим ID Main. При dispatch зарегистрировать фактический ID
+каждого нового worker в usage_tracking.workers (phase: demo, role: feature-demo,
+model: gpt-6.1-terra, effort: high). Followup той же сессии сохраняет прежний ID.
+При успехе, сбое или прерывании закрыть интервал фактическим временем и
+пересчитать usage.json командой `python3 scripts/workflow-usage.py --state <state.json>`.
+При позднем запросе сохранить предыдущие интервалы, открыть новый период учёта, сняв прежний usage_tracking.ended_at, и выставить новый ended_at перед итоговым пересчётом.

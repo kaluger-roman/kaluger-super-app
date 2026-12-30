@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Макеты</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#172e3e;--muted:#526779;--line:#dce4eb;--accent:#0b6868;--light:#e3f3ef;--sheet:#f4f7fa}
+body{margin:0;color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--sheet)}
+button,select{cursor:pointer;border:none;background:none;color:inherit;font:inherit;padding:0}
+button:disabled{opacity:.35;cursor:default}
+button:not(:disabled):hover{background:#edf3f7}
+button:focus-visible,select:focus-visible{outline:3px solid #148597;outline-offset:3px}
+svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+header{height:74px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;background:white;border-bottom:1px solid var(--line);gap:10px}
+.brand,.controls,.modes,.modes button,.stepper,.page,.indexRow,.viewLabel,.heading{display:flex;align-items:center}
+.brand{gap:12px}
+.brand>span{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--accent);color:white}
+.brand svg{height:25px;width:25px}
+.brand b{display:block;font-size:17px;font-weight:650;letter-spacing:-.3px}
+.brand small{display:block;font-size:12px;color:var(--muted)}
+.controls{gap:24px}
+.modes{border:1px solid var(--line);background:var(--sheet);border-radius:11px;padding:3px;gap:2px}
+.modes button{padding:8px 13px;border-radius:8px;gap:7px;justify-content:center;font-size:13px;font-weight:550;color:var(--muted)}
+.modes button[aria-pressed=true]{color:var(--ink);background:white;box-shadow:0 1px 5px #1c3e5825}
+.stepper{gap:6px;justify-content:space-between}
+.stepper button,dialog button{display:grid;place-items:center;background:white;border:1px solid var(--line);border-radius:10px;width:38px;height:38px}
+.page{justify-content:center;color:var(--muted);gap:6px;min-width:62px;font-size:13px;font-variant-numeric:tabular-nums}
+.page b{color:var(--ink)}
+.layout{display:grid;grid-template-columns:265px minmax(0,1fr);height:calc(100vh - 74px);height:calc(100dvh - 74px)}
+aside{background:white;border-right:1px solid var(--line);overflow:auto;padding:0 12px 30px}
+.jump{background:white;position:sticky;inset-block-start:0;box-shadow:0 6px 6px white;padding:14px 0 1px}
+#jump{padding:9px 10px;width:100%;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;font-weight:550;background:white}
+aside{scroll-padding-top:82px;scroll-padding-bottom:16px}
+nav h2{color:var(--muted);font-size:11px;letter-spacing:1.2px;text-transform:uppercase;margin:25px 12px 9px}
+.indexRow{width:100%;text-align:left;gap:11px;border-radius:8px;padding:10px 12px;line-height:1.3;margin:2px 0;font-size:13px}
+.indexRow span{font-size:11px;color:#627488;font-variant-numeric:tabular-nums}
+.indexRow[aria-current=true],.indexRow[aria-current=true] span{font-weight:650;color:var(--accent);background:var(--light)}
+main{padding:24px 28px 20px;min-width:0;display:flex;flex-direction:column;overflow:auto}
+.heading{justify-content:space-between;gap:20px;align-items:flex-start}
+h1{font-size:clamp(21px,1.9vw,30px);letter-spacing:-.6px;line-height:1.23;margin:0;font-weight:670}
+p{margin:7px 0 0;color:var(--muted);max-width:880px;line-height:1.5;text-wrap:pretty}
+#picker{display:none}
+#views{flex:1;min-height:240px;padding:22px 0 6px;display:grid;grid-template-columns:minmax(0,3.8fr) minmax(0,1.13fr);align-content:center;gap:22px;justify-content:center}
+#views[data-mode=mobile],#views[data-mode=desktop]{grid-template-columns:minmax(0,1fr)}
+figure{margin:0;min-width:0;align-items:center;display:flex;flex-direction:column;gap:10px}
+#views[data-mode=desktop] #mobile,#views[data-mode=mobile] #desktop{display:none}
+.viewLabel{color:var(--muted);font-size:12px;gap:7px;justify-content:center}
+.viewLabel svg{width:16px;height:16px}
+.viewLabel span{font-variant-numeric:tabular-nums;color:#687b8c;margin-left:4px}
+.shot{display:block;cursor:zoom-in;max-width:100%;border-radius:10px;overflow:hidden;box-shadow:0 2px 4px #0f274007,0 12px 30px #2135440e,0 0 0 1px #112c451a}
+.shot img{display:block;width:auto;max-width:100%;height:auto;max-height:var(--height,65vh);background:white;object-fit:contain}
+#mobile .shot{border-radius:16px}
+footer{padding-top:16px;display:flex;justify-content:space-between;color:var(--muted);font-size:12px;gap:18px}
+dialog{position:fixed;inset:0;border:0;background:#112437e8;width:100%;height:100%;max-width:none;max-height:none;overflow:auto;margin:0;padding:0}
+dialog::backdrop{background:#13262e}
+dialog button{position:fixed;top:14px;right:14px;z-index:5;box-shadow:0 2px 12px #112c4530;color:#122938}
+dialog div{display:grid;min-height:100%;min-width:100%;width:max-content;place-items:center;cursor:zoom-out}
+dialog img{width:auto;height:auto;display:block}
+@media(min-width:1650px){#views{grid-template-columns:minmax(0,1440px) minmax(0,375px)}}
+@media(max-width:1130px){.layout{grid-template-columns:220px minmax(0,1fr)}aside{padding-inline:7px}.indexRow{font-size:12px;gap:9px}main{padding:20px}.controls{gap:16px}#views{gap:15px}}
+@media(max-width:940px){.layout{display:block;height:auto}aside{display:none}#picker{display:block;width:100%;background:white;padding:11px 14px;border:1px solid var(--line);border-radius:9px;font-size:15px;font-weight:550;margin-bottom:12px}.brand b{font-size:16px}h1{display:none}header{padding:0 16px}.heading p{margin:0}footer span+span{display:none}main{min-height:calc(100dvh - 74px);overflow:visible}.modes button{padding:7px 10px}}
+@media(max-width:790px){header{height:auto;display:grid;grid-template-columns:1fr auto;gap:14px 8px;padding-block:14px}.controls{display:contents}.modes{grid-column:1/-1;grid-row:2}.modes button{flex:1;padding:8px 5px;font-size:13px}.brand{gap:8px}.brand>span{height:32px;width:32px;border-radius:9px}.brand svg{height:20px;width:20px}.brand small{font-size:11px}.stepper{gap:2px}.page{min-width:50px;gap:4px}.stepper button{width:34px;height:36px}.shot img{max-height:none}#views{display:flex;flex-direction:column;gap:26px;justify-content:start;padding-top:18px}main{min-height:auto;padding:16px}.heading p{font-size:13px}#mobile .shot{max-width:min(100%,375px)}footer{justify-content:center;text-align:center;padding:20px 0 10px}}
+@media(max-width:380px){header{padding-inline:12px}.modes button{font-size:12px;gap:4px}.brand b{font-size:14px}.brand>span{display:none}}
+@media(max-height:600px) and (min-width:941px){main{min-height:0}#views{flex:none}.shot img{max-height:600px}}
+</style></head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3.5" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><rect x="5.6" y="2" width="12.8" height="20" rx="2.6"/><path d="M11 18.5h2"/></symbol>
+<symbol id="both" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M12 4v16"/></symbol>
+</defs></svg>
+<header>
+<div class="brand"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM10 4v16M3 9h7"/></svg></span><div><b id="title"></b><small id="revision"></small></div></div>
+<div class="controls"><div class="modes" role="group" aria-label="Режим просмотра">
+<button data-show="both"><svg aria-hidden="true"><use href="#both"/></svg>Сравнить</button>
+<button data-show="desktop"><svg aria-hidden="true"><use href="#monitor"/></svg>Компьютер</button>
+<button data-show="mobile"><svg aria-hidden="true"><use href="#phone"/></svg>Телефон</button></div>
+<div class="stepper">
+<button id="prev" aria-label="Предыдущий макет"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+<div class="page"><b id="num"></b> / <span id="total"></span></div>
+<button id="next" aria-label="Следующий макет"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+</div></div></header>
+<div class="layout"><aside><div class="jump"><select id="jump" aria-label="Перейти к разделу"><option value="">К разделу…</option></select></div><nav aria-label="Сценарии"></nav></aside>
+<main><select id="picker" aria-label="Выбрать макет"></select>
+<div class="heading" aria-live="polite"><div><h1></h1><p id="desc"></p></div></div>
+<div id="views" data-mode="both">
+<figure id="desktop"><figcaption class="viewLabel"><svg aria-hidden="true"><use href="#monitor"/></svg>Компьютер <span>1440 × 900</span></figcaption><button class="shot" aria-label="Увеличить макет для компьютера"><img alt=""></button></figure>
+<figure id="mobile"><figcaption class="viewLabel"><svg aria-hidden="true"><use href="#phone"/></svg>Телефон <span>375 × 812</span></figcaption><button class="shot" aria-label="Увеличить макет для телефона"><img alt=""></button></figure></div>
+<footer><span>Нажмите на снимок, чтобы увеличить.</span><span>Переключайте макеты клавишами ← и →</span></footer>
+</main></div>
+<dialog aria-label="Снимок в полном размере"><button aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button><div><img alt=""></div></dialog>
+<script>
+const {title,revision,frames}=__DATA__;
+document.title=title+" · "+revision;
+document.querySelector("#title").textContent=title;
+document.querySelector("#revision").textContent=revision;
+const $=q=>document.querySelector(q);
+const all=q=>[...document.querySelectorAll(q)];
+const dialog=$('dialog'),picker=$('#picker'),views=$('#views');
+let at=0;
+$('#total').textContent=frames.length;
+const fmt=i=>String(i+1).padStart(2,'0');
+let section,options;
+const jump=$('#jump');
+frames.forEach((f,i)=>{
+ if(f.group!==section){const h=document.createElement('h2');h.textContent=f.group;$('nav').append(h);section=f.group;
+ const chapter=document.createElement('option');chapter.value=i;chapter.textContent=f.group;jump.append(chapter);
+ options=document.createElement('optgroup');options.label=f.group;picker.append(options);
+ }
+ const b=document.createElement('button');b.className='indexRow';const n=document.createElement('span');n.textContent=fmt(i);
+ b.append(n,f.name);b.onclick=()=>go(i);$('nav').append(b);
+ const opt=document.createElement('option');opt.value=i;opt.textContent=fmt(i)+'   '+f.name;options.append(opt);
+});
+const size=()=>views.style.setProperty('--height',Math.max(240,views.clientHeight-64)+'px');
+const mode=m=>{
+ views.dataset.mode=m;all('[data-show]').forEach(x=>x.setAttribute('aria-pressed',String(m===x.dataset.show)));
+ requestAnimationFrame(size);
+};
+const go=i=>{
+ if(i<0||i>=frames.length)return;
+ at=i;const f=frames[i];picker.value=i;
+ $('#num').textContent=fmt(i);$('h1').textContent=f.name;$('#desc').textContent=f.desc;
+ $('#prev').disabled=i===0;$('#next').disabled=i===frames.length-1;
+ all('.indexRow').forEach((el,j)=>el.setAttribute('aria-current',String(i===j)));
+ const item=$('.indexRow[aria-current=true]'),side=$('aside');
+ if(innerWidth>940 && (item.getBoundingClientRect().top<side.getBoundingClientRect().top+67||item.getBoundingClientRect().bottom>side.getBoundingClientRect().bottom-12))item.scrollIntoView({block:'nearest'});
+ for(const key of ['desktop','mobile']){
+  const image=$('#'+key+' img');image.src=f[key];image.alt=f.name+' · '+(key==='desktop'?'компьютер':'телефон');
+ }
+ requestAnimationFrame(size);
+ if(innerWidth<=940)window.scrollTo(0,0);
+};
+all('[data-show]').forEach(x=>x.onclick=()=>mode(x.dataset.show));
+$('#prev').onclick=()=>go(at-1);$('#next').onclick=()=>go(at+1);picker.onchange=()=>go(Number(picker.value));jump.onchange=()=>{if(jump.value!=='')go(Number(jump.value));jump.value='';};
+all('.shot').forEach(b=>b.onclick=()=>{
+ const full=$('dialog img'),img=b.querySelector('img');full.src=img.src;full.alt=img.alt;dialog.showModal();
+ dialog.scrollTo(Math.max(0,(dialog.scrollWidth-dialog.clientWidth)/2),0);
+});
+dialog.onclick=()=>dialog.close();
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target===picker||e.target===jump||dialog.open)return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(at+(e.key==='ArrowRight'?1:-1))}
+});
+window.addEventListener('resize',size);new ResizeObserver(size).observe(views);
+mode(innerWidth<=790?'mobile':'both');go(0);
+</script>
+</body></html>

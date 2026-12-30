@@ -5,9 +5,10 @@ import { toDateKey } from "@shared";
 import type { PaymentCandidate } from "@shared";
 
 import * as paymentCandidatesModel from "./paymentCandidates.model";
-import type { PaymentDraft } from "./paymentDistribution.types";
 import * as paymentReceiptsModel from "./paymentReceipts.model";
+import { canRecordLessonReceipt } from "./paymentRefunds.helpers";
 import {
+  candidateRemaining,
   defaultSinglePayment,
   needsPaymentAnchorRefresh,
   preparePaymentDraft,
@@ -22,7 +23,6 @@ import { toReceivedAmountInput } from "./receivedAmount.helpers";
 
 const {
   emptyDraft,
-  emptySingle,
   $entry,
   $step,
   $studentId,
@@ -38,8 +38,6 @@ export const lessonPaymentOpened = createEvent<LessonPaymentEntry>();
 export const paymentWizardClosed = createEvent();
 export const studentChosen = createEvent<string | null>();
 export const candidateToggled = createEvent<PaymentCandidate>();
-export const singleChanged = createEvent<typeof emptySingle>();
-export const draftChanged = createEvent<PaymentDraft>();
 export const addLessonsRequested = createEvent();
 export const wizardBackRequested = createEvent();
 export const wizardContinued = createEvent<"student" | "pick">();
@@ -52,7 +50,7 @@ const reportEntryCreated = sample({
 const lessonEntryCreated = sample({
   clock: lessonPaymentOpened,
   fn: (entry): LessonPaymentEntry =>
-    Number(entry.lesson.price) > 0 ? entry : { ...entry, groupStudentId: null },
+    canRecordLessonReceipt(entry.lesson) ? entry : { ...entry, groupStudentId: null },
 });
 const wizardOpened = sample({ clock: [lessonEntryCreated, reportEntryCreated] });
 sample({ clock: wizardOpened, target: $entry });
@@ -95,37 +93,6 @@ sample({
       : [...selected, lesson],
   target: $selectedLessons,
 });
-const singleEdited = sample({
-  clock: singleChanged,
-  source: $single,
-  fn: (previous, next) => ({
-    next,
-    dateChanged: next.date !== previous.date,
-    amountChanged: next.amount !== previous.amount,
-  }),
-});
-sample({ clock: singleEdited, fn: ({ next }) => next, target: $single });
-sample({
-  clock: singleEdited,
-  source: $draft,
-  filter: (draft, { dateChanged, amountChanged }) =>
-    draft.allocations.length > 0 && (dateChanged || amountChanged),
-  fn: (draft, { next, dateChanged, amountChanged }) => ({
-    ...draft,
-    date: dateChanged ? next.date : draft.date,
-    amount: amountChanged ? next.amount : draft.amount,
-  }),
-  target: $draft,
-});
-sample({ clock: draftChanged, target: $draft });
-sample({
-  clock: draftChanged,
-  source: $selectedLessons,
-  fn: (selected, draft) =>
-    selected.filter(({ id }) => draft.allocations.some(({ lesson }) => lesson.id === id)),
-  target: $selectedLessons,
-});
-
 const studentContinued = sample({
   clock: wizardContinued,
   source: $step,
@@ -154,7 +121,8 @@ const startPicking = sample({
       state.entry &&
       state.studentId &&
       (state.step === "single" || state.step === "student") &&
-      (state.entry.kind !== "lesson" || !needsPaymentAnchorRefresh(state.entry.lesson))
+      (state.entry.kind !== "lesson" ||
+        (!state.entry.invalidated && !needsPaymentAnchorRefresh(state.entry.lesson)))
     ),
 });
 
@@ -187,8 +155,17 @@ sample({
   clock: draftEntered,
   fn: ({ draft, chosen, anchor, single }) => {
     const enteredAmount =
-      anchor && single.amount !== toReceivedAmountInput(anchor.price) ? single.amount : undefined;
-    return preparePaymentDraft(draft, chosen, single.date, enteredAmount);
+      anchor &&
+      (single.amountEdited || single.amount !== toReceivedAmountInput(candidateRemaining(anchor)))
+        ? single.amount
+        : undefined;
+    return preparePaymentDraft(
+      draft,
+      chosen,
+      single.date,
+      enteredAmount,
+      anchor ? single.taxOverride : undefined
+    );
   },
   target: $draft,
 });

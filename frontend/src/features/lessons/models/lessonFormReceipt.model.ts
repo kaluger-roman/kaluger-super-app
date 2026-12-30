@@ -1,31 +1,41 @@
-import { createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, sample } from "effector";
 
 import { canApplyLessonUpdate, lessonModel } from "@entities";
 import { extractAxiosError, lessonsApi } from "@shared";
-import type { CreatePaymentReceiptDto, Lesson, UpdateLessonDto } from "@shared";
+import type { CreatePaymentReceiptDto, Lesson } from "@shared";
 
 import { prepareSubmitData } from "./lessonForm.helpers";
-import { rebaseLessonFormData } from "./lessonFormDraft.helpers";
+import { canStageLessonReceipt, rebaseLessonFormData } from "./lessonFormDraft.helpers";
 import * as lessonFormDraftModel from "./lessonFormDraft.model";
+import { prepareEditorReceiptSave } from "./lessonFormReceipt.helpers";
+import type { LessonPaymentAttempt, SaveLessonWithReceipt } from "./lessonFormReceipt.types";
 import * as lessonsEditDialogModel from "./lessonsEditDialog.model";
-import { resolvePaymentAttempt } from "./paymentAttempt.helpers";
-import type { PaymentAttempt } from "./paymentAttempt.helpers";
 import { isPaymentReceiptConflict } from "./paymentReceiptEditor.helpers";
 import * as paymentReceiptsModel from "./paymentReceipts.model";
+import { canRecordLessonReceipt, hasLinkedPayment } from "./paymentRefunds.helpers";
 import * as paymentWizardSubmitModel from "./paymentWizardSubmit.model";
 import type { LessonFormData } from "../ui/LessonForm/LessonForm.types";
 
 const { $editingLesson, $formData, fieldChanged, formOpened } = lessonFormDraftModel;
 
-type SaveLessonWithReceipt = {
-  lesson: Lesson;
-  data: UpdateLessonDto;
-  paymentReceipt: CreatePaymentReceiptDto;
-};
-
 export const $pendingReceipt = createStore<CreatePaymentReceiptDto | null>(null);
 export const $error = createStore<string | null>(null);
-type LessonPaymentAttempt = PaymentAttempt & { sequence: number };
+const $canStageReceipt = combine(
+  $editingLesson,
+  $formData,
+  (lesson, form) => lesson !== undefined && canStageLessonReceipt(lesson, form)
+);
+export const $pendingReceiptValid = combine(
+  $pendingReceipt,
+  $canStageReceipt,
+  (receipt, compatible) => receipt === null || compatible
+);
+export const $canAddReceipt = combine(
+  $canStageReceipt,
+  $editingLesson,
+  $pendingReceipt,
+  (compatible, lesson, pending) => compatible && Boolean(lesson?.isPaid) && pending === null
+);
 const $attempt = createStore<LessonPaymentAttempt | null>(null);
 
 export const editorPaymentReset = createEvent();
@@ -57,29 +67,27 @@ const replacedPaymentDraft = sample({
   source: $pendingReceipt,
   filter: (pending, { lesson }) =>
     pending !== null &&
-    (lesson.isPaid ||
+    (!canRecordLessonReceipt(lesson) ||
       lesson.studentId !== pending.studentId ||
-      !(Number(lesson.price) > 0) ||
-      lesson.status === "CANCELLED"),
+      pending.allocations.some(
+        ({ lessonId, expectedUpdatedAt }) =>
+          lessonId === lesson.id && expectedUpdatedAt !== lesson.updatedAt
+      )),
   fn: (_, { lesson }) => lesson,
 });
 sample({ clock: replacedPaymentDraft, fn: () => null, target: [$pendingReceipt, $attempt] });
 sample({
   clock: replacedPaymentDraft,
   fn: (lesson) => {
-    if (lesson.paymentReceiptId)
-      return "Урок уже входит в поступление. Откройте его, чтобы изменить оплату.";
-    if (lesson.isPaid) return "Урок уже оплачен. Объединить оплаты можно в истории поступлений.";
-    if (!(Number(lesson.price) > 0) || lesson.status === "CANCELLED")
-      return "Этот урок больше недоступен для общей оплаты.";
-    return "Ученик этого урока изменился. Выберите уроки заново.";
+    if (!canRecordLessonReceipt(lesson)) return "Этот урок больше недоступен для новой оплаты.";
+    return "Данные урока изменились. Выберите уроки заново и проверьте остаток.";
   },
   target: $error,
 });
 
 const formPaymentChanged = sample({
   clock: fieldChanged,
-  filter: ({ field }) => field === "isPaid",
+  filter: ({ field }) => ["isPaid", "receivedAmount", "paymentDate"].includes(field),
 });
 sample({
   clock: [formOpened, formPaymentChanged],
@@ -92,16 +100,28 @@ sample({
   target: editorStudentChanged,
 });
 
-sample({
+const editorReceipt = sample({
   clock: paymentWizardSubmitModel.receiptDraftStaged,
   source: {
     lesson: $editingLesson,
     open: lessonsEditDialogModel.$isDialogOpen,
+    compatible: $canStageReceipt,
   },
-  filter: ({ lesson, open }, { lessonId, paymentReceipt }) =>
-    Boolean(open && lesson?.id === lessonId && lesson.studentId === paymentReceipt.studentId),
-  fn: (_, { paymentReceipt }) => paymentReceipt,
-  target: $pendingReceipt,
+  filter: ({ lesson, open }, { lessonId }) => Boolean(open && lesson?.id === lessonId),
+  fn: ({ lesson, compatible }, { paymentReceipt }) => ({
+    paymentReceipt,
+    compatible: compatible && lesson?.studentId === paymentReceipt.studentId,
+  }),
+});
+const acceptedReceipt = editorReceipt.filterMap(({ paymentReceipt, compatible }) =>
+  compatible ? paymentReceipt : undefined
+);
+sample({ clock: acceptedReceipt, target: $pendingReceipt });
+sample({
+  clock: editorReceipt,
+  filter: ({ compatible }) => !compatible,
+  fn: () => "Оплата урока или ученик изменились. Добавьте оплату ещё раз.",
+  target: $error,
 });
 
 const studentMismatch = sample({
@@ -124,47 +144,37 @@ sample({
     id: editingLesson.id,
     data: prepareSubmitData(formData, {
       lesson: editingLesson,
-      managedPayment: Boolean(editingLesson.paymentReceiptId),
+      managedPayment: hasLinkedPayment(editingLesson),
     }),
   }),
   target: lessonModel.updateLesson,
 });
 
-const preparedSave = sample({
+const receiptSaveRequested = sample({
   clock: lessonUpdateRequested,
   source: {
     pendingReceipt: $pendingReceipt,
     loading: saveLessonWithReceiptFx.pending,
     previous: $attempt,
   },
-  filter: ({ pendingReceipt, loading }, { formData }) =>
-    !loading && pendingReceipt !== null && pendingReceipt.studentId === formData.studentId,
-  fn: ({ pendingReceipt, previous }, { editingLesson, formData }) => {
-    const data = prepareSubmitData(formData, { lesson: editingLesson, managedPayment: true });
-    const { requestId, ...receipt } = pendingReceipt!;
-    const sequence = previous ? previous.sequence + 1 : 0;
-    const resolved = resolvePaymentAttempt(
-      { data, receipt },
-      previous,
-      sequence === 0 ? requestId : `${requestId}-${sequence}`
-    );
-    const attempt = previous && resolved === previous ? previous : { ...resolved, sequence };
-    return {
-      attempt,
-      input: {
-        lesson: editingLesson,
-        data,
-        paymentReceipt: { ...receipt, requestId: attempt.requestId },
-      },
-    };
-  },
-});
+  fn: ({ pendingReceipt, loading, previous }, { editingLesson, formData }) =>
+    !loading &&
+    pendingReceipt !== null &&
+    canStageLessonReceipt(editingLesson, formData) &&
+    pendingReceipt.studentId === (formData.withoutStudent ? null : formData.studentId)
+      ? { pendingReceipt, previous, editingLesson, formData }
+      : undefined,
+}).filterMap((request) => request);
+const preparedSave = receiptSaveRequested.map(
+  ({ pendingReceipt, previous, editingLesson, formData }) =>
+    prepareEditorReceiptSave(pendingReceipt, previous, editingLesson, formData)
+);
 
 sample({ clock: preparedSave, fn: ({ attempt }) => attempt, target: $attempt });
 sample({ clock: preparedSave, fn: ({ input }) => input, target: saveLessonWithReceiptFx });
 
 sample({
-  clock: [saveLessonWithReceiptFx, paymentWizardSubmitModel.receiptDraftStaged],
+  clock: [saveLessonWithReceiptFx, acceptedReceipt],
   fn: () => null,
   target: $error,
 });

@@ -39,6 +39,8 @@ export const createReportTutor = async () => {
     studentId: student.id,
     get,
     post: (url: string) => request(app).post(`/api${url}`).set(auth).set("X-Timezone", "UTC"),
+    put: (url: string) => request(app).put(`/api${url}`).set(auth).set("X-Timezone", "UTC"),
+    delete: (url: string) => request(app).delete(`/api${url}`).set(auth).set("X-Timezone", "UTC"),
     dispose: () => prisma.user.delete({ where: { id } }),
     history: async (query: Record<string, string>, zone = "UTC"): Promise<IncomeHistoryDto> =>
       (await get("/statistics/income-history", zone).query(query).expect(200)).body,

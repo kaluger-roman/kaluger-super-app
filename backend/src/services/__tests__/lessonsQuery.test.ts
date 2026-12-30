@@ -1,4 +1,9 @@
-import { buildLessonsWhere, parseLessonsPagination, parseLessonsQuery } from "../lessonsQuery";
+import {
+  buildLessonsWhere,
+  buildPaymentDateRange,
+  parseLessonsPagination,
+  parseLessonsQuery,
+} from "../lessonsQuery";
 
 const userId = "tutor-1";
 
@@ -85,25 +90,37 @@ describe("buildLessonsWhere", () => {
   });
 
   it("should prefer onlyUnpaid over the payment-date range", () => {
-    const where = buildLessonsWhere(userId, {
+    const params = {
       onlyUnpaid: "true",
       paymentDateFrom: "2026-03-01T00:00:00Z",
-    });
-    expect(where).toMatchObject({ isPaid: false, price: { gt: 0 } });
-    expect(where.paymentDate).toBeUndefined();
+    };
+    const where = buildLessonsWhere(userId, params);
+    expect(where).toEqual({ tutorId: userId, price: { gt: 0 } });
+    expect(buildPaymentDateRange(params)).toBeUndefined();
   });
 
-  it("should build a non-null payment-date range", () => {
-    expect(
-      buildLessonsWhere(userId, {
-        paymentDateFrom: "2026-03-01T00:00:00Z",
-        paymentDateTo: "2026-03-31T00:00:00Z",
-      }).paymentDate
-    ).toEqual({
-      not: null,
+  it("should build a non-null payment-date range across legacy payments and live allocations", () => {
+    const params = {
+      paymentDateFrom: "2026-03-01T00:00:00Z",
+      paymentDateTo: "2026-03-31T00:00:00Z",
+    };
+    const range = {
       gte: new Date("2026-03-01T00:00:00Z"),
       lte: new Date("2026-03-31T00:00:00Z"),
-    });
+    };
+    expect(buildPaymentDateRange(params)).toEqual(range);
+    expect(buildLessonsWhere(userId, params).AND).toEqual([
+      {
+        OR: [
+          { isPaid: true, paymentAllocations: { none: {} }, paymentDate: { not: null, ...range } },
+          {
+            paymentAllocations: {
+              some: { hasPaymentDate: true, receipt: { receivedAt: range } },
+            },
+          },
+        ],
+      },
+    ]);
   });
 
   it("should build the upcoming OR-clause when currentTime is provided", () => {

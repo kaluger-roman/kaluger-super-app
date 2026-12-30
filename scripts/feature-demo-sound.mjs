@@ -99,11 +99,11 @@ export const soundCuts = (take, pauses, durationMs) => {
 };
 
 export const checkDemoReview = (review, evidence, scenarioHash, sourceHash) => {
-  if (review?.status !== "passed" || review.model !== "gpt-6.1-terra" || review.effort !== "medium" ||
+  if (review?.status !== "passed" || review.model !== "gpt-6.1-terra" || review.effort !== "high" ||
       review.scenarioHash !== scenarioHash || evidence?.scenarioHash !== scenarioHash ||
       evidence.sourceHash !== sourceHash || evidence.narration?.mode !== "captions-only" ||
       typeof evidence.videoPath !== "string" || !existsSync(evidence.videoPath)) {
-    throw new Error("До Sound требуется успешная проверка сценария Terra Medium и актуальный пробный ролик с субтитрами.");
+    throw new Error("До Sound требуется успешная проверка сценария Terra High и актуальный пробный ролик с субтитрами.");
   }
 };
 
@@ -131,15 +131,17 @@ export const parseSoundArgs = (args) => {
 
 // Keep previously started recordings resumable when the default narration pace changes.
 export const loadOrCreateSoundPlan = (planPath, chapters, textHash, voiceHash) => {
-  const plan = { version: 1, textHash, voiceHash, takes: buildSoundTakes(chapters) };
+  const identity = { version: 1, textHash, voiceHash };
   if (!existsSync(planPath)) {
+    const plan = { ...identity, takes: buildSoundTakes(chapters) };
     writeFileSync(planPath, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" });
     return plan;
   }
   const saved = JSON.parse(readFileSync(planPath, "utf8"));
-  const previous = { ...plan, takes: buildSoundTakes(chapters, PREVIOUS_TIMING) };
+  const previous = { ...identity, takes: buildSoundTakes(chapters, PREVIOUS_TIMING) };
   const serialized = JSON.stringify(saved);
-  if (serialized !== JSON.stringify(plan) && serialized !== JSON.stringify(previous)) {
+  if (serialized !== JSON.stringify(previous) &&
+      serialized !== JSON.stringify({ ...identity, takes: buildSoundTakes(chapters) })) {
     throw new Error("План озвучки отличается от сохранённой версии.");
   }
   return saved;

@@ -14,6 +14,9 @@ type ReceiptRevisionInput = {
     lessonId: string | null;
     amount: Money;
     sourcePaymentDate?: Date | null;
+    hasPaymentDate?: boolean;
+    isTaxExempt?: boolean;
+    taxIndependent?: boolean;
     lesson: { updatedAt: Date } | null;
   }[];
 };
@@ -38,12 +41,15 @@ export const makePaymentReceiptRevision = ({
         refundRevision,
         updatedAt,
         allocations
-          .map(({ id: allocationId, lessonId, amount: share, sourcePaymentDate, lesson }) => [
-            allocationId,
-            lessonId,
-            share.toString(),
-            sourcePaymentDate ?? null,
-            lesson?.updatedAt,
+          .map((share) => [
+            share.id,
+            share.lessonId,
+            share.amount.toString(),
+            share.sourcePaymentDate ?? null,
+            share.hasPaymentDate,
+            share.isTaxExempt,
+            share.taxIndependent,
+            share.lesson?.updatedAt,
           ])
           .sort(([a], [b]) => String(a).localeCompare(String(b))),
       ])

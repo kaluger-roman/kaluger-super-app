@@ -37,6 +37,8 @@ export type UpdateLessonDto = Omit<
   // silently stay set when isPaid flips to false.
   paymentDate?: Date | null;
   receivedAmount?: number;
+  expectedPaymentUpdatedAt?: string;
+  paymentRemainderExpected?: boolean;
   isHomeworkSentByTeacher?: boolean;
   grade?: number;
   status?: "SCHEDULED" | "COMPLETED" | "CANCELLED" | "RESCHEDULED" | "IN_PROGRESS";
@@ -59,6 +61,7 @@ export type CommissionLessonInput = {
   receivedAmount: number | null;
   status: LessonStatus;
   isPaid: boolean;
+  paymentAllocations?: { id: string; amount: number; paymentDate: Date | null }[];
 };
 
 export type AllocateCommissionInput = {
@@ -70,6 +73,7 @@ export type CommissionAllocation = {
   repaid: number;
   remaining: number;
   creditByLessonId: Map<string, CommissionCredit>;
+  creditByAllocationId: Map<string, CommissionCredit>;
 };
 
 export type ShiftResult = {

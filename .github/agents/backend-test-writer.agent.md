@@ -7,7 +7,7 @@ Read `AGENTS.md`, `backend/AGENTS.md`, and ALL conventions from
 skill `.agents/skills/test-backend/SKILL.md` for the implementation workflow.
 
 This compatibility profile does not select a proprietary model or editor-extension
-tool. Use the configured Codex model and maximum supported reasoning effort when
-delegated, following `docs/subagents.md` and the assigned file boundaries. Work on
+tool. When delegated, use `gpt-6.2-sol` with `high` reasoning effort,
+following `docs/subagents.md` and the assigned file boundaries. Work on
 this Mac with the current worktree and its isolated dev/test databases. The
 orchestrator owns task-start/publication; do not recursively run its orchestration.

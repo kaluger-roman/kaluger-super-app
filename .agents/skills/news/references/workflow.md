@@ -55,8 +55,8 @@ Version filenames may contain letters, digits, dots, underscores and hyphens onl
 8. **Optional video attachment.** If the user asks to include a demo, use its reviewed
    local MP4 from `$feature-demo` (or from a requested auto-feature demo). Ensure it uses
    fictional data, includes readable captions and has no secrets or personal data.
-   Choose a unique lowercase filename like `046-news-video.mp4` (letters, digits,
-   `_`, `-` and `.mp4` only). Supply `--video "046-news-video.mp4"` to the generator
+   Choose a unique lowercase filename like `048-news-video.mp4` (letters, digits,
+   `_`, `-` and `.mp4` only). Supply `--video "048-news-video.mp4"` to the generator
    or, for an explicitly requested attachment to an existing local news JSON, add
    only `videoFile` to that file after verifying its version. Stage the reviewed copy
    in the local QA catalog `.qa/news-videos/` if demonstrating the news locally.

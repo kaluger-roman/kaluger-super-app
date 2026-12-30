@@ -5,8 +5,8 @@ import { StudentTaxRuleError } from "../../utils";
 import { automaticLessonTax, toStudentTaxRuleMode } from "../lessonTax";
 import { TAX_RULE_LESSON_BATCH_SIZE, TAX_RULE_LESSON_SELECT } from "./studentTaxRule.constants";
 import {
+  affectedPaymentKeys,
   canSelectTaxRuleLesson,
-  positivePaymentKey,
   requireTaxRuleStudent,
   taxRuleConflict,
   toTaxRuleLesson,
@@ -21,6 +21,7 @@ const verifySelection = async (
   const revisions = new Map(command.lessons.map(({ id, revision }) => [id, revision]));
   const ids = [...revisions.keys()].sort();
   const changedLessonIds: string[] = [];
+  let latestChangedLessonTime = 0;
   const affectedPayments = new Set<string>();
 
   for (let offset = 0; offset < ids.length; offset += TAX_RULE_LESSON_BATCH_SIZE) {
@@ -43,9 +44,13 @@ const verifySelection = async (
       }
 
       const modeChanges = lesson.tax.mode !== command.taxRule;
-      if (modeChanges || lesson.tax.source !== "automatic") changedLessonIds.push(lesson.id);
-      const payment = modeChanges ? positivePaymentKey(lesson) : null;
-      if (payment) affectedPayments.add(payment);
+      if (modeChanges || lesson.tax.source !== "automatic") {
+        changedLessonIds.push(lesson.id);
+        latestChangedLessonTime = Math.max(latestChangedLessonTime, row.updatedAt.getTime());
+      }
+      if (modeChanges) {
+        for (const payment of affectedPaymentKeys(lesson)) affectedPayments.add(payment);
+      }
     }
   }
 
@@ -56,7 +61,7 @@ const verifySelection = async (
   ) {
     throw taxRuleConflict();
   }
-  return { changedLessonIds, affectedPaymentCount };
+  return { changedLessonIds, affectedPaymentCount, latestChangedLessonTime };
 };
 
 export const applyStudentTaxRule = (
@@ -72,14 +77,19 @@ export const applyStudentTaxRule = (
       throw new StudentTaxRuleError(400, "Выберите новый налоговый режим");
     }
 
-    const changes = await verifySelection(tx, tutorId, studentId, command);
+    const { latestChangedLessonTime, ...changes } = await verifySelection(
+      tx,
+      tutorId,
+      studentId,
+      command
+    );
     const result = await tx.student.updateMany({
       where: { id: studentId, tutorId, taxRuleRevision: current.taxRuleRevision },
       data: { taxRule, taxRuleRevision: { increment: 1 } },
     });
     if (result.count !== 1) throw taxRuleConflict();
 
-    const updatedAt = new Date();
+    const updatedAt = new Date(Math.max(Date.now(), latestChangedLessonTime + 1));
     for (
       let offset = 0;
       offset < changes.changedLessonIds.length;

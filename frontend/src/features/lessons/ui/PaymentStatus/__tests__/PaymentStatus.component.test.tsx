@@ -1,14 +1,14 @@
 import { ThemeProvider } from "@mui/material";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { allSettled, createWatch, fork } from "effector";
+import { createWatch, fork } from "effector";
 import { Provider } from "effector-react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { lessonModel } from "@entities";
 import { lessonListLoadHandlers } from "@entities/lesson/testSeams.helpers";
 import type { Lesson } from "@shared";
-import { theme } from "@shared";
+import { notificationsModel, theme } from "@shared";
 
 import { lessonPaymentChanged } from "../../../models/lessonActions.model";
 import { LessonPaymentDialog } from "../../LessonPaymentDialog";
@@ -236,16 +236,15 @@ describe("PaymentStatus Component", () => {
       const scope = fork();
       const mockOnPaymentChange = vi.fn();
 
-      await allSettled(paymentStatusModel.confirmDialogOpened, {
-        scope,
-        params: { isPaid: false, price: 2000 },
-      });
-
       renderWithTheme(
-        <PaymentStatus lesson={mockLesson} onPaymentChange={mockOnPaymentChange} />,
+        <PaymentStatus
+          lesson={{ ...mockLesson, isPaid: true, receivedAmount: 2000 }}
+          onPaymentChange={mockOnPaymentChange}
+        />,
         scope
       );
 
+      await userEvent.click(screen.getByRole("checkbox"));
       const confirmButton = screen.getByRole("button", { name: /подтвердить/i });
       await userEvent.click(confirmButton);
 
@@ -283,7 +282,13 @@ describe("PaymentStatus Component", () => {
       await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
 
       expect(payloads).toEqual([
-        { lessonId: "lesson-1", isPaid: true, paymentDate: "2026-02-15", receivedAmount: 1800 },
+        {
+          lessonId: "lesson-1",
+          isPaid: true,
+          paymentDate: "2026-02-15",
+          receivedAmount: 1800,
+          expectedPaymentUpdatedAt: mockLesson.updatedAt,
+        },
       ]);
       expect(scope.getState(paymentStatusModel.$isOpen)).toBe(false);
     });
@@ -316,8 +321,75 @@ describe("PaymentStatus Component", () => {
       expect(screen.queryByLabelText(/получено/i)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
       expect(payloads).toEqual([
-        { lessonId: "lesson-1", isPaid: false, paymentDate: undefined, receivedAmount: undefined },
+        {
+          lessonId: "lesson-1",
+          isPaid: false,
+          paymentDate: undefined,
+          receivedAmount: undefined,
+          expectedPaymentUpdatedAt: mockLesson.updatedAt,
+        },
       ]);
+    });
+
+    it("keeps the version of the payment confirmed in the open dialog", async () => {
+      const scope = createLessonUpdateScope();
+      const payments = capturePayments(scope);
+      const lesson = { ...mockLesson, isPaid: true, receivedAmount: 700 };
+      const status = (value: Lesson) => (
+        <Provider value={scope}>
+          <ThemeProvider theme={theme}>
+            <PaymentStatus lesson={value} />
+            <LessonPaymentDialog />
+          </ThemeProvider>
+        </Provider>
+      );
+      const { rerender } = render(status(lesson));
+      await toggleSwitch();
+      rerender(status({ ...lesson, receivedAmount: 800, updatedAt: "2026-01-02T00:00:00.000Z" }));
+      await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
+      expect(payments).toEqual([
+        {
+          lessonId: lesson.id,
+          isPaid: false,
+          paymentDate: undefined,
+          receivedAmount: undefined,
+          expectedPaymentUpdatedAt: lesson.updatedAt,
+        },
+      ]);
+    });
+
+    it("requires a new confirmation when an edited lesson's payment changes", async () => {
+      const scope = fork();
+      const onPaymentChange = vi.fn();
+      const notify = vi.fn();
+      createWatch({ unit: notificationsModel.showWarningEvent, scope, fn: notify });
+      const lesson = { ...mockLesson, isPaid: true, receivedAmount: 700 };
+      const status = (value: Lesson) => (
+        <Provider value={scope}>
+          <ThemeProvider theme={theme}>
+            <PaymentStatus lesson={value} onPaymentChange={onPaymentChange} />
+          </ThemeProvider>
+        </Provider>
+      );
+
+      const { rerender } = render(status(lesson));
+      await toggleSwitch();
+      rerender(status({ ...lesson, receivedAmount: 800, updatedAt: "2026-01-02T00:00:00.000Z" }));
+      await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
+
+      expect(onPaymentChange).not.toHaveBeenCalled();
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        "Оплата урока изменилась. Проверьте сумму и подтвердите ещё раз."
+      );
+
+      await userEvent.click(await screen.findByRole("checkbox"));
+      await userEvent.click(screen.getByRole("button", { name: /подтвердить/i }));
+      expect(onPaymentChange).toHaveBeenCalledExactlyOnceWith(
+        lesson.id,
+        false,
+        undefined,
+        undefined
+      );
     });
 
     it("should pass the received amount to onPaymentChange as the fourth argument", async () => {

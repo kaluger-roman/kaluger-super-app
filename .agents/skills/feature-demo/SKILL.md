@@ -1,6 +1,6 @@
 ---
 name: feature-demo
-description: "Create a requested guided overview video of existing Super App functionality on a local QA build with Terra Medium, reviewed Russian Sound narration, captions and chapter timecodes."
+description: "Create a requested guided overview video of existing Super App functionality on a local QA build with Terra High, reviewed Russian Sound narration, captions and chapter timecodes."
 ---
 
 # Обзорный ролик приложения
@@ -15,7 +15,7 @@ description: "Create a requested guided overview video of existing Super App fun
 CLI-команды используют `--standalone`. Для вызова из auto-feature процедура та же,
 а артефакты сохраняются в согласованном каталоге фичи.
 
-Основной агент запускает одного worker GPT-6.1 Terra Medium для подготовки и
+Основной агент запускает одного worker GPT-6.1 Terra High для подготовки и
 проверки сценария. После проверки продолжает его для Sound и записи видео. При
 повторном запросе использовать актуальные проверенные артефакты. Сохранить
 локальный MP4 и HTML-плеер, сообщить таймкоды и существенные ограничения.

@@ -5,7 +5,7 @@ import { ExpandLess, ExpandMore } from "@mui/icons-material";
 import { Box, Checkbox, Chip, Typography } from "@mui/material";
 import { useUnit } from "effector-react";
 
-import { paymentReceiptsModel, RefundConfirmation } from "@features";
+import { paymentReceiptsModel, RefundAction } from "@features";
 import { formatCurrency, formatDay, isPaymentDateMissing, pluralize } from "@shared";
 import type { IncomeHistoryItem } from "@shared";
 
@@ -41,7 +41,7 @@ export const PaymentHistoryEntry: FC<PaymentHistoryEntryProps> = ({ entry, date 
 
   const name = getIncomeHistoryItemName(entry);
   const amount = formatCurrency(entry.receivedAmount, { withKopecks: true });
-  const hint = selecting ? getMergeSelectionHint(entry, selection[0]?.entry.studentId) : undefined;
+  const hint = selecting ? getMergeSelectionHint(entry, selection) : undefined;
   const key = getIncomeHistoryItemKey(entry);
   const selected = selection?.some(({ entry: item }) => getIncomeHistoryItemKey(item) === key);
   const label =
@@ -105,7 +105,7 @@ export const PaymentHistoryEntry: FC<PaymentHistoryEntryProps> = ({ entry, date 
         </Styled.ReceiptButton>
       </Styled.Header>
       {entry.kind === "receipt" && !selecting && (
-        <RefundConfirmation location="history" id={entry.id} />
+        <RefundAction location="history" payment={entry} />
       )}
       {entry.kind === "receipt" && !selecting && expanded && (
         <Styled.Breakdown id={breakdownId}>

@@ -15,6 +15,18 @@ export type CommissionCredit = {
   state: CommissionCreditState;
 };
 
+export type LessonPaymentAllocation = {
+  allocationId: string;
+  receiptId: string;
+  amount: number;
+  refundedAmount: number;
+  paymentDate: string | null;
+  isTaxExempt: boolean;
+  taxIndependent: boolean;
+  isStandalone: boolean;
+  refundRevision: number;
+};
+
 export type Lesson = {
   id: string;
   subject: Subject;
@@ -30,6 +42,8 @@ export type Lesson = {
   paymentDate?: string;
   paymentReceiptId?: string | null;
   paymentReceiptStandalone?: boolean;
+  paymentAllocations?: LessonPaymentAllocation[];
+  paymentRemainderExpected?: boolean;
   isTaxExempt?: boolean;
   tax?: LessonTaxSavedMode;
   // The client may know the tax change before reloading the rest of the lesson.
@@ -103,6 +117,8 @@ export type UpdateLessonDto = Partial<
     isPaid?: boolean;
     paymentDate?: string;
     receivedAmount?: number;
+    expectedPaymentUpdatedAt?: string;
+    paymentRemainderExpected?: boolean;
     isHomeworkSentByTeacher?: boolean;
     grade?: number;
     status?: LessonStatus;
@@ -117,14 +133,28 @@ type NextLesson = {
   nextLessonStudentName: string;
 };
 
+type CancellationPayment = { receiptId: string; amount: number; date: string | null };
+
 export type RefundCancellationInfo = {
   kind: "refund";
   revision: string;
   receivedAmount: number;
   refundedAmount: number;
   remainingAmount: number;
+  payments?: CancellationPayment[];
+  nextLesson: NextLesson | null;
+};
+
+export type MultiplePaymentCancellationInfo = {
+  kind: "multiple";
+  revision: string;
+  receivedAmount: number;
+  payments: CancellationPayment[];
   nextLesson: NextLesson | null;
 };
 
 export type LessonCancellationInfo =
-  (NextLesson & { transferAmount: number; transferDate: string }) | RefundCancellationInfo | null;
+  | (NextLesson & { transferAmount: number; transferDate: string })
+  | RefundCancellationInfo
+  | MultiplePaymentCancellationInfo
+  | null;

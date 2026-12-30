@@ -12,6 +12,7 @@ type TaxExemptSwitchProps = {
   onChange: (checked: boolean) => void;
   disabled?: boolean;
   hint?: string;
+  label?: string;
 };
 
 export const TaxExemptSwitch: FC<TaxExemptSwitchProps> = ({
@@ -19,6 +20,7 @@ export const TaxExemptSwitch: FC<TaxExemptSwitchProps> = ({
   onChange,
   disabled = false,
   hint,
+  label = TAX_EXEMPT_LABEL,
 }) => {
   const hintId = useId();
 
@@ -37,7 +39,7 @@ export const TaxExemptSwitch: FC<TaxExemptSwitchProps> = ({
             }}
           />
         }
-        label={TAX_EXEMPT_LABEL}
+        label={label}
       />
       {hint ? <Styled.Hint id={hintId}>{hint}</Styled.Hint> : null}
     </Box>

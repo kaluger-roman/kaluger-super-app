@@ -19,3 +19,20 @@ export const AmountRow = styled(Box)(({ theme }) => ({
 }));
 
 export const Value = styled(Typography)({ fontWeight: 700, whiteSpace: "nowrap" });
+
+export const Allocations = styled("ul")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(0.75),
+  margin: 0,
+  padding: 0,
+  listStyle: "none",
+}));
+
+export const Allocation = styled("li")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(0.5),
+  padding: theme.spacing(1),
+  border: `1px solid ${theme.palette.divider}`,
+  borderRadius: theme.shape.borderRadius,
+  background: theme.palette.background.paper,
+}));

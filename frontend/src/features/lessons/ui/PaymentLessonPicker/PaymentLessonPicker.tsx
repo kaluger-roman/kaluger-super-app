@@ -18,6 +18,7 @@ type PaymentLessonPickerProps = {
   currentLesson?: PaymentCandidate;
   referenceDate: string;
   selectedIds: string[];
+  unavailableIds?: string[];
   selectedLabel: string;
   selectedTotal: number;
   onToggle: (lesson: PaymentCandidate) => void;
@@ -28,6 +29,7 @@ export const PaymentLessonPicker: FC<PaymentLessonPickerProps> = ({
   currentLesson,
   referenceDate,
   selectedIds,
+  unavailableIds = [],
   selectedLabel,
   selectedTotal,
   onToggle,
@@ -109,6 +111,7 @@ export const PaymentLessonPicker: FC<PaymentLessonPickerProps> = ({
                   key={lesson.id}
                   lesson={toPaymentLesson(lesson)}
                   checked={selectedIds.includes(lesson.id)}
+                  unavailable={unavailableIds.includes(lesson.id)}
                   showYear={toDateKey(lesson.startTime).slice(0, 4) !== currentYear}
                   onToggle={() => onToggle(lesson)}
                 />

@@ -20,6 +20,7 @@ import * as lessonFormReceiptModel from "../lessonFormReceipt.model";
 import * as lessonsEditDialogModel from "../lessonsEditDialog.model";
 import "../lessonsNotifications.model";
 import * as paymentReceiptsModel from "../paymentReceipts.model";
+import * as paymentWizardModel from "../paymentWizard.model";
 import * as paymentWizardSubmitModel from "../paymentWizardSubmit.model";
 
 vi.mock("@shared", async () => {
@@ -612,6 +613,131 @@ describe("lesson form and receipt", () => {
     return { lesson, scope };
   };
 
+  it("сохраняет отдельную доплату за пробный урок только при сохранении его редактора", async () => {
+    const lesson = createMockLesson({
+      studentId: null,
+      prospectName: "Аня",
+      isPaid: true,
+      price: 1000,
+      receivedAmount: 200,
+      paymentRemainderExpected: true,
+    });
+    const create = vi.fn();
+    const scope = fork({ handlers: [[paymentReceiptsModel.createReceiptFx, create]] });
+    await allSettled(lessonsEditDialogModel.dialogOpened, { scope, params: lesson });
+    await allSettled(formOpened, { scope, params: { lesson, open: true } });
+    await allSettled(paymentWizardModel.lessonPaymentOpened, {
+      scope,
+      params: { kind: "lesson", lesson, groupStudentId: null, deferReceipt: true },
+    });
+    await allSettled(paymentWizardSubmitModel.singlePaymentSubmitted, { scope, params: "topup" });
+    expect(create).not.toHaveBeenCalled();
+    expect(lessonsApi.updateWithReceipt).not.toHaveBeenCalled();
+    expect(scope.getState(lessonFormReceiptModel.$pendingReceipt)).toMatchObject({
+      studentId: null,
+      standalone: true,
+      amountKopecks: 80000,
+    });
+    vi.mocked(lessonsApi.updateWithReceipt).mockResolvedValue({
+      message: "",
+      lesson: { ...lesson, paymentReceiptId: null, receivedAmount: 1000 },
+      paymentReceipt: { receiptId: "topup", affectedLessonIds: [] },
+    });
+    await allSettled(formSubmitted, { scope });
+    expect(lessonsApi.update).not.toHaveBeenCalled();
+    expect(lessonsApi.updateWithReceipt).toHaveBeenCalledOnce();
+    const [, data, receiptInput] = vi.mocked(lessonsApi.updateWithReceipt).mock.calls[0];
+    expect(data).not.toHaveProperty("isPaid");
+    expect(data).not.toHaveProperty("receivedAmount");
+    expect(receiptInput).toMatchObject({
+      studentId: null,
+      standalone: true,
+      amountKopecks: 80000,
+      allocations: [{ lessonId: lesson.id, amountKopecks: 80000 }],
+    });
+  });
+
+  it("уточняет ожидание остатка нескольких долей без изменения фактической оплаты", async () => {
+    const allocation = {
+      allocationId: "a",
+      receiptId: "r1",
+      amount: 200,
+      refundedAmount: 0,
+      paymentDate: null,
+      isTaxExempt: false,
+      taxIndependent: true,
+      isStandalone: true,
+      refundRevision: 0,
+    };
+    const lesson = createMockLesson({
+      isPaid: true,
+      price: 1000,
+      receivedAmount: 500,
+      paymentReceiptId: null,
+      paymentRemainderExpected: true,
+      paymentAllocations: [
+        allocation,
+        { ...allocation, allocationId: "b", receiptId: "r2", amount: 300 },
+      ],
+    });
+    const scope = fork();
+    await allSettled(formOpened, { scope, params: { lesson, open: true } });
+    await allSettled(fieldChanged, {
+      scope,
+      params: { field: "paymentRemainderExpected", value: false },
+    });
+    vi.mocked(lessonsApi.update).mockResolvedValue({ ...lesson, paymentRemainderExpected: false });
+    await allSettled(formSubmitted, { scope });
+    const [, data] = vi.mocked(lessonsApi.update).mock.calls[0];
+    expect(data).toMatchObject({
+      paymentRemainderExpected: false,
+      expectedPaymentUpdatedAt: lesson.updatedAt,
+    });
+    expect(data).not.toHaveProperty("isPaid");
+    expect(data).not.toHaveProperty("receivedAmount");
+  });
+
+  it("retains a staged top-up while a price edit temporarily closes the remainder", async () => {
+    const lesson = createMockLesson({ isPaid: true, price: 1000, receivedAmount: 700 });
+    const scope = fork();
+    await allSettled(lessonsEditDialogModel.dialogOpened, { scope, params: lesson });
+    await allSettled(formOpened, { scope, params: { lesson, open: true } });
+    const topup = {
+      ...receipt,
+      amountKopecks: 10000,
+      standalone: true,
+      allocations: [
+        { lessonId: lesson.id, expectedUpdatedAt: lesson.updatedAt, amountKopecks: 10000 },
+      ],
+    };
+    await allSettled(paymentWizardSubmitModel.receiptDraftStaged, {
+      scope,
+      params: { lessonId: lesson.id, paymentReceipt: topup },
+    });
+    for (const price of ["0", "700"]) {
+      await allSettled(fieldChanged, { scope, params: { field: "price", value: price } });
+      expect(scope.getState($canSubmit)).toBe(false);
+      expect(scope.getState(lessonFormReceiptModel.$pendingReceipt)).toEqual(topup);
+      await allSettled(formSubmitted, { scope });
+      expect(lessonsApi.updateWithReceipt).not.toHaveBeenCalled();
+      expect(lessonsApi.update).not.toHaveBeenCalled();
+    }
+    await allSettled(fieldChanged, { scope, params: { field: "price", value: "900" } });
+    expect(scope.getState($canSubmit)).toBe(true);
+    expect(scope.getState(lessonFormReceiptModel.$pendingReceipt)).toEqual(topup);
+    vi.mocked(lessonsApi.updateWithReceipt).mockResolvedValue({
+      message: "",
+      lesson: { ...lesson, price: 900, receivedAmount: 800 },
+      paymentReceipt: { receiptId: "topup", affectedLessonIds: [] },
+    });
+    await allSettled(formSubmitted, { scope });
+    expect(lessonsApi.updateWithReceipt).toHaveBeenCalledWith(
+      lesson.id,
+      expect.objectContaining({ price: 900 }),
+      topup
+    );
+  });
+
   it("отправляет изменения урока и распределение одним запросом только по сохранению", async () => {
     const { lesson, scope } = await setUpEditor();
     expect(lessonsApi.updateWithReceipt).not.toHaveBeenCalled();
@@ -681,6 +807,17 @@ describe("lesson form and receipt", () => {
     });
 
     expect(scope.getState(lessonFormReceiptModel.$pendingReceipt)).toEqual(newPayment);
+  });
+
+  it("rejects a receipt staged after the local payment was changed", async () => {
+    const { lesson, scope } = await setUpEditor();
+    await allSettled(fieldChanged, { scope, params: { field: "isPaid", value: true } });
+    await allSettled(paymentWizardSubmitModel.receiptDraftStaged, {
+      scope,
+      params: { lessonId: lesson.id, paymentReceipt: receipt },
+    });
+    expect(scope.getState(lessonFormReceiptModel.$pendingReceipt)).toBeNull();
+    expect(scope.getState(lessonFormReceiptModel.$error)).toContain("Добавьте оплату ещё раз");
   });
 
   it("показывает конфликт расписания без повторного подбора уроков", async () => {

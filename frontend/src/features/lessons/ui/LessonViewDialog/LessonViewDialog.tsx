@@ -15,7 +15,12 @@ import {
 import { LessonDetails } from "./LessonDetails";
 import { LessonDialogActions } from "./LessonDialogActions";
 import * as Styled from "./LessonViewDialog.styled";
-import { lessonsModel, paymentRefundsModel, lessonBalance } from "../../models";
+import {
+  lessonsModel,
+  paymentRefundsModel,
+  lessonBalance,
+  hasMultipleLessonPayments,
+} from "../../models";
 import { RefundConfirmation } from "../PaymentRefund";
 
 export const LessonViewDialog: FC = () => {
@@ -71,7 +76,7 @@ export const LessonViewDialog: FC = () => {
       <Styled.ActionsBox $isMobile={isMobile}>
         <LessonDialogActions
           onClose={close}
-          onRefund={retained > 0 ? openRefund : undefined}
+          onRefund={retained > 0 && !hasMultipleLessonPayments(lesson) ? openRefund : undefined}
           lesson={lesson}
           isMobile={isMobile}
           closeButtonRef={closeButtonRef}

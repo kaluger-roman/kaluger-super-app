@@ -1,6 +1,7 @@
 import type {
   Lesson,
   CreateLessonDto,
+  CreatePaymentReceiptDto,
   LessonTaxMode,
   LessonTaxSavedMode,
   Student,
@@ -8,21 +9,22 @@ import type {
 } from "@shared";
 import { toDateKey } from "@shared";
 
+import { hasLinkedPayment, lessonBalance } from "./paymentRefunds.helpers";
 import {
   parseReceivedAmount,
+  roundLessonPrice,
   toReceivedAmountInput,
   validateReceivedAmount,
 } from "./receivedAmount.helpers";
 import type { LessonFormData } from "../ui/LessonForm/LessonForm.types";
 
-export const isStudentChangeRestrictedByPayment = (lesson?: Lesson): boolean =>
-  Boolean(
-    lesson?.paymentReceiptId &&
-    !(
-      lesson.paymentReceiptStandalone === true &&
-      (!lesson.studentId || lesson.refundedAmount === 0)
-    )
-  );
+export const isStudentChangeRestrictedByPayment = (lesson?: Lesson): boolean => {
+  if (!lesson || !hasLinkedPayment(lesson)) return false;
+  const allStandalone = lesson.paymentAllocations?.length
+    ? lesson.paymentAllocations.every(({ isStandalone }) => isStandalone)
+    : lesson.paymentReceiptStandalone === true;
+  return !allStandalone || Boolean(lesson.studentId && (lesson.refundedAmount ?? 0) > 0);
+};
 
 export const prepareFormData = (lesson?: Lesson): LessonFormData => {
   if (lesson) {
@@ -91,11 +93,17 @@ export const resolveLessonInheritedTaxMode = (
 export const getSavedLessonTax = (lesson: Lesson): LessonTaxSavedMode =>
   lesson.tax ?? { mode: lesson.isTaxExempt ? "withoutTax" : "withTax", source: "legacy" };
 
-export const getFormReceivedAmountError = (formData: LessonFormData): string | null =>
-  formData.isPaid ? validateReceivedAmount(formData.receivedAmount) : null;
+export const getFormReceivedAmountError = (
+  formData: LessonFormData,
+  lesson?: Lesson
+): string | null =>
+  formData.isPaid && !hasLinkedPayment(lesson)
+    ? validateReceivedAmount(formData.receivedAmount)
+    : null;
 
 export const validateFormData = (
-  formData: LessonFormData
+  formData: LessonFormData,
+  lesson?: Lesson
 ): { isValid: boolean; errors: Record<string, string> } => {
   const errors: Record<string, string> = {};
 
@@ -115,7 +123,7 @@ export const validateFormData = (
     errors.price = "Цена должна быть положительным числом";
   }
 
-  const receivedAmountError = getFormReceivedAmountError(formData);
+  const receivedAmountError = getFormReceivedAmountError(formData, lesson);
   if (receivedAmountError) {
     errors.receivedAmount = receivedAmountError;
   }
@@ -126,9 +134,9 @@ export const validateFormData = (
   };
 };
 
-export const canSubmitLessonForm = (formData: LessonFormData): boolean =>
+export const canSubmitLessonForm = (formData: LessonFormData, lesson?: Lesson): boolean =>
   (formData.withoutStudent ? Boolean(formData.prospectName.trim()) : Boolean(formData.studentId)) &&
-  getFormReceivedAmountError(formData) === null;
+  getFormReceivedAmountError(formData, lesson) === null;
 
 export const applyWithoutStudentRules = (
   formData: LessonFormData,
@@ -158,6 +166,67 @@ export const applyWithoutStudentRules = (
   };
 };
 
+export const getLessonWithFormPayment = (
+  lesson: Lesson,
+  formData: LessonFormData,
+  pendingReceipt?: CreatePaymentReceiptDto | null
+): Lesson => {
+  const candidatePrice = Number(formData.price);
+  const price =
+    formData.price && Number.isFinite(candidatePrice) && candidatePrice >= 0
+      ? roundLessonPrice(candidatePrice)
+      : lesson.price;
+  const amount =
+    validateReceivedAmount(formData.receivedAmount) === null
+      ? parseReceivedAmount(formData.receivedAmount)
+      : lesson.receivedAmount;
+  const base = hasLinkedPayment(lesson)
+    ? { ...lesson, price }
+    : {
+        ...lesson,
+        price,
+        isPaid: formData.isPaid,
+        paymentDate: formData.paymentDate,
+        receivedAmount: formData.isPaid ? amount : null,
+      };
+  const share = pendingReceipt?.allocations.find(({ lessonId }) => lessonId === lesson.id);
+  if (!share) return base;
+  const received = base.isPaid ? (base.receivedAmount ?? base.price ?? 0) : 0;
+  return {
+    ...base,
+    isPaid: true,
+    receivedAmount: (Math.round(received * 100) + share.amountKopecks) / 100,
+  };
+};
+
+export const getFormRemainderExpectation = (
+  lesson: Lesson,
+  formData: LessonFormData,
+  pendingReceipt?: CreatePaymentReceiptDto | null
+): boolean => {
+  if (formData.paymentRemainderExpected !== undefined) return formData.paymentRemainderExpected;
+  const before = lessonBalance(lesson);
+  const projected = lessonBalance(getLessonWithFormPayment(lesson, formData, pendingReceipt));
+  const changedPayment = !lesson.isPaid || before.retained !== projected.retained;
+  const reopenedByPrice = hasPriceChanged(lesson, formData) && before.remaining === 0;
+  return Boolean(lesson.paymentRemainderExpected || changedPayment || reopenedByPrice);
+};
+
+const prepareRemainderExpectation = (
+  formData: LessonFormData,
+  lesson?: Lesson,
+  pendingReceipt?: CreatePaymentReceiptDto | null
+) => {
+  if (!lesson || typeof formData.paymentRemainderExpected !== "boolean") return {};
+  const projected = getLessonWithFormPayment(lesson, formData, pendingReceipt);
+  return projected.isPaid && lessonBalance(projected).remaining > 0
+    ? {
+        paymentRemainderExpected: formData.paymentRemainderExpected,
+        ...(!pendingReceipt && { expectedPaymentUpdatedAt: lesson.updatedAt }),
+      }
+    : {};
+};
+
 const preparePaymentUpdate = (formData: LessonFormData, lesson?: Lesson) => {
   const { isPaid, paymentDate } = formData;
   const initial = lesson ? prepareFormData(lesson) : null;
@@ -165,8 +234,9 @@ const preparePaymentUpdate = (formData: LessonFormData, lesson?: Lesson) => {
   const dateChanged = Boolean(paymentDate && paymentDate !== initial?.paymentDate);
   const amountChanged =
     isPaid && (!initial?.isPaid || receivedAmount !== parseReceivedAmount(initial.receivedAmount));
+  const changed = isPaid !== initial?.isPaid || dateChanged || amountChanged;
   return {
-    ...((isPaid !== initial?.isPaid || dateChanged || amountChanged) && { isPaid }),
+    ...(changed && { isPaid, ...(lesson && { expectedPaymentUpdatedAt: lesson.updatedAt }) }),
     ...(paymentDate && dateChanged && { paymentDate: new Date(paymentDate).toISOString() }),
     ...(amountChanged && { receivedAmount }),
   };
@@ -174,7 +244,15 @@ const preparePaymentUpdate = (formData: LessonFormData, lesson?: Lesson) => {
 
 export const prepareSubmitData = (
   formData: LessonFormData,
-  { lesson, managedPayment = false }: { lesson?: Lesson; managedPayment?: boolean } = {}
+  {
+    lesson,
+    managedPayment = false,
+    pendingReceipt,
+  }: {
+    lesson?: Lesson;
+    managedPayment?: boolean;
+    pendingReceipt?: CreatePaymentReceiptDto | null;
+  } = {}
 ): UpdateLessonDto => ({
   subject: formData.subject as CreateLessonDto["subject"],
   lessonType: formData.lessonType as CreateLessonDto["lessonType"],
@@ -207,7 +285,8 @@ export const prepareSubmitData = (
     (formData.taxChoice !== "inherited" || (!formData.withoutStudent && formData.studentId)) && {
       taxChoice: formData.taxChoice,
     }),
-  ...(!managedPayment && preparePaymentUpdate(formData, lesson)),
+  ...(!managedPayment && !hasLinkedPayment(lesson) && preparePaymentUpdate(formData, lesson)),
+  ...prepareRemainderExpectation(formData, lesson, pendingReceipt),
 });
 
 export const hasTimeChanged = (lesson: Lesson, formData: LessonFormData): boolean => {

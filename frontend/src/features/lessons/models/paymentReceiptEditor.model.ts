@@ -7,6 +7,7 @@ import type { PaymentDraft } from "./paymentDistribution.types";
 import { toPaymentLesson } from "./paymentPresentation.helpers";
 import { receiptToDraft } from "./paymentReceiptEditor.helpers";
 import * as paymentReceiptsModel from "./paymentReceipts.model";
+import { candidateRemaining, refreshSelectedCandidates } from "./paymentWizard.helpers";
 
 type EditorStage = "details" | "edit" | "pick" | "split" | "void";
 
@@ -18,6 +19,17 @@ export const $pickedCandidates = createStore<PaymentCandidate[]>([]);
 export const $splitDates = createStore<Record<string, string>>({});
 export const $confirmedNoMoney = createStore(false);
 export const $confirmDate = createStore(false);
+export const $unavailableLessonIds = combine(
+  paymentReceiptsModel.$receipt,
+  $editDraft,
+  $addedCandidates,
+  (receipt, draft, added) => [
+    ...(receipt?.allocations.flatMap(({ lessonId }) => (lessonId ? [lessonId] : [])) ?? []),
+    ...added
+      .filter(({ id }) => draft.allocations.some(({ lesson }) => lesson.id === id))
+      .map(({ id }) => id),
+  ]
+);
 export const $saving = combine(
   paymentReceiptsModel.updateReceiptFx.pending,
   paymentReceiptsModel.splitReceiptFx.pending,
@@ -104,14 +116,22 @@ sample({ clock: pickOpened, fn: () => [], target: $pickedCandidates });
 
 sample({
   clock: candidateChosen,
-  source: $pickedCandidates,
-  fn: (chosen, candidate) =>
+  source: { picked: $pickedCandidates, unavailable: $unavailableLessonIds, stage: $stage },
+  filter: ({ unavailable, stage }, candidate) =>
+    stage === "pick" && !unavailable.includes(candidate.id),
+  fn: ({ picked: chosen }, candidate) =>
     chosen.some(({ id }) => id === candidate.id)
       ? chosen.filter(({ id }) => id !== candidate.id)
       : [...chosen, candidate],
   target: $pickedCandidates,
 });
 
+sample({
+  clock: paymentCandidatesModel.$candidatePage.updates,
+  source: $pickedCandidates,
+  fn: refreshSelectedCandidates,
+  target: $pickedCandidates,
+});
 const additionsPrepared = sample({
   clock: pickedCandidatesApplied,
   source: { picked: $pickedCandidates, draft: $editDraft },
@@ -129,7 +149,7 @@ sample({
       ...draft.allocations,
       ...additions.map((candidate) => ({
         lesson: toPaymentLesson(candidate),
-        amount: String(candidate.price),
+        amount: String(candidateRemaining(candidate)),
       })),
     ],
   }),

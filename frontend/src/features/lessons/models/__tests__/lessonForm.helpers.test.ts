@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import type { Lesson, Student } from "@shared";
+import type { CreatePaymentReceiptDto, Lesson, Student } from "@shared";
 
 import type { LessonFormData } from "../../ui/LessonForm/LessonForm.types";
 import {
@@ -8,6 +8,8 @@ import {
   applyWithoutStudentRules,
   canSubmitLessonForm,
   getFormReceivedAmountError,
+  getFormRemainderExpectation,
+  getLessonWithFormPayment,
   prepareFormData,
   getSavedLessonTax,
   resolveLessonInheritedTaxMode,
@@ -22,6 +24,8 @@ import {
   updateFormField,
   updateFormDate,
 } from "../lessonForm.helpers";
+import { canStageLessonReceipt, rebaseLessonFormData } from "../lessonFormDraft.helpers";
+import { lessonBalance } from "../paymentRefunds.helpers";
 
 const createMockLesson = (overrides: Partial<Lesson> = {}): Lesson => ({
   id: "lesson-1",
@@ -35,6 +39,109 @@ const createMockLesson = (overrides: Partial<Lesson> = {}): Lesson => ({
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   ...overrides,
+});
+
+describe("partial payment expectation", () => {
+  it("keeps the existing closure of a historic partial payment until the user asks for a top-up", () => {
+    const lesson = createMockLesson({
+      isPaid: true,
+      price: 1000,
+      receivedAmount: 700,
+      paymentRemainderExpected: false,
+    });
+    const form = prepareFormData(lesson);
+    expect(getFormRemainderExpectation(lesson, form)).toBe(false);
+    expect(prepareSubmitData(form, { lesson })).not.toHaveProperty("paymentRemainderExpected");
+    expect(
+      prepareSubmitData({ ...form, paymentRemainderExpected: true }, { lesson })
+    ).toHaveProperty("paymentRemainderExpected", true);
+  });
+
+  it("binds an explicit expectation to the reviewed payment and resets it after a changed amount", () => {
+    const lesson = createMockLesson({
+      isPaid: true,
+      price: 1000,
+      receivedAmount: 700,
+      paymentRemainderExpected: true,
+    });
+    const form = { ...prepareFormData(lesson), paymentRemainderExpected: false };
+    expect(prepareSubmitData(form, { lesson })).toMatchObject({
+      paymentRemainderExpected: false,
+      expectedPaymentUpdatedAt: lesson.updatedAt,
+    });
+    const newer = { ...lesson, receivedAmount: 200, updatedAt: "2026-01-02T00:00:00.000Z" };
+    const updated = rebaseLessonFormData(form, lesson, newer);
+    expect(updated.paymentRemainderExpected).toBeUndefined();
+    expect(getFormRemainderExpectation(newer, updated)).toBe(true);
+  });
+
+  it("projects a half-kopeck price increase using the stored price precision", () => {
+    const lesson = createMockLesson({ isPaid: true, price: 1, receivedAmount: 1 });
+    const form = { ...prepareFormData(lesson), price: "1.005", paymentRemainderExpected: false };
+    const projection = getLessonWithFormPayment(lesson, form);
+    expect(projection.price).toBe(1.01);
+    expect(lessonBalance(projection).remaining).toBe(0.01);
+    expect(prepareSubmitData(form, { lesson })).toHaveProperty("paymentRemainderExpected", false);
+  });
+
+  it("uses the staged share when deciding whether another top-up is expected", () => {
+    const lesson = createMockLesson({
+      isPaid: true,
+      price: 1000,
+      receivedAmount: 700,
+      paymentRemainderExpected: false,
+    });
+    const form = prepareFormData(lesson);
+    const paymentReceipt: CreatePaymentReceiptDto = {
+      requestId: "staged",
+      studentId: lesson.studentId,
+      date: "2026-01-15",
+      amountKopecks: 10000,
+      standalone: true,
+      allocations: [
+        { lessonId: lesson.id, expectedUpdatedAt: lesson.updatedAt, amountKopecks: 10000 },
+      ],
+    };
+    expect(lessonBalance(getLessonWithFormPayment(lesson, form, paymentReceipt))).toMatchObject({
+      retained: 800,
+      remaining: 200,
+    });
+    expect(getFormRemainderExpectation(lesson, form, paymentReceipt)).toBe(true);
+    expect(
+      prepareSubmitData(
+        { ...form, paymentRemainderExpected: false },
+        { lesson, managedPayment: true, pendingReceipt: paymentReceipt }
+      )
+    ).toHaveProperty("paymentRemainderExpected", false);
+  });
+
+  it("allows a receipt for an unpaid lesson whose obsolete payment date was cleared locally", () => {
+    const lesson = createMockLesson({ price: 1000, paymentDate: "2026-01-10" });
+    const form = { ...prepareFormData(lesson), paymentDate: undefined };
+    expect(canStageLessonReceipt(lesson, form)).toBe(true);
+    expect(canStageLessonReceipt(lesson, { ...form, price: "0" })).toBe(false);
+  });
+
+  it("disallows a staged receipt when clearing the entered price would leave the original zero price", () => {
+    const lesson = createMockLesson({ price: 0 });
+    const form = { ...prepareFormData(lesson), price: "1000" };
+    expect(canStageLessonReceipt(lesson, form)).toBe(true);
+    expect(canStageLessonReceipt(lesson, { ...form, price: "" })).toBe(false);
+  });
+
+  it("defaults to expecting payment when an edit reopens a settled price and saves an explicit closure", () => {
+    const lesson = createMockLesson({
+      isPaid: true,
+      price: 1000,
+      receivedAmount: 1000,
+      paymentRemainderExpected: false,
+    });
+    const form = { ...prepareFormData(lesson), price: "1500" };
+    expect(getFormRemainderExpectation(lesson, form)).toBe(true);
+    const closed = { ...form, paymentRemainderExpected: false };
+    expect(getFormRemainderExpectation(lesson, closed)).toBe(false);
+    expect(prepareSubmitData(closed, { lesson })).toHaveProperty("paymentRemainderExpected", false);
+  });
 });
 
 describe("prepareFormData", () => {

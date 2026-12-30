@@ -1,0 +1,1 @@
+export { PaymentLessonAllocationRow } from "./PaymentLessonAllocationRow";

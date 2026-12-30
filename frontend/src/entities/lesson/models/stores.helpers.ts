@@ -69,6 +69,18 @@ export const removeLessonFromSchedule = (
 export const canApplyLessonUpdate = (known: Lesson | undefined, incoming: Lesson): boolean => {
   if (!known || known.id !== incoming.id) return false;
   if (known.updatedAt !== incoming.updatedAt) return known.updatedAt < incoming.updatedAt;
+  const knownAllocations = known.paymentAllocations;
+  const incomingAllocations = incoming.paymentAllocations;
+  if (knownAllocations && incomingAllocations) {
+    // Compare each receipt's counter only with the same receipt. Changes to the
+    // allocation set are versioned by the lesson's updatedAt.
+    return knownAllocations.every((allocation) => {
+      const next = incomingAllocations.find(
+        ({ allocationId }) => allocationId === allocation.allocationId
+      );
+      return !next || allocation.refundRevision <= next.refundRevision;
+    });
+  }
   // The counter belongs to one receipt. A first refund can also materialize an individual payment.
   if (
     known.paymentReceiptId &&
@@ -97,6 +109,13 @@ export const keepLatestLessonState = (incoming: Lesson, known?: Lesson | null): 
       tax: other.tax,
       isTaxExempt: other.isTaxExempt,
       taxUpdatedAt: otherTaxAt,
+      ...(base.paymentAllocations && {
+        paymentAllocations: base.paymentAllocations.map((allocation) =>
+          allocation.taxIndependent
+            ? allocation
+            : { ...allocation, isTaxExempt: other.isTaxExempt ?? allocation.isTaxExempt }
+        ),
+      }),
     }),
     ...(otherHasNewerRule && {
       inheritedTaxMode: other.inheritedTaxMode,

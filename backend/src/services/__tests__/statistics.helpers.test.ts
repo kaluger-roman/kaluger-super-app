@@ -30,7 +30,7 @@ describe("paidInRangeWhere", () => {
       tutorId: "tutor-1",
       isPaid: true,
       receivedAmount: { gt: 0 },
-      paymentAllocation: null,
+      paymentAllocations: { none: {} },
       OR: [{ paymentDate: range }, { paymentDate: null, startTime: range }],
     });
   });

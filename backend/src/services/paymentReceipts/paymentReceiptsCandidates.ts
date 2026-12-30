@@ -4,9 +4,11 @@ import { PaymentReceiptError } from "../../utils";
 import {
   LESSON_NOT_FOUND,
   PAYMENT_CANDIDATE_PAGE_SIZE,
+  PAYMENT_ALLOCATIONS_INCLUDE,
   STUDENT_NOT_FOUND,
 } from "./paymentReceipts.constants";
 import { startOfPaymentDay } from "./paymentReceiptsDates";
+import { lessonPaymentAmounts, loadUnderpaidLessonIds } from "./paymentReceipts.helpers";
 import type { PaymentCandidateQuery } from "./paymentReceipts.types";
 
 export const eligibleLessonWhere = (
@@ -15,10 +17,8 @@ export const eligibleLessonWhere = (
 ): Prisma.LessonWhereInput => ({
   tutorId,
   studentId,
-  isPaid: false,
   price: { gt: 0 },
   status: { not: "CANCELLED" },
-  paymentAllocation: { is: null },
 });
 
 export const requireOwnedStudent = async (
@@ -84,9 +84,10 @@ export const listPaymentCandidates = (tutorId: string, query: PaymentCandidateQu
       }
 
       const order = query.mode === "before" ? "desc" : "asc";
+      const candidates = await loadUnderpaidLessonIds(tx, tutorId, query.studentId);
       const where: Prisma.LessonWhereInput = {
         ...eligibleLessonWhere(tutorId, query.studentId),
-        ...(query.anchorLessonId && { id: { not: query.anchorLessonId } }),
+        id: { in: candidates, ...(query.anchorLessonId && { not: query.anchorLessonId }) },
         ...modeWhere(query),
       };
       const position =
@@ -105,15 +106,32 @@ export const listPaymentCandidates = (tutorId: string, query: PaymentCandidateQu
             endTime: true,
             status: true,
             price: true,
+            isPaid: true,
+            receivedAmount: true,
+            isTaxExempt: true,
             updatedAt: true,
+            ...PAYMENT_ALLOCATIONS_INCLUDE,
           },
         }),
         tx.lesson.count({ where }),
       ]);
-      const lessons = rows.slice(0, PAYMENT_CANDIDATE_PAGE_SIZE).map((lesson) => ({
-        ...lesson,
-        price: Number(lesson.price),
-      }));
+      const lessons = rows
+        .slice(0, PAYMENT_CANDIDATE_PAGE_SIZE)
+        .map(({ paymentAllocations, isPaid, receivedAmount, ...lesson }) => {
+          const { grossKopecks, refundedKopecks, netKopecks } = lessonPaymentAmounts({
+            paymentAllocations,
+            isPaid,
+            receivedAmount,
+            price: lesson.price,
+          });
+          return {
+            ...lesson,
+            price: Number(lesson.price),
+            receivedAmount: grossKopecks / 100,
+            refundedAmount: refundedKopecks / 100,
+            remainingAmount: ((lesson.price?.times(100).toNumber() ?? 0) - netKopecks) / 100,
+          };
+        });
       const last = lessons.at(-1);
       const nextCursor =
         rows.length > PAYMENT_CANDIDATE_PAGE_SIZE && last

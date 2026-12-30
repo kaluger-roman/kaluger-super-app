@@ -1,0 +1,604 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-partial-lesson-payments",
+  "base_ref": "origin/main",
+  "merge_base": "920b543e5c2dc67bfcaeb778b59e01236df49c07",
+  "snapshot_sha256": "49a8b6da52f41506cdccfbe7f5d1476814ba5c1898886c3fd7490e4c7ef42aca",
+  "threshold": 50,
+  "iteration": 1,
+  "timestamp": "2026-12-29T11:21:03.805510+00:00",
+  "diff_stats": {
+    "files_changed": 147,
+    "insertions": 4429,
+    "deletions": 745
+  },
+  "summary": {
+    "raw_findings": 16,
+    "after_dedup": 14,
+    "after_score_filter": 14,
+    "by_severity": {
+      "critical": 1,
+      "high": 10,
+      "medium": 3
+    },
+    "by_category": {
+      "bug": 3,
+      "logic": 5,
+      "convention": 5,
+      "hack": 1
+    },
+    "agents_failed": [],
+    "scorers_failed": []
+  },
+  "coverage": {
+    "reviewers": [
+      {
+        "role": "claude-md",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "shallow-bug",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "deep-logic",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "security",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "type-safety",
+        "status": "completed",
+        "note": "Новые DTO, серверная валидация, схема Prisma, миграция и фронтенд-потребители согласованы. Подтверждённых нарушений контрактов типов в изменённых участках не обнаружено."
+      },
+      {
+        "role": "removed-behavior",
+        "status": "completed",
+        "note": "При статической проверке удалённых и заменённых веток обработки одиночных оплат, возвратов, переноса и удаления уроков, налогов, комиссии и существующих интерфейсов подтверждённых потерь поведения не обнаружено. Изменённые ожидания тестов соответствуют согласованной спецификации. Тесты не запускались."
+      },
+      {
+        "role": "cross-file",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "wrapper-proxy",
+        "status": "completed",
+        "note": null
+      },
+      {
+        "role": "hacks",
+        "status": "completed",
+        "note": null
+      }
+    ],
+    "test_changes": [
+      {
+        "target": "backend/src/__tests__/studentLessonTaxMigration.test.ts",
+        "before": "Проверялись миграции налогового правила, сохранение прежних финансовых данных и соответствие итоговой схемы Prisma.",
+        "after": "Прежние проверки сохранены. Добавлен отдельный прогон новой миграции с исторической неполной оплатой, зависимыми налоговыми отметками и проверкой уникальности пары поступление–урок.",
+        "basis": "spec.md, сценарии 3 и 6. plan.md, раздел «Модель». Старая неполная оплата должна остаться закрытой, а разные поступления могут относиться к одному уроку.",
+        "regression": "Тест отклоняет изменения исходной суммы, даты, состава сохранённых долей, ошибочное открытие исторического остатка, сохранение запрещающей второй перевод уникальности lessonId и дублирование одного урока внутри поступления. Прежняя проверка схемы осталась.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/paymentReceipts/__tests__/paymentReceipts.test.ts · пагинация кандидатов",
+        "before": "Проверялись 12 кандидатов, причём оплаченный урок с полученной суммой 0 ₽ исключался.",
+        "after": "Проверяются 13 кандидатов, включая нулевую отметку с остатком 1 000 ₽. Точное сравнение последовательности идентификаторов сохранено с добавлением zero.id.",
+        "basis": "spec.md, границы числового фильтра. plan.md, контракт GET /api/payment-receipts/lessons.",
+        "regression": "Исключение кандидата с нулевой оплатой, попадание постороннего кандидата, неправильный total, размер страницы или порядок по-прежнему приводят к падению теста.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/paymentReceipts/__tests__/paymentRefunds.test.ts и backend/src/controllers/paymentReceipts/__tests__/refundCorrections.test.ts · сохранение урока при возврате и его исключении",
+        "before": "Полное равенство исходной записи урока, включая updatedAt. В API дополнительно проверялась неизменность старого updatedAt после возврата и исключения.",
+        "after": "Полное равенство остальных полей сохранено. Проверяется строгое увеличение updatedAt после каждой успешной операции и сохранение полученной версии при отклонённом повторном исключении.",
+        "basis": "plan.md, контракт проверки актуальности операции доплаты в транзакции. Возврат меняет доступный числовой остаток, поэтому ранее загруженная версия кандидата должна устареть.",
+        "regression": "Изменение gross amount, статуса, даты оплаты или другого поля урока без основания ломает точное сравнение. Отсутствие новой версии ломает отдельное строгое сравнение времени. partialPayments.test.ts дополнительно проверяет 409 при доплате с версией до возврата.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/paymentReceipts/__tests__/paymentRefunds.test.ts · историческая оплата без записанной суммы",
+        "before": "Отдельного сценария возврата по isPaid=true и receivedAmount=null не было.",
+        "after": "Проверяются 409, отсутствие новых поступлений и операций, полная неизменность урока.",
+        "basis": "spec.md, сценарий 6. Совместимость исторических отметок и сохранение действующих ограничений возврата. Материализация исходного поступления для возврата требует фактически известной положительной денежной суммы.",
+        "regression": "Фиктивный возврат из стоимости урока или частично выполненная запись операции отклоняются.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/controllers/statistics/__tests__/refundFixtures.ts",
+        "before": "Общий объект тестового репетитора предоставлял прежние GET и POST.",
+        "after": "Добавлены PUT и DELETE для новых сценариев исправления и удаления урока.",
+        "basis": "spec.md, сценарии 4 и 5.",
+        "regression": "Прежние методы, заголовки авторизации, часовой пояс, ответы и сценарии не изменяются. Новые методы позволяют проверить сохранение финансовых записей после удаления урока.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/services/__tests__/incomeHistory.helpers.test.ts",
+        "before": "Моки контекста и результата расчёта комиссии содержали creditByLessonId и deletedCommissionCredits.",
+        "after": "В PLAIN добавлен пустой allocationCommissionCredits, в allocationOf добавлен пустой creditByAllocationId.",
+        "basis": "plan.md, раздел «UI и отчёты». Для истории комиссия рассчитывается по долям, для урока сохраняется агрегат.",
+        "regression": "Старые тесты суммы и FACT/FORECAST продолжают использовать фактические данные creditByLessonId с прежними ожиданиями. Новое распределение по долям проверено в partialPaymentReports.test.ts, где ошибочная повторная комиссия одного урока изменяет проверяемые суммы.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/services/__tests__/lessonUpdate.helpers.test.ts",
+        "before": "Фикстура Lesson не содержала paymentRemainderExpected.",
+        "after": "Добавлено paymentRemainderExpected=false.",
+        "basis": "plan.md, раздел «Модель». Prisma теперь требует Boolean @default(false).",
+        "regression": "Прежние входные значения и проверки изменения урока сохранены. Подстановка соответствует историческому состоянию закрытого остатка.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/services/__tests__/lessonsQuery.test.ts · приоритет onlyUnpaid",
+        "before": "В where ожидались isPaid=false и price.gt=0, отсутствовал paymentDate.",
+        "after": "Точно проверяется where с tutorId и положительной ценой, а buildPaymentDateRange возвращает undefined. Числовой остаток применяется внутри fetchLessonsPage.",
+        "basis": "spec.md, сценарии 1 и 3. plan.md, отбор по фактическому зачёту независимо от признака isPaid.",
+        "regression": "Старый приоритет числового фильтра над диапазоном оплаты остаётся проверяемым. Удалённое условие isPaid=false противоречило новой задаче. partialPayments.test.ts проверяет точные страницы, total, сочетание с upcoming и пограничные суммы.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/services/__tests__/lessonsQuery.test.ts · диапазон дат оплаты",
+        "before": "Точно проверялся ненулевой диапазон одного поля paymentDate.",
+        "after": "Точно проверяется диапазон и OR для старой оплаты без долей и хотя бы одной доли с явной датой.",
+        "basis": "spec.md, сценарий 5. plan.md, диапазон оплаты учитывает каждую долю.",
+        "regression": "Опускание проверки hasPaymentDate или использование только последней даты урока нарушает новую проверку структуры. partialPayments.test.ts показывает урок в обоих соответствующих периодах и отдельно проверяет суммы и количество уникальных уроков.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/services/__tests__/statistics.helpers.test.ts",
+        "before": "Точный предикат paidInRangeWhere требовал paymentAllocation=null.",
+        "after": "Точный предикат требует paymentAllocations.none={}.",
+        "basis": "plan.md, связь Lesson.paymentAllocations стала множественной.",
+        "regression": "Убрана только устаревшая форма Prisma-предиката. Ошибочное включение урока с долями в выборку самостоятельных legacy-оплат по-прежнему нарушает точное сравнение.",
+        "verdict": "justified"
+      },
+      {
+        "target": "backend/src/utils/__tests__/commission.test.ts",
+        "before": "Проверялись одиночные фактические оплаты и прогнозы комиссии.",
+        "after": "Добавлены две проверки: распределение комиссии между отдельными поступлениями в порядке их дат и однократное прогнозное списание по предоплаченному уроку с несколькими поступлениями.",
+        "basis": "plan.md, раздел «UI и отчёты». Комиссия по долям агрегируется для карточки урока.",
+        "regression": "Если все 3 000 ₽ комиссии ошибочно достанутся одному уроку, промежуточный урок не получит ожидаемые 500 ₽. Если предоплаченный урок будет учтён несколько раз, точная карта прогнозной комиссии изменится. Старые проверки не изменены.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/entities/lesson/models/__tests__/stores.helpers.test.ts",
+        "before": "Проверка порядка версий одного возврата и сохранения более свежего баланса.",
+        "after": "Добавлен тест старой версии одной из двух долей при одинаковом lesson.updatedAt в обеих последовательностях входящих данных.",
+        "basis": "spec.md, сценарии 2 и 4. plan.md, отдельный refundRevision для каждой доли.",
+        "regression": "Утрата 100 ₽ из суммы возврата при ответе со старой версией одной доли ломает точное сравнение массивов уроков. Старые однодолевые сценарии сохранены.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/models/__tests__/lessonForm.helpers.test.ts",
+        "before": "Проверялись подготовка формы и прежние операции с полученной суммой.",
+        "after": "Добавлены сценарии сохранения исторического закрытого остатка и повторного открытия остатка при повышении цены с возможностью явного закрытия.",
+        "basis": "spec.md, сценарий 3. plan.md, paymentRemainderExpected по умолчанию и явное изменение в UpdateLessonDto.",
+        "regression": "Автоматическое открытие исторического остатка, потеря явного true/false или отправка признака при простом сохранении старой формы ломают новые проверки. Старые проверки нулевой оплаты и валидации сохранены.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/models/__tests__/lessonForm.model.test.ts",
+        "before": "Проверялись отложенная регистрация группового поступления и сохранение вместе с уроком.",
+        "after": "Добавлены отдельная доплата за пробный урок при сохранении редактора и изменение признака ожидания для многодолевого урока без перезаписи суммы.",
+        "basis": "spec.md, сценарии 2–3. plan.md, самостоятельное поступление без ученика и изменение признака независимо от цены.",
+        "regression": "Преждевременный запрос, повторная прямая запись суммы, отсутствие ожидаемых 800 ₽ или отправка финансовых полей при исправлении лишь ожидания остатка приводят к провалу тестов. Общие моки сбрасываются перед каждым сценарием этого describe. Старые ожидания сохранены.",
+        "verdict": "justified"
+      },
+      {
+        "target": "Frontend, новые обязательные поля DTO в существующих фикстурах: frontend/src/features/lessons/models/__tests__/refundFixtures.ts, frontend/src/features/lessons/ui/PaymentReceiptDialog/__tests__/PaymentReceiptDialog.test.tsx, frontend/src/pages/ReportsPage/components/IncomeHistory/__tests__/IncomeHistoryPayments.test.tsx, frontend/src/pages/ReportsPage/components/IncomeHistory/__tests__/RefundHistory.test.tsx, frontend/src/pages/ReportsPage/components/IncomeHistory/components/IncomeHistoryRow/__tests__/IncomeHistoryRow.test.tsx, frontend/src/pages/ReportsPage/model/__tests__/incomeHistoryReload.model.test.ts",
+        "before": "Доли поступлений содержали прежние суммы, сведения об уроках, возвратах и расчётном налоге. Явных isTaxExempt и taxIndependent не было.",
+        "after": "Везде добавлены соответствующие старому обычному режиму флаги false/false. Исключение в IncomeHistoryPayments.test.tsx имеет isTaxExempt=true в существующей фикстуре tax.kind=EXEMPT. Все существующие значения суммы, возврата, связей и даты сохранены.",
+        "basis": "plan.md, контракт DTO доли поступления, в том числе при выключенном общем учёте налога, и миграция прежних зависимых отметок.",
+        "regression": "Ни один старый assertion расчёта суммы, возврата, сохранения распределения, истории или перезагрузки отчётов не удалён. Общая refundFixtures применяется также в paymentReceiptEditor.helpers.test.ts, refundDraft.helpers.test.ts, paymentRefunds.model.test.ts, PaymentRefund.test.tsx и RefundDetails.test.tsx. Их прежние денежные данные неизменны. Независимость налогов дополнительно проверена новыми UI и API сценариями.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/LessonPaymentDialog/__tests__/LessonPaymentDialog.test.tsx",
+        "before": "Кандидат содержал прежнюю цену, а неоплаченный anchor не имел явно указанной receivedAmount.",
+        "after": "В кандидате явно заданы полученная сумма 0, возврат 0, остаток в размере цены и зависимый налоговый режим. У anchor отдельно восстановлено receivedAmount=null. Добавлены три сценария доплаты: пробный урок, частично оплаченные выбранные уроки и одиночный выбор из истории.",
+        "basis": "plan.md, контракт кандидата и отдельные самостоятельные поступления. spec.md, сценарии 1–2 и 6.",
+        "regression": "Старые проверки выбора между порциями и распределения сохранены. Неверный размер предлагаемого остатка, сумма доли, признак самостоятельного поступления или налог выбранной доли приводят к конкретным несовпадениям UI и отправленного DTO.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/LessonViewDialog/LessonDetails/LessonDetails.test.tsx",
+        "before": "Проверялись детали урока и прежние налоговые сценарии.",
+        "after": "Добавлен сценарий двух самостоятельных исходных поступлений с разными налоговыми отметками и выбором второго поступления для возврата.",
+        "basis": "spec.md, сценарий 4. plan.md, отображение отдельного исходного поступления для возврата.",
+        "regression": "Одна общая кнопка возврата, неправильный receiptId, потеря одного из двух поступлений или неверная доступность добавления оплаты после полного расчёта приводят к провалу новых проверок.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/LessonsList/components/LessonCard/__tests__/LessonCard.test.tsx",
+        "before": "Проверялись прежние отображение карточки, действия, налоговый индикатор.",
+        "after": "Добавлены сумма фактического зачёта после возврата с открытием пояснения без открытия урока и смешанный налог двух поступлений без индикатора расхождения при полном расчёте.",
+        "basis": "spec.md, сценарии 1–2. plan.md, обычная карточка и налоговые отметки долей.",
+        "regression": "Показ 300 ₽ вместо фактических 200 ₽, открытие урока при нажатии подсказки, отсутствие смешанного налога или ошибочный индикатор недоплаты у полностью оплаченного урока ломают новые проверки. Старые тесты сохранены.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/lessons/ui/PaymentReceiptDialog/__tests__/PaymentReceiptDialog.test.tsx · отдельный налог доли",
+        "before": "Были проверки редактирования общей суммы и распределения.",
+        "after": "Добавлен тест исправления налога только второй доли с точной проверкой полного DTO updateReceiptFx.",
+        "basis": "spec.md, сценарий 5. plan.md, независимый налог доли при исправлении поступления.",
+        "regression": "Изменение налога первой доли, потеря версии или даты, изменение суммы либо неправильное назначение isTaxExempt второй доле нарушает точное ожидание. Старые ожидания вызовов сохранены.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/students/models/__tests__/studentTaxRule.model.test.ts",
+        "before": "Проверялись выбор уроков, подтверждение и обновление налогового правила.",
+        "after": "Добавлен сценарий однократного подсчёта зависимого поступления среди нескольких долей и исключения независимых отметок.",
+        "basis": "plan.md, массовое изменение сохраняет независимый налог и согласованно считает затронутые поступления.",
+        "regression": "Повторный подсчёт зависимого поступления или подсчёт независимого поступления ломает точную проверку affectedReceipts=1 и ожидаемого количества в запросе подтверждения. Синтетическая смешанная фикстура дополнена реалистичным API-сценарием в partialPaymentReports.test.ts.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/features/students/ui/LessonTaxApplyList/LessonTaxApplyRow/__tests__/LessonTaxApplyRow.test.tsx",
+        "before": "Таблица случаев проверяла одиночные и групповые платежи.",
+        "after": "Добавлен случай нескольких поступлений в ту же таблицу и самостоятельная проверка пояснения о сохранении независимых налоговых отметок.",
+        "basis": "plan.md, раздел «UI и отчёты». Массовая смена налогового правила не меняет независимые отметки.",
+        "regression": "Неправильная итоговая сумма или метка нескольких поступлений и отсутствие пояснения приводят к провалу новых проверок. Все прежние строки таблицы остались.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/ReportsPage/components/IncomeHistory/__tests__/IncomeHistoryPayments.test.tsx · объединение и отдельная доля",
+        "before": "Проверялись действия с поступлениями, объединение по страницам и представление расчётных дат.",
+        "after": "В существующий сценарий расчётных дат добавлена проверка отсутствия редактируемых налоговых флажков при объединении. Добавлены запрет объединения поступлений за один урок и отображение доли без ошибочного индикатора расхождения с полной ценой.",
+        "basis": "plan.md, при объединении нескольких поступлений одного урока сохраняются независимые денежные записи. Исправление налоговой отметки производится в редакторе конкретного поступления.",
+        "regression": "Открытие редактирования налога при объединении, разрешение выбора второй оплаты того же урока, отсутствие понятного пояснения ограничения или показ 200 ₽ как недоплаты по уже оплаченному несколькими поступлениями уроку приводят к падению проверок. Старые проверки дат и запроса объединения сохранены.",
+        "verdict": "justified"
+      },
+      {
+        "target": "frontend/src/pages/lessons/components/LessonsFilters/__tests__/LessonsFilters.test.tsx · новый тест клавиатурного доступа",
+        "before": "Самостоятельной проверки клавиатурного открытия пояснения фильтра не было.",
+        "after": "Проверяются открытие подсказки мышью и её видимость после Enter, однако подсказка к моменту клавиатурного действия уже открыта.",
+        "basis": "spec.md, границы. plan.md, подсказка доступна с клавиатуры и касанием.",
+        "regression": "Кликовая проверка отклоняет выключение открытия мышью и непреднамеренное изменение фильтра. Клавиатурная проверка пропускает полностью недоступный для клавиатуры триггер, который корректно открывается мышью.",
+        "verdict": "unjustified"
+      }
+    ],
+    "scorers": [
+      {
+        "finding_id": "f1",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "В диффе подтверждены новые прямые реэкспорты loadRefundSourceFx и draftChanged/singleChanged из файлов моделей, прямо запрещённые разделом Re-exports only in index files, а PaymentAllocationRow действительно импортирует два внутренних файла моделей мимо barrel API."
+      },
+      {
+        "finding_id": "f2",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новая сложная функция sample нарушает явное правило frontend.md:222–244 и дублирует формирование полей DTO из buildReceiptInput."
+      },
+      {
+        "finding_id": "f3",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Правило frontend.md:104 прямо относится к бизнес-логике в моделях, а новый canAdd проверяет неизменность оплаты и ученика только в компоненте, тогда как receiptDraftStaged в lessonFormReceipt.model.ts:96–103 сверяет открытие диалога и идентификаторы исходного урока без сверки formData и этих условий."
+      },
+      {
+        "finding_id": "f4",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Новая проверка обращается к внутреннему $single вопреки frontend-testing.md:7, а существующие сценарии возврата проверяют сумму и выбор ученика, но не состояние налогового флажка."
+      },
+      {
+        "finding_id": "f5",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Тест проверяет видимость подсказки после клика и Enter, поэтому регрессия открытия при клавиатурном фокусе останется незамеченной."
+      },
+      {
+        "finding_id": "f6",
+        "status": "completed",
+        "score": 100,
+        "verification_note": "Подтверждено по коду: повторное включение оплаты с изменением налоговой отметки создаёт отложенное поступление, при сохранении удаление старой оплаты пропускается, а сервер складывает прежние 700 ₽ и новые 300 ₽."
+      },
+      {
+        "finding_id": "f7",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "После повторного выбора урока список получает свежий updatedAt, но прежний черновик сохраняет старый taxMode, поэтому при подтверждении сервер применяет актуальный налог, отличающийся от показанного в форме."
+      },
+      {
+        "finding_id": "f8",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Условие существовало ранее, но переработанный фильтр нарушает явно согласованный сценарий 5, включая урок со снятой оплатой и сохранённой датой, хотя расчёт поступлений исключает его."
+      },
+      {
+        "finding_id": "f9",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "API допускает price=1.005, Prisma.Decimal округляет его до 1.01, Math.round(1.005*100) даёт 100, поэтому при редком вводе долей копейки ошибочно устанавливается ожидание доплаты."
+      },
+      {
+        "finding_id": "f10",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Для нескольких поступлений проектируется последняя дата, диалог показывает всю сумму как оплату от этой даты, а подтверждение без revision допускает перенос доплаты, записанной после открытия диалога."
+      },
+      {
+        "finding_id": "f11",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "После двойного переключения «Без налога» поле taxOverride остаётся заданным, поэтому допустимая согласно плану нулевая отметка блокируется проверкой положительной суммы."
+      },
+      {
+        "finding_id": "f12",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Редактор передаёт изменённую цену и налоговый режим, а автоматическая догрузка версии заменяет их серверными значениями, обнуляя остаток для ранее полностью оплаченного урока."
+      },
+      {
+        "finding_id": "f13",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При доплате из параллельной вкладки открытый возврат получает 409, повторная загрузка обнаруживает несколько поступлений, а extractAxiosError заменяет конкретное сообщение обычного Error общей ошибкой."
+      },
+      {
+        "finding_id": "f14",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "У неоплаченного урока с доступной записью поступления два переключения оставляют taxOverride равным исходному boolean вместо undefined, поэтому при введённом нуле появляется ошибка «Укажите положительную сумму.» и кнопка сохранения блокируется, хотя до переключений ноль валиден."
+      },
+      {
+        "finding_id": "f15",
+        "status": "completed",
+        "score": 50,
+        "verification_note": "При совпадении миллисекунды cron может записать версию младше предыдущей проекции оплаты, и frontend отклонит актуальное состояние урока; интеграционно не воспроизводилось."
+      },
+      {
+        "finding_id": "f16",
+        "status": "completed",
+        "score": 75,
+        "verification_note": "Клик открывает и фокусирует кнопку, поэтому тест сможет пройти даже при исключении кнопки из порядка Tab, а отдельный E2E проверяет лишь касание."
+      }
+    ],
+    "complete": true
+  },
+  "findings": [
+    {
+      "title": "Повторная отметка оплаты в форме может ошибочно удвоить денежный зачёт",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/ui/LessonForm/components/LessonStatusSection/LessonStatusSection.tsx",
+      "line_start": 35,
+      "line_end": 39,
+      "snippet": "        receiptAvailable={\n          lesson.studentId === (formData.withoutStudent ? null : formData.studentId)\n        }\n        groupAvailable={\n          !lesson.isPaid && !formData.withoutStudent && lesson.studentId === formData.studentId",
+      "rationale": "У старого одиночного урока стоимостью 1000 ₽ получено 700 ₽. В форме пользователь снимает отметку оплаты, снова включает её, указывает 300 ₽ и изменяет налоговую отметку. Мастер создаёт отложенное поступление, prepareSubmitData с managedPayment=true пропускает снятие прежней оплаты, а сервер материализует старые 700 ₽ и добавляет новые 300 ₽. Итог составляет 1000 ₽ вместо выбранных 300 ₽.",
+      "fix_hint": "Обработать несохранённое снятие прежней одиночной оплаты при выборе способа записи нового поступления. Сохранить возможность прямой корректировки либо реализовать явное атомарное замещение.",
+      "id": "f6",
+      "agent": "deep-logic",
+      "score": 100,
+      "verification_note": "Подтверждено по коду: повторное включение оплаты с изменением налоговой отметки создаёт отложенное поступление, при сохранении удаление старой оплаты пропускается, а сервер складывает прежние 700 ₽ и новые 300 ₽.",
+      "severity": "critical"
+    },
+    {
+      "title": "Подтверждение переноса нескольких поступлений показывает одну дату и не проверяет актуальность суммы",
+      "category": "logic",
+      "file": "backend/src/services/lessonUpdate/lessonCancellation.ts",
+      "line_start": 68,
+      "line_end": 77,
+      "snippet": "  if (!refunded) {\n    const info =\n      nextLesson && lesson.paymentDate\n        ? {",
+      "rationale": "При поступлениях 200 ₽ и 800 ₽ в разные дни cancellationProposal возвращает общую сумму 1 000 ₽ и последнюю дату. Неизменённый потребитель cancellationMessage в frontend/src/features/lessons/models/lessonCancellation.helpers.ts:13-17 показывает всю сумму как один перевод от последней даты. Кроме того, эта ветка не возвращает revision. Если между открытием подтверждения и отменой в другом сеансе записана доплата, система переносит и её без повторного подтверждения.",
+      "fix_hint": "Передавать сведения обо всех переносимых поступлениях и проверяемую версию предложения. Обновить сообщение и команду подтверждения отмены для нескольких поступлений.",
+      "id": "f10",
+      "agent": "cross-file",
+      "score": 75,
+      "verification_note": "Для нескольких поступлений проектируется последняя дата, диалог показывает всю сумму как оплату от этой даты, а подтверждение без revision допускает перенос доплаты, записанной после открытия диалога.",
+      "severity": "high"
+    },
+    {
+      "title": "Неоплаченный урок со старой датой оплаты попадает в фильтр поступлений",
+      "category": "logic",
+      "file": "backend/src/services/lessonsQuery/lessonsQuery.helpers.ts",
+      "line_start": 134,
+      "line_end": 134,
+      "snippet": "          { paymentAllocations: { none: {} }, paymentDate: { not: null, ...paymentDateRange } },",
+      "rationale": "После снятия обычной одиночной оплаты клиент отправляет isPaid=false без даты, а сервер сохраняет прежнюю paymentDate. Переработанная ветвь фильтра по датам включает такой урок, хотя поступления за него больше нет и сводка исключает его из подсчёта. Это ранее существовавшее поведение противоречит согласованному критерию фактического поступления.",
+      "fix_hint": "Добавить isPaid=true в условие отбора старых одиночных оплат и проверить снятие отметки оплаты с ранее заполненной датой.",
+      "id": "f8",
+      "agent": "deep-logic",
+      "score": 75,
+      "verification_note": "Условие существовало ранее, но переработанный фильтр нарушает явно согласованный сценарий 5, включая урок со снятой оплатой и сохранённой датой, хотя расчёт поступлений исключает его.",
+      "severity": "high"
+    },
+    {
+      "title": "Разбиение моделей обходит их публичный API",
+      "category": "convention",
+      "file": "frontend/src/features/lessons/models/paymentRefunds.model.ts",
+      "line_start": 31,
+      "line_end": 35,
+      "snippet": "import * as refundSource from \"./paymentRefundSource.model\";\n\nexport { loadRefundSourceFx } from \"./paymentRefundSource.model\";\n\nconst { loadRefundSourceFx } = refundSource;",
+      "rationale": "docs/conventions/frontend.md, строки 68–69 и 267, требуют публичных barrel-импортов и реэкспортов моделей только из index.ts. То же нарушение в paymentWizard.model.ts:37. Новые компоненты LessonFormPayments и PaymentAllocationRow также импортируют внутренние файлы моделей напрямую. Разбиение оставляет несколько точек доступа к внутренним операциям и усложняет управление зависимостями.",
+      "fix_hint": "Собрать публичные пространства имён моделей в существующем models/index.ts, экспортировать через него нужные помощники и типы, использовать прямой namespace-импорт только между файлами внутри models.",
+      "id": "f1",
+      "agent": "claude-md",
+      "score": 75,
+      "verification_note": "В диффе подтверждены новые прямые реэкспорты loadRefundSourceFx и draftChanged/singleChanged из файлов моделей, прямо запрещённые разделом Re-exports only in index files, а PaymentAllocationRow действительно импортирует два внутренних файла моделей мимо barrel API.",
+      "severity": "high"
+    },
+    {
+      "title": "После повторного выбора урока показывается устаревшая налоговая отметка",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/paymentWizard.helpers.ts",
+      "line_start": 50,
+      "line_end": 54,
+      "snippet": "  if (\n    lessons.length === current.allocations.length &&\n    lessons.every((lesson, index) => lesson.id === current.allocations[index].lesson.id)\n  ) {\n    return current;",
+      "rationale": "В распределении уже выбран урок, затем его налоговую настройку изменяют в другой вкладке. Пользователь возвращается к выбору, обновляет список переключением периода, снимает и снова выбирает тот же урок. Его новая версия попадает в выбранные уроки, но при совпадении идентификаторов сохраняется старый taxMode черновика. buildReceiptInput отправляет свежий updatedAt без taxOverride, поэтому сервер успешно записывает налоговую отметку, отличающуюся от показанной пользователю.",
+      "fix_hint": "Обновлять данные уроков черновика из актуальных кандидатов даже при неизменном наборе идентификаторов, сохраняя введённые суммы и явные налоговые переопределения.",
+      "id": "f7",
+      "agent": "deep-logic",
+      "score": 75,
+      "verification_note": "После повторного выбора урока список получает свежий updatedAt, но прежний черновик сохраняет старый taxMode, поэтому при подтверждении сервер применяет актуальный налог, отличающийся от показанного в форме.",
+      "severity": "high"
+    },
+    {
+      "title": "При обновлении версии урока теряются параметры оплаты из открытого редактора",
+      "category": "bug",
+      "file": "frontend/src/features/lessons/models/paymentWizard.helpers.ts",
+      "line_start": 112,
+      "line_end": 116,
+      "snippet": "  const canGroup = canRecordLessonReceipt(lesson) && entry.groupStudentId === lesson.studentId;\n  return {\n    ...entry,\n    lesson,\n    groupStudentId: canGroup ? lesson.studentId : null,",
+      "rationale": "LessonFormPayments передаёт в мастер оплаты урок с изменённой в форме ценой, а PaymentLessonDetails добавляет выбранную налоговую настройку. При предусмотренной догрузке версии после массового изменения налогового правила updatePaymentAnchor заменяет этот объект ответом API. Например, для полностью оплаченного урока с ценой 1000 ₽, увеличенной в редакторе до 1200 ₽, остаток снова становится нулевым и подтверждение доплаты блокируется, хотя новая цена сохранена в состоянии формы.",
+      "fix_hint": "При обновлении версии опорного урока сохранять актуальные параметры открытого редактора и использовать свежие серверные данные для проверки версии и принадлежности урока.",
+      "id": "f12",
+      "agent": "wrapper-proxy",
+      "score": 75,
+      "verification_note": "Редактор передаёт изменённую цену и налоговый режим, а автоматическая догрузка версии заменяет их серверными значениями, обнуляя остаток для ранее полностью оплаченного урока.",
+      "severity": "high"
+    },
+    {
+      "title": "Переключение налоговой отметки блокирует допустимую нулевую оплату",
+      "category": "logic",
+      "file": "frontend/src/features/lessons/models/paymentWizardState.model.ts",
+      "line_start": 84,
+      "line_end": 88,
+      "snippet": "export const $singleAmountError = combine($single, $entry, (single, entry) => {\n  const error = validateReceivedAmount(single.amount);\n  if (error || entry?.kind !== \"lesson\" || !createsStandaloneReceipt(entry, single)) return error;\n  return isValidPaymentShare(single.amount) ? null : \"Укажите положительную сумму.\";\n});",
+      "rationale": "Для неоплаченного урока с положительной ценой пользователь может поставить предусмотренную прежним сценарием отметку об оплате 0 ₽. Однако новый переключатель в PaymentSingleStep сохраняет taxOverride даже после возврата в исходное положение. createsStandaloneReceipt интерпретирует наличие этого поля как обязательное создание поступления, которое требует положительной суммы. Внешне пользователь вернул прежнюю налоговую отметку, но подтверждение нулевой оплаты остаётся заблокированным до переоткрытия диалога. (также отмечено: hacks)",
+      "fix_hint": "Сохранить возможность обычной нулевой отметки для неоплаченного урока и предусмотреть сброс отдельного налогового выбора либо отключать его при нулевой сумме.",
+      "id": "f11",
+      "agent": "cross-file",
+      "score": 75,
+      "verification_note": "После двойного переключения «Без налога» поле taxOverride остаётся заданным, поэтому допустимая согласно плану нулевая отметка блокируется проверкой положительной суммы.",
+      "severity": "high",
+      "related_findings": [
+        {
+          "id": "f14",
+          "agent": "hacks",
+          "score": 75,
+          "title": "Возврат налогового флажка в исходное состояние меняет способ регистрации оплаты",
+          "file": "frontend/src/features/lessons/models/paymentWizard.helpers.ts",
+          "line_start": 23,
+          "rationale": "В PaymentSingleStep.tsx:65–66 после двух переключений флажка его видимое значение совпадает с исходным, однако taxOverride остаётся boolean. Для ранее неоплаченного урока это переключает регистрацию на самостоятельное поступление, а paymentWizardState.model.ts:84–88 запрещает сумму 0 ₽, разрешённую при исходном состоянии флажка. Способ регистрации и доступность сохранения зависят от истории взаимодействия с формой.",
+          "verification_note": "У неоплаченного урока с доступной записью поступления два переключения оставляют taxOverride равным исходному boolean вместо undefined, поэтому при введённом нуле появляется ошибка «Укажите положительную сумму.» и кнопка сохранения блокируется, хотя до переключений ноль валиден."
+        }
+      ]
+    },
+    {
+      "title": "Подготовка отдельного поступления дублирует формирование запроса групповой оплаты",
+      "category": "convention",
+      "file": "frontend/src/features/lessons/models/paymentWizardSubmit.model.ts",
+      "line_start": 90,
+      "line_end": 94,
+      "snippet": "  fn: ({ entry, single, previous, requestId }) => {\n    const { lesson } = entry;\n    const amountKopecks = Math.round(parseReceivedAmount(single.amount) * 100);\n    const input = {\n      studentId: lesson.studentId,",
+      "rationale": "docs/conventions/frontend.md:222–244 требует выносить сложные функции sample в helpers. Новый callback вручную собирает DTO, денежную сумму, версию урока и налоговую отметку, хотя buildReceiptInput уже реализует аналогичный контракт. Это создаёт две реализации финансового запроса, которые могут разойтись при его изменении.",
+      "fix_hint": "Обобщить buildReceiptInput для одного урока без ученика, вынести подготовку обоих вариантов поступления и resolvePaymentAttempt в общие функции.",
+      "id": "f2",
+      "agent": "claude-md",
+      "score": 75,
+      "verification_note": "Новая сложная функция sample нарушает явное правило frontend.md:222–244 и дублирует формирование полей DTO из buildReceiptInput.",
+      "severity": "high"
+    },
+    {
+      "title": "Доступность доплаты определяется бизнес-правилами внутри компонента",
+      "category": "convention",
+      "file": "frontend/src/features/lessons/ui/LessonForm/components/LessonFormPayments/LessonFormPayments.tsx",
+      "line_start": 39,
+      "line_end": 43,
+      "snippet": "  const samePayment =\n    initial?.isPaid === formData.isPaid &&\n    initial?.receivedAmount === formData.receivedAmount &&\n    initial?.paymentDate === formData.paymentDate;\n  const canAdd = Boolean(lesson?.isPaid && sameStudent && samePayment && !isLoading && !pending);",
+      "rationale": "docs/conventions/frontend.md:101–104 требует размещать бизнес-логику в моделях и получать состояние через Effector. Условия совместимости редактируемого урока с новой оплатой проверяются только при отображении кнопки. Модель staging поступления отдельно определяет допустимость операции, поэтому её проверки и интерфейс могут разойтись.",
+      "fix_hint": "Вынести условия доступности доплаты и проекцию оплаты в производные сторы модели редактора, использовать их при открытии и записи черновика поступления.",
+      "id": "f3",
+      "agent": "claude-md",
+      "score": 75,
+      "verification_note": "Правило frontend.md:104 прямо относится к бизнес-логике в моделях, а новый canAdd проверяет неизменность оплаты и ученика только в компоненте, тогда как receiptDraftStaged в lessonFormReceipt.model.ts:96–103 сверяет открытие диалога и идентификаторы исходного урока без сверки formData и этих условий.",
+      "severity": "high"
+    },
+    {
+      "title": "Тест налоговой отметки проверяет внутренний стор вместо поведения диалога",
+      "category": "convention",
+      "file": "frontend/src/features/lessons/ui/LessonPaymentDialog/__tests__/LessonPaymentDialog.test.tsx",
+      "line_start": 145,
+      "line_end": 147,
+      "snippet": "    await userEvent.click(taxes[0]);\n    expect(scope.getState(paymentWizardModel.$single).taxOverride).toBe(true);\n    await userEvent.click(taxes[1]);",
+      "rationale": "docs/conventions/frontend-testing.md:7 требует проверять наблюдаемое поведение пользователя. Проверка внутреннего $single может пройти даже при регрессии отображения налоговой отметки после возвращения на предыдущий шаг.",
+      "fix_hint": "После изменения отметки вернуться на начальный шаг диалога, проверить состояние видимого флажка, снова открыть распределение и завершить сохранение.",
+      "id": "f4",
+      "agent": "claude-md",
+      "score": 75,
+      "verification_note": "Новая проверка обращается к внутреннему $single вопреки frontend-testing.md:7, а существующие сценарии возврата проверяют сумму и выбор ученика, но не состояние налогового флажка.",
+      "severity": "high"
+    },
+    {
+      "title": "Проверка клавиатурного открытия подсказки проходит при уже открытой подсказке",
+      "category": "convention",
+      "file": "frontend/src/pages/lessons/components/LessonsFilters/__tests__/LessonsFilters.test.tsx",
+      "line_start": 27,
+      "line_end": 32,
+      "snippet": "  expect(filter).not.toBeChecked();\n  expect(await screen.findByRole(\"tooltip\")).toHaveTextContent(/частично оплаченные уроки/);\n  await userEvent.keyboard(\"{Enter}\");\n  expect(filter).not.toBeChecked();\n  expect(screen.getByRole(\"tooltip\")).toBeVisible();",
+      "rationale": "Спецификация требует доступности подсказки с клавиатуры, а docs/conventions/frontend-testing.md:7 требует проверять пользовательское поведение. Перед нажатием Enter подсказка уже открыта кликом. Тест проходит даже при отсутствии клавиатурного открытия. (также отмечено: hacks)",
+      "fix_hint": "Добавить самостоятельный сценарий с клавиатурной навигацией к кнопке подсказки, проверить открытие без предварительного клика, закрытие по Escape и состояние фильтра.",
+      "id": "f5",
+      "agent": "claude-md",
+      "score": 75,
+      "verification_note": "Тест проверяет видимость подсказки после клика и Enter, поэтому регрессия открытия при клавиатурном фокусе останется незамеченной.",
+      "severity": "high",
+      "related_findings": [
+        {
+          "id": "f16",
+          "agent": "hacks",
+          "score": 75,
+          "title": "Проверка клавиатурного доступа к подсказке проходит при уже открытой подсказке",
+          "file": "frontend/src/pages/lessons/components/LessonsFilters/__tests__/LessonsFilters.test.tsx",
+          "line_start": 29,
+          "rationale": "Клавиатурная проверка выполняется после открытия подсказки мышью в строке 27. Она проходит даже при отсутствии клавиатурного доступа к кнопке и реакции на Enter. Это не защищает согласованное требование о доступности подсказки с клавиатуры.",
+          "verification_note": "Клик открывает и фокусирует кнопку, поэтому тест сможет пройти даже при исключении кнопки из порядка Tab, а отдельный E2E проверяет лишь касание."
+        }
+      ]
+    },
+    {
+      "title": "Разное округление цены и полученной суммы может открыть ложный остаток",
+      "category": "logic",
+      "file": "backend/src/services/lessonUpdate/lessonUpdate.helpers.ts",
+      "line_start": 98,
+      "line_end": 102,
+      "snippet": "  const amount = lesson.paymentAllocations.length\n    ? undefined\n    : resolveReceivedAmount(update, lesson);\n  const netKopecks = amount === undefined ? prior.netKopecks : Math.round((amount ?? 0) * 100);\n  const changedPayment = isPaid && (!lesson.isPaid || netKopecks !== prior.netKopecks);",
+      "rationale": "При разрешённом API-вводе price=1.005 и isPaid=true без receivedAmount цена и автоматически рассчитанная сумма сохраняются в Decimal с округлением до 1.01 ₽. Проверка остатка округляет цену через Decimal до 101 копейки, а сумму через Math.round(1.005*100) до 100 копеек. Полностью оплаченный урок получает ошибочный признак ожидания доплаты, который при последующем возврате может создать задолженность.",
+      "fix_hint": "Использовать одинаковое десятичное округление для цены, полученной суммы и вычисления остатка.",
+      "id": "f9",
+      "agent": "deep-logic",
+      "score": 50,
+      "verification_note": "API допускает price=1.005, Prisma.Decimal округляет его до 1.01, Math.round(1.005*100) даёт 100, поэтому при редком вводе долей копейки ошибочно устанавливается ожидание доплаты.",
+      "severity": "medium"
+    },
+    {
+      "title": "Монотонность версии урока обеспечивается только частью операций",
+      "category": "hack",
+      "file": "backend/src/services/paymentReceipts/paymentReceipts.helpers.ts",
+      "line_start": 103,
+      "line_end": 104,
+      "snippet": "export const nextLessonPaymentRevision = (updatedAt: Date) =>\n  new Date(Math.max(Date.now(), updatedAt.getTime() + 1));",
+      "rationale": "Новая функция искусственно увеличивает timestamp для защиты версии набора поступлений. При этом studentTaxRule.ts:83–93 записывает new Date() без сравнения с прежней версией, а lessonStatusUpdater.ts:58–76 использует обычный Prisma @updatedAt. Если следующая операция назначит тот же или более ранний timestamp, например при одинаковом времени либо ожидании блокировки строки, клиентский stores.helpers.ts:69–83 не сможет однозначно определить актуальный набор долей и может сохранить устаревшее состояние урока.",
+      "fix_hint": "Обеспечить монотонность версии на общем уровне записи урока либо использовать отдельную версию, изменяемую атомарно во всех соответствующих операциях. Проверить обновление статуса или налоговой настройки при совпадающем времени с изменением поступления.",
+      "id": "f15",
+      "agent": "hacks",
+      "score": 50,
+      "verification_note": "При совпадении миллисекунды cron может записать версию младше предыдущей проекции оплаты, и frontend отклонит актуальное состояние урока; интеграционно не воспроизводилось.",
+      "severity": "medium"
+    },
+    {
+      "title": "Объяснение необходимости выбрать конкретное поступление теряется при обработке ошибки",
+      "category": "logic",
+      "file": "frontend/src/features/lessons/models/paymentRefundSource.model.ts",
+      "line_start": 13,
+      "line_end": 14,
+      "snippet": "    if (hasMultipleLessonPayments(lesson))\n      throw new Error(\"У урока несколько поступлений. Выберите исходное поступление.\");",
+      "rationale": "После конфликта при возврате ранее одиночной оплаты модель повторно загружает урок. Если уже добавлено второе поступление, эффект выбрасывает обычный Error. Обработчик paymentRefunds.model.ts:160–167 извлекает исключительно Axios response.data.error. Пользователь получает общее сообщение о невозможности загрузить оплату вместо указания выбрать исходное поступление.",
+      "fix_hint": "Передавать специфическую ошибку выбора поступления в состояние диалога возврата, сохраняя привычную обработку сетевых ошибок.",
+      "id": "f13",
+      "agent": "wrapper-proxy",
+      "score": 50,
+      "verification_note": "При доплате из параллельной вкладки открытый возврат получает 409, повторная загрузка обнаруживает несколько поступлений, а extractAxiosError заменяет конкретное сообщение обычного Error общей ошибкой.",
+      "severity": "medium"
+    }
+  ],
+  "filtered_out": []
+}

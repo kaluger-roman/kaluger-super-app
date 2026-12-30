@@ -3,22 +3,29 @@ import { combine, createStore, sample } from "effector";
 import { getLessonDisplayName } from "@shared";
 import type { PaymentCandidate } from "@shared";
 
-import { isPaymentDraftComplete } from "./paymentAmounts.helpers";
+import { isPaymentDraftComplete, isValidPaymentShare } from "./paymentAmounts.helpers";
 import type { PaymentDraft } from "./paymentDistribution.types";
 import { toAnchorCandidate } from "./paymentPresentation.helpers";
 import * as paymentReceiptsModel from "./paymentReceipts.model";
+import { canRecordLessonReceipt } from "./paymentRefunds.helpers";
 import * as paymentStudentsModel from "./paymentStudents.model";
 import {
+  candidateRemaining,
+  createsStandaloneReceipt,
   needsPaymentAnchorRefresh,
   refreshDraftAnchor,
   refreshSinglePayment,
   updatePaymentAnchor,
 } from "./paymentWizard.helpers";
-import type { PaymentWizardEntry, PaymentWizardStep } from "./paymentWizard.types";
+import type {
+  PaymentWizardEntry,
+  PaymentWizardStep,
+  SinglePaymentDraft,
+} from "./paymentWizard.types";
 import { validateReceivedAmount } from "./receivedAmount.helpers";
 
 export const emptyDraft: PaymentDraft = { date: "", amount: "", allocations: [] };
-export const emptySingle = { date: "", amount: "" };
+export const emptySingle: SinglePaymentDraft = { date: "", amount: "" };
 
 export const $entry = createStore<PaymentWizardEntry | null>(null);
 export const $step = createStore<PaymentWizardStep>("single");
@@ -75,7 +82,15 @@ export const $studentName = combine(
 export const $chosenLessons = combine($anchor, $selectedLessons, (anchor, selected) =>
   anchor ? [anchor, ...selected] : selected
 );
-export const $singleAmountError = $single.map(({ amount }) => validateReceivedAmount(amount));
+export const $chosenTotal = $chosenLessons.map(
+  (lessons) =>
+    lessons.reduce((total, lesson) => total + Math.round(candidateRemaining(lesson) * 100), 0) / 100
+);
+export const $singleAmountError = combine($single, $entry, (single, entry) => {
+  const error = validateReceivedAmount(single.amount);
+  if (error || entry?.kind !== "lesson" || !createsStandaloneReceipt(entry, single)) return error;
+  return isValidPaymentShare(single.amount) ? null : "Укажите положительную сумму.";
+});
 export const $canContinue = combine(
   {
     step: $step,
@@ -83,14 +98,16 @@ export const $canContinue = combine(
     studentId: $studentId,
     selected: $selectedLessons,
     error: $singleAmountError,
+    single: $single,
     draft: $draft,
     pending: paymentReceiptsModel.createReceiptFx.pending,
   },
-  ({ step, entry, studentId, selected, error, draft, pending }) => {
+  ({ step, entry, studentId, selected, error, single, draft, pending }) => {
     if (
       pending ||
       (entry?.kind === "lesson" &&
-        (needsPaymentAnchorRefresh(entry.lesson) ||
+        (entry.invalidated ||
+          needsPaymentAnchorRefresh(entry.lesson) ||
           ((step === "pick" || step === "distribute") && !entry.groupStudentId)))
     )
       return false;
@@ -100,8 +117,12 @@ export const $canContinue = combine(
       return (
         error === null &&
         entry?.kind === "lesson" &&
-        !entry.lesson.isPaid &&
-        entry.lesson.status !== "CANCELLED"
+        entry.lesson.status !== "CANCELLED" &&
+        (!entry.lesson.isPaid || canRecordLessonReceipt(entry.lesson)) &&
+        (!createsStandaloneReceipt(entry, single) ||
+          (canRecordLessonReceipt(entry.lesson) &&
+            entry.receiptAvailable !== false &&
+            Boolean(single.date)))
       );
     }
     return isPaymentDraftComplete(draft);

@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import type { TaxRatePeriodDto } from "../../types";
 import { allocationLesson, paymentBalances } from "../paymentLedger";
 import type { PaymentReceiptRow } from "../paymentLedger";
+import { effectiveAllocationTax } from "../paymentReceipts";
 import { buildTaxBreakdown } from "../taxRate";
 import type { DateRange, PaidLessonForTax, TaxSummary, TaxUser } from "./statistics.types";
 
@@ -29,7 +30,7 @@ export const receiptTaxInputs = (receipt: PaymentReceiptRow): PaidLessonForTax[]
       taxableBalance: balance,
       paymentDate: allocation.sourcePaymentDate ?? receipt.receivedAt,
       startTime: lesson.startTime,
-      isTaxExempt: lesson.isTaxExempt,
+      isTaxExempt: effectiveAllocationTax(allocation),
     };
   });
 

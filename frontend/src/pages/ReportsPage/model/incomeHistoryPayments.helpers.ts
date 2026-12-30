@@ -17,13 +17,32 @@ export const getIncomeHistoryItemKey = (entry: IncomeHistoryItem): string =>
 export const getIncomeHistoryItemName = (entry: IncomeHistoryItem): string =>
   entry.kind === "receipt" ? entry.studentName : (entry.student?.name ?? entry.prospectName ?? "");
 
-export const getMergeSelectionHint = (entry: IncomeHistoryItem, studentId?: string | null) => {
+const getPaymentLessonId = (entry: IncomeHistoryItem) =>
+  entry.kind === "single" ? entry.lessonId : entry.allocations[0]?.lessonId;
+
+export const getMergeSelectionHint = (
+  entry: IncomeHistoryItem,
+  selection: readonly IncomeHistoryMergeSource[] = []
+) => {
   if (entry.kind === "receipt" && entry.refunds.length > 0) return "У оплаты есть возврат";
   if (!entry.studentId) return "Оплата без ученика";
   if (entry.kind === "receipt" && entry.allocations.length !== 1) {
     return "В поступлении несколько уроков";
   }
-  return studentId && studentId !== entry.studentId ? "Другой ученик" : undefined;
+  const studentId = selection[0]?.entry.studentId;
+  if (studentId && studentId !== entry.studentId) return "Другой ученик";
+  const lessonId = getPaymentLessonId(entry);
+  if (
+    lessonId &&
+    selection.some(
+      ({ entry: selected }) =>
+        getIncomeHistoryItemKey(selected) !== getIncomeHistoryItemKey(entry) &&
+        getPaymentLessonId(selected) === lessonId
+    )
+  ) {
+    return "За этот урок уже выбрано поступление";
+  }
+  return undefined;
 };
 
 export const toggleMergeSource = (
@@ -34,9 +53,7 @@ export const toggleMergeSource = (
   if (selection.some(({ entry }) => getIncomeHistoryItemKey(entry) === key)) {
     return selection.filter(({ entry }) => getIncomeHistoryItemKey(entry) !== key);
   }
-  return getMergeSelectionHint(source.entry, selection[0]?.entry.studentId)
-    ? selection
-    : [...selection, source];
+  return getMergeSelectionHint(source.entry, selection) ? selection : [...selection, source];
 };
 
 export const createMergeDraft = (sources: IncomeHistoryMergeSource[]): PaymentDraft => ({
@@ -46,6 +63,9 @@ export const createMergeDraft = (sources: IncomeHistoryMergeSource[]): PaymentDr
   ),
   allocations: sources.map(({ entry }) => {
     const lesson = entry.kind === "single" ? entry : entry.allocations[0];
+    const hasTaxMode = entry.kind === "receipt" || lesson.tax !== null;
+    const isTaxExempt =
+      entry.kind === "receipt" ? entry.allocations[0].isTaxExempt : lesson.tax?.kind === "EXEMPT";
     return {
       lesson: {
         id: getIncomeHistoryItemKey(entry),
@@ -53,7 +73,7 @@ export const createMergeDraft = (sources: IncomeHistoryMergeSource[]): PaymentDr
         date: toDateKey(lesson.lessonStartTime),
         time: formatTimeRange(lesson.lessonStartTime, lesson.lessonEndTime),
         price: lesson.price,
-        ...(lesson.tax && { taxMode: lesson.tax.kind === "EXEMPT" ? "withoutTax" : "withTax" }),
+        ...(hasTaxMode && { taxMode: isTaxExempt ? "withoutTax" : "withTax" }),
         status: !lesson.lessonId
           ? "Урок удалён"
           : lesson.lessonStatus === "COMPLETED"

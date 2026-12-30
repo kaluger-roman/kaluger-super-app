@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { truncateToMinute } from "../../utils/time";
 import { summarizeCommissionStatistics } from "../commission";
 import { loadPaymentLedger, movementTotals, sumMoney, withPaymentSnapshot } from "../paymentLedger";
+import { lessonPaymentAmounts } from "../paymentReceipts";
 import { ACTIVE_STATUSES, DAY_MS } from "./statistics.constants";
 import { computeTaxSummary, decimalToNumber, receiptTaxInputs } from "./statistics.helpers";
 import type { LessonStatistics, LessonStatisticsInput } from "./statistics.types";
@@ -30,8 +31,8 @@ const readStatistics = async (
   const unpaidWhere: Prisma.LessonWhereInput = {
     ...where,
     status: "COMPLETED",
-    isPaid: false,
     price: { gt: 0 },
+    OR: [{ isPaid: false }, { paymentRemainderExpected: true }],
   };
 
   const paidCompleted: Prisma.LessonWhereInput = { ...where, isPaid: true, status: "COMPLETED" };
@@ -52,8 +53,7 @@ const readStatistics = async (
     upcomingIncome,
     trialLessonsCount,
     lostEarnings,
-    unpaid,
-    unpaidOver24h,
+    debtCandidates,
     completedRefunds,
     earlierLessonRefunds,
     prepaidRefunds,
@@ -88,15 +88,23 @@ const readStatistics = async (
       where: { ...where, status: "CANCELLED", isPaid: false },
       _sum: { price: true },
     }),
-    tx.lesson.aggregate({
+    tx.lesson.findMany({
       where: unpaidWhere,
-      _count: { id: true },
-      _sum: { price: true },
-    }),
-    tx.lesson.aggregate({
-      where: { ...unpaidWhere, endTime: { lte: twentyFourHoursAgo } },
-      _count: { id: true },
-      _sum: { price: true },
+      select: {
+        price: true,
+        receivedAmount: true,
+        isPaid: true,
+        endTime: true,
+        paymentAllocations: {
+          select: {
+            amount: true,
+            refundAllocations: {
+              where: { refund: { voidedAt: null } },
+              select: { amount: true },
+            },
+          },
+        },
+      },
     }),
     refundedByLesson(tx, userId, paidCompleted, { lte: paymentDateRange.lte }),
     refundedByLesson(
@@ -111,6 +119,16 @@ const readStatistics = async (
     refundedByLesson(tx, userId, prepaid),
     loadPaymentLedger(tx, userId, paymentDateRange),
   ]);
+
+  const unpaid = debtCandidates.flatMap((lesson) => {
+    if (!lesson.price) return [];
+    const { netKopecks } = lessonPaymentAmounts(lesson);
+    const remainingKopecks = lesson.price.times(100).toNumber() - netKopecks;
+    return remainingKopecks > 0
+      ? [{ amount: remainingKopecks / 100, endTime: lesson.endTime }]
+      : [];
+  });
+  const unpaidOver24h = unpaid.filter(({ endTime }) => endTime <= twentyFourHoursAgo);
 
   const { legacy, receipts, refunds, user, commissions } = ledger;
   const movements = movementTotals(
@@ -141,10 +159,10 @@ const readStatistics = async (
     prepaidIncome: sumMoney([decimalToNumber(grossPrepaid._sum.receivedAmount), -prepaidRefunds]),
     upcomingIncome: decimalToNumber(upcomingIncome._sum.price),
     trialLessonsCount: trialLessonsCount || 0,
-    unpaidDebtSum: decimalToNumber(unpaid._sum.price),
-    unpaidDebtCount: unpaid._count.id || 0,
-    unpaidDebtOver24hSum: decimalToNumber(unpaidOver24h._sum.price),
-    unpaidDebtOver24hCount: unpaidOver24h._count.id || 0,
+    unpaidDebtSum: sumMoney(unpaid.map(({ amount }) => amount)),
+    unpaidDebtCount: unpaid.length,
+    unpaidDebtOver24hSum: sumMoney(unpaidOver24h.map(({ amount }) => amount)),
+    unpaidDebtOver24hCount: unpaidOver24h.length,
     paymentsInRangeSum: movements.total,
     paymentsInRangeCount: movements.count,
     refundsInRangeSum: movements.refundTotal,

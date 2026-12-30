@@ -3,6 +3,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import request from "supertest";
 import { faker } from "@faker-js/faker";
+import { syncNews } from "../../../scripts/syncNews";
 import { app } from "../../../index";
 import { prisma } from "../../../lib/prisma";
 import { generateToken } from "../../../utils/auth";
@@ -35,6 +36,26 @@ describe("news integration tests", () => {
     await prisma.newsItem.deleteMany();
     await prisma.user.delete({ where: { id: userId } });
     await prisma.$disconnect();
+  });
+
+  it("continues after a missing published attachment but rejects a missing replacement", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "news-sync-"));
+    const entry = { title: "Обзор", content: "Текст", publishedAt: new Date(), version: "first" };
+    const videoFile = "missing-published-demo.mp4";
+    try {
+      await prisma.newsItem.create({ data: { ...entry, videoFile } });
+      writeFileSync(join(directory, "1.json"), JSON.stringify({ ...entry, videoFile }));
+      writeFileSync(join(directory, "2.json"), JSON.stringify({ ...entry, version: "second" }));
+      await syncNews(directory, prisma);
+      expect(await prisma.newsItem.count({ where: { version: "second" } })).toBe(1);
+      writeFileSync(
+        join(directory, "1.json"),
+        JSON.stringify({ ...entry, videoFile: "missing-new.mp4" })
+      );
+      await expect(syncNews(directory, prisma)).rejects.toThrow("Видеофайл отсутствует");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   describe("GET /api/news", () => {

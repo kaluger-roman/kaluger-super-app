@@ -18,6 +18,12 @@ export const Row = styled(Box)(({ theme }) => ({
   alignItems: "center",
 }));
 
+export const SwitchWithInfo = styled(Box)({
+  display: "inline-flex",
+  alignItems: "center",
+  "& .MuiFormControlLabel-root": { marginRight: 0 },
+});
+
 export const PaymentPresets = styled(Row)({
   display: "contents",
   [`@media ${COARSE_POINTER_QUERY}`]: {

@@ -23,6 +23,47 @@
     "current_phase": {
       "type": "string"
     },
+    "usage_tracking": {
+      "type": "object",
+      "properties": {
+        "main_threads": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "phase_windows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "thread_id": { "type": "string" },
+              "phase": { "type": "string" },
+              "started_at": { "type": "string", "format": "date-time" },
+              "ended_at": { "type": "string", "format": "date-time" }
+            },
+            "required": ["thread_id", "phase", "started_at"]
+          }
+        },
+        "workers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "thread_id": { "type": "string" },
+              "phase": { "type": "string" },
+              "role": { "type": "string" },
+              "model": { "type": "string" },
+              "effort": { "type": "string" },
+              "iteration": { "type": "integer", "minimum": 1 }
+            },
+            "required": ["thread_id", "phase", "role"]
+          }
+        },
+        "ended_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["main_threads", "phase_windows", "workers"],
+      "additionalProperties": true
+    },
     "phases": {
       "type": "array",
       "items": {

@@ -38,7 +38,14 @@ export const LessonTaxApplyRow = ({
   });
   const isPaid = payment.kind !== "unpaid";
   const paymentLabel =
-    payment.kind === "receipt" && !payment.isStandalone ? "Доля общего перевода" : "Уже оплачен";
+    payment.kind === "receipts"
+      ? "Несколько поступлений"
+      : payment.kind === "receipt" && !payment.isStandalone
+        ? "Доля общего перевода"
+        : "Уже оплачен";
+  const hasIndependentTax =
+    (payment.kind === "receipt" && payment.taxIndependent) ||
+    (payment.kind === "receipts" && payment.receipts.some((receipt) => receipt.taxIndependent));
   const reasons = [
     isPaid && "Уже оплачен",
     tax.source === "manual" && LESSON_TAX_SOURCE_LABELS.manual,
@@ -63,6 +70,11 @@ export const LessonTaxApplyRow = ({
               {STUDENT_TAX_RULE_LABELS[tax.mode]} → {STUDENT_TAX_RULE_LABELS[targetMode]}
             </Styled.ModeChange>
             {reasons && <Styled.RowReason variant="caption">{reasons}</Styled.RowReason>}
+            {hasIndependentTax && (
+              <Styled.RowReason variant="caption">
+                Отдельные налоговые отметки оплат сохранятся
+              </Styled.RowReason>
+            )}
             {tax.source === "legacy" && (
               <Styled.RowReason variant="caption">
                 {LESSON_TAX_SOURCE_LABELS.legacy}
