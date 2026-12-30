@@ -12,6 +12,7 @@ import { getSession, setWebRtcAdapter } from "../webrtc.helpers";
 import {
   connectCallerSession,
   installTransport,
+  receive,
   resetCallFlow,
   settleMicrotasks,
 } from "./callFlow";
@@ -311,21 +312,78 @@ describe("features/videoCall/model/callPresence.model — own media flags", () =
       expect(presenceSent()[0]).toEqual(presenceOf("on_screen", false, true));
     });
 
-    it("reports the shared screen instead of the camera while the screen is being sent", async () => {
-      await connectCallerSession("share-presence");
+    it("reports independent suspension only on the current call transport, including before sharing", async () => {
+      const callId = "share-presence";
+      const otherRole: CallSignalingInbound[] = [];
+      setCallTransport("student", (message) => otherRole.push(message), "student-socket");
       const screen = createFakeStream(["video"]);
-      callModel.screenStreamChanged(screen as unknown as MediaStream);
+      vi.mocked(adapter.getDisplayMedia).mockResolvedValue(screen as unknown as MediaStream);
+      await connectCallerSession(callId);
+      receive({
+        type: "call_media_state",
+        callId,
+        micOn: true,
+        cameraOn: true,
+        cameraAvailable: true,
+        screenSharing: false,
+        screenSharingSeparate: false,
+      });
       sent.length = 0;
-      setTrackMutedBySystem(ownTrack("share-presence", "video"), true);
-      expect(presenceSent()).toEqual([]);
+      otherRole.length = 0;
+      const latestMedia = () =>
+        sent.filter((message) => message.type === "call_media_state").slice(-1)[0];
+      setTrackMutedBySystem(ownTrack(callId, "video"), true);
+      expect(presenceSent()).toEqual([presenceOf("on_screen", false, true)]);
+      expect(latestMedia()).toMatchObject({ callId, cameraSuspended: true, screenSharing: false });
+      sent.length = 0;
+      callModel.toggleScreenShare();
+      await settleMicrotasks();
+      expect(
+        sent.find((message) => message.type === "call_media_state" && message.screenSharing)
+      ).toMatchObject({ callId, cameraSuspended: true, screenSharingSeparate: true });
+      expect(latestMedia()).toMatchObject({ cameraSuspended: true, screenSuspended: false });
+      expect(presenceSent()).toContainEqual(presenceOf("on_screen", false, false));
+      for (const cameraSuspended of [false, true]) {
+        sent.length = 0;
+        const otherRoleCount = otherRole.length;
+        setTrackMutedBySystem(ownTrack(callId, "video"), cameraSuspended);
+        expect(sent).toEqual([
+          {
+            type: "call_media_state",
+            callId,
+            micOn: true,
+            cameraOn: true,
+            cameraAvailable: true,
+            screenSharing: true,
+            screenSharingSeparate: true,
+            cameraSuspended,
+            screenSuspended: false,
+          },
+        ]);
+        expect(presenceSent()).toHaveLength(0);
+        expect(otherRole).toHaveLength(otherRoleCount);
+      }
+      sent.length = 0;
       setTrackMutedBySystem(screen.getVideoTracks()[0], true);
-      expect(presenceSent()[0]).toEqual(presenceOf("on_screen", false, true));
+      expect(presenceSent()).toEqual([presenceOf("on_screen", false, true)]);
+      expect(latestMedia()).toMatchObject({ cameraSuspended: true, screenSuspended: true });
       sent.length = 0;
       setTrackMutedBySystem(screen.getVideoTracks()[0], false);
-      expect(presenceSent()[0]).toEqual(presenceOf("on_screen", false, false));
+      expect(presenceSent()).toEqual([presenceOf("on_screen", false, false)]);
+      expect(latestMedia()).toMatchObject({ cameraSuspended: true, screenSuspended: false });
       sent.length = 0;
-      callModel.screenStreamChanged(null);
-      expect(presenceSent()[0]).toEqual(presenceOf("on_screen", false, true));
+      callModel.toggleScreenShare();
+      await settleMicrotasks();
+      expect(presenceSent()).toContainEqual(presenceOf("on_screen", false, true));
+      expect(latestMedia()).toMatchObject({ cameraSuspended: true, screenSharing: false });
+      expect(latestMedia()).not.toHaveProperty("screenSuspended");
+      expect(otherRole).toEqual([
+        presenceOf("on_screen", false, true),
+        presenceOf("on_screen", false, false),
+        presenceOf("on_screen", false, true),
+        presenceOf("on_screen", false, false),
+        presenceOf("on_screen", false, true),
+      ]);
     });
 
     it.each(["audio", "video"] as const)(

@@ -61,7 +61,15 @@ const renderVideo = (
   render(
     <EffectorProvider value={scope}>
       <ThemeProvider theme={theme}>
-        <CallVideo stream={stream} hidden={hidden} fit="cover" layout="overlay" isPeer={isPeer} />
+        <CallVideo
+          stream={stream}
+          hidden={hidden}
+          fit="cover"
+          layout="overlay"
+          isPeer={isPeer}
+          isSelf={!isPeer}
+          ariaLabel="Видео звонка"
+        />
       </ThemeProvider>
     </EffectorProvider>
   );
@@ -167,6 +175,8 @@ describe("CallVideo playback (regression: iOS Safari pause button over a frozen 
             fit="cover"
             layout="overlay"
             isPeer={false}
+            isSelf
+            ariaLabel="Видео звонка"
           />
         </div>
       </ThemeProvider>
@@ -236,6 +246,8 @@ describe("CallVideo source and orientation", () => {
             fit="cover"
             layout="overlay"
             isPeer={false}
+            isSelf
+            ariaLabel="Видео звонка"
           />
         </ThemeProvider>
       </EffectorProvider>
@@ -285,7 +297,15 @@ describe("CallVideo source and orientation", () => {
       rerender(
         <EffectorProvider value={scope}>
           <ThemeProvider theme={theme}>
-            <CallVideo stream={stream} hidden={false} fit={fit} layout="overlay" isPeer={isPeer} />
+            <CallVideo
+              stream={stream}
+              hidden={false}
+              fit={fit}
+              layout="overlay"
+              isPeer={isPeer}
+              isSelf={!isPeer}
+              ariaLabel="Видео звонка"
+            />
           </ThemeProvider>
         </EffectorProvider>
       );
@@ -314,6 +334,8 @@ describe("CallVideo source and orientation", () => {
           fit="cover"
           layout="overlay"
           isPeer={false}
+          isSelf
+          ariaLabel="Видео звонка"
         />
       </ThemeProvider>,
       { container }
@@ -439,6 +461,8 @@ describe("CallVideo zoom", () => {
               fit="contain"
               layout="overlay"
               isPeer={false}
+              isSelf
+              ariaLabel="Видео звонка"
             />
           </div>
         </ThemeProvider>

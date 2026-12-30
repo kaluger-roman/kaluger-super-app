@@ -183,6 +183,10 @@ export const parseCallSignal = (data: unknown): CallSignalingInbound | null => {
       return typeof data.micOn === "boolean" &&
         typeof data.cameraOn === "boolean" &&
         typeof data.screenSharing === "boolean" &&
+        (data.screenSharingSeparate === undefined ||
+          typeof data.screenSharingSeparate === "boolean") &&
+        (data.cameraSuspended === undefined || typeof data.cameraSuspended === "boolean") &&
+        (data.screenSuspended === undefined || typeof data.screenSuspended === "boolean") &&
         typeof data.cameraAvailable === "boolean"
         ? {
             type: "call_media_state",
@@ -190,7 +194,12 @@ export const parseCallSignal = (data: unknown): CallSignalingInbound | null => {
             micOn: data.micOn,
             cameraOn: data.cameraOn,
             screenSharing: data.screenSharing,
+            ...(data.screenSharingSeparate === undefined
+              ? {}
+              : { screenSharingSeparate: data.screenSharingSeparate }),
             cameraAvailable: data.cameraAvailable,
+            ...(data.cameraSuspended !== undefined && { cameraSuspended: data.cameraSuspended }),
+            ...(data.screenSuspended !== undefined && { screenSuspended: data.screenSuspended }),
           }
         : null;
     case "call_resume":

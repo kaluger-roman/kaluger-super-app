@@ -60,7 +60,10 @@ export const toMediaStateMessage = (
   micOn: media.micOn,
   cameraOn: media.cameraOn,
   screenSharing: media.screenSharing,
+  screenSharingSeparate: media.screenSharingSeparate ?? false,
   cameraAvailable: media.cameraAvailable,
+  ...(media.cameraSuspended !== undefined && { cameraSuspended: media.cameraSuspended }),
+  ...(media.screenSuspended !== undefined && { screenSuspended: media.screenSuspended }),
 });
 
 export const toPresenceMessage = (

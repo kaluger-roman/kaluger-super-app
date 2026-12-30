@@ -23,8 +23,9 @@ type PictureInPictureStatus = "closed" | "opening" | "open" | "closing" | "close
 export type PictureInPictureAction = "mic" | "camera" | "hangUp" | "continue";
 export type PictureInPictureActionRequest =
   | { ticket: PictureInPictureTicket; action: "mic" | "camera"; targetActive?: boolean }
-  | { ticket: PictureInPictureTicket; action: "hangUp" | "continue" };
-export type PictureInPictureCommand = PictureInPictureAction | "recoverMic" | "recoverCamera";
+  | { ticket: PictureInPictureTicket; action: "hangUp" | "continue" | "screen" };
+export type PictureInPictureCommand =
+  PictureInPictureAction | "screen" | "recoverMic" | "recoverCamera";
 export type PictureInPictureOrigin = "manual" | "auto";
 
 export type PictureInPictureSnapshot = {
@@ -41,14 +42,18 @@ export type PictureInPictureContext = {
   owner: PictureInPictureOwner | null;
   video: HTMLVideoElement | null;
   track: MediaStreamTrack | null;
+  display?: boolean;
   microphoneActive: boolean;
   cameraActive: boolean;
 };
+
+export type NativeSourceSwitch = { ticket: PictureInPictureTicket; track: MediaStreamTrack };
 
 export type PictureInPictureOperation = {
   ticket: PictureInPictureTicket;
   mode: Exclude<CallPictureInPictureCapability, "unavailable">;
   retired: boolean;
+  switchingSource?: NativeSourceSwitch;
   nativeVideo: HTMLVideoElement | null;
   nativeTrack: MediaStreamTrack | null;
   status: Exclude<PictureInPictureStatus, "closed">;
@@ -92,6 +97,7 @@ export type PictureInPictureCloseRequest = {
 export type PictureInPictureControllerEvent =
   | { type: "context"; context: PictureInPictureContext }
   | { type: "refresh"; owner: PictureInPictureOwner; video: HTMLVideoElement }
+  | { type: "nativeSwitchExpired"; source: NativeSourceSwitch }
   | { type: "visibility"; owner: PictureInPictureOwner; visible: boolean }
   | { type: "focus"; owner: PictureInPictureOwner; focused: boolean }
   | { type: "nativeMenu"; owner: PictureInPictureOwner; video: HTMLVideoElement }
@@ -129,4 +135,5 @@ export type PictureInPictureTransition = {
   focus?: PictureInPictureOwner;
   action?: PictureInPictureActionRequest;
   closedOwner?: PictureInPictureOwner;
+  nativeSwitch?: NativeSourceSwitch;
 };

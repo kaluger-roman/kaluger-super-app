@@ -21,7 +21,7 @@ export const $owner = combine($host, $acceptedCallId, (host, callId) =>
 const $context = combine(
   $owner,
   $peerVideo,
-  callPictureInPictureMediaModel.$peerTile,
+  callPictureInPictureMediaModel.$nativePeerTile,
   callPictureInPictureMediaModel.$selfTile,
   (owner, registration, peer, self): PictureInPictureContext =>
     owner
@@ -29,6 +29,7 @@ const $context = combine(
           owner,
           video: registration?.callId === owner.callId ? registration.video : null,
           track: peer.stream ? peer.videoTrack : null,
+          display: peer.videoKind === "screen",
           microphoneActive: self.audioActive,
           cameraActive: self.cameraActive,
         }

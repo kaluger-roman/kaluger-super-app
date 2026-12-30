@@ -24,6 +24,7 @@ export type CallPictureInPictureMediaSources = {
   localTile: MediaStream | null;
   screen: MediaStream | null;
   remote: MediaStream | null;
+  remoteScreen: MediaStream | null;
 };
 
 export type CallTrackReading = {
@@ -39,10 +40,11 @@ export type CallPictureInPictureMediaObservation = {
   sources: CallPictureInPictureMediaSources;
   tracks: MediaStreamTrack[];
   observedTracks: MediaStreamTrack[];
-  localCamera: CallTrackReading;
+  localCamera: CallVideoReading;
   localAudio: CallTrackReading;
   localVideo: CallVideoReading;
   peerVideo: CallVideoReading;
+  peerScreen: CallVideoReading;
   peerAudio: CallTrackReading;
   subscription: { dispose: () => void };
 };

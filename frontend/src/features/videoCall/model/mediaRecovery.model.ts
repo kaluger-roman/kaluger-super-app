@@ -10,6 +10,7 @@ import * as callResumeModel from "./callResume.model";
 import * as callTransportModel from "./callTransport.model";
 import { ICE_DISCONNECTED_RESTART_MS, MEDIA_RECOVERY_TIMEOUT_MS } from "./mediaRecovery.constants";
 import {
+  onPeerReturned,
   restartIce,
   toConnectionHealth,
   toFirstOfferParams,
@@ -21,7 +22,6 @@ import * as peerConnectionModel from "./peerConnection.model";
 import * as peerSessionModel from "./peerSession.model";
 import * as peerStateModel from "./peerState.model";
 import * as resumeSendModel from "./resumeSend.model";
-import { getSession } from "./webrtc.helpers";
 
 // patronum `delay` cannot be cancelled: delayed checks count only for the current generation.
 const $iceCheckGeneration = createStore(0);
@@ -29,14 +29,7 @@ const $lossGeneration = createStore(0);
 const restartRequested = createEvent<IceRestartParams>();
 const restartIceFx = createEffect(restartIce);
 const updateIceConfigFx = createEffect(updateIceConfig);
-const peerReturnedFx = createEffect((callId: string): IceRestartParams => {
-  const session = getSession(callId);
-  // The server may have received this offer while the peer had no socket to receive it.
-  if (session?.lastOffer && session.pc.connectionState !== "connected") {
-    session.lastOffer.transport = undefined;
-  }
-  return { callId, force: false };
-});
+const peerReturnedFx = createEffect(onPeerReturned);
 
 const connected = sample({
   clock: peerStateModel.connectionStateChanged,
@@ -123,6 +116,15 @@ sample({
   target: peerReturnedFx,
 });
 sample({ clock: peerReturnedFx.doneData, target: restartRequested });
+sample({
+  clock: [
+    peerReturnedFx.doneData.map(({ callId }) => callId),
+    resumeSendModel.returned,
+    resumeSendModel.returnedWithoutAcknowledgement,
+    mediaUp.map(({ callId }) => callId),
+  ],
+  target: peerConnectionModel.resendStartingScreenOfferFx,
+});
 // A restart offer while the server is handling a return can reach a peer that already reloaded.
 // Check the connection on acknowledgement, once any missed request to rebuild has arrived.
 sample({

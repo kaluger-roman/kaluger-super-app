@@ -42,6 +42,9 @@ export type CallSignalingInbound =
       micOn: boolean;
       cameraOn: boolean;
       screenSharing: boolean;
+      screenSharingSeparate?: boolean;
+      cameraSuspended?: boolean;
+      screenSuspended?: boolean;
       cameraAvailable: boolean;
     }
   | { type: "call_connected"; callId: string }
@@ -85,6 +88,9 @@ export type CallSignalingOutbound =
       micOn: boolean;
       cameraOn: boolean;
       screenSharing: boolean;
+      screenSharingSeparate?: boolean;
+      cameraSuspended?: boolean;
+      screenSuspended?: boolean;
       cameraAvailable: boolean;
     }
   | { type: "call_state"; call: CallSnapshot | null }

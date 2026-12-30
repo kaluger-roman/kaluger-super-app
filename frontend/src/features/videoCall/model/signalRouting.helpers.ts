@@ -36,7 +36,10 @@ export const toPeerMediaState = (
   micOn: message.micOn,
   cameraOn: message.cameraOn,
   screenSharing: message.screenSharing,
+  screenSharingSeparate: message.screenSharingSeparate,
   cameraAvailable: message.cameraAvailable,
+  ...(message.cameraSuspended !== undefined && { cameraSuspended: message.cameraSuspended }),
+  ...(message.screenSuspended !== undefined && { screenSuspended: message.screenSuspended }),
 });
 
 export const toPeerPresenceState = (

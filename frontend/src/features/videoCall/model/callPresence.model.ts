@@ -12,6 +12,7 @@ import {
   toSelfPresence,
   toShownPeerPresence,
   watchLocalTrackMutes,
+  withVideoSuspensions,
 } from "./callPresence.helpers";
 import type { LocalPresenceStreams, LocalTrackMutes, PresenceReport } from "./callPresence.types";
 import type { CallRole } from "./signaling.types";
@@ -19,6 +20,11 @@ import type { CallRole } from "./signaling.types";
 export const $isVisible = createStore(readInitialVisibility());
 export const $backgroundCapability = createStore(getBackgroundMediaCapability());
 export const $localTrackMutes = createStore<LocalTrackMutes>(NO_TRACK_MUTES);
+const $primaryTrackMutes = combine(
+  $localTrackMutes.map(({ micMuted }) => micMuted),
+  $localTrackMutes.map(({ cameraMuted }) => cameraMuted),
+  (micMuted, cameraMuted) => ({ micMuted, cameraMuted })
+);
 export const $selfPresence = combine(
   { visible: $isVisible, capability: $backgroundCapability, mutes: $localTrackMutes },
   toSelfPresence
@@ -82,16 +88,45 @@ sample({
 });
 
 sample({
-  clock: [$isVisible.updates, $localTrackMutes.updates],
+  clock: [$isVisible.updates, $primaryTrackMutes.updates],
   source: $selfPresence,
-  fn: (self): PresenceReport => ({ ...self, roles: CALL_ROLES }),
+  fn: ({ presence, audioSuspended, videoSuspended }): PresenceReport => ({
+    presence,
+    audioSuspended,
+    videoSuspended,
+    roles: CALL_ROLES,
+  }),
   target: reportPresenceFx,
 });
 sample({
   clock: transportReady,
   source: $selfPresence,
-  fn: (self, role): PresenceReport => ({ ...self, roles: [role] }),
+  fn: ({ presence, audioSuspended, videoSuspended }, role): PresenceReport => ({
+    presence,
+    audioSuspended,
+    videoSuspended,
+    roles: [role],
+  }),
   target: reportPresenceFx,
+});
+
+sample({
+  clock: $selfPresence.updates,
+  source: {
+    media: callModel.$selfMediaState,
+    ready: callModel.$localMediaReady,
+    address: callModel.$callAddress,
+    screen: callModel.$screenStream,
+  },
+  filter: ({ media, ready, address, screen }, presence) =>
+    ready &&
+    !!address &&
+    media.screenSharing === Boolean(screen) &&
+    screen?.getVideoTracks()[0]?.readyState !== "ended" &&
+    (media.cameraSuspended !== presence.cameraSuspended ||
+      media.screenSuspended !== presence.screenSuspended),
+  fn: ({ media }, presence) => withVideoSuspensions(media, presence),
+  target: callModel.selfMediaStateChanged,
 });
 
 sample({ clock: peerPresenceReceived, target: $peerPresence });

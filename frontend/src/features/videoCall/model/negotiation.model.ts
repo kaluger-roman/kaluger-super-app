@@ -30,7 +30,7 @@ const offerReceivedFx = createEffect<OfferParams, void>(
 );
 
 // A renegotiation that failed mid-call leaves the connection in a half-applied offer;
-// rolling back keeps the call going and lets the next toggle renegotiate cleanly.
+// rolling back keeps the call going and preserves unrelated local changes already queued.
 const recoverNegotiationFx = createEffect(async (callId: string): Promise<void> => {
   const session = getSession(callId);
   if (!session) return;
@@ -39,7 +39,7 @@ const recoverNegotiationFx = createEffect(async (callId: string): Promise<void> 
     session.lastOffer = null;
     await pc.setLocalDescription({ type: "rollback" });
   }
-  if (session.pc === pc && session.iceRestartRequested && session.offerPending) {
+  if (session.pc === pc && session.offerPending) {
     session.offerPending = false;
     await peerConnectionModel.sendOfferFx(callId);
   }

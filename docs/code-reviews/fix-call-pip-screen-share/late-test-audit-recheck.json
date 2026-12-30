@@ -1,0 +1,24 @@
+{
+  "snapshot_sha256": "1e07c110d4904caf3d2acba7682a1b8869c757f6671fc6179e383b1604c92fc3",
+  "complete": true,
+  "note": "Перепроверены только дельты после late-test-audit.json (snapshot 4e70f5e0e040499d4df1768e48694483b7da654f832d2420186b11a04118009f). Сопоставлены manifest и patch обоих снимков. Изменились два тестовых файла, оба содержат только усиления соответствующего сценария; прочие тесты, fixtures, mocks и конфигурация идентичны. В двух изменённых файлах исходников stoppedScreenMedia дословно перенесён из callback в helper, его параметр, изменения полей, результат и место вызова сохранены; влияния на тестовую гарантию не обнаружено. Независимое finding из первого отчёта устранено. В логе /private/tmp/super-app-pip-263-late-audit-test.log наблюдаются 21/21 прошедших tests callPresence.model.test.ts. Backend полный прогон ещё не проверен данным аудитом; самостоятельный запуск тестов не выполнялся.",
+  "findings": [],
+  "test_changes": [
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/callPresence.model.test.ts · reports independent suspension only on the current call transport, including before sharing",
+      "before": "В предыдущем позднем снимке камера прерывалась до начала демонстрации, после старта при живом экране проверялись только mute/unmute самого экрана. Не было проверки обновления только cameraSuspended при неизменном первичном статусе.",
+      "after": "После начала отдельной демонстрации и до прерывания экрана последовательно проверяются cameraSuspended:false и true посредством системного mute/unmute камеры. Для каждого перехода весь массив sent точно равен одному call_media_state с текущим callId, всеми существующими media flags, требуемым cameraSuspended и screenSuspended:false. Legacy presenceSent строго пуст и счётчик другой роли неизменен; общий итоговый массив другой роли остаётся точным. Предыдущие проверки до старта, при прерывании экрана, stop и очистке screenSuspended сохранены дословно.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строка 33; замечание late-test-audit.json (score 50), требование независимо обновлять источник при неизменном legacy videoSuspended.",
+      "regression": "При подписке publisher только на $primaryTrackMutes.updates, пропуске отдельного camera update, изменении статуса экрана, неверной роли/callId либо появлении дополнительных legacy presence/duplicated media event точное сравнение sent и проверки изоляции упадут на одном или обоих переходах.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/services/callSignaling/__tests__/callFlow.test.ts · relays independent suspension only between participants of the accepted call",
+      "before": "В прошлом снимке уже проверялось отсутствие relay до принятия; для неучастника; и один пакет принятого звонка с cameraSuspended:true.",
+      "after": "После принятия и проверки постороннего отправителя добавлен второй packet того же participant/callId: cameraSuspended:false, все остальные поля включая screenSuspended:false сохраняются. Ожидаются ровно две ретрансляции в прежнем порядке, каждый адресован тому же студенту и содержит соответствующий message целиком в toMatchObject. Отрицательные проверки до принятия и для неучастника, а также payload первого сообщения сохранены.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строка 33; замечание late-test-audit.json (score 50), независимый статус должен ретранслироваться и при изменении одного поля без смены других признаков.",
+      "regression": "Если второй media update отбрасывается/deduplicate по остальным состояниям, cameraSuspended не обновляется, дублируется сообщение или пакет передаётся другому id, проверки длины, порядка, адреса и payload отклонят результат.",
+      "verdict": "justified"
+    }
+  ]
+}

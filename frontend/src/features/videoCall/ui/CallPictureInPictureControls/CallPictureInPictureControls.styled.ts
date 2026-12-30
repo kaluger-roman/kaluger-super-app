@@ -4,11 +4,11 @@ import { styled } from "@shared";
 
 import { PIP_SHORT_WINDOW_QUERY } from "../../videoCall.constants";
 
-export const Controls = styled(Box)({
+export const Controls = styled(Box)<{ $screenSupported: boolean }>(({ $screenSupported }) => ({
   minWidth: 0,
   flexShrink: 0,
   display: "grid",
-  gridTemplateColumns: "repeat(4, minmax(0, 40px))",
+  gridTemplateColumns: `repeat(${$screenSupported ? 5 : 4}, minmax(0, 40px))`,
   gap: 8,
   justifyContent: "center",
   alignItems: "center",
@@ -25,7 +25,7 @@ export const Controls = styled(Box)({
     gridColumn: 2,
     gridRow: 2,
     minHeight: 0,
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    gridTemplateColumns: `repeat(${$screenSupported ? 3 : 2}, minmax(0, 1fr))`,
     gridTemplateRows: "repeat(2, minmax(0, 1fr))",
     gap: 2,
     paddingTop: 0,
@@ -37,4 +37,4 @@ export const Controls = styled(Box)({
       "& svg": { fontSize: 18 },
     },
   },
-});
+}));

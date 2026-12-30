@@ -123,6 +123,7 @@ const beginClose = (state: PictureInPictureControllerState): PictureInPictureTra
       : {
           ...operation,
           status: "closing",
+          switchingSource: undefined,
           closingDeparture: state.departureGeneration,
         };
   const handle = closing.window?.handle ?? closing.pendingNativeHandle;
@@ -194,6 +195,18 @@ const refresh = (state: PictureInPictureControllerState): PictureInPictureTransi
   const operation = state.operation;
   if (operation?.mode !== "native" || operation.status === "closing") return { state };
   const ready = nativeSourceReady(state, operation);
+  if (
+    operation.switchingSource &&
+    operation.nativeVideo === state.context.video &&
+    operation.ticket.owner === state.context.owner &&
+    operation.nativeTrack === state.context.track &&
+    state.context.track
+  ) {
+    // React attaches the selected stream after the model changes. Until the same element
+    // starts playing it, "emptied" and "loadedmetadata" do not mean the call was lost.
+    if (!ready) return { state };
+    return { state: { ...state, operation: { ...operation, switchingSource: undefined } } };
+  }
   if (operation.status === "closeFailed") {
     // An actual refused exit retains its resource and can become usable again.
     return { state: ready ? { ...state, operation: { ...operation, status: "open" } } : state };
@@ -215,6 +228,28 @@ const updateContext = (
     manualNativeEntryPending:
       state.context.video === context.video && state.manualNativeEntryPending,
   };
+  const operation = state.operation;
+  if (
+    operation?.mode === "native" &&
+    operation.status === "open" &&
+    !operation.retired &&
+    operation.ticket.owner === context.owner &&
+    operation.nativeVideo === context.video &&
+    context.track &&
+    operation.nativeTrack !== context.track &&
+    state.context.display !== context.display
+  ) {
+    const switchingSource = nativeReady
+      ? undefined
+      : { ticket: operation.ticket, track: context.track };
+    return {
+      state: {
+        ...next,
+        operation: { ...operation, nativeTrack: context.track, switchingSource },
+      },
+      nativeSwitch: switchingSource,
+    };
+  }
   if (state.context.owner === context.owner) return refresh(next);
   return beginClose({
     ...next,
@@ -530,6 +565,12 @@ export const transitionPictureInPicture = (
       return state.context.owner === event.owner && state.context.video === event.video
         ? refresh(state)
         : { state };
+    case "nativeSwitchExpired": {
+      const operation = state.operation;
+      if (operation?.switchingSource !== event.source || operation.status !== "open")
+        return { state };
+      return nativeSourceReady(state, operation) ? refresh(state) : beginClose(state);
+    }
     case "visibility": {
       if (state.context.owner !== event.owner || state.visible === event.visible) return { state };
       const next = { ...state, visible: event.visible };

@@ -5,14 +5,14 @@ import {
   DOUBLE_CLICK_MAX_INTERVAL_MS,
   DOUBLE_TAP_DISTANCE_PX,
   TAP_MOVE_TOLERANCE_PX,
-} from "../ActiveCallScreen.constants";
+} from "../CallStage.constants";
 import {
   isDoubleTap,
   isInteractiveTarget,
   isTap,
   isVideoDoubleClick,
   toTapSample,
-} from "../ActiveCallScreen.helpers";
+} from "../CallStage.helpers";
 
 const START = { x: 100, y: 100, time: 1000 };
 

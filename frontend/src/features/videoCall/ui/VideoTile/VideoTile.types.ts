@@ -5,7 +5,16 @@ export type VideoFit = "contain" | "cover";
 // "framed": the video sits between the pills; "overlay": the pills float over a full-tile video.
 export type VideoLayout = "framed" | "overlay";
 
-export type TileVariant = "remote" | "fullscreen" | "self" | "selfCompact";
+export type TileVariant =
+  | "remote"
+  | "fullscreen"
+  | "self"
+  | "selfCompact"
+  | "peerCamera"
+  | "remoteCompact"
+  | "remoteCompactFullscreen"
+  | "localScreen"
+  | "localScreenFullscreen";
 
 export type TileVariantConfig = {
   avatarSize: number;
@@ -14,6 +23,7 @@ export type TileVariantConfig = {
   // a tap on it too.
   isPeer: boolean;
   showCameraLabel: boolean;
+  showAudioStatus: boolean;
   frameScreen: boolean;
   minHeight: number;
   inset: number;

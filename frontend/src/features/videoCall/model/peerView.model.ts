@@ -2,6 +2,7 @@ import { combine } from "effector";
 
 import * as callModel from "./call.model";
 import * as callMediaObservationModel from "./callMediaObservation.model";
+import { primaryVideoSuspended } from "./callPresence.helpers";
 import * as callPresenceModel from "./callPresence.model";
 import { getPeerAudioNotice, getPeerInterruption, toShownPeerMedia } from "./peerView.helpers";
 
@@ -10,7 +11,13 @@ export const $peerInterruption = combine(
   callModel.$callRole,
   callPresenceModel.$shownPeerPresence,
   callMediaObservationModel.$peerVideoUnavailable,
-  getPeerInterruption
+  callModel.$peerMediaState,
+  (role, presence, unavailable, media) =>
+    getPeerInterruption(
+      role,
+      { ...presence, videoSuspended: primaryVideoSuspended(media, presence) },
+      unavailable
+    )
 );
 export const $isPeerInterrupted = combine(
   $peerInterruption,

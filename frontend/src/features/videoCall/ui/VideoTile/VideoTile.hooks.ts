@@ -63,7 +63,8 @@ export const useCallVideoPlayback = (
       attached.current = null;
       ownerDocument.removeEventListener("visibilitychange", handleVisibility);
       element.removeEventListener("playing", handlePlaying);
-      element.srcObject = null;
+      // A stream switch on the same element keeps the native PiP window alive.
+      if (!element.isConnected) element.srcObject = null;
     };
   }, [videoRef, stream, resume]);
 

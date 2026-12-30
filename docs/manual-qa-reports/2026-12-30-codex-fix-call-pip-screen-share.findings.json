@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "branch": "codex/fix-call-pip-screen-share",
+  "feature_id": "045-call-pip-controls",
+  "spec_path": "specs/045-call-pip-controls/spec.md",
+  "base_url": "http://localhost:56266",
+  "run_at": "2026-12-30T13:01:59.380623+00:00",
+  "autofix_enabled": false,
+  "report_path": "docs/manual-qa-reports/2026-12-30-codex-fix-call-pip-screen-share.md",
+  "readiness": "yellow",
+  "coverage": {
+    "total": 7,
+    "passed": 3,
+    "failed": 0,
+    "warned": 4,
+    "scenarios": [
+      {
+        "id": "BUG.1",
+        "title": "Учитель показывает: камеры и экран у обеих ролей",
+        "priority": "P1",
+        "status": "warn",
+        "finding_ids": []
+      },
+      {
+        "id": "BUG.2",
+        "title": "Ученик показывает из PiP и останавливает показ",
+        "priority": "P1",
+        "status": "warn",
+        "finding_ids": []
+      },
+      {
+        "id": "BUG.3",
+        "title": "Кнопка показа и браузерные возможности у двух ролей",
+        "priority": "P1",
+        "status": "warn",
+        "finding_ids": []
+      },
+      {
+        "id": "RTC",
+        "title": "Живые камеры и WebRTC у двух ролей",
+        "priority": "P1",
+        "status": "pass",
+        "finding_ids": []
+      },
+      {
+        "id": "TAB",
+        "title": "Реальный захват тестовой вкладки из PiP и закрытие PiP",
+        "priority": "P2",
+        "status": "pass",
+        "finding_ids": []
+      },
+      {
+        "id": "LAYOUT",
+        "title": "Компактный и узкий PiP, пять действий",
+        "priority": "P2",
+        "status": "pass",
+        "finding_ids": []
+      },
+      {
+        "id": "MOBILE",
+        "title": "Обе роли в мобильной эмуляции при наличии и отсутствии API",
+        "priority": "P2",
+        "status": "warn",
+        "finding_ids": []
+      }
+    ],
+    "untested": [
+      {
+        "id": "P1-controls",
+        "title": "Десять циклов микрофона и камеры, клавиатура и завершение из PiP",
+        "priority": "P1",
+        "reason": "Проверены камера и возврат, но не полный цикл и не клавиатура."
+      },
+      {
+        "id": "P1-window",
+        "title": "Остальные размеры и автоматический вход/повторные циклы",
+        "priority": "P1",
+        "reason": "Проверены 240×320 и 320×240; автоматический вход и минимальный размер не проверены."
+      },
+      {
+        "id": "BUG.2-teacher-pip",
+        "title": "Запуск и остановка демонстрации из PiP учителя",
+        "priority": "P1",
+        "reason": "Учитель начал и остановил из основного экрана; ученик — из PiP."
+      },
+      {
+        "id": "BUG.2-camera-peer",
+        "title": "Проверка у получателя при выключенной камере показывающего",
+        "priority": "P1",
+        "reason": "Заглушка показана в PiP показывающего; получатель в тот момент отдельно не снят."
+      },
+      {
+        "id": "F6",
+        "title": "Fullscreen поверх overlay «Продолжить звонок» и баннер",
+        "priority": "P1",
+        "reason": "Эмуляция отказа play не вызвала overlay; кликабельность именно поверх него не проверена."
+      },
+      {
+        "id": "native",
+        "title": "Native Video PiP и системные действия",
+        "priority": "P2",
+        "reason": "Не моделировался выбор ограниченного режима."
+      },
+      {
+        "id": "negative",
+        "title": "Отмена выбора, занятый показ, ошибка разрешения",
+        "priority": "P2",
+        "reason": "Не выполнены."
+      },
+      {
+        "id": "reconnect",
+        "title": "Разрыв/восстановление связи, старый клиент",
+        "priority": "P2",
+        "reason": "Не выполнены."
+      },
+      {
+        "id": "devices",
+        "title": "Физические телефоны, Safari/Firefox и работа в фоне ОС",
+        "priority": "P2",
+        "reason": "Физические устройства и другие браузеры недоступны."
+      },
+      {
+        "id": "mobile-action",
+        "title": "Запуск показа в мобильной эмуляции",
+        "priority": "P2",
+        "reason": "Проверена видимость кнопки и живой звонок, не запуск показа."
+      }
+    ]
+  },
+  "recheck_results": [],
+  "summary": {
+    "total_findings": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "by_category": {
+      "spec-mismatch": 0,
+      "bug": 0,
+      "ux": 0,
+      "improvement": 0
+    },
+    "unambiguous_fix_count": 0
+  },
+  "findings": [],
+  "revision": "ab92cd4c17c5451c5755db3a7553ecdb258d39ac + uncommitted changes",
+  "setup_artifacts": [
+    "/private/tmp/pip-qa-263.cjs",
+    "/private/tmp/pip-qa-263-real.cjs",
+    "/private/tmp/pip-qa-263-mobile.cjs",
+    "/private/tmp/pip-qa-263-mobile-present.cjs",
+    "/private/tmp/pip-qa-263-block.cjs"
+  ],
+  "preflight_path": "/private/tmp/pip-qa-263.log"
+}

@@ -47,8 +47,8 @@ const toggleCameraFx = createEffect(
     }
     session.localStream?.addTrack(videoTrack);
     session.cameraTrack = videoTrack;
-    // While the screen is shared the camera waits; stopping the share swaps it back in.
-    if (!session.screenStream) {
+    // Only a legacy share borrows the camera sender.
+    if (!session.screenStream || session.screenSharingSeparate) {
       try {
         const needsOffer = await sendVideoTrack(session, videoTrack, videoStream);
         if (needsOffer) await peerConnectionModel.sendOfferFx(callId);
@@ -56,7 +56,8 @@ const toggleCameraFx = createEffect(
         videoTrack.stop();
         session.localStream?.removeTrack(videoTrack);
         session.cameraTrack = null;
-        await session.videoTransceiver?.sender.replaceTrack(null);
+        if (session.videoTransceiver?.sender.track === videoTrack)
+          await session.videoTransceiver.sender.replaceTrack(null);
         throw error;
       }
     }

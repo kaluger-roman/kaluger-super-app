@@ -1,0 +1,235 @@
+{
+  "snapshot_sha256": "4e70f5e0e040499d4df1768e48694483b7da654f832d2420186b11a04118009f",
+  "complete": true,
+  "note": "Сравнение с R3 snapshot super-app-review-jZyYkR и merge-base e1e900584328ae55956c85724a23131396af10fe. Девять поздних путей с изменённой identity (включая возвращённый к merge-base backend callPresence и два вновь изменённых теста); предыдущие 17 записи сохранены для неизменённых сценариев. Тринадцать остальных test/fixture путей совпадают в обоих snapshots, включая fakeWebrtc, fakeMediaPlayback и прежние E2E, ни конфиги, ни mocks, ни фильтры запуска позднего снимка не менялись. Проверены diff каждого позднего пути, совпадение содержимого backup с хешами manifest, прямые изменения assertions/fixtures, переносы, новая проверка протокола и возникшая потеря независимого перехода. Логи первого прогона /private/tmp/super-app-pip-263-r3-area.log — 4 fail, после исправлений /private/tmp/super-app-pip-263-r3-targeted2.log — 148 pass. В первом логе два exact media failures объясняются новыми contract fields, а Native Stop и входящий новый звонок c-2 исправлены реализацией: соответствующие assertions не изменены. Самостоятельно тесты и браузер не запускались; поздний аудит статический.",
+  "findings": [
+    {
+      "category": "hack",
+      "title": "Проверка отправки независимого статуса камеры при живой демонстрации исчезла",
+      "file": "frontend/src/features/videoCall/model/__tests__/callPresence.model.test.ts",
+      "line_start": 335,
+      "line_end": 358,
+      "snippet": "setTrackMutedBySystem(ownTrack(callId, \"video\"), true); … callModel.toggleScreenShare(); … setTrackMutedBySystem(screen.getVideoTracks()[0], true);",
+      "rationale": "В R2 проверялось прерывание камеры при уже живом экране и неизменном legacy videoSuspended:false, а в backend проверялись два последовательных независимых изменения при неизменном основном статусе. В текущем тесте камера прерывается до старта демонстрации и до stop остаётся прерванной. Все последующие наблюдаемые изменения либо меняют primary videoSuspended, либо сопровождают start/stop. Поэтому ошибочный publisher, подписанный только на $primaryTrackMutes.updates вместо $selfPresence.updates, пройдёт этот сценарий и может оставить собеседнику неверный статус при системном mute/unmute камеры во время показа. Проверки модели принимающих плиток задают состояние напрямую и не проверяют отправку; backend replacement передаёт один packet. Сам перенос признаков в call_media_state обоснован, пропуск независимого перехода не обоснован. Это вывод по diff/коду, мутация и браузер не запускались.",
+      "fix_hint": "В новом сценарии после начала демонстрации и до mute display снять и вновь включить системный mute камеры. Для каждого шага очистить sent, проверить ровно один call_media_state с ожидаемыми cameraSuspended:false/true и screenSuspended:false (callId и остальные поля те же), отсутствие legacy presenceSent и передачи на второй role. В relay-сценарии передать также второй packet с изменившимся только cameraSuspended и проверить обе ретрансляции. Сохранить проверки до старта, после stop и отсутствия participant-wide полей."
+    }
+  ],
+  "test_changes": [
+    {
+      "target": "frontend/e2e/students/video-call-pip.spec.ts · expectOriginalFrame и installTestVideo, все сценарии с тестовыми кадрами",
+      "before": "Асимметричный цветной кадр проверял исходную ориентацию и метку роли. Для камеры и демонстрации одного участника метки были одинаковыми.",
+      "after": "Старая проверка ролей и цветов слева/справа сохранена в точном toEqual; добавлен отдельный цветовой маркер камеры/экрана (display). В сценариях показа и native PiP установлены синтетические камеры и экраны, передаваемые по реальному WebRTC. expectLiveVideo по-прежнему проверяет продвижение декодированных кадров, live/enabled/unmuted и видимость.",
+      "basis": "Утверждённый диагноз §5–6, FR-010 и SC-004: необходимо отличать три независимых изображения, проверять ориентацию и края демонстрации. Старые assertions источника и зеркальности не ослаблены. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[0]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Подмена камеры экраном того же участника, подмена роли, сдвиг исходного направления либо остановка видео приводят к несовпадению маркера или отсутствию продвижения кадров.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/e2e/students/video-call-pip.spec.ts · expectFiveControls и прежние вызовы expectFourControls",
+      "before": "Ровно четыре кнопки, каждая видима и входит в viewport, в том числе при размере 240×320 и 240×66.",
+      "after": "Ровно пять кнопок при доступном API, те же четыре действия и пятая кнопка показа. Проверка видимости и вхождения каждой в viewport осталась. Четыре кнопки при отсутствии API проверяются прежним CallPictureInPictureControls.test.tsx и новым тестом доступности.",
+      "basis": "Утверждённый диагноз §5–6, US2 acceptance scenario 7, FR-005/011, SC-001/003: дополнительное действие только при поддержке захвата. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[1]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Исчезновение mic/camera/завершения/возврата, пропуск новой кнопки при наличии API или слишком широкая кнопка приводят к провалу.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/e2e/students/video-call-pip.spec.ts · expectLargerShare, показ ученика и учителя",
+      "before": "Плитка показывающего (peer или self) содержит экран, больше второй плитки, проверяются live video, orientation/contain, все края и надпись через expectVisibleSharedFrame.",
+      "after": "На стороне получателя отдельный экран, обе камеры с маркерами ролей, размеры и отсутствие перекрытия каждой из трёх плиток, полное вхождение в viewport. На стороне показывающего отдельные равные камеры, отсутствие своего экрана в PiP. Проверка размеченного кадра экрана сохранена и расширена на обе роли в обычном и полноэкранном виде.",
+      "basis": "Утверждённый диагноз §5–6, US5 scenarios 1–3, FR-010/017 и SC-001/004. Прежнее допущение о замене камеры экраном отменено, SC-001 уточняет преимущество площади входящего экрана относительно каждой камеры. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[2]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Одна камера исчезла, экран замещает камеру, собственный показ попал в PiP, две плитки перекрывают экран, экран обрезан/зеркален либо имеет неверный источник: сценарий упадёт.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/e2e/students/video-call-pip.spec.ts · выключение камеры, завершение демонстрации и звонка в сценарии двух ролей",
+      "before": "Показ включали из основного экрана; при выключении собственной камеры показывающий PiP оставлял экран, после возврата и остановки камера/заглушка возвращалась; в конце завершение из studentPip закрывало окно и звонок у учителя.",
+      "after": "Показ запускается и останавливается также из PiP. После выключения камеры показывающего PiP отображает её заглушку, экран продолжает поступать с правильным маркером на удалённом stage. Проверены возврат, reload, камера выключена после остановки, противоположная роль, три изображения и возврат к двум. Завершение из финального PiP сохраняет проверку закрытия окна и ухода из звонка у второй стороны.",
+      "basis": "Утверждённый диагноз §5–6, US5 scenarios 3–6, FR-010/011/013; неизменная гарантия завершения и сохранения выбранного состояния камеры. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[3]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Завершение показа выключением камеры, её принудительное включение после остановки, обрыв показа при закрытии PiP, исчезновение дорожки после reload либо звонок, не закрытый у второй стороны, не проходят сценарий.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/e2e/students/video-call-pip.spec.ts · таймауты продолжительности двух расширенных сценариев и ожидание reload",
+      "before": "Лимиты сценария демонстрации 120000 мс, native PiP 60000 мс; отдельного reload во время показа не было.",
+      "after": "Лимиты 180000 и 90000 мс. Внутренние проверки состояния прежние; добавлены проверки кадров, fullscreen и восстановления после reload. Ожидание исчезновения всех элементов «Восстанавливаем связь…» использует toHaveCount(0) с дедлайном 20000 мс, затем проверяет три независимых живых источника с обеих сторон.",
+      "basis": "Утверждённый диагноз §6 предусматривает дополнительное E2E покрытие обеих ролей и восстановления; e2e-testing.md требует ожидать конкретное состояние. state.e2e_attempts фиксирует strict locator из-за двух ожидаемых заглушек и успешный прогон с проверкой количества 0. Прежний лимит не был требованием к длительности операции пользователя. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[4]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Появившиеся навсегда заглушки, отсутствие кадра, неготовая панель или пропуск действия по-прежнему завершаются ошибкой по ограниченному expect. Общий дедлайн не делает незавершённое условие успешным.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/callPictureInPictureMedia.helpers.test.ts · readObservation fixture",
+      "before": "Для звонка без отдельного экрана источники remote/local/localTile/screen задавались явно; проверялась замена video track и освобождение подписок.",
+      "after": "Добавлено remoteScreen:null, то есть отдельного входящего экрана в старом сценарии нет. Остальные входные данные и assertions совпадают.",
+      "basis": "Контракт 045 «Передача экрана и камеры» вводит remoteScreen как отдельный источник. Нулевая фикстура соответствует старому сценарию с одной дорожкой. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[5]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Выбор устаревшей дорожки, остановка её вместо снятия подписки и утрата подписок по-прежнему дают сбой старой проверки.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/callResume.model.test.ts · own resume и peer resumed (sessionRestart false/true)",
+      "before": "При own resume и peer resume с обоими sessionRestart точное toContainEqual сообщения с micOn, cameraOn, screenSharing и cameraAvailable. Для peer resume показ уже активен при выключенной камере.",
+      "after": "Три старых комбинации сохранены в it.each с отдельным экраном false: те же значения и точный toContainEqual плюс screenSharingSeparate:false. Добавлены own resume при true и peer resume для обоих sessionRestart при true. Для восстановления вызывающего дополнительно проверено отсутствие самовольного addTransceiver до предложения оставшегося участника.",
+      "basis": "Утверждённый диагноз §6 п.1, контракт 045 требует передавать screenSharingSeparate при первом обмене, смене медиа и восстановлении; первым offer после перезагрузки управляет оставшийся участник. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[7]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Потеря прежнего состояния микрофона/камеры/показа, неверная поддержка отдельного режима после resume или лишние локальные резервирования до первого remote offer приводят к провалу.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/fakeWebrtc.ts · общая фикстура RTCPeerConnection",
+      "before": "FakeTransceiver создавался только с kind, sender, direction, currentDirection, addTrack/addTransceiver вели массивы; ontrack принимал track и streams. setRemoteDescription менял signalingState, answer уравнивал currentDirection с direction.",
+      "after": "Общий createTransceiver воспроизводит прежнее состояние (sender, receiver, direction, currentDirection) и добавляет mid:null/stop; addTransceiver также принимает MediaStreamTrack и сохраняет именно его. setRemoteDescription запоминает полученное описание. Прежние ошибки answer в неверном signalingState, replaceTrack, settleDirections, addTrack, коллекции и старые ontrack callers сохранены; transceiver можно дополнительно указать в тестах раздельных треков.",
+      "basis": "Контракт 045 о согласованном порядке SDP video m-line, резервировании экрана и ontrack со streamless transceiver, прежнее поведение fake сохраняется для обычного kind и предыдущих тестов. Подтверждение интеграции реальных API есть в заявленных E2E, fake не заменяет эти проверки. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[8]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Старые тесты поздней камеры, восстановления, остановки, renegotiation и сигналинга всё ещё видят действительные изменения sender.track/direction и ошибки отправки. Новые тесты разделяют слоты и проверяют остановку несогласованного трансивера.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/mediaRecovery.model.test.ts · build a connection and make the offer when it has none to rebuild yet",
+      "before": "При принятом incoming audio-only звонке без созданного peer после call_peer_resumed создавался recvonly video transceiver (toHaveBeenCalledWith), отправлялся один offer, phase connecting, polite:true и локальные медиа существовали.",
+      "after": "Проверяются ровно два video transceiver со значением direction recvonly и идентичность session.videoTransceiver и session.screenTransceiver в согласованном порядке. Проверки polite, localStream, одного offer и phase connecting сохранены.",
+      "basis": "Утверждённый диагноз §6 п.1 и контракт 045 требуют два video m-line в первом offer даже при audio-only. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[9]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Пропуск резервирования камеры/экрана, неверное направление или порядок, отсутствие offer при восстановлении либо смена роли/фазы вызывают ошибку.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/mediaRobustness.model.test.ts · audio-only start (audio-1/audio-2)",
+      "before": "Первый offer без камеры требовал addTransceiver(video, recvonly); точное сообщение call_media_state: cameraOn:false, cameraAvailable:false, micOn:true, screenSharing:false.",
+      "after": "Проверяются два video slot с direction recvonly, и точная identity camera/screen в session. Точное сообщение сохранено и включает новый screenSharingSeparate:false.",
+      "basis": "Утверждённый диагноз §6 п.1: первоначальное резервирование отдельного слота без камеры; контракт 045 требует объявлять поддержку отдельного экрана и вне активного показа. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[10]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Получение камеры невозможно из-за отсутствия video slot, экран не зарезервирован, отправляется неверный флаг недоступной камеры или нет capability: соответствующее точное сравнение провалится.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/mediaRobustness.model.test.ts · should reuse the video transceiver when sharing again after an audio-only start",
+      "before": "После двух запусков и остановки ожидалось всего два transceiver, addTransceiver вызывается ровно один раз.",
+      "after": "Сохраняется список сразу после старта звонка, проверяются ровно три transceiver (audio + camera + screen), итоговый список равен сохранённому и число addTransceiver строго равно двум. Для поддерживающей стороны независимый sender отдельно проверен в screenShare.model.test.ts.",
+      "basis": "Утверждённый диагноз §6 п.1 и контракт 045 о повторном использовании двух video m-line без накопления. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[11]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Повторный показ создаёт ещё один слот, заменяет первоначальный вместо переиспользования или теряет резерв: меняются список либо количество вызовов.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/{mediaRobustness.model.test.ts,screenShare.model.test.ts} · маркеры @vitest-isolate",
+      "before": "Файлы с глобальными call model/session, callbacks и тестовыми адаптерами могли попадать в shared project. Каждый уже использовал beforeEach/afterEach и resetCallFlow; в screenShare есть сценарий с намеренно неразрешимым getUserMedia.",
+      "after": "Оба файла остаются в общем тестовом запуске, в isolated project с отдельными module graph/environment. Сценарии, beforeEach/afterEach и ожидания не отключены. Новые тесты используют тот же реальный model wiring, теперь в файлах проверяется больше смен callId, вызовов и восстановления.",
+      "basis": "frontend-testing.md, раздел Test isolation, допускает маркер для глобального состояния/единичных ресурсов, аналогичное основание в действующих perfectNegotiation.test.ts, mediaRecovery.model.test.ts и callLifecycle.model.test.ts. Незавершённая системная операция/отложенные callbacks не должны зависеть от порядка посторонних файлов. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[12]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Неправильная реакция модели на завершённый звонок, старые callbacks, утрата событий или некорректный последующий сценарий остаются видны в рамках полного набора обоих файлов. Изоляция файлов не исключает тестов и не меняет assertions.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/ui/ActiveCallScreen/__tests__/ActiveCallScreen.helpers.test.ts → frontend/src/features/videoCall/ui/CallStage/__tests__/CallStage.helpers.test.ts",
+      "before": "102 строки, 8 тестов: sample pointer, короткое нажатие, длинное нажатие/свайп, близкий и далёкий/поздний двойной tap, кнопки/ссылки, двойной click по видео и не по видео.",
+      "after": "Прямой diff base удалённого файла с новым показывает только два изменённых module import path. Имена, все входы, пороги и assertions сохранены. Реализация и константы жестов перенесены в CallStage; старые интеграционные тесты ActiveCallScreen остались.",
+      "basis": "Реорганизация общего stage в рамках утверждённого диагноза §6 п.2, FR-017 сохраняет жесты и полноэкранный режим. Перенос подтверждён сравнением исходников base e1e9005 с новым файлом, эквивалентным по проверкам. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[13]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Распознавание длинного свайпа как тап, далёкого или позднего жеста как двойного, нажатий по кнопке как видео остаются защищены теми же условиями.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/ui/ActiveCallScreen/__tests__/ActiveCallScreen.test.tsx · keep regular own tile while the sharing peer is interrupted и hides sharing layout/zoom...",
+      "before": "При прерывании входящего экрана старая схема убирала компактный режим собственной плитки (data-compact:false), скрывала признак демонстрации и zoom; при возвращении экран снова compact, режим fullscreen сохранялся.",
+      "after": "При прерывании показа камера каждого остаётся собственной плиткой, в т.ч. fullscreen; компактный режим true, отсутствуют признак живого экрана/zoom. Второй, динамический тест сохраняет проверку статуса «Восстанавливаем связь…», fullscreen, отключения zoom, восстановления экрана и zoom при unmute. Первый добавляет проверку отдельной peer-camera при legacy протоколе.",
+      "basis": "Утверждённый диагноз §5–6 п.2: независимо от состояния экрана видеть камеры и заглушки, не терять плитки во время прерывания; FR-010/017, контракт 045 о совместимости старого клиента. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[14]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Исчезновение любой камеры при прерывании показа, активный zoom для замершего экрана либо утрата полноэкранного режима/его zoom после восстановления приводят к ошибке проверки.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/ui/ActiveCallScreen/__tests__/ActiveCallScreen.test.tsx · прерывание локальной camera / display, renderScreen fixture",
+      "before": "Оба источника по отдельности проверялись через local-pip (старый единственный источник). Фикстура по умолчанию peer camera true/available, self screenSharing false, remoteStream задан.",
+      "after": "Фикстура сохраняет прежние значения по умолчанию, дополнена необязательными параметрами screen/camera/separate. Для screen выбрана local-screen, для camera — local-pip. Те же проверки видимости, статуса, скрытия video, неизменности cameraOn и screenSharing, возобновления того же video; дополнительно камера в local-pip зеркальна даже при показе.",
+      "basis": "Утверждённый диагноз §5–6 п.2, FR-010/017: два собственных источника, разные плитки, прежние признаки независимого прерывания и ориентации. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[15]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Скрытие неправильной дорожки, перевод cameraOn или screenSharing в неверное состояние, потеря восстановления или зеркальность камеры false останавливают тест.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/ui/CallPictureInPicture/__tests__/CallPictureInPicture.test.tsx · gives either screen share the active large tile and restores the camera choice…",
+      "before": "Своя плита при screenSharing:true и cameraOn:false содержала немиррорированный собственный экран с точным srcObject.getVideoTracks(). Собеседник при показе использовал собственную плитку с display; его orientation false, mute скрывает видео, после остановки видна камера и собственная заглушка.",
+      "after": "При собственном показе видна заглушка выключенной камеры и камера собеседника; собственного экрана нет. В legacy peer share экран выделен отдельно, у камеры peer заглушка «Камера недоступна»; ориентация display false, отсутствие видео при mute, возврат к камере и заглушке self сохранены. Проверка источника и orientation своего экрана перенесена в расширенный E2E обычного и fullscreen звонка, где он теперь отображается, со всеми краями и маркером.",
+      "basis": "Утверждённый диагноз §5–6, FR-010/011/017 и контракт 045 о раздельных плитках и legacy совместимости. Прежнее требование видеть собственный экран в PiP отменено пользователем. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[16]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "В PiP вновь показывается собственный экран вместо камеры, legacy экран ошибочно выдаётся за камеру, входящий display зеркален/замер либо неверно восстанавливаются камеры. E2E ловит неправильную дорожку и ориентацию собственного экрана в применимом виде.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/ui/VideoTile/__tests__/CallVideo.test.tsx · добавление isSelf/ariaLabel во все render и rerender",
+      "before": "CallVideo принимал stream, hidden, fit, layout, isPeer; зеркальность определялась из !isPeer. Сценарии воспроизведения, источников, зеркальности и zoom проверялись с соответствующим isPeer.",
+      "after": "Во всех прежних render/rerender явно передаётся isSelf:!isPeer либо true при прежнем isPeer:false и ariaLabel. Входы stream/hidden/fit/layout/isPeer и assertions не менялись.",
+      "basis": "FR-010/017 и SC-004 требуют, чтобы отдельный входящий экран и peer-camera не считались собственным зеркальным превью. Разделение идентичности участника и native-stage регистрации добавляет явный isSelf, старые комбинации сохранены. Предыдущее независимое обоснование: iter-3.json, coverage.test_changes[17]; в позднем diff соответствующий сценарий и его fixture не изменены.",
+      "regression": "Исходные сбои autoplay, зеркальности, смены srcObject или zoom всё так же проявляются в прежних тестах. Дополнительный E2E проверяет ориентацию всех трёх плиток.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/lib/websocket/__tests__/signaling.helpers.test.ts · перенос проверки независимых признаков",
+      "before": "R2: presence_update принимал два независимых булевых поля; строковый cameraSuspended и null screenSuspended отклонялись. Исходные parser-сценарии до R2 сохранены.",
+      "after": "call_media_state с callId и отдельными признаками проверяется toStrictEqual; строковая камера и числовой экран отклоняются. Для presence_update проверено точное отбрасывание обоих полей.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строки 27–35; решение R3 о переносе из участника в принятый звонок обусловлено утечкой данных через presence (iter-3.json, f4). Невалидный тип screenSuspended проверяется иным неboolean значением, контракт boolean прежний.",
+      "regression": "Потеря call-scoped признака, приём неверного типа или попадание независимых признаков в presence_update нарушит точную проверку.",
+      "verdict": "justified"
+    },
+    {
+      "target": "backend/src/services/callSignaling/__tests__/{callPresence.test.ts,callFlow.test.ts} · relay и ограничение области независимых признаков",
+      "before": "R2: дополнительный callPresence-сценарий ожидал передачу cameraSuspended/screenSuspended собеседнику как полей call_peer_presence и последующее исчезновение полей с legacy-сообщением.",
+      "after": "Изменённый callPresence.test.ts возвращён к merge-base; новый callFlow.test.ts проверяет точный набор полей media packet по выбранному звонку, отсутствие relay до принятия и для постороннего tutor. Parser обоих направлений проверяет отбрасывание независимых полей из presence/snapshot.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строки 27–35; прежний механизм передачи и очистки полей через participant presence отменён для предотвращения утечки. Отдельная потеря проверки последовательности изменений независимых признаков рассмотрена далее.",
+      "regression": "Ретрансляция в ringing, постороннему tutor либо потеря/изменение переданного отдельного признака в call_media_state приведёт к падению новой relay-проверки. Старый legacy presence corpus не менялся.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/callPictureInPictureMedia.model.test.ts · independent source suspension while receiver tracks remain live",
+      "before": "R3: synthetic peerMediaStateChanged начинал separate share; peerPresenceReceived менял cameraSuspended/screenSuspended при live receiver tracks и проверял видимость обеих дорожек и восстановление после остановки.",
+      "after": "Признаки перенесены в peerMediaStateChanged. Добавлен отдельный шаг: камера уже прервана до старта, при stale videoSuspended:true показывается живой экран, затем камера появляется при прерванном экране и остаётся видимой после stop до следующего legacy presence.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строки 27–35; независимое состояние требуется до первого и после последнего сообщения демонстрации; формат вызова изменён обоснованно.",
+      "regression": "Неверное наследование прежнего videoSuspended или игнорирование независимых camera/screen flags скроет живую дорожку или покажет прерванную и нарушит проверки плиток/native.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/callPresence.helpers.test.ts · should read whether the microphone and the camera are muted",
+      "before": "Существующее точное равенство { micMuted:true,cameraMuted:false } для stream с прерванным mic, и прежнее равенство LIVE для пустого stream.",
+      "after": "То же точное равенство, дополненное cameraTrackMuted:false. Пустой stream всё ещё точно равен LIVE.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строки 27–35; новый независимый признак камеры нужен и без демонстрации. Старые поля и условия сохранены.",
+      "regression": "Ошибочная классификация mic, camera, отсутствие независимого наблюдения камеры либо лишнее поле у пустого stream нарушат проверку.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/callPresence.model.test.ts · call transport, primary video and before/after sharing",
+      "before": "До R3: при screenStreamChanged и системном mute/unmute проверялись независимые поля participant presence, основное видео определялось экраном, после stop — камерой; сценарий R2 прерывал камеру уже при живом экране.",
+      "after": "Реальные toggleScreenShare start/stop при mute камеры заранее, mute/unmute экрана, stop с всё ещё muted camera. Точное legacy presence при каждом основном изменении, подтверждение независимых call_media_state с callId, отсутствие screenSuspended после stop, точное равенство сообщений неактивной роли. Отдельный недостаток проверки изменения камеры во время демонстрации указан ниже.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строки 27–35; решение R3 меняет транспорт и требует независимый признак до/после показа, сохраняет старую первичную семантику присутствия. Первые user-сценарии и проверки exact legacy не удалены.",
+      "regression": "Неправильный primary video, выставление ложного cameraSuspended при старте/остановке, сохранение screenSuspended после stop или передача call_media_state другой роли приводят к падению новых проверок.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/callPresence.model.test.ts и backend/src/services/callSignaling/__tests__/{callPresence,callFlow}.test.ts · изменение только cameraSuspended при работающем экране",
+      "before": "R2 callPresence.model: экран уже жив, затем mute камеры; первичный videoSuspended:false не менялся и проверялось сообщение с cameraSuspended:true. R2 backend callPresence: два последовательных сообщения с cameraSuspended:true→false, screenSuspended:false и прежним videoSuspended:false, ожидаются оба.",
+      "after": "Новая frontend callPresence проверяет mute камеры до start, потом только mute/unmute display и stop. Каждый шаг с изменением состояния источника меняет первичный флаг либо сам режим демонстрации. Backend replacement проверяет только одно принятое call_media_state; frontend receiver тесты меняют флаги непосредственно, минуя отправку.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строки 27–35 (камера и экран независимы, состояние соответствующего источника должно обновляться также без смены основного видео). Изменение канала обосновано, но подтверждения отмены проверки независимого обновления при неизменном первичном статусе нет.",
+      "regression": "Мутация publisher callPresence.model.ts: заменить clock $selfPresence.updates на $primaryTrackMutes.updates. При живом экране и mute/unmute камеры первичный статус остаётся false, сообщения с новым cameraSuspended не отправятся, принимающий увидит неверную камеру до следующего события. Новая transport-проверка не выполняет такой переход; receiver-only проверки его не заменяют. Серверный single-case также не проверяет второй независимый пакет.",
+      "verdict": "unjustified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/mediaRobustness.model.test.ts · audio-only and pending independent camera",
+      "before": "В существующем расширенном сценарии после stop screen камера оставалась disabled и sender display очищался; нового теста bad screen answer не было.",
+      "after": "Оба прежних assertions сохранены. Добавлен rejected setRemoteDescription во время pending camera, проверка cleanup display (stop ровно один раз, sender null), одно retry offer, answer, direction sendrecv, cameraOn:true, screenSharing:false и active call.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строки 27–35; диагноз о сохранении камеры при перекрывающихся операциях, .codex/workflow/auto-bug-fix/fix-call-pip-screen-share/diagnosis.md, § решения и проверки, строки 58–76. Исправление R3 f3 требует не потерять независимую позднюю камеру при ошибке SDP.",
+      "regression": "При потере offerPending/несостоявшемся повторном согласовании либо потере камеры после rollback тест отклонит состояние direction, счетчик offer или media/call phase.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/screenShare.model.test.ts · capable peer sender reuse and peer reload",
+      "before": "R3: exact toContainEqual для полного capability/media packet при начале/остановке двух демонстраций и после reload peer; остальные условия camera/display sender identities, stopped/disabled tracks и число offers.",
+      "after": "Тот же полный packet, добавлены cameraSuspended:false и screenSuspended:false при живых источниках; на stop только cameraSuspended:false. Все старые поля остаются exact, проверки sender и числа offers неизменны.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строки 27–35; новые необязательные поля должны передаваться для существующих видеодорожек и не оставлять экранный флаг после stop. Первый area log подтверждает первоначальный сбой был связан с дополнительными полями; смены на partial match нет.",
+      "regression": "Потеря любого старого поля, неверный suspension, лишний screenSuspended после stop, накопление трансиверов, лишний offer либо потеря camera/display после reload останется наблюдаемой.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/screenShare.model.test.ts · polite pending screen offer recovery and failed glare reply",
+      "before": "Прежние проверки reconnect, glare, simultaneous screen share сохранены; поздние два сценария отсутствовали.",
+      "after": "Добавлены: callee имеет pending offer, соединение пропало, после signaling recovery не отправляется SDP до media connected, затем ровно исходный offer без ICE restart; при ошибке createAnswer на colliding offer ожидается rollback, новый offer, retained live display, ответ, stable/sendrecv и active.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строки 27–35; .codex/workflow/auto-bug-fix/fix-call-pip-screen-share/diagnosis.md, § решения и проверки, строки 58–76; findings iter-3 f2/f3 требуют восстановления pending screen и независимого согласования после сбоя.",
+      "regression": "Исчезнувший resend, преждевременный/лишний offer, ненужный restartIce, cleanup живого экрана после glare или отсутствующее повторное согласование приведут к падению.",
+      "verdict": "justified"
+    },
+    {
+      "target": "frontend/src/features/videoCall/model/__tests__/signaling.test.ts · независимые флаги inbound и resume snapshot",
+      "before": "R2: добавленные flags в call_peer_presence и call_state.peerPresence принимались; nonboolean cameraSuspended отклонялся.",
+      "after": "Полный legacy call_media_state и новый media с обоими флагами сравниваются точно; nonboolean camera/screen отклоняются; лишние поля из call_peer_presence и call_state.call.peerPresence отбрасываются, весь snapshot сравнивается точно.",
+      "basis": "specs/045-call-pip-controls/contracts/picture-in-picture.md, § Передача экрана и камеры, строки 27–35; исправление R3 f4 о защите границ вызова. Снимок звонка до принятия не должен содержать новые признаки; старое snapshot-поведение сохранено.",
+      "regression": "Неверное принятие типов, потеря media fields, нарушение legacy packet или протекание independent flags в participant presence/snapshot нарушат проверки.",
+      "verdict": "justified"
+    }
+  ]
+}

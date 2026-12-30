@@ -64,9 +64,12 @@ const addSessionTracks = (
   if (!localStream) return null;
   localStream.getAudioTracks().forEach((track) => pc.addTrack(track, localStream));
   const screenTrack = screenStream?.getVideoTracks()[0];
-  const videoTrack = screenTrack ?? cameraTrack;
+  const videoTrack = session.screenSharingSeparate ? cameraTrack : (screenTrack ?? cameraTrack);
   if (!videoTrack) return pc.addTransceiver("video", { direction: "recvonly" });
-  const sender = pc.addTrack(videoTrack, screenTrack && screenStream ? screenStream : localStream);
+  const sender = pc.addTrack(
+    videoTrack,
+    screenTrack === videoTrack && screenStream ? screenStream : localStream
+  );
   return pc.getTransceivers().find((transceiver) => transceiver.sender === sender) ?? null;
 };
 
@@ -91,6 +94,8 @@ export const restartSessionPeer = (
     pc,
     remoteStream,
     videoTransceiver: addSessionTracks(pc, session),
+    remoteScreenStream: createMediaStreamSafe(),
+    screenTransceiver: null,
     remoteDescriptionSet: false,
     pendingIce: [],
     makingOffer: false,
@@ -102,6 +107,13 @@ export const restartSessionPeer = (
     lastOffer: null,
     ignoreOffer: false,
   } satisfies Partial<CallSession>);
+  if (session.localStream) {
+    // addTrack could steal the reserved camera sender on an audio-only restart.
+    const screen = session.screenSharingSeparate && session.screenStream?.getVideoTracks()[0];
+    session.screenTransceiver = screen
+      ? pc.addTransceiver(screen, { direction: "sendrecv" })
+      : pc.addTransceiver("video", { direction: "recvonly" });
+  }
   return remoteStream;
 };
 

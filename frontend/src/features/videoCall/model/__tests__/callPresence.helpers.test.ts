@@ -94,7 +94,11 @@ describe("features/videoCall/model/callPresence.helpers — local tracks", () =>
     const stream = createFakeStream();
     stream.getAudioTracks()[0].muted = true;
 
-    expect(readLocalTrackMutes(asStream(stream))).toEqual({ micMuted: true, cameraMuted: false });
+    expect(readLocalTrackMutes(asStream(stream))).toEqual({
+      micMuted: true,
+      cameraMuted: false,
+      cameraTrackMuted: false,
+    });
     expect(readLocalTrackMutes(asStream(createFakeStream([])))).toEqual(LIVE);
   });
 

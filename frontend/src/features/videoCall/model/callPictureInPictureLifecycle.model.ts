@@ -1,4 +1,5 @@
 import { combine, createEffect, createEvent, createStore, sample, scopeBind } from "effector";
+import { delay } from "patronum";
 
 import {
   closePictureInPictureHandle,
@@ -10,8 +11,12 @@ import {
   transitionPictureInPicture,
 } from "./callPictureInPictureController.helpers";
 import { CallPictureInPictureResources } from "./callPictureInPictureResources.helpers";
-import { EMPTY_PIP_STATE } from "./callPictureInPictureState.constants";
+import {
+  EMPTY_PIP_STATE,
+  NATIVE_SOURCE_SWITCH_TIMEOUT_MS,
+} from "./callPictureInPictureState.constants";
 import type {
+  NativeSourceSwitch,
   PictureInPictureActionRequest,
   PictureInPictureCloseRequest,
   PictureInPictureContext,
@@ -102,6 +107,15 @@ sample({
   target: transitioned,
 });
 sample({ clock: transitioned, fn: ({ state }) => state, target: $state });
+const nativeSwitchStarted = sample({
+  clock: transitioned.map(({ nativeSwitch }) => nativeSwitch),
+  filter: (source): source is NativeSourceSwitch => source !== undefined,
+});
+sample({
+  clock: delay({ source: nativeSwitchStarted, timeout: NATIVE_SOURCE_SWITCH_TIMEOUT_MS }),
+  fn: (source): PictureInPictureControllerEvent => ({ type: "nativeSwitchExpired", source }),
+  target: controllerEvent,
+});
 sample({
   clock: $resourceContext.updates,
   filter: (

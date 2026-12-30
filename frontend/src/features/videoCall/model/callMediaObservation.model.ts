@@ -10,6 +10,7 @@ import type {
   CallPictureInPictureMediaObservation,
   CallPictureInPictureMediaRefresh,
 } from "./callPictureInPictureMedia.types";
+import { primaryVideoSuspended } from "./callPresence.helpers";
 import * as callPresenceModel from "./callPresence.model";
 import * as mediaControlsModel from "./mediaControls.model";
 import * as peerSessionModel from "./peerSession.model";
@@ -21,6 +22,7 @@ const $sources = combine({
   localTile: callModel.$localTileStream,
   screen: callModel.$screenStream,
   remote: callModel.$remoteStream,
+  remoteScreen: callModel.$remoteScreenStream,
 });
 const $observed = createStore<CallPictureInPictureMediaObservation | null>(null);
 // An old observation may still be read during a transition to a new source.
@@ -50,12 +52,14 @@ export const $peerVideoUnavailable = combine(
     observed: $peerObservation,
   },
   ({ media, phase, presence, observed }) => {
+    const primary =
+      media.screenSharing && media.screenSharingSeparate
+        ? observed?.peerScreen
+        : observed?.peerVideo;
     const selected = media.screenSharing || (media.cameraOn && media.cameraAvailable);
-    const reported = presence.presence === "on_screen" && presence.videoSuspended;
+    const reported = presence.presence === "on_screen" && primaryVideoSuspended(media, presence);
     const trackUnavailable = Boolean(
-      observed &&
-      (phase === "active" || observed.peerVideo.hasBeenActive) &&
-      !observed.peerVideo.active
+      primary && (phase === "active" || primary.hasBeenActive) && !primary.active
     );
     return (
       (phase === "active" || phase === "connecting") && selected && (reported || trackUnavailable)
@@ -105,8 +109,9 @@ const localTracksChanged = sample({
 });
 const remoteTrackAdded = sample({
   clock: peerSessionModel.remoteTrackAdded,
-  source: callModel.$remoteStream,
-  filter: (current, track) => Boolean(current?.getTracks().includes(track)),
+  source: $sources,
+  filter: ({ remote, remoteScreen }, track) =>
+    Boolean(remote?.getTracks().includes(track) || remoteScreen?.getTracks().includes(track)),
 });
 // addTrack/removeTrack called by the WebRTC models do not have to cause native stream events.
 // Listen to the acknowledged model mutations too, including a camera added after an audio-only start.

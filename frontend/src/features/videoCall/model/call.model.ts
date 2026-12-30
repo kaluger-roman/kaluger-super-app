@@ -37,7 +37,9 @@ export const $callDurationSeconds = createStore(0);
 export const $iceServers = createStore<IceServerPayload[]>([]);
 export const $localStream = createStore<MediaStream | null>(null);
 export const $screenStream = createStore<MediaStream | null>(null);
+export const $remoteScreenStream = createStore<MediaStream | null>(null);
 export const $remoteStream = createStore<MediaStream | null>(null);
+export const $screenShareError = createStore<string | null>(null);
 export const $screenShareSupported = createStore(false);
 export const $callsUnavailableText = createStore<string | null>(null);
 export const $isConnecting = $callPhase.map((phase) => phase === "connecting");
@@ -166,7 +168,7 @@ sample({ clock: callTerminated, fn: () => null, target: $inviteId });
 sample({
   clock: callTerminated,
   fn: () => null,
-  target: [$callId, $callRole, $localStream, $screenStream, $remoteStream],
+  target: [$callId, $callRole, $localStream, $screenStream, $remoteStream, $remoteScreenStream],
 });
 sample({ clock: callTerminated, fn: (): IceServerPayload[] => [], target: $iceServers });
 

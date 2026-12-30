@@ -3,8 +3,8 @@ import {
   DOUBLE_TAP_DISTANCE_PX,
   INTERACTIVE_SELECTOR,
   TAP_MOVE_TOLERANCE_PX,
-} from "./ActiveCallScreen.constants";
-import type { MouseDownSample, PointerStart, TapSample } from "./ActiveCallScreen.types";
+} from "./CallStage.constants";
+import type { MouseDownSample, PointerStart, TapSample } from "./CallStage.types";
 import { DOUBLE_TAP_INTERVAL_MS, TAP_MAX_DURATION_MS } from "../../videoCall.constants";
 
 const distance = (a: TapSample, b: TapSample): number => Math.hypot(a.x - b.x, a.y - b.y);

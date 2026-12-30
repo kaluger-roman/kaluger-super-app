@@ -4,21 +4,28 @@ import { CallEnd as CallEndIcon, OpenInNew as OpenInNewIcon } from "@mui/icons-m
 import { Tooltip } from "@mui/material";
 import { useUnit } from "effector-react";
 
-import { callPictureInPictureLifecycleModel } from "../../model";
+import { callModel, callPictureInPictureLifecycleModel } from "../../model";
 import type { PictureInPictureTicket } from "../../model";
 import { CallMediaDeviceButton } from "../CallMediaDeviceButton";
 import { RoundCallButton } from "../RoundCallButton";
+import { ScreenShareButton } from "../ScreenShareButton";
 import * as Styled from "./CallPictureInPictureControls.styled";
 
 type CallPictureInPictureControlsProps = { ticket: PictureInPictureTicket };
 
 export const CallPictureInPictureControls: FC<CallPictureInPictureControlsProps> = ({ ticket }) => {
+  const supported = useUnit(callModel.$screenShareSupported);
   const { actionRequested, returnRequested } = useUnit({
     actionRequested: callPictureInPictureLifecycleModel.actionRequested,
     returnRequested: callPictureInPictureLifecycleModel.returnRequested,
   });
   return (
-    <Styled.Controls role="group" aria-label="Управление звонком" data-testid="pip-controls">
+    <Styled.Controls
+      $screenSupported={supported}
+      role="group"
+      aria-label="Управление звонком"
+      data-testid="pip-controls"
+    >
       <CallMediaDeviceButton
         device="mic"
         size={40}
@@ -29,6 +36,7 @@ export const CallPictureInPictureControls: FC<CallPictureInPictureControlsProps>
         size={40}
         onToggle={() => actionRequested({ ticket, action: "camera" })}
       />
+      <ScreenShareButton size={40} onToggle={() => actionRequested({ ticket, action: "screen" })} />
       <Tooltip title="Завершить звонок">
         <RoundCallButton
           $size={40}

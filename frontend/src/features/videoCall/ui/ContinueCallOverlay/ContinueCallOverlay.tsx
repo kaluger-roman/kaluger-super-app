@@ -7,18 +7,23 @@ import * as Styled from "./ContinueCallOverlay.styled";
 
 type ContinueCallOverlayProps = {
   onContinue: () => void;
+  compact?: boolean;
 };
 
 // A tap on it neither shows the fullscreen controls nor counts towards a double tap.
-export const ContinueCallOverlay: FC<ContinueCallOverlayProps> = ({ onContinue }) => (
+export const ContinueCallOverlay: FC<ContinueCallOverlayProps> = ({
+  onContinue,
+  compact = false,
+}) => (
   <Styled.Overlay
+    $compact={compact}
     onClick={onContinue}
     onPointerDown={(event) => event.stopPropagation()}
     onDoubleClick={(event) => event.stopPropagation()}
   >
-    <Styled.Pill>
+    <Styled.Pill $compact={compact}>
       <PlayArrowIcon />
-      {CONTINUE_CALL_LABEL}
+      {compact ? "Продолжить звонок" : CONTINUE_CALL_LABEL}
     </Styled.Pill>
   </Styled.Overlay>
 );

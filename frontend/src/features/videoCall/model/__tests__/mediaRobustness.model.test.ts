@@ -1,3 +1,4 @@
+// @vitest-isolate: WebRTC callbacks use the unscoped call model and session registry.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notificationsModel } from "@shared";
@@ -63,9 +64,12 @@ describe("features/videoCall/model media robustness", () => {
 
     await startCallerSession("audio-1");
 
-    expect(adapter.peerConnections[0].addTransceiver).toHaveBeenCalledWith("video", {
-      direction: "recvonly",
-    });
+    const slots = adapter.peerConnections[0]
+      .getTransceivers()
+      .filter((transceiver) => transceiver.receiver.track.kind === "video");
+    expect(slots.map((slot) => slot.direction)).toEqual(["recvonly", "recvonly"]);
+    expect(getSession("audio-1")?.videoTransceiver).toBe(slots[0]);
+    expect(getSession("audio-1")?.screenTransceiver).toBe(slots[1]);
   });
 
   it("should tell the peer the camera is unavailable right after an audio-only start", async () => {
@@ -76,6 +80,7 @@ describe("features/videoCall/model media robustness", () => {
     expect(sent).toContainEqual({
       type: "call_media_state",
       callId: "audio-2",
+      screenSharingSeparate: false,
       micOn: true,
       cameraOn: false,
       screenSharing: false,
@@ -114,6 +119,73 @@ describe("features/videoCall/model media robustness", () => {
 
     expect(lateCamera.getVideoTracks()[0].stop).toHaveBeenCalled();
     expect(getSession("cam-race")).toBeUndefined();
+  });
+
+  it("informs the user if the peer starts sharing while the display picker is open", async () => {
+    const picking = deferred<FakeStream>();
+    useAdapter({ getDisplayMedia: () => picking.promise });
+    const callId = "picker-conflict";
+    await connectCallerSession(callId);
+    callModel.toggleScreenShare();
+    await settleMicrotasks();
+    receive({
+      type: "call_media_state",
+      callId,
+      micOn: true,
+      cameraOn: true,
+      cameraAvailable: true,
+      screenSharing: true,
+      screenSharingSeparate: true,
+    });
+    const screen = createFakeStream(["video"]);
+    picking.resolve(screen);
+    await settleMicrotasks();
+    expect(readStore(callModel.$selfMediaState).screenSharing).toBe(false);
+    expect(screen.getVideoTracks()[0].stop).toHaveBeenCalled();
+    expect(readStore(callModel.$screenShareError)).toBe("Собеседник уже демонстрирует экран");
+  });
+
+  it("does not attribute a parallel camera offer to a display whose sender is still changing", async () => {
+    useAdapter({ getUserMedia: audioOnlyGetUserMedia() });
+    const callId = "camera-display-offers";
+    await connectCallerSession(callId);
+    receive({
+      type: "call_media_state",
+      callId,
+      micOn: true,
+      cameraOn: true,
+      cameraAvailable: true,
+      screenSharing: false,
+      screenSharingSeparate: false,
+    });
+    const pc = adapter.peerConnections[0];
+    const [, camera, display] = pc.getTransceivers();
+    const pending = deferred<void>();
+    display.sender.replaceTrack.mockImplementationOnce(async (track) => {
+      await pending.promise;
+      display.sender.track = track;
+    });
+    callModel.toggleScreenShare();
+    await settleMicrotasks();
+    callModel.toggleCamera();
+    await settleMicrotasks();
+    expect(camera.sender.track?.kind).toBe("video");
+    expect(getSession(callId)?.lastOffer?.startingScreen).toBeNull();
+    pending.resolve();
+    await settleMicrotasks();
+    const applyAnswer = pc.setRemoteDescription.getMockImplementation();
+    pc.setRemoteDescription.mockImplementationOnce(async (description) => {
+      await applyAnswer?.(description);
+      display.currentDirection = "recvonly";
+    });
+    receive({ type: "webrtc_answer", callId, sdp: { type: "answer", sdp: "camera" } });
+    await settleMicrotasks();
+    expect(display.sender.track?.readyState).toBe("live");
+    expect(readStore(callModel.$selfMediaState).screenSharing).toBe(true);
+    expect(getSession(callId)?.lastOffer?.startingScreen).toBe(readStore(callModel.$screenStream));
+    receive({ type: "webrtc_answer", callId, sdp: { type: "answer", sdp: "display" } });
+    await settleMicrotasks();
+    expect(display.sender.track?.readyState).toBe("live");
   });
 
   it("should stop the screen capture when the call ends while the picker is open", async () => {
@@ -173,6 +245,7 @@ describe("features/videoCall/model media robustness", () => {
   it("should reuse the video transceiver when sharing again after an audio-only start", async () => {
     useAdapter({ getUserMedia: audioOnlyGetUserMedia() });
     await startCallerSession("audio-4");
+    const slots = [...adapter.peerConnections[0].getTransceivers()];
 
     callModel.toggleScreenShare();
     await settleMicrotasks();
@@ -181,8 +254,9 @@ describe("features/videoCall/model media robustness", () => {
     callModel.toggleScreenShare();
     await settleMicrotasks();
 
-    expect(adapter.peerConnections[0].getTransceivers()).toHaveLength(2);
-    expect(adapter.peerConnections[0].addTransceiver).toHaveBeenCalledTimes(1);
+    expect(slots).toHaveLength(3);
+    expect(adapter.peerConnections[0].getTransceivers()).toEqual(slots);
+    expect(adapter.peerConnections[0].addTransceiver).toHaveBeenCalledTimes(2);
   });
 
   it("should keep sharing the screen when the camera is turned on during a share", async () => {
@@ -205,6 +279,109 @@ describe("features/videoCall/model media robustness", () => {
     callModel.toggleScreenShare();
     await settleMicrotasks();
     expect(videoTransceiver.sender.track).toBe(getSession("audio-5")?.cameraTrack);
+  });
+
+  it("sends a late camera independently and keeps the selected sharing mode until stop", async () => {
+    const callId = "late-camera";
+    const selection = deferred<FakeStream>();
+    useAdapter({ getUserMedia: audioOnlyGetUserMedia(), getDisplayMedia: () => selection.promise });
+    await connectCallerSession(callId);
+    callModel.toggleScreenShare();
+    const media = {
+      type: "call_media_state" as const,
+      callId,
+      micOn: true,
+      cameraOn: true,
+      cameraAvailable: true,
+      screenSharing: false,
+    };
+    receive({ ...media, screenSharingSeparate: false });
+    const screen = createFakeStream(["video"]);
+    selection.resolve(screen);
+    await settleMicrotasks();
+    const [, camera, display] = adapter.peerConnections[0].getTransceivers();
+    expect(camera.sender.track).toBeNull();
+    expect(display.sender.track).toBe(screen.getVideoTracks()[0]);
+    receive(media);
+    callModel.toggleCamera();
+    await settleMicrotasks();
+    expect(camera.sender.track).toBe(getSession(callId)?.cameraTrack);
+    expect(display.sender.track).toBe(screen.getVideoTracks()[0]);
+    expect(readStore(callModel.$selfMediaState).screenSharingSeparate).toBe(true);
+    callModel.toggleCamera();
+    await settleMicrotasks();
+    callModel.toggleScreenShare();
+    await settleMicrotasks();
+    expect(camera.sender.track?.enabled).toBe(false);
+    expect(display.sender.track).toBeNull();
+  });
+
+  it("renegotiates the independent late camera when the screen answer fails", async () => {
+    const callId = "failed-screen-pending-camera";
+    const screen = createFakeStream(["video"]);
+    useAdapter({ getUserMedia: audioOnlyGetUserMedia(), getDisplayMedia: async () => screen });
+    await connectCallerSession(callId);
+    receive({
+      type: "call_media_state",
+      callId,
+      micOn: true,
+      cameraOn: true,
+      cameraAvailable: true,
+      screenSharing: false,
+      screenSharingSeparate: false,
+    });
+    callModel.toggleScreenShare();
+    await settleMicrotasks();
+    const pc = adapter.peerConnections[0];
+    const [, camera, display] = pc.getTransceivers();
+    callModel.toggleCamera();
+    await settleMicrotasks();
+    expect(camera.currentDirection).toBe("recvonly");
+    expect(camera.sender.track).toBe(getSession(callId)?.cameraTrack);
+    expect(getSession(callId)?.offerPending).toBe(true);
+    pc.setRemoteDescription.mockRejectedValueOnce(new Error("bad screen answer"));
+    sent.length = 0;
+    receive({ type: "webrtc_answer", callId, sdp: { type: "answer", sdp: "invalid" } });
+    await settleMicrotasks();
+    expect(screen.getVideoTracks()[0].stop).toHaveBeenCalledTimes(1);
+    expect(display.sender.track).toBeNull();
+    expect(sent.filter((message) => message.type === "webrtc_offer")).toHaveLength(1);
+    receive({ type: "webrtc_answer", callId, sdp: { type: "answer", sdp: "camera" } });
+    await settleMicrotasks();
+    expect(camera.currentDirection).toBe("sendrecv");
+    expect(readStore(callModel.$selfMediaState)).toMatchObject({
+      cameraOn: true,
+      screenSharing: false,
+    });
+    expect(readStore(callModel.$callPhase)).toBe("active");
+  });
+
+  it("keeps a legacy share on the original sender when capability arrives late", async () => {
+    const callId = "legacy";
+    useAdapter();
+    await connectCallerSession(callId);
+    callModel.toggleScreenShare();
+    await settleMicrotasks();
+    const [, camera, display] = adapter.peerConnections[0].getTransceivers();
+    const stream = readStore(callModel.$screenStream);
+    receive({
+      type: "call_media_state",
+      callId,
+      micOn: true,
+      cameraOn: true,
+      cameraAvailable: true,
+      screenSharing: false,
+      screenSharingSeparate: false,
+    });
+    callModel.toggleCamera();
+    await settleMicrotasks();
+    expect(camera.sender.track).toBe(stream?.getVideoTracks()[0]);
+    expect(display.sender.track).toBeNull();
+    expect(readStore(callModel.$selfMediaState).screenSharingSeparate).toBe(false);
+    callModel.toggleScreenShare();
+    await settleMicrotasks();
+    expect(camera.sender.track).toBe(getSession(callId)?.cameraTrack);
+    expect(camera.sender.track?.enabled).toBe(false);
   });
 
   it("should acquire the camera only once on a double click", async () => {

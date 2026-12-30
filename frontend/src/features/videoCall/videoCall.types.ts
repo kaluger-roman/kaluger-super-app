@@ -2,6 +2,9 @@ export type CallMediaState = {
   micOn: boolean;
   cameraOn: boolean;
   screenSharing: boolean;
+  screenSharingSeparate?: boolean;
+  cameraSuspended?: boolean;
+  screenSuspended?: boolean;
   cameraAvailable: boolean;
 };
 

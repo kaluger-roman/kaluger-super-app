@@ -134,6 +134,8 @@ describe("features/videoCall/model/callResume.model — restore", () => {
     );
     expect(sent).toContainEqual({ type: "call_resume", callId: "c-1", sessionRestart: true });
     expect(sent.some((message) => message.type === "webrtc_offer")).toBe(false);
+    // The remaining peer sends the first offer after reload, even if this was the caller.
+    expect(adapter.peerConnections[0].addTransceiver).not.toHaveBeenCalled();
   });
 
   it("should rebuild an accepted incoming call as the polite side, still connecting", async () => {
@@ -466,27 +468,52 @@ describe("features/videoCall/model/callResume.model — lost signals while away"
     });
   });
 
-  it("should tell the peer the own media state again after a resume", async () => {
-    const media = { micOn: false, cameraOn: true, screenSharing: false, cameraAvailable: true };
-    const scope = fork({
-      values: [
-        [callModel.$callPhase, "active"],
-        [callModel.$callId, "c-1"],
-        [callModel.$callRole, "tutor"],
-        [callModel.$selfMediaState, media],
-        [callModel.$localStream, createFakeStream() as unknown as MediaStream],
-      ],
-    });
-
-    await fire(scope, callResumeModel.callStateReceived, { role: "tutor", call: SNAPSHOT });
-
-    expect(sent).toContainEqual({ type: "call_media_state", callId: "c-1", ...media });
-  });
-
   it.each([false, true])(
-    "should tell a peer that came back the own media state again (session restart: %s)",
-    async (sessionRestart) => {
-      const media = { micOn: true, cameraOn: false, screenSharing: true, cameraAvailable: true };
+    "should tell the peer the own media state again after a resume (separate: %s)",
+    async (separate) => {
+      const media = {
+        micOn: false,
+        cameraOn: true,
+        screenSharing: separate,
+        cameraAvailable: true,
+        ...(separate ? { screenSharingSeparate: true } : {}),
+      };
+      const scope = fork({
+        values: [
+          [callModel.$callPhase, "active"],
+          [callModel.$callId, "c-1"],
+          [callModel.$callRole, "tutor"],
+          [callModel.$selfMediaState, media],
+          [callModel.$localStream, createFakeStream() as unknown as MediaStream],
+        ],
+      });
+
+      await fire(scope, callResumeModel.callStateReceived, { role: "tutor", call: SNAPSHOT });
+
+      expect(sent).toContainEqual({
+        type: "call_media_state",
+        callId: "c-1",
+        ...media,
+        screenSharingSeparate: separate,
+      });
+    }
+  );
+
+  it.each([
+    { sessionRestart: false, separate: false },
+    { sessionRestart: true, separate: false },
+    { sessionRestart: false, separate: true },
+    { sessionRestart: true, separate: true },
+  ])(
+    "should tell a peer that came back the own media state again (%o)",
+    async ({ sessionRestart, separate }) => {
+      const media = {
+        micOn: true,
+        cameraOn: false,
+        screenSharing: true,
+        cameraAvailable: true,
+        ...(separate ? { screenSharingSeparate: true } : {}),
+      };
       const scope = fork({
         values: [
           [callModel.$callPhase, "active"],
@@ -499,7 +526,12 @@ describe("features/videoCall/model/callResume.model — lost signals while away"
 
       await fire(scope, callResumeModel.peerResumed, { callId: "c-1", sessionRestart });
 
-      expect(sent).toContainEqual({ type: "call_media_state", callId: "c-1", ...media });
+      expect(sent).toContainEqual({
+        type: "call_media_state",
+        callId: "c-1",
+        ...media,
+        screenSharingSeparate: separate,
+      });
     }
   );
 

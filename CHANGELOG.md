@@ -2,6 +2,9 @@
 
 ## 2026-12-30
 
+### Fixed
+- Keep both cameras visible during screen sharing in calls and Document PiP, show only incoming displays in PiP, and let either participant start or stop sharing there when capture is supported.
+
 ### Changed
 - Route planning research through the main orchestrator to Astra High workers and document separate QA startup, recheck and demo reset procedures.
 - Assign Codex models and reasoning effort by workflow role, including Astra for research, planning and complex implementation, Terra for mockups and browser QA, and Sol for diagnosis, review, scoring and test-only work.

@@ -19,6 +19,9 @@ export type CallSession = {
   cameraTrack: MediaStreamTrack | null;
   videoTransceiver: RTCRtpTransceiver | null;
   screenStream: MediaStream | null;
+  screenTransceiver: RTCRtpTransceiver | null;
+  screenSharingSeparate: boolean;
+  remoteScreenStream: MediaStream;
   remoteDescriptionSet: boolean;
   pendingIce: RTCIceCandidateInit[];
   polite: boolean;
@@ -32,9 +35,17 @@ export type CallSession = {
     id: string;
     transport: InstalledTransport | undefined;
     restoresMedia: boolean;
+    startingScreen: MediaStream | null;
   } | null;
   ignoreOffer: boolean;
 };
 
 // Puts the event handlers of the call on a (new) connection of the session.
 export type PeerConnectionWiring = (pc: RTCPeerConnection, remoteStream: MediaStream) => void;
+
+export type ScreenSelection = {
+  callId: string;
+  session: CallSession;
+  stream: MediaStream;
+  track: MediaStreamTrack;
+};
